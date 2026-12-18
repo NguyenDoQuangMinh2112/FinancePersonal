@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Format, lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  integration:
+    name: Migrations and API e2e (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: coupleos
+          POSTGRES_PASSWORD: coupleos
+          POSTGRES_DB: coupleos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U coupleos -d coupleos_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://coupleos:coupleos@localhost:5432/coupleos_test?schema=public
+      JWT_ACCESS_SECRET: ci-only-secret-coupleos-0123456789abcdef
+      WEB_ORIGIN: http://localhost:8080
+      COOKIE_SECURE: 'false'
+      UPLOAD_DIR: ./uploads-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @coupleos/contracts build
+      - run: pnpm db:generate
+      - run: pnpm db:migrate:deploy
+      - run: pnpm test:e2e
+
+  docker:
+    name: Build container images
+    runs-on: ubuntu-latest
+    needs: quality
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker build -f apps/api/Dockerfile -t coupleos-api:ci .
+      - run: docker build -f apps/web/Dockerfile -t coupleos-web:ci .

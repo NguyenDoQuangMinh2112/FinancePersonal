@@ -1,0 +1,12 @@
+// CoupleOS Prisma schema.
+// Increment 0: connection + extension baseline only. Domain models are added in
+// Increments 1-13 per docs/DATABASE_DESIGN.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

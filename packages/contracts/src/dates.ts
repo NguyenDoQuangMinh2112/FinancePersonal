@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+export const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+export const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+
+export function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/** Number of calendar days in a 1-based month; returns 0 for an out-of-range month. */
+export function daysInMonth(year: number, month: number): number {
+  if (month < 1 || month > 12) return 0;
+  if (month === 2 && isLeapYear(year)) return 29;
+  return DAYS_IN_MONTH[month - 1] ?? 0;
+}
+
+/** Validates a real calendar date in `YYYY-MM-DD` form without using time zones. */
+export function isValidDateOnly(value: string): boolean {
+  const match = DATE_ONLY_PATTERN.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12) return false;
+  return day >= 1 && day <= daysInMonth(year, month);
+}
+
+/** Validates a calendar month in `YYYY-MM` form (months 01-12). */
+export function isValidMonth(value: string): boolean {
+  return MONTH_PATTERN.test(value);
+}
+
+/** A calendar date without time zone, e.g. "2026-12-18". */
+export const dateOnlySchema = z
+  .string()
+  .regex(DATE_ONLY_PATTERN, 'Expected a date in YYYY-MM-DD format')
+  .refine(isValidDateOnly, 'Expected a valid calendar date');
+
+/** A calendar month, e.g. "2026-12". */
+export const monthSchema = z.string().regex(MONTH_PATTERN, 'Expected a month in YYYY-MM format');
+
+export type DateOnly = z.infer<typeof dateOnlySchema>;
+export type Month = z.infer<typeof monthSchema>;

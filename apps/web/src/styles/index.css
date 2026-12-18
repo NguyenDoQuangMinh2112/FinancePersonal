@@ -1,0 +1,187 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* ---------------------------------------------------------------------------
+ * CoupleOS design tokens — docs/DESIGN_SYSTEM.md §2-§4
+ * Single source of truth for color, typography, radius and elevation.
+ * ------------------------------------------------------------------------- */
+:root {
+  /* Brand & surfaces */
+  --navy-950: #172541;
+  --navy-900: #1d2f52;
+  --navy-800: #243a63;
+  --blue-500: #4f7df3;
+  --blue-600: #3e6be0;
+  --blue-100: #dce6ff;
+  --purple-400: #a78bfa;
+  --mint-400: #35b997;
+
+  /* Semantic */
+  --success: #16a779;
+  --warning: #f59e0b;
+  --danger: #f16b78;
+  --info: #4f7df3;
+
+  --bg: #f5f6fc;
+  --card: #ffffff;
+
+  /* Text */
+  --text-primary: #172541;
+  --text-secondary: #5f6b8a;
+  --text-tertiary: #8a94ae;
+  --text-disabled: #a8b0c5;
+
+  /* Lines & surfaces */
+  --border: #e6e9f4;
+  --border-strong: #d5daeb;
+  --surface-subtle: #f8f9fe;
+  --surface-hover: #f1f4fc;
+  --focus-ring: rgba(79, 125, 243, 0.35);
+
+  /* Semantic tints */
+  --success-bg: #e8f8f2;
+  --success-text: #0e7a5a;
+  --warning-bg: #fff5e6;
+  --warning-text: #b45309;
+  --danger-bg: #fef0f2;
+  --danger-text: #c2394b;
+  --info-bg: #edf2ff;
+  --info-text: #3559c7;
+
+  /* Sidebar */
+  --sidebar-bg: linear-gradient(180deg, #172541 0%, #1d2f52 100%);
+  --sidebar-text: rgba(255, 255, 255, 0.74);
+  --sidebar-muted: rgba(255, 255, 255, 0.46);
+  --sidebar-hover: rgba(255, 255, 255, 0.07);
+  --sidebar-active: rgba(79, 125, 243, 0.24);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+
+  /* Scope accents */
+  --scope-combined: #172541;
+  --scope-shared: #4f7df3;
+  --scope-personal-a: #a78bfa;
+  --scope-personal-b: #35b997;
+}
+
+@theme inline {
+  /* shadcn/ui semantic mapping + CoupleOS palette */
+  --color-background: var(--bg);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--card);
+  --color-card-foreground: var(--text-primary);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--text-primary);
+  --color-primary: var(--blue-500);
+  --color-primary-foreground: #ffffff;
+  --color-primary-hover: var(--blue-600);
+  --color-secondary: var(--surface-subtle);
+  --color-secondary-foreground: var(--text-primary);
+  --color-muted: var(--surface-subtle);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent: var(--info-bg);
+  --color-accent-foreground: var(--text-primary);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--blue-500);
+
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-blue-500: var(--blue-500);
+  --color-blue-600: var(--blue-600);
+  --color-blue-100: var(--blue-100);
+  --color-purple-400: var(--purple-400);
+  --color-mint-400: var(--mint-400);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-text-disabled: var(--text-disabled);
+
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-success-bg: var(--success-bg);
+  --color-success-text: var(--success-text);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-text: var(--warning-text);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-text: var(--danger-text);
+  --color-info-bg: var(--info-bg);
+  --color-info-text: var(--info-text);
+
+  --font-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', ui-sans-serif, system-ui,
+    sans-serif;
+
+  --radius-checkbox: 6px;
+  --radius-control: 10px;
+  --radius-inner: 12px;
+  --radius-card: 16px;
+  --radius-modal: 20px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 2px rgba(23, 37, 65, 0.04), 0 8px 24px rgba(23, 37, 65, 0.05);
+  --shadow-card-hover: 0 2px 4px rgba(23, 37, 65, 0.05), 0 12px 32px rgba(23, 37, 65, 0.08);
+  --shadow-popover: 0 8px 16px rgba(23, 37, 65, 0.08), 0 20px 48px rgba(23, 37, 65, 0.15);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

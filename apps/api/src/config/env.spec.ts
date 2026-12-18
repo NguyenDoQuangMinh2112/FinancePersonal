@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { envSchema, validateEnv } from './env';
+
+const baseEnv = {
+  DATABASE_URL: 'postgresql://coupleos:secret@localhost:5432/coupleos?schema=public',
+  JWT_ACCESS_SECRET: '0123456789abcdef0123456789abcdef',
+  WEB_ORIGIN: 'http://localhost:8080',
+};
+
+describe('envSchema / validateEnv', () => {
+  it('applies safe defaults when only required variables are present', () => {
+    const env = validateEnv(baseEnv);
+
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PORT).toBe(3000);
+    expect(env.LOG_LEVEL).toBe('info');
+    expect(env.ACCESS_TOKEN_TTL).toBe('15m');
+    expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(30);
+    expect(env.REFRESH_COOKIE_NAME).toBe('coupleos_rt');
+    expect(env.COOKIE_SECURE).toBe(false);
+    expect(env.UPLOAD_DIR).toBe('./uploads');
+    expect(env.MAX_UPLOAD_BYTES).toBe(5_242_880);
+    expect(env.SEED_DEMO_DATA).toBe(false);
+  });
+
+  it('strips unknown variables such as Compose-only POSTGRES_* keys', () => {
+    const parsed = envSchema.parse({ ...baseEnv, POSTGRES_PASSWORD: 'not-for-the-api' });
+    expect(Object.keys(parsed)).not.toContain('POSTGRES_PASSWORD');
+  });
+
+  it('parses typed values from strings', () => {
+    const env = validateEnv({
+      ...baseEnv,
+      NODE_ENV: 'production',
+      PORT: '8080',
+      LOG_LEVEL: 'warn',
+      COOKIE_SECURE: 'true',
+      SEED_DEMO_DATA: 'true',
+      MAX_UPLOAD_BYTES: '1024',
+      REFRESH_TOKEN_TTL_DAYS: '7',
+    });
+
+    expect(env.NODE_ENV).toBe('production');
+    expect(env.PORT).toBe(8080);
+    expect(env.LOG_LEVEL).toBe('warn');
+    expect(env.COOKIE_SECURE).toBe(true);
+    expect(env.SEED_DEMO_DATA).toBe(true);
+    expect(env.MAX_UPLOAD_BYTES).toBe(1024);
+    expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
+  });
+
+  it('normalizes WEB_ORIGIN to its origin', () => {
+    expect(
+      envSchema.parse({ ...baseEnv, WEB_ORIGIN: 'https://coupleos.example/app/' }).WEB_ORIGIN,
+    ).toBe('https://coupleos.example');
+  });
+
+  it('reports all missing required variables without leaking values', () => {
+    expect(() => validateEnv({})).toThrow('Invalid environment configuration');
+    try {
+      validateEnv({});
+    } catch (error) {
+      const message = (error as Error).message;
+      expect(message).toContain('DATABASE_URL');
+      expect(message).toContain('JWT_ACCESS_SECRET');
+      expect(message).toContain('WEB_ORIGIN');
+    }
+  });
+
+  it('never includes submitted secret values in the error message', () => {
+    const weakSecret = 'too-short-secret-value';
+    let message = '';
+    try {
+      validateEnv({ ...baseEnv, JWT_ACCESS_SECRET: weakSecret });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('JWT_ACCESS_SECRET');
+    expect(message).not.toContain(weakSecret);
+  });
+
+  it('rejects a JWT secret shorter than 32 characters', () => {
+    expect(envSchema.safeParse({ ...baseEnv, JWT_ACCESS_SECRET: 'a'.repeat(31) }).success).toBe(
+      false,
+    );
+    expect(envSchema.safeParse({ ...baseEnv, JWT_ACCESS_SECRET: 'a'.repeat(32) }).success).toBe(
+      true,
+    );
+  });
+
+  it('rejects non-PostgreSQL database URLs', () => {
+    expect(
+      envSchema.safeParse({ ...baseEnv, DATABASE_URL: 'mysql://user:pass@localhost:3306/db' })
+        .success,
+    ).toBe(false);
+    expect(
+      envSchema.safeParse({ ...baseEnv, DATABASE_URL: 'postgres://user:pass@localhost:5432/db' })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each(['not-a-url', 'ftp://coupleos.example', 'javascript:alert(1)', ''])(
+    'rejects invalid WEB_ORIGIN %j',
+    (webOrigin) => {
+      expect(envSchema.safeParse({ ...baseEnv, WEB_ORIGIN: webOrigin }).success).toBe(false);
+    },
+  );
+
+  it.each([
+    { PORT: '0' },
+    { PORT: '70000' },
+    { PORT: 'abc' },
+    { COOKIE_SECURE: 'yes' },
+    { SEED_DEMO_DATA: '1' },
+    { LOG_LEVEL: 'verbose' },
+    { ACCESS_TOKEN_TTL: '900' },
+    { REFRESH_TOKEN_TTL_DAYS: '0' },
+    { MAX_UPLOAD_BYTES: '-1' },
+    { NODE_ENV: 'staging' },
+    { UPLOAD_DIR: '' },
+  ])('rejects invalid override %j', (override) => {
+    expect(envSchema.safeParse({ ...baseEnv, ...override }).success).toBe(false);
+  });
+});

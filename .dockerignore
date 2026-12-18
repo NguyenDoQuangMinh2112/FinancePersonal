@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/coverage
+**/.vite
+.git
+.github
+docs
+.env
+.env.*
+!.env.example
+**/uploads
+**/uploads-test
+**/*.log
