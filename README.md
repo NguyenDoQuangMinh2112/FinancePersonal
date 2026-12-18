@@ -2,7 +2,7 @@
 
 A private financial-and-life planning workspace for two people sharing one Couple Space: transactions, budgets, accounts, savings, annual goals, calendar events, shopping planning, recurring transactions, reports, forecast and a shared dashboard.
 
-> **Status:** Increment 0 (Foundation & tooling) complete. Increment 1 (Authentication & profile) is next.
+> **Status:** Increment 0 (Foundation & tooling) complete. **Dashboard UI preview** (Vietnamese UI, D16 reference) is built with isolated demo data ahead of Increment 1 (Authentication & profile), which is next.
 > Approved product and engineering docs live in [`docs/`](./docs).
 
 ## Documentation
@@ -20,7 +20,7 @@ A private financial-and-life planning workspace for two people sharing one Coupl
 
 - **Monorepo:** pnpm workspaces, TypeScript strict
 - **API (`apps/api`):** Node.js 22, NestJS 11, Prisma 6, PostgreSQL 16, Zod 4
-- **Web (`apps/web`):** React 19, Vite 7, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, React Router, React Hook Form, Lucide
+- **Web (`apps/web`):** React 19, Vite 7, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, React Router, Recharts, React Hook Form, Lucide
 - **Shared contracts (`packages/contracts`):** Zod primitives, constants and inferred types used by both apps
 - **Infrastructure:** Docker Compose (`db`, `api`, `web` with Nginx), GitHub Actions CI
 
@@ -57,6 +57,10 @@ pnpm dev:web               # Vite dev server on http://localhost:5173 (proxies /
 ```
 
 Run migrations: `pnpm db:migrate:deploy`.
+
+### Dashboard UI preview
+
+`pnpm dev:web` serves the Dashboard preview at <http://localhost:5173/dashboard> (the root path redirects there). It renders the D16 reference layout — navy sidebar, hero banner, pastel KPI cards, finance chart (12/6/3-month range plus a table alternative), upcoming events, annual goal, category donut, shopping plan and spending alert — from typed demo data isolated in `apps/web/src/features/dashboard/demo-data.ts`. No API or database is needed to view it; each card is wired to real endpoints as its module lands.
 
 ## Root scripts
 

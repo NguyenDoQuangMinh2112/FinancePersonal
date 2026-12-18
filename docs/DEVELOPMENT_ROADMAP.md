@@ -1,7 +1,7 @@
 # CoupleOS — Development Roadmap
 
 > **Status:** Approved · **Version:** 1.0 · **Date:** 2026-12-18
-> **Current stage:** Phases 1–3 approved (2026-12-18). **Increment 0 (Foundation & tooling) complete.** Increment 1 (Authentication & profile) is next.
+> **Current stage:** Phases 1–3 approved (2026-12-18). **Increment 0 (Foundation & tooling) complete.** D16 reference supplied 2026-12-18: Vietnamese UI confirmed; **Dashboard UI preview** (isolated demo data) is built ahead of Increment 1 so the design can be reviewed early. Increment 1 (Authentication & profile) is next.
 > **Companion documents:** [PRD.md](./PRD.md) · [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md) · [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) · [API_SPECIFICATION.md](./API_SPECIFICATION.md) · [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 
 ---
@@ -21,7 +21,7 @@
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 1 Product Analysis     | [PRD.md](./PRD.md)                                                                                                                             | ✅ Approved (v1.0, 2026-12-18)                              |
 | 2 Architecture         | [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md), [DATABASE_DESIGN.md](./DATABASE_DESIGN.md), [API_SPECIFICATION.md](./API_SPECIFICATION.md) | ✅ Approved (v1.0, 2026-12-18)                              |
-| 3 UI/UX Design         | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) (tokens, components, 15 screen specs + auth/onboarding)                                                 | ✅ Approved (v1.0; visual reference optional, D16)          |
+| 3 UI/UX Design         | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) (tokens, components, 15 screen specs + auth/onboarding)                                                 | ✅ Approved (v1.0; D16 reference supplied 2026-12-18)       |
 | 4 Implementation       | Monorepo scaffold (Increment 0)                                                                                                                | 🟡 In progress — Increment 0 complete; Increment 1 next     |
 | 5 Testing & Deployment | —                                                                                                                                              | ⏸ Not started                                                |
 
@@ -292,7 +292,7 @@ A release (v1.0) is done when: all 15 increments (0–14) are complete; all auto
 | Forecast mistaken for actuals                                                      | Medium / Medium     | Separate stateless endpoint, estimate banners, distinct labels, no writes, UAT check                                                                            |
 | Attachment abuse or unsafe files                                                   | Low / Medium        | Size/MIME/magic checks, private volume, authenticated download, random keys, `nosniff`, orphan cleanup                                                          |
 | Scope creep expands v1                                                             | Medium / High       | PRD §11 out-of-scope list; approval gate for new requests; backlog capture instead of inline implementation                                                     |
-| Visual reference mismatch                                                          | Medium / Medium     | D16: no reference image supplied; the approved design system + screen specs are the source of truth unless a reference is shared later                       |
+| Visual reference mismatch                                                          | Medium / Medium     | D16 reference supplied 2026-12-18 and governs Dashboard visuals; written system still governs screens it is silent on; Dashboard preview reviewed before Increment 1 |
 | Estimate/calendar optimism                                                         | Medium / Medium     | Vertical increments, exit criteria, parallelizable increments 7/8/10, no dates promised before approval                                                         |
 
 ---
@@ -305,7 +305,7 @@ Phases 1–3 (six documents, decisions D1–D16) were **approved on 2026-12-18**
 - [x] Architecture (monorepo, derived ledger, auth cookie model, local private uploads, in-process schedulers).
 - [x] Database design (nullable `owner_member_id` ownership, composite same-space FKs, soft-delete matrix, `transfers.owner_member_id`, partial unique indexes).
 - [x] API specification (endpoint list, error codes, immutable fields after creation, shopping sync, reports/forecast shapes).
-- [x] Design system + screen specs (D16: written direction governs v1 unless a visual reference is supplied later).
+- [x] Design system + screen specs (D16 reference mockup supplied 2026-12-18; Vietnamese UI adopted; Dashboard visuals follow the reference).
 - [x] Roadmap order and estimates.
 
 ### Increment 0 completion note (2026-12-18)
@@ -313,6 +313,13 @@ Phases 1–3 (six documents, decisions D1–D16) were **approved on 2026-12-18**
 - pnpm monorepo: `apps/api` (NestJS 11 + Prisma 6 skeleton, Zod env validation, `/api/v1/health` checking PostgreSQL and upload storage), `apps/web` (React 19 + Vite 7 + Tailwind CSS 4 + shadcn/ui setup with CoupleOS design tokens and bundled fonts), `packages/contracts` (money/date/scope primitives with unit tests).
 - Docker Compose stack (`db`, `api`, `web` with Nginx SPA fallback and `/api` proxy) verified: migrations apply on start, `/api/v1/health` returns `200` with `db: "up"` and `storage: "writable"`.
 - CI workflow: format/lint/typecheck/unit/build, PostgreSQL migration + API e2e job, and container image builds. `.env.example`, README and folder conventions are in place.
+- Next: **Increment 1 — Authentication & profile**, pending go-ahead.
+
+### Dashboard UI preview note (2026-12-18, after Increment 0)
+
+- D16 reference mockup received; decisions confirmed: Vietnamese UI copy, out-of-scope sidebar entries shown as disabled “Sắp ra mắt”, Dashboard UI built first with demo data behind an isolated data layer.
+- Preview route `/dashboard`: hero banner, 4 pastel KPI cards, annual finance chart (12/6/3-month range), upcoming events, annual goal progress, category donut, shopping plan and spending alert, responsive shell with navy sidebar.
+- Demo data lives only in `apps/web/src/features/dashboard/demo-data.ts` and is replaced card by card with real API data from Increment 6 onward (fully wired by Increment 12).
 - Next: **Increment 1 — Authentication & profile**, pending go-ahead.
 
 ### Post-v1 backlog (captured, not scheduled)

@@ -61,6 +61,46 @@
   --scope-shared: #4f7df3;
   --scope-personal-a: #a78bfa;
   --scope-personal-b: #35b997;
+
+  /* D16 reference accents (added 2026-12-18) */
+  --chart-income: #4f7df3;
+  --chart-expense: #f6a54b;
+  --chart-savings: #16a779;
+  --category-food: #f59e0b;
+  --category-fun: #4f7df3;
+  --category-shopping: #a78bfa;
+  --category-transport: #35b997;
+  --category-other: #c3c8d8;
+  --link-teal: #0e9384;
+  --surface-track: #edf0f8;
+  --accent-purple: #7c5cf0;
+  --accent-purple-soft: #efe8ff;
+
+  /* KPI pastel gradient cards */
+  --kpi-income-from: #d5e3ff;
+  --kpi-income-to: #eef4ff;
+  --kpi-expense-from: #ffdbe4;
+  --kpi-expense-to: #fff0f3;
+  --kpi-savings-from: #d3f3e8;
+  --kpi-savings-to: #ecfbf5;
+  --kpi-budget-from: #e2dcff;
+  --kpi-budget-to: #f3f0ff;
+  --kpi-income-icon: #3b82f6;
+  --kpi-expense-icon: #f16b78;
+  --kpi-savings-icon: #16a779;
+  --kpi-budget-icon: #7c6cf6;
+  --kpi-budget-bar-end: #7a5af5;
+
+  /* Hero and canvas washes */
+  --hero-base: #eef1fa;
+  --canvas-glow-blue: rgba(79, 125, 243, 0.1);
+  --canvas-glow-purple: rgba(167, 139, 250, 0.12);
+  --canvas-glow-peach: rgba(246, 165, 75, 0.08);
+}
+
+@theme {
+  /* Named wide breakpoint for the 3-column dashboard row (sorted with named breakpoints) */
+  --breakpoint-3xl: 87.5rem;
 }
 
 @theme inline {
@@ -116,6 +156,27 @@
   --color-info-bg: var(--info-bg);
   --color-info-text: var(--info-text);
 
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
+  --color-chart-savings: var(--chart-savings);
+  --color-category-food: var(--category-food);
+  --color-category-fun: var(--category-fun);
+  --color-category-shopping: var(--category-shopping);
+  --color-category-transport: var(--category-transport);
+  --color-category-other: var(--category-other);
+  --color-link-teal: var(--link-teal);
+  --color-surface-track: var(--surface-track);
+  --color-accent-purple: var(--accent-purple);
+  --color-accent-purple-soft: var(--accent-purple-soft);
+  --color-kpi-income: var(--kpi-income-icon);
+  --color-kpi-expense: var(--kpi-expense-icon);
+  --color-kpi-savings: var(--kpi-savings-icon);
+  --color-kpi-budget: var(--kpi-budget-icon);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-border: var(--sidebar-border);
+
   --font-sans:
     'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display:
@@ -132,6 +193,151 @@
   --shadow-card: 0 1px 2px rgba(23, 37, 65, 0.04), 0 8px 24px rgba(23, 37, 65, 0.05);
   --shadow-card-hover: 0 2px 4px rgba(23, 37, 65, 0.05), 0 12px 32px rgba(23, 37, 65, 0.08);
   --shadow-popover: 0 8px 16px rgba(23, 37, 65, 0.08), 0 20px 48px rgba(23, 37, 65, 0.15);
+}
+
+@layer components {
+  .app-canvas {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(900px 480px at 6% -4%, var(--canvas-glow-blue), transparent 65%),
+      radial-gradient(760px 420px at 96% 4%, var(--canvas-glow-purple), transparent 65%),
+      radial-gradient(680px 360px at 55% 102%, var(--canvas-glow-peach), transparent 65%);
+  }
+
+  .sidebar-surface {
+    background-color: var(--navy-950);
+    background-image:
+      radial-gradient(150px 140px at 14% 1%, rgba(192, 132, 252, 0.3), transparent 72%),
+      linear-gradient(180deg, var(--navy-950) 0%, var(--navy-900) 52%, var(--navy-800) 100%);
+  }
+
+  .nav-active {
+    background-image: linear-gradient(100deg, #5677f5 0%, #6a5cf0 55%, #7b5ae6 100%);
+    box-shadow:
+      0 8px 18px rgba(86, 119, 245, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .nav-active-icon {
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .hero-surface {
+    background-color: var(--hero-base);
+    background-image: linear-gradient(115deg, #f1f1fc 0%, #e7ebfb 45%, #fbe5e1 100%);
+  }
+
+  .hero-scrim {
+    background-image:
+      linear-gradient(
+        90deg,
+        var(--hero-base) 0%,
+        rgba(238, 241, 250, 0.94) 24%,
+        rgba(238, 241, 250, 0.62) 42%,
+        rgba(238, 241, 250, 0) 66%
+      ),
+      linear-gradient(0deg, rgba(238, 241, 250, 0.55) 0%, rgba(238, 241, 250, 0) 32%);
+  }
+
+  .kpi-income {
+    background-image: linear-gradient(135deg, var(--kpi-income-from) 0%, var(--kpi-income-to) 100%);
+  }
+
+  .kpi-expense {
+    background-image: linear-gradient(
+      135deg,
+      var(--kpi-expense-from) 0%,
+      var(--kpi-expense-to) 100%
+    );
+  }
+
+  .kpi-savings {
+    background-image: linear-gradient(
+      135deg,
+      var(--kpi-savings-from) 0%,
+      var(--kpi-savings-to) 100%
+    );
+  }
+
+  .kpi-budget {
+    background-image: linear-gradient(135deg, var(--kpi-budget-from) 0%, var(--kpi-budget-to) 100%);
+  }
+
+  .kpi-icon-income,
+  .kpi-icon-expense,
+  .kpi-icon-savings,
+  .kpi-icon-budget {
+    background-image: linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--kpi-tone) 76%, white) 0%,
+      var(--kpi-tone) 100%
+    );
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--kpi-tone) 32%, transparent);
+  }
+
+  .kpi-icon-income {
+    --kpi-tone: var(--kpi-income-icon);
+  }
+
+  .kpi-icon-expense {
+    --kpi-tone: var(--kpi-expense-icon);
+  }
+
+  .kpi-icon-savings {
+    --kpi-tone: var(--kpi-savings-icon);
+  }
+
+  .kpi-icon-budget {
+    --kpi-tone: var(--kpi-budget-icon);
+  }
+
+  .budget-progress {
+    background-image: linear-gradient(
+      90deg,
+      var(--kpi-budget-icon) 0%,
+      var(--kpi-budget-bar-end) 100%
+    );
+  }
+
+  .goal-ring {
+    background-image: linear-gradient(90deg, var(--mint-400) 0%, var(--success) 100%);
+  }
+
+  .goal-callout {
+    background-image: linear-gradient(110deg, #e1f7ee 0%, #eefbf6 58%, #f8fefb 100%);
+  }
+
+  .spending-alert {
+    background-image: linear-gradient(100deg, #ffe5d4 0%, #ffe0e2 55%, #ffd8e0 100%);
+  }
+
+  .shop-thumb-phone {
+    background-image: linear-gradient(140deg, #e2ecff 0%, #c9d8fb 100%);
+  }
+
+  .shop-thumb-washer {
+    background-image: linear-gradient(140deg, #eef1f9 0%, #d3daea 100%);
+  }
+
+  .shop-thumb-gift {
+    background-image: linear-gradient(140deg, #ffe6ee 0%, #ffc9d9 100%);
+  }
+
+  .avatar-tone-a {
+    background-image: linear-gradient(135deg, var(--accent-purple) 0%, #5b7cf7 100%);
+  }
+
+  .avatar-tone-b {
+    background-image: linear-gradient(135deg, var(--mint-400) 0%, var(--blue-500) 100%);
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer base {

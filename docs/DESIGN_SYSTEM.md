@@ -1,8 +1,8 @@
 # CoupleOS — Design System & Screen Specification
 
 > **Status:** Approved — Phase 3 (UI/UX Design) · **Version:** 1.0 · **Date:** 2026-12-18
-> **Visual direction:** Premium, calm SaaS dashboard built on the approved CoupleOS palette and layout direction.
-> **Note (D16):** No CoupleOS Dashboard reference image was present in the workspace. This specification follows the written palette and design direction in the brief. Share the reference image before implementation for pixel-level alignment.
+> **Visual direction:** Premium, calm SaaS dashboard built on the approved CoupleOS palette and screen specs.
+> **Note (D16, updated 2026-12-18):** The CoupleOS Dashboard reference mockup was supplied after approval and now governs the Dashboard visual direction — navy gradient sidebar, hero banner, pastel gradient KPI cards and the accent chart palette below. UI copy is Vietnamese. Sidebar entries outside approved v1 scope (`Du lịch`, `Công nợ & Quỹ`, `Khoản khác`) appear as disabled “Sắp ra mắt” entries. Where the reference is silent, the written system (tokens, components, states, accessibility) still applies.
 > **Companion documents:** [PRD.md](./PRD.md) · [API_SPECIFICATION.md](./API_SPECIFICATION.md) · [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md)
 
 ---
@@ -83,7 +83,7 @@ Ordered series/category colors (always paired with labels or legends; never colo
 
 `#4F7DF3` · `#35B997` · `#A78BFA` · `#F59E0B` · `#F16B78` · `#172541` · `#6FA8FF` · `#2DD4BF` · `#F9A8D4` · `#94A3B8` · `#FBBF24`
 
-- Income bars: `#4F7DF3`; net-expense bars: `#A78BFA`; negative net cash flow: `#F16B78`; positive net cash flow / savings: `#16A779` or `#4F7DF3`.
+- **D16 reference accent tokens (added 2026-12-18):** income `#4F7DF3`; expenses `#F6A54B`; savings `#16A779`; negative net cash flow `#F16B78`; category donut — Ăn uống `#F59E0B`, Đi chơi `#4F7DF3`, Mua sắm `#A78BFA`, Di chuyển `#35B997`, Khác `#C3C8D8`; teal text links `#0E9384`. KPI cards use pastel gradients (income blue, expenses coral-pink, savings mint, budget lavender). Dashboard hero uses a soft sky wash with the couple-at-sunrise illustration on the right.
 - Grid lines `#E9ECF5`; axis labels `#8A94AE` at 12px; tooltips white card with border and soft shadow.
 - Donut: top 6 categories by net amount + "Other" (remaining sum) in `#94A3B8`; center shows total positive net spend.
 - Semantic gauge rules: budget utilization <80% blue `#4F7DF3`; 80–100% warning `#F59E0B`; >100% danger `#F16B78`. Goal progress: blue → mint subtle gradient or solid `#35B997` when achieved; paused `#94A3B8`.
@@ -484,7 +484,7 @@ All screens use the AppShell (§5) unless marked as an auth/onboarding screen. E
 - **Purpose:** Personal profile/security, space settings, categories, recurring rules and data notes.
 - **Layout & data:**
   - Header "Settings" with subtitle; two-column layout desktop: left inner navigation (240px, sticky list with icons: Profile, Security, Space, Categories, Recurring transactions, About & data), right content max-width 760px; mobile: horizontally scrollable tab bar above content. URL-synced tab (`?tab=`).
-  - **Profile:** card with display name, email (read-only with helper "Email changes are not available yet"), timezone select (IANA with common suggestions), locale (read-only "English · VND formatted for Vietnam"); Save button enables when dirty; success toast.
+  - **Profile:** card with display name, email (read-only with helper "Email changes are not available yet"), timezone select (IANA with common suggestions), locale (read-only "Tiếng Việt · VND formatted for Vietnam"); Save button enables when dirty; success toast.
   - **Security:** Change password card (current, new, confirm; strength hints; inline errors); Sessions card with "Sign out of all devices" destructive confirm (keeps current session) + explanatory caption.
   - **Space:** owner-editable name + timezone with Save; non-owner read-only with caption "Only the space owner can change these"; currency fixed VND read-only card explaining single-currency v1; invite management link to `/space`.
   - **Categories:** two tabs or stacked sections (Expense / Income); rows with CategoryIcon, name, "System" lock badge or custom menu (Edit, Archive/Unarchive, Delete if unused); archived custom section collapsible; "Add category" button opens dialog (kind preselected, name, icon picker, color swatches); system rows menu only allows Edit styling/name (archive/delete disabled with tooltip).
