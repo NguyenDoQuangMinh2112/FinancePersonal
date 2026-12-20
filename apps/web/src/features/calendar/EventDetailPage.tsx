@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlarmClock,
   ArrowLeft,
+  ArrowUpRight,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
@@ -22,7 +23,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,9 +39,10 @@ import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { SHOPPING_STATUS_LABELS } from '@/features/shopping/types';
 import { useShopping } from '@/features/shopping/useShopping';
+import { intentPrefetch } from '@/lib/lazy-component';
 import { cn } from '@/lib/utils';
 import { createPreviewId } from '@/lib/preview-id';
-import { EventFormDialog } from './components/EventFormDialog';
+import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
 import {
   formatDateVi,
   formatDaysUntil,
@@ -77,9 +79,12 @@ const CATEGORY_ICONS: Record<EventCategory, LucideIcon> = {
   OTHER: CalendarDays,
 };
 
+const prefetchEventDialog = intentPrefetch(preloadEventFormDialog);
+
 /** `/events/:id` — event overview, cost breakdown, checklist, schedule, linked shopping and notes. */
 export function EventDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data, save } = useCalendar();
@@ -95,9 +100,12 @@ export function EventDetailPage() {
     [shoppingData.items, id],
   );
 
+  const flashToast = (location.state as { flashToast?: string } | null)?.flashToast;
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [toast, setToast] = useState<ToastState | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(() =>
+    flashToast ? { id: 1, message: flashToast } : null,
+  );
 
   const [costTitle, setCostTitle] = useState('');
   const [costCategory, setCostCategory] = useState('');
@@ -123,6 +131,14 @@ export function EventDetailPage() {
     const timer = window.setTimeout(() => setToast(null), 4200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (!flashToast) return;
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    );
+  }, [flashToast, location.pathname, location.search, navigate]);
 
   const notify = (message: string) => {
     setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
@@ -178,6 +194,16 @@ export function EventDetailPage() {
   const checklistDone = event.checklist.filter((item) => item.done).length;
   const checklistTotal = event.checklist.length;
   const checklistPct = checklistTotal > 0 ? Math.round((checklistDone / checklistTotal) * 100) : 0;
+  const shoppingPlannedItems = linkedShoppingItems.filter((item) => item.status === 'PLANNED');
+  const shoppingPlannedTotal = shoppingPlannedItems.reduce(
+    (sum, item) => sum + item.estimatedPrice,
+    0,
+  );
+  const shoppingPurchasedItems = linkedShoppingItems.filter((item) => item.status === 'PURCHASED');
+  const shoppingPurchasedTotal = shoppingPurchasedItems.reduce(
+    (sum, item) => sum + (item.actualPrice ?? item.estimatedPrice),
+    0,
+  );
 
   const setStatus = (status: EventStatus) => {
     persist(
@@ -451,7 +477,9 @@ export function EventDetailPage() {
                   type="button"
                   size="sm"
                   variant="secondary"
+                  {...prefetchEventDialog}
                   onClick={() => {
+                    void preloadEventFormDialog();
                     setEditOpen(true);
                   }}
                 >
@@ -995,14 +1023,52 @@ export function EventDetailPage() {
                   Mua sắm cho sự kiện
                 </h2>
               </div>
-              <Link
-                to={`/shopping?event=${event.id}&new=1`}
-                className="inline-flex h-8 items-center gap-1 rounded-control px-2 text-[11.5px] font-semibold text-link-teal transition-colors hover:bg-success-bg"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                Thêm món đồ
-              </Link>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {linkedShoppingItems.length > 0 ? (
+                  <Link
+                    to={`/shopping?event=${event.id}`}
+                    className="inline-flex h-8 items-center gap-1 rounded-control px-2 text-[11.5px] font-semibold text-[#b4442f] transition-colors hover:bg-[#fff1eb]"
+                  >
+                    Xem trong Mua sắm
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                ) : null}
+                <Link
+                  to={`/shopping?event=${event.id}&new=1`}
+                  className="inline-flex h-8 items-center gap-1 rounded-control px-2 text-[11.5px] font-semibold text-link-teal transition-colors hover:bg-success-bg"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  Thêm món đồ
+                </Link>
+              </div>
             </div>
+
+            {linkedShoppingItems.length > 0 ? (
+              <div className="mt-3 grid gap-2 rounded-inner border border-border bg-surface-subtle p-3 sm:grid-cols-2">
+                <div>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                    Còn dự kiến mua
+                  </p>
+                  <p className="mt-0.5 font-display text-[15px] font-bold text-navy-950 tabular-nums">
+                    {formatVnd(shoppingPlannedTotal)}
+                  </p>
+                  <p className="text-[10.5px] text-text-secondary">
+                    {shoppingPlannedItems.length} món đang lên kế hoạch
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                    Đã mua thực tế
+                  </p>
+                  <p className="mt-0.5 font-display text-[15px] font-bold text-navy-950 tabular-nums">
+                    {formatVnd(shoppingPurchasedTotal)}
+                  </p>
+                  <p className="text-[10.5px] text-text-secondary">
+                    {shoppingPurchasedItems.length} món đã mua
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             {linkedShoppingItems.length === 0 ? (
               <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
@@ -1087,7 +1153,7 @@ export function EventDetailPage() {
       </div>
 
       {editOpen ? (
-        <EventFormDialog
+        <LazyEventFormDialog
           event={event}
           onClose={() => {
             setEditOpen(false);

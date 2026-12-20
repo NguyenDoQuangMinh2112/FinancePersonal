@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App';
 import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
@@ -15,11 +15,17 @@ const MINH_SESSION = {
   displayName: 'Minh',
 };
 
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderApp(initialPath: string) {
   window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MINH_SESSION));
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <App />
+      <LocationProbe />
     </MemoryRouter>,
   );
 }
@@ -74,6 +80,56 @@ describe('Shopping page', () => {
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
     expect(screen.getByRole('article', { name: 'iPhone 16' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Máy giặt' })).toBeInTheDocument();
+  });
+
+  it('searches items case- and diacritic-insensitively by name, notes and URL', async () => {
+    const user = userEvent.setup();
+    renderApp('/shopping');
+
+    const search = screen.getByRole('searchbox', { name: 'Tìm kiếm' });
+    await user.type(search, 'may bay da lat');
+    expect(screen.getByRole('article', { name: 'Vé máy bay Đà Lạt' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Vali du lịch' })).not.toBeInTheDocument();
+    const list = screen.getByRole('region', { name: 'Danh sách mua sắm' });
+    expect(within(list).getByText('Hiển thị 1/8 món')).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'giao trong tuan');
+    expect(
+      screen.getByRole('article', { name: 'Sách kỹ năng quản lý tài chính' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'iPhone 16' })).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'APPLE.COM');
+    expect(screen.getByRole('article', { name: 'iPhone 16' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Máy giặt' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xoá từ khoá tìm kiếm' }));
+    expect(search).toHaveValue('');
+    expect(screen.getByRole('article', { name: 'Máy giặt' })).toBeInTheDocument();
+  });
+
+  it('syncs the event filter with the URL and clears it when filters reset', async () => {
+    const user = userEvent.setup();
+    renderApp('/shopping');
+
+    expect(screen.getByTestId('location').textContent).toBe('/shopping');
+    await user.selectOptions(screen.getByLabelText('Sự kiện'), 'ev-dalat-2027');
+    expect(screen.getByLabelText('Sự kiện')).toHaveValue('ev-dalat-2027');
+    expect(screen.getByTestId('location').textContent).toBe('/shopping?event=ev-dalat-2027');
+
+    await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
+    expect(screen.getByLabelText('Sự kiện')).toHaveValue('ALL');
+    expect(screen.getByTestId('location').textContent).toBe('/shopping');
+  });
+
+  it('degrades an unknown event filter to all events and cleans the URL', async () => {
+    renderApp('/shopping?event=ev-da-xoa');
+
+    expect(screen.getByLabelText('Sự kiện')).toHaveValue('ALL');
+    expect(screen.getByRole('article', { name: 'iPhone 16' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/shopping'));
   });
 
   it('sorts by price descending', async () => {
@@ -208,12 +264,15 @@ describe('Shopping page', () => {
     expect(dalatAfter?.costLines.some((line) => line.title === 'Vé máy bay Đà Lạt')).toBe(false);
   });
 
-  it('opens the prefilled create dialog from the event detail link', () => {
+  it('opens the prefilled create dialog from the event detail link', async () => {
     renderApp('/shopping?event=ev-dalat-2027&new=1');
 
     const dialog = screen.getByRole('dialog', { name: 'Thêm món đồ' });
     expect(within(dialog).getByLabelText('Gắn với sự kiện')).toHaveValue('ev-dalat-2027');
     expect(screen.getByLabelText('Sự kiện')).toHaveValue('ev-dalat-2027');
+    await waitFor(() =>
+      expect(screen.getByTestId('location').textContent).toBe('/shopping?event=ev-dalat-2027'),
+    );
   });
 
   it('persists created items per user in localStorage', async () => {

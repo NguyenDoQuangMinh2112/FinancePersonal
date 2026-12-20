@@ -21,6 +21,23 @@ export function isShoppingItemOverdue(item: ShoppingItem, today: string): boolea
   return item.status === 'PLANNED' && item.plannedDate !== null && item.plannedDate < today;
 }
 
+function normalizeSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
+
+/** Case- and diacritic-insensitive search across an item's name, notes and URL. */
+export function matchesShoppingSearch(item: ShoppingItem, query: string): boolean {
+  const normalizedQuery = normalizeSearchText(query.trim());
+  if (!normalizedQuery) return true;
+  return [item.name, item.notes ?? '', item.url ?? ''].some((value) =>
+    normalizeSearchText(value).includes(normalizedQuery),
+  );
+}
+
 export function summarizeShopping(items: ShoppingItem[], today: string): ShoppingSummary {
   const monthPrefix = today.slice(0, 7);
   let plannedItems = 0;

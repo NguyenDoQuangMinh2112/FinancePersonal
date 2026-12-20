@@ -18,7 +18,7 @@ export interface PurchaseDetails {
   expenseCategory: string;
 }
 
-interface MarkPurchasedDialogProps {
+export interface MarkPurchasedDialogProps {
   item: ShoppingItem;
   eventTitle?: string | null;
   onClose: () => void;

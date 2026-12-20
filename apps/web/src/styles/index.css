@@ -37,6 +37,7 @@
   --surface-subtle: #f8f9fe;
   --surface-hover: #f1f4fc;
   --focus-ring: rgba(79, 125, 243, 0.35);
+  --skeleton: #eef1f8;
 
   /* Semantic tints */
   --success-bg: #e8f8f2;
@@ -145,6 +146,7 @@
 
   --color-surface-subtle: var(--surface-subtle);
   --color-surface-hover: var(--surface-hover);
+  --color-skeleton: var(--skeleton);
 
   --color-success-bg: var(--success-bg);
   --color-success-text: var(--success-text);

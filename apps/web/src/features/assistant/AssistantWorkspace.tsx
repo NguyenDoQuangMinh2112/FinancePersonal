@@ -33,7 +33,7 @@ import {
   type DraftType,
 } from './types';
 
-interface AssistantWorkspaceProps {
+export interface AssistantWorkspaceProps {
   variant: 'panel' | 'page';
   displayName: string;
   onClose?: () => void;

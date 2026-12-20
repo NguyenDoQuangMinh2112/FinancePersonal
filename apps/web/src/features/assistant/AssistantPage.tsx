@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/features/auth/auth-context';
 import { dashboardDemoData } from '@/features/dashboard/demo-data';
-import { AssistantWorkspace } from './AssistantWorkspace';
+import { LazyAssistantWorkspace } from './AssistantWorkspace.lazy';
 
 interface ToastState {
   id: number;
@@ -88,7 +88,7 @@ export function AssistantPage() {
         </section>
 
         <div className="min-h-0 flex-1">
-          <AssistantWorkspace variant="page" displayName={displayName} />
+          <LazyAssistantWorkspace variant="page" displayName={displayName} />
         </div>
       </div>
 

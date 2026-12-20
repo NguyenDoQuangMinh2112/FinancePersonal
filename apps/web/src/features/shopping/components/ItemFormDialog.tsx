@@ -18,7 +18,7 @@ import {
   type ShoppingStatus,
 } from '../types';
 
-interface ItemFormDialogProps {
+export interface ItemFormDialogProps {
   item: ShoppingItem | null;
   events: CalendarEvent[];
   savingsGoals: SavingsGoal[];

@@ -1,5 +1,11 @@
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { PageSkeleton } from '@/components/layout/PageSkeleton';
+import { PageLoadError } from '@/lib/lazy-error-boundary';
+import {
+  createLazyComponent,
+  preloadLazyComponent,
+  registerLazyComponent,
+} from '@/lib/lazy-component';
 
 export interface PageModule {
   default: ComponentType;
@@ -7,40 +13,33 @@ export interface PageModule {
 
 export type PageLoader = () => Promise<PageModule>;
 
+export interface LazyPageOptions {
+  /** Route-specific skeleton shown while the page chunk is fetched. */
+  fallback?: ReactNode;
+  displayName?: string;
+}
+
 /**
  * Modules pre-registered through `preloadPage` render synchronously. The test
  * setup uses this to keep existing synchronous assertions while production
  * still code-splits every route behind `React.lazy`.
  */
-const loadedPages = new Map<PageLoader, ComponentType>();
-const lazyPages = new Map<PageLoader, LazyExoticComponent<ComponentType>>();
-
 export function preloadPage(loader: PageLoader, component: ComponentType): void {
-  loadedPages.set(loader, component);
+  registerLazyComponent(loader, component);
 }
 
-export function lazyPage(loader: PageLoader): ComponentType {
-  let LazyComponent = lazyPages.get(loader);
-  if (!LazyComponent) {
-    LazyComponent = lazy(async () => {
-      const module = await loader();
-      loadedPages.set(loader, module.default);
-      return module;
-    });
-    lazyPages.set(loader, LazyComponent);
-  }
-  const Lazy = LazyComponent;
+/**
+ * Trigger the route chunk fetch without rendering. Single-flight with the
+ * render path so hover/focus/idle prefetch requests are shared and deduped.
+ */
+export function preloadPageLoader(loader: PageLoader): Promise<void> {
+  return preloadLazyComponent(loader);
+}
 
-  function LazyPage() {
-    const LoadedPage = loadedPages.get(loader);
-    if (LoadedPage) return <LoadedPage />;
-    return (
-      <Suspense fallback={<PageSkeleton />}>
-        <Lazy />
-      </Suspense>
-    );
-  }
-
-  LazyPage.displayName = `LazyPage(${loader.name || 'page'})`;
-  return LazyPage;
+export function lazyPage(loader: PageLoader, options: LazyPageOptions = {}): ComponentType {
+  return createLazyComponent(loader, {
+    fallback: options.fallback ?? <PageSkeleton />,
+    errorFallback: (retry) => <PageLoadError onRetry={retry} />,
+    displayName: options.displayName ?? `LazyPage(${loader.name || 'page'})`,
+  });
 }

@@ -23,7 +23,26 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { prefetchRoute } from '@/app/page-loaders';
 import { cn } from '@/lib/utils';
+
+/** Warm a route chunk on hover, focus or touch intent; repeated calls dedupe. */
+function prefetchHandlers(to: string) {
+  return {
+    onPointerEnter: () => {
+      void prefetchRoute(to);
+    },
+    onPointerDown: () => {
+      void prefetchRoute(to);
+    },
+    onFocus: () => {
+      void prefetchRoute(to);
+    },
+    onTouchStart: () => {
+      void prefetchRoute(to);
+    },
+  };
+}
 
 interface SidebarProps {
   open: boolean;
@@ -147,6 +166,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
       to={to}
       end={end}
       onClick={onClose}
+      {...prefetchHandlers(to)}
       className={({ isActive }) => cn(itemClass, isActive ? 'nav-active text-white' : idleClass)}
     >
       {({ isActive }) => (
@@ -238,6 +258,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
             to="/dashboard"
             end
             onClick={onClose}
+            {...prefetchHandlers('/dashboard')}
             className={({ isActive }) =>
               cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
             }
@@ -256,6 +277,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
             to="/assistant"
             end
             onClick={onClose}
+            {...prefetchHandlers('/assistant')}
             className={({ isActive }) =>
               cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
             }
@@ -282,6 +304,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
                   to="/budgets"
                   end
                   onClick={onClose}
+                  {...prefetchHandlers('/budgets')}
                   className={({ isActive }) =>
                     cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
                   }
@@ -338,6 +361,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
           <NavLink
             to="/settings"
             onClick={onClose}
+            {...prefetchHandlers('/settings')}
             className={({ isActive }) =>
               cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
             }

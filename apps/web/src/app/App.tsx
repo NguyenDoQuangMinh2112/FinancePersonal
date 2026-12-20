@@ -1,5 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { useAuth } from '@/features/auth/auth-context';
 import { OnboardedRoute, ProtectedRoute, PublicOnlyRoute } from '@/features/auth/route-guards';
 import {
   AssistantPage,
@@ -16,123 +18,194 @@ import {
   SettingsPage,
   ShoppingPage,
 } from './pages';
+import { prefetchRoute } from './page-loaders';
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
+};
+
+type NetworkInformationLike = {
+  saveData?: boolean;
+  effectiveType?: string;
+};
+
+const IDLE_PREFETCH_ROUTES = ['/calendar', '/shopping', '/assistant', '/goals'] as const;
+
+/**
+ * Route-level experience helpers: reset scroll on pathname changes and warm
+ * the most likely next authenticated route chunks once the browser is idle.
+ * Prefetch skips tests, Save-Data and slow 2G connections.
+ */
+function useRouteExperience() {
+  const location = useLocation();
+  const { user } = useAuth();
+  const previousPathRef = useRef(location.pathname);
+
+  useEffect(() => {
+    if (previousPathRef.current === location.pathname) return;
+    previousPathRef.current = location.pathname;
+    if (import.meta.env.MODE === 'test') return;
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test' || !user?.onboarded) return;
+    if (typeof window === 'undefined') return;
+    const connection = (navigator as Navigator & { connection?: NetworkInformationLike })
+      .connection;
+    if (connection?.saveData) return;
+    if (connection?.effectiveType && /(^|-)2g$/.test(connection.effectiveType)) return;
+
+    const idleWindow = window as IdleWindow;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      for (const route of IDLE_PREFETCH_ROUTES) {
+        void prefetchRoute(route);
+      }
+    };
+
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
+    if (idleWindow.requestIdleCallback) {
+      idleId = idleWindow.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(run, 1200);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, [user?.onboarded]);
+}
+
+function AppRoutes() {
+  useRouteExperience();
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route
+        path="/login"
+        element={
+          <PublicOnlyRoute>
+            <LoginPage />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicOnlyRoute>
+            <RegisterPage />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/onboarding"
+        element={
+          <ProtectedRoute>
+            <OnboardingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <OnboardedRoute>
+            <DashboardPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/assistant"
+        element={
+          <OnboardedRoute>
+            <AssistantPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/budgets"
+        element={
+          <OnboardedRoute>
+            <BudgetPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/goals"
+        element={
+          <OnboardedRoute>
+            <GoalsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/savings"
+        element={
+          <OnboardedRoute>
+            <SavingsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/savings/:id"
+        element={
+          <OnboardedRoute>
+            <SavingsDetailPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/calendar"
+        element={
+          <OnboardedRoute>
+            <CalendarPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/events/:id"
+        element={
+          <OnboardedRoute>
+            <EventDetailPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/shopping"
+        element={
+          <OnboardedRoute>
+            <ShoppingPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <OnboardedRoute>
+            <SettingsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+}
 
 /**
  * App routes. Auth and onboarding screens sit in front of the Dashboard
  * preview; protected screens redirect to `/login` with a `returnTo` target.
- * Every page component is lazy-loaded with the shared `PageSkeleton` fallback.
+ * Every page is lazy-loaded with a route-specific skeleton fallback, an error
+ * retry boundary and intent/idle prefetching.
  */
 export function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route
-          path="/login"
-          element={
-            <PublicOnlyRoute>
-              <LoginPage />
-            </PublicOnlyRoute>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <PublicOnlyRoute>
-              <RegisterPage />
-            </PublicOnlyRoute>
-          }
-        />
-        <Route
-          path="/onboarding"
-          element={
-            <ProtectedRoute>
-              <OnboardingPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <OnboardedRoute>
-              <DashboardPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/assistant"
-          element={
-            <OnboardedRoute>
-              <AssistantPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/budgets"
-          element={
-            <OnboardedRoute>
-              <BudgetPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/goals"
-          element={
-            <OnboardedRoute>
-              <GoalsPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/savings"
-          element={
-            <OnboardedRoute>
-              <SavingsPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/savings/:id"
-          element={
-            <OnboardedRoute>
-              <SavingsDetailPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/calendar"
-          element={
-            <OnboardedRoute>
-              <CalendarPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/events/:id"
-          element={
-            <OnboardedRoute>
-              <EventDetailPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/shopping"
-          element={
-            <OnboardedRoute>
-              <ShoppingPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <OnboardedRoute>
-              <SettingsPage />
-            </OnboardedRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+      <AppRoutes />
     </AuthProvider>
   );
 }

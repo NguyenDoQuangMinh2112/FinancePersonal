@@ -18,8 +18,9 @@ import { dashboardDemoData } from '@/features/dashboard/demo-data';
 import { formatVnd } from '@/features/dashboard/format';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
+import { intentPrefetch } from '@/lib/lazy-component';
 import { cn } from '@/lib/utils';
-import { EventFormDialog } from './components/EventFormDialog';
+import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
 import {
   addDays,
   buildMonthGrid,
@@ -61,6 +62,8 @@ interface ToastState {
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+
+const prefetchEventDialog = intentPrefetch(preloadEventFormDialog);
 
 function compareEvents(a: CalendarEvent, b: CalendarEvent): number {
   return (
@@ -154,6 +157,13 @@ export function CalendarPage() {
       }),
     [data.events, categoryFilter, statusFilter],
   );
+
+  const filtersActive = categoryFilter !== 'ALL' || statusFilter !== 'ALL';
+
+  const resetFilters = () => {
+    setCategoryFilter('ALL');
+    setStatusFilter('ALL');
+  };
 
   const upcomingEvents = useMemo(
     () =>
@@ -249,17 +259,31 @@ export function CalendarPage() {
     updateParams({ view: nextView });
   };
 
-  const handleSaveEvent = (event: CalendarEvent) => {
+  const persistEvent = (event: CalendarEvent): boolean => {
     const exists = data.events.some((entry) => entry.id === event.id);
     const events = exists
       ? data.events.map((entry) => (entry.id === event.id ? event : entry))
       : [...data.events, event];
     save({ events });
+    return exists;
+  };
+
+  const handleSaveEvent = (event: CalendarEvent) => {
+    const exists = persistEvent(event);
     setDialog(null);
     notify(exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.');
   };
 
+  const handleSaveEventAndOpen = (event: CalendarEvent) => {
+    const exists = persistEvent(event);
+    setDialog(null);
+    navigate(`/events/${event.id}`, {
+      state: { flashToast: exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.' },
+    });
+  };
+
   const openCreate = (date?: string) => {
+    void preloadEventFormDialog();
     setDialog({ event: null, date });
   };
 
@@ -325,6 +349,7 @@ export function CalendarPage() {
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
+                  {...prefetchEventDialog}
                   onClick={() => {
                     openCreate(view === 'day' ? focusDate : undefined);
                   }}
@@ -594,7 +619,7 @@ export function CalendarPage() {
                                 </div>
 
                                 <div className="mt-1 space-y-1">
-                                  {dayEvents.slice(0, 2).map((event) => (
+                                  {dayEvents.slice(0, 3).map((event) => (
                                     <Link
                                       key={`${date}-${event.id}`}
                                       to={`/events/${event.id}`}
@@ -608,9 +633,9 @@ export function CalendarPage() {
                                       {event.title}
                                     </Link>
                                   ))}
-                                  {dayEvents.length > 2 ? (
+                                  {dayEvents.length > 3 ? (
                                     <p className="px-1 text-[9.5px] font-semibold text-text-tertiary">
-                                      +{dayEvents.length - 2} sự kiện
+                                      +{dayEvents.length - 3} sự kiện
                                     </p>
                                   ) : null}
                                 </div>
@@ -775,7 +800,18 @@ export function CalendarPage() {
               <ul className="mt-4 space-y-2">
                 {agendaEvents.length === 0 ? (
                   <li className="rounded-inner border border-dashed border-border-strong px-4 py-8 text-center text-[12.5px] text-text-secondary">
-                    Không có sự kiện nào khớp bộ lọc hiện tại.
+                    <p>Không có sự kiện nào khớp bộ lọc hiện tại.</p>
+                    {filtersActive ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        className="mt-3"
+                        onClick={resetFilters}
+                      >
+                        Xoá bộ lọc
+                      </Button>
+                    ) : null}
                   </li>
                 ) : (
                   agendaEvents.map((event) => {
@@ -858,9 +894,16 @@ export function CalendarPage() {
             ) : null}
 
             {view !== 'agenda' && filteredEvents.length === 0 ? (
-              <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5 text-[12px] leading-5 text-text-secondary">
-                Không có sự kiện nào khớp bộ lọc hiện tại. Hãy đổi bộ lọc hoặc thêm sự kiện mới.
-              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
+                <p className="text-[12px] leading-5 text-text-secondary">
+                  Không có sự kiện nào khớp bộ lọc hiện tại. Hãy đổi bộ lọc hoặc thêm sự kiện mới.
+                </p>
+                {filtersActive ? (
+                  <Button type="button" size="sm" variant="secondary" onClick={resetFilters}>
+                    Xoá bộ lọc
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </section>
 
@@ -970,13 +1013,14 @@ export function CalendarPage() {
       </div>
 
       {dialog ? (
-        <EventFormDialog
+        <LazyEventFormDialog
           event={dialog.event}
           defaultDate={dialog.date}
           onClose={() => {
             setDialog(null);
           }}
           onSubmit={handleSaveEvent}
+          onSubmitAndOpen={handleSaveEventAndOpen}
         />
       ) : null}
 

@@ -1,9 +1,10 @@
 import type { ComponentType } from 'react';
-import type { PageLoader } from './lazy-page';
+import { preloadPageLoader, type PageLoader } from './lazy-page';
 
 /**
  * Single map of route chunk loaders. Keeping each loader as a stable function
- * reference lets the test setup pre-register modules for the same keys.
+ * reference lets the test setup pre-register modules for the same keys and
+ * lets prefetch + render share one single-flight request.
  */
 export const pageLoaders = {
   login: (): Promise<{ default: ComponentType }> =>
@@ -47,3 +48,37 @@ export const pageLoaders = {
   settings: (): Promise<{ default: ComponentType }> =>
     import('@/features/auth/SettingsPage').then((module) => ({ default: module.SettingsPage })),
 } satisfies Record<string, PageLoader>;
+
+const ROUTE_LOADERS: ReadonlyArray<{ pattern: RegExp; loader: PageLoader }> = [
+  { pattern: /^\/$/, loader: pageLoaders.dashboard },
+  { pattern: /^\/login$/, loader: pageLoaders.login },
+  { pattern: /^\/register$/, loader: pageLoaders.register },
+  { pattern: /^\/onboarding$/, loader: pageLoaders.onboarding },
+  { pattern: /^\/dashboard$/, loader: pageLoaders.dashboard },
+  { pattern: /^\/assistant$/, loader: pageLoaders.assistant },
+  { pattern: /^\/budgets$/, loader: pageLoaders.budgets },
+  { pattern: /^\/goals$/, loader: pageLoaders.goals },
+  { pattern: /^\/savings\/[^/]+$/, loader: pageLoaders.savingsDetail },
+  { pattern: /^\/savings$/, loader: pageLoaders.savings },
+  { pattern: /^\/calendar$/, loader: pageLoaders.calendar },
+  { pattern: /^\/events\/[^/]+$/, loader: pageLoaders.eventDetail },
+  { pattern: /^\/shopping$/, loader: pageLoaders.shopping },
+  { pattern: /^\/settings$/, loader: pageLoaders.settings },
+];
+
+/** Resolve a router pathname (with optional query/hash/trailing slash) to its chunk loader. */
+export function resolveRouteLoader(path: string): PageLoader | null {
+  const pathname = path.split(/[?#]/, 1)[0] ?? path;
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return ROUTE_LOADERS.find((entry) => entry.pattern.test(normalized))?.loader ?? null;
+}
+
+/**
+ * Warm the chunk for a route. Unmatched paths resolve quietly; failed requests
+ * are swallowed because a background prefetch must never break navigation.
+ */
+export function prefetchRoute(path: string): Promise<void> {
+  const loader = resolveRouteLoader(path);
+  if (!loader) return Promise.resolve();
+  return preloadPageLoader(loader);
+}

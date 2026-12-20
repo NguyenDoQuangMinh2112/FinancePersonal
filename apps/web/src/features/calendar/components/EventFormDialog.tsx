@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Save } from 'lucide-react';
+import { ArrowUpRight, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,11 +18,13 @@ import {
   type EventStatus,
 } from '../types';
 
-interface EventFormDialogProps {
+export interface EventFormDialogProps {
   event: CalendarEvent | null;
   defaultDate?: string;
   onClose: () => void;
   onSubmit: (event: CalendarEvent) => void;
+  /** Optional footer action that saves and navigates straight to `/events/:id`. */
+  onSubmitAndOpen?: (event: CalendarEvent) => void;
 }
 
 interface FormErrors {
@@ -35,7 +37,13 @@ const TEXTAREA_CLASS =
   'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
 
 /** Create/edit dialog for calendar events. Event details (costs, checklist, schedule) live on `/events/:id`. */
-export function EventFormDialog({ event, defaultDate, onClose, onSubmit }: EventFormDialogProps) {
+export function EventFormDialog({
+  event,
+  defaultDate,
+  onClose,
+  onSubmit,
+  onSubmitAndOpen,
+}: EventFormDialogProps) {
   const fallbackDate = defaultDate ?? todayDateKey();
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
@@ -51,8 +59,8 @@ export function EventFormDialog({ event, defaultDate, onClose, onSubmit }: Event
   const [notes, setNotes] = useState(event?.notes ?? '');
   const [errors, setErrors] = useState<FormErrors>({});
 
-  const handleSubmit = (submitEvent: FormEvent<HTMLFormElement>) => {
-    submitEvent.preventDefault();
+  /** Validate and construct the event, or return null after setting inline errors. */
+  const buildValidatedEvent = (): CalendarEvent | null => {
     const nextErrors: FormErrors = {};
     const trimmedTitle = title.trim();
 
@@ -74,9 +82,9 @@ export function EventFormDialog({ event, defaultDate, onClose, onSubmit }: Event
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) return null;
 
-    const next: CalendarEvent = {
+    return {
       id: event?.id ?? createPreviewId('ev'),
       title: trimmedTitle,
       ...(description.trim() ? { description: description.trim() } : {}),
@@ -95,7 +103,19 @@ export function EventFormDialog({ event, defaultDate, onClose, onSubmit }: Event
       schedule: event?.schedule ?? [],
       createdAt: event?.createdAt ?? new Date().toISOString(),
     };
+  };
+
+  const handleSubmit = (submitEvent: FormEvent<HTMLFormElement>) => {
+    submitEvent.preventDefault();
+    const next = buildValidatedEvent();
+    if (!next) return;
     onSubmit(next);
+  };
+
+  const handleSaveAndOpen = () => {
+    const next = buildValidatedEvent();
+    if (!next) return;
+    (onSubmitAndOpen ?? onSubmit)(next);
   };
 
   return (
@@ -302,6 +322,12 @@ export function EventFormDialog({ event, defaultDate, onClose, onSubmit }: Event
           <Button type="button" variant="secondary" onClick={onClose}>
             Huỷ
           </Button>
+          {onSubmitAndOpen ? (
+            <Button type="button" variant="secondary" onClick={handleSaveAndOpen}>
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+              Lưu &amp; mở chi tiết
+            </Button>
+          ) : null}
           <Button type="submit" className="sm:min-w-[140px]">
             <Save className="size-4" aria-hidden="true" />
             Lưu sự kiện

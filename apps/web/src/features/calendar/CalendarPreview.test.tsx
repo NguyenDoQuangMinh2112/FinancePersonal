@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App';
 import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
 import { calendarStorageKey } from './calendar-storage';
-import type { CalendarData } from './types';
+import { createSeedCalendarData } from './seed-data';
+import type { CalendarData, CalendarEvent } from './types';
 
 const MINH_SESSION = {
   id: 'preview-minh@example.com',
@@ -87,6 +88,79 @@ describe('Calendar page', () => {
     expect(screen.getByText(/Không có sự kiện nào khớp bộ lọc hiện tại/)).toBeInTheDocument();
   });
 
+  it('clears category and status filters from the filtered empty state', async () => {
+    const user = userEvent.setup();
+    renderApp('/calendar');
+
+    const categoryFilter = screen.getByRole('combobox', { name: 'Lọc theo danh mục' });
+    const statusFilter = screen.getByRole('combobox', { name: 'Lọc theo trạng thái' });
+    await user.selectOptions(categoryFilter, 'TRAVEL');
+    await user.selectOptions(statusFilter, 'COMPLETED');
+    expect(screen.getByText(/Không có sự kiện nào khớp bộ lọc hiện tại/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
+
+    expect(categoryFilter).toHaveValue('ALL');
+    expect(statusFilter).toHaveValue('ALL');
+    expect(screen.queryByText(/Không có sự kiện nào khớp bộ lọc hiện tại/)).not.toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Lịch tháng 3 năm 2027' });
+    expect(within(table).getByText('09:00 Hẹn khám sức khỏe định kỳ')).toBeInTheDocument();
+  });
+
+  it('caps month cells at three events and shows the overflow count', () => {
+    const extraEvents: CalendarEvent[] = [1, 2, 3].map((index) => ({
+      id: `ev-extra-${index}`,
+      title: `Sự kiện phụ ${index}`,
+      category: 'PERSONAL',
+      startDate: '2027-03-10',
+      endDate: '2027-03-10',
+      startTime: '00:00',
+      endTime: '23:59',
+      allDay: true,
+      status: 'PLANNED',
+      reminder: 'DAY_1',
+      costLines: [],
+      checklist: [],
+      schedule: [],
+      createdAt: '2027-03-01T09:00:00.000Z',
+    }));
+    const seeded: CalendarData = {
+      events: [...createSeedCalendarData().events, ...extraEvents],
+    };
+    window.localStorage.setItem(calendarStorageKey(MINH_SESSION.id), JSON.stringify(seeded));
+    renderApp('/calendar');
+
+    const table = screen.getByRole('table', { name: 'Lịch tháng 3 năm 2027' });
+    // All-day events sort before timed ones, so the three extras fill the cell
+    // and the timed appointment overflows behind the "+1 sự kiện" counter.
+    expect(within(table).getByText('Sự kiện phụ 1')).toBeInTheDocument();
+    expect(within(table).getByText('Sự kiện phụ 2')).toBeInTheDocument();
+    expect(within(table).getByText('Sự kiện phụ 3')).toBeInTheDocument();
+    expect(within(table).queryByText(/Hẹn khám sức khỏe định kỳ/)).not.toBeInTheDocument();
+    expect(within(table).getByText('+1 sự kiện')).toBeInTheDocument();
+  });
+
+  it('saves a new event and opens its detail page with a flash toast', async () => {
+    const user = userEvent.setup();
+    renderApp('/calendar');
+
+    await user.click(screen.getByRole('button', { name: 'Thêm sự kiện' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm sự kiện' });
+    await user.type(within(dialog).getByLabelText(/Tên sự kiện/), 'Cắm trại Mộc Châu');
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu & mở chi tiết' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Cắm trại Mộc Châu' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Đã thêm sự kiện mới.');
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ?? 'null',
+    ) as CalendarData | null;
+    expect(stored?.events.some((event) => event.title === 'Cắm trại Mộc Châu')).toBe(true);
+  });
+
   it('creates a new event from the dialog and lists it in the agenda', async () => {
     const user = userEvent.setup();
     renderApp('/calendar');
@@ -145,6 +219,20 @@ describe('Event detail page', () => {
     const shopping = screen.getByRole('region', { name: 'Mua sắm cho sự kiện' });
     expect(within(shopping).getByText('Vé máy bay Đà Lạt')).toBeInTheDocument();
     expect(within(shopping).getByText('Vali du lịch')).toBeInTheDocument();
+    const plannedSummary = within(shopping).getByText('Còn dự kiến mua').parentElement;
+    expect(plannedSummary).toHaveTextContent('1.200.000đ');
+    expect(plannedSummary).toHaveTextContent('1 món đang lên kế hoạch');
+    const purchasedSummary = within(shopping).getByText('Đã mua thực tế').parentElement;
+    expect(purchasedSummary).toHaveTextContent('1.650.000đ');
+    expect(purchasedSummary).toHaveTextContent('1 món đã mua');
+    expect(within(shopping).getByRole('link', { name: 'Xem trong Mua sắm' })).toHaveAttribute(
+      'href',
+      '/shopping?event=ev-dalat-2027',
+    );
+    expect(within(shopping).getByRole('link', { name: 'Thêm món đồ' })).toHaveAttribute(
+      'href',
+      '/shopping?event=ev-dalat-2027&new=1',
+    );
 
     expect(screen.getByText(/Đặt vé xe và homestay trước ngày đi 2 tuần/)).toBeInTheDocument();
   });

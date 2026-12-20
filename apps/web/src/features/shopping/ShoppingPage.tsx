@@ -9,10 +9,12 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Search,
   ShoppingBag,
   Sparkles,
   Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
@@ -33,13 +35,19 @@ import { Modal } from '@/features/goals/components/Modal';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { useGoals } from '@/features/goals/useGoals';
+import { intentPrefetch } from '@/lib/lazy-component';
 import { createPreviewId } from '@/lib/preview-id';
 import { cn } from '@/lib/utils';
-import { ItemFormDialog } from './components/ItemFormDialog';
-import { MarkPurchasedDialog, type PurchaseDetails } from './components/MarkPurchasedDialog';
+import { LazyItemFormDialog, preloadItemFormDialog } from './components/ItemFormDialog.lazy';
+import {
+  LazyMarkPurchasedDialog,
+  preloadMarkPurchasedDialog,
+} from './components/MarkPurchasedDialog.lazy';
+import type { PurchaseDetails } from './components/MarkPurchasedDialog';
 import { PREVIEW_EXPENSE_CATEGORIES } from './purchase-options';
 import {
   isShoppingItemOverdue,
+  matchesShoppingSearch,
   sortShoppingItems,
   summarizeShopping,
 } from './shopping-calculations';
@@ -80,6 +88,9 @@ function statusChipClass(status: ShoppingStatus): string {
   return 'border-warning/30 bg-warning-bg text-warning-text';
 }
 
+const prefetchItemDialog = intentPrefetch(preloadItemFormDialog);
+const prefetchPurchaseDialog = intentPrefetch(preloadMarkPurchasedDialog);
+
 function plannedDateLabel(item: ShoppingItem, today: string): string {
   if (!item.plannedDate) return 'Chưa chọn ngày';
   if (isShoppingItemOverdue(item, today)) {
@@ -102,13 +113,27 @@ export function ShoppingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const today = todayDateKey();
 
-  const initialEventFilter = searchParams.get('event') ?? 'ALL';
+  const eventById = useMemo(
+    () => new Map(calendarData.events.map((event) => [event.id, event])),
+    [calendarData.events],
+  );
+  const goalById = useMemo(
+    () => new Map(goalsData.savingsGoals.map((goal) => [goal.id, goal])),
+    [goalsData.savingsGoals],
+  );
+
+  // The event filter is URL-driven so refreshes and shared links round-trip.
+  // Unknown/deleted event ids degrade to "all events" and get cleaned below.
+  const rawEventParam = searchParams.get('event');
+  const eventFilter =
+    rawEventParam !== null && eventById.has(rawEventParam) ? rawEventParam : 'ALL';
+
   const [statusFilter, setStatusFilter] = useState<'ALL' | ShoppingStatus>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | ShoppingPriority>('ALL');
-  const [eventFilter, setEventFilter] = useState<string>(initialEventFilter);
   const [goalFilter, setGoalFilter] = useState<string>('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [sort, setSort] = useState<ShoppingSort>('DATE_ASC');
 
   const [dialog, setDialog] = useState<{
@@ -116,7 +141,7 @@ export function ShoppingPage() {
     defaultEventId?: string | null;
   } | null>(() =>
     searchParams.get('new') === '1'
-      ? { item: null, defaultEventId: searchParams.get('event') }
+      ? { item: null, defaultEventId: eventFilter === 'ALL' ? null : eventFilter }
       : null,
   );
   const [purchaseTarget, setPurchaseTarget] = useState<ShoppingItem | null>(null);
@@ -128,11 +153,14 @@ export function ShoppingPage() {
   }, []);
 
   useEffect(() => {
-    if (searchParams.get('new') !== '1') return;
+    const hasNew = searchParams.get('new') === '1';
+    const invalidEvent = rawEventParam !== null && !eventById.has(rawEventParam);
+    if (!hasNew && !invalidEvent) return;
     const next = new URLSearchParams(searchParams);
-    next.delete('new');
+    if (hasNew) next.delete('new');
+    if (invalidEvent) next.delete('event');
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [eventById, rawEventParam, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!toast) return;
@@ -149,26 +177,21 @@ export function ShoppingPage() {
     [shoppingData.items, today],
   );
 
-  const eventById = useMemo(
-    () => new Map(calendarData.events.map((event) => [event.id, event])),
-    [calendarData.events],
-  );
-  const goalById = useMemo(
-    () => new Map(goalsData.savingsGoals.map((goal) => [goal.id, goal])),
-    [goalsData.savingsGoals],
-  );
-
-  const filtersActive =
-    statusFilter !== 'ALL' ||
-    priorityFilter !== 'ALL' ||
-    eventFilter !== 'ALL' ||
-    goalFilter !== 'ALL' ||
-    dateFrom !== '' ||
-    dateTo !== '';
+  const activeFiltersCount = [
+    statusFilter !== 'ALL',
+    priorityFilter !== 'ALL',
+    eventFilter !== 'ALL',
+    goalFilter !== 'ALL',
+    dateFrom !== '',
+    dateTo !== '',
+    searchQuery.trim() !== '',
+  ].filter(Boolean).length;
+  const filtersActive = activeFiltersCount > 0;
 
   const filteredItems = useMemo(
     () =>
       shoppingData.items.filter((item) => {
+        if (!matchesShoppingSearch(item, searchQuery)) return false;
         if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
         if (priorityFilter !== 'ALL' && item.priority !== priorityFilter) return false;
         if (eventFilter !== 'ALL' && item.eventId !== eventFilter) return false;
@@ -180,7 +203,16 @@ export function ShoppingPage() {
         }
         return true;
       }),
-    [shoppingData.items, statusFilter, priorityFilter, eventFilter, goalFilter, dateFrom, dateTo],
+    [
+      shoppingData.items,
+      searchQuery,
+      statusFilter,
+      priorityFilter,
+      eventFilter,
+      goalFilter,
+      dateFrom,
+      dateTo,
+    ],
   );
 
   const sortedItems = useMemo(() => sortShoppingItems(filteredItems, sort), [filteredItems, sort]);
@@ -204,13 +236,21 @@ export function ShoppingPage() {
     [shoppingData.items],
   );
 
+  const setEventParam = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === 'ALL') next.delete('event');
+    else next.set('event', value);
+    setSearchParams(next, { replace: true });
+  };
+
   const resetFilters = () => {
     setStatusFilter('ALL');
     setPriorityFilter('ALL');
-    setEventFilter('ALL');
     setGoalFilter('ALL');
     setDateFrom('');
     setDateTo('');
+    setSearchQuery('');
+    setEventParam('ALL');
   };
 
   const handleSaveItem = (next: ShoppingItem) => {
@@ -339,15 +379,6 @@ export function ShoppingPage() {
     notify(`Đã xoá “${name}” khỏi kế hoạch mua sắm.`);
   };
 
-  const activeFiltersCount = [
-    statusFilter !== 'ALL',
-    priorityFilter !== 'ALL',
-    eventFilter !== 'ALL',
-    goalFilter !== 'ALL',
-    dateFrom !== '',
-    dateTo !== '',
-  ].filter(Boolean).length;
-
   return (
     <AppShell
       profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
@@ -418,6 +449,7 @@ export function ShoppingPage() {
                 <Button
                   type="button"
                   className="bg-[linear-gradient(135deg,#f9735f_0%,#d94f3a_100%)] shadow-[0_8px_18px_rgba(217,79,58,0.24)] hover:bg-[linear-gradient(135deg,#f47b68_0%,#c94733_100%)]"
+                  {...prefetchItemDialog}
                   onClick={() => {
                     setDialog({ item: null, defaultEventId: null });
                   }}
@@ -591,6 +623,43 @@ export function ShoppingPage() {
               </button>
             </div>
 
+            <div className="mt-2.5 space-y-1">
+              <label
+                htmlFor="filter-search"
+                className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+              >
+                Tìm kiếm
+              </label>
+              <div className="relative max-w-xl">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-tertiary"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="filter-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(changeEvent) => {
+                    setSearchQuery(changeEvent.target.value);
+                  }}
+                  placeholder="Tìm theo tên, ghi chú hoặc đường dẫn…"
+                  className="h-9 pl-9 pr-9 text-[12px]"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                    }}
+                    aria-label="Xoá từ khoá tìm kiếm"
+                    className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-navy-950"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
             <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <div className="space-y-1 xl:col-span-1">
                 <label
@@ -651,7 +720,7 @@ export function ShoppingPage() {
                   id="filter-event"
                   value={eventFilter}
                   onChange={(changeEvent) => {
-                    setEventFilter(changeEvent.target.value);
+                    setEventParam(changeEvent.target.value);
                   }}
                   className="h-9 text-[12px]"
                 >
@@ -757,6 +826,7 @@ export function ShoppingPage() {
                 <Button
                   type="button"
                   size="sm"
+                  {...prefetchItemDialog}
                   onClick={() => {
                     setDialog({ item: null, defaultEventId: null });
                   }}
@@ -925,6 +995,7 @@ export function ShoppingPage() {
                                   type="button"
                                   size="sm"
                                   aria-label={`Đánh dấu đã mua ${item.name}`}
+                                  {...prefetchPurchaseDialog}
                                   onClick={() => {
                                     setPurchaseTarget(item);
                                   }}
@@ -938,6 +1009,7 @@ export function ShoppingPage() {
                                   size="sm"
                                   variant="secondary"
                                   aria-label={`Sửa ${item.name}`}
+                                  {...prefetchItemDialog}
                                   onClick={() => {
                                     setDialog({ item, defaultEventId: null });
                                   }}
@@ -995,6 +1067,7 @@ export function ShoppingPage() {
                                   size="sm"
                                   variant="secondary"
                                   aria-label={`Sửa ${item.name}`}
+                                  {...prefetchItemDialog}
                                   onClick={() => {
                                     setDialog({ item, defaultEventId: null });
                                   }}
@@ -1029,6 +1102,7 @@ export function ShoppingPage() {
                                   size="sm"
                                   variant="secondary"
                                   aria-label={`Sửa ${item.name}`}
+                                  {...prefetchItemDialog}
                                   onClick={() => {
                                     setDialog({ item, defaultEventId: null });
                                   }}
@@ -1073,7 +1147,7 @@ export function ShoppingPage() {
       </div>
 
       {dialog ? (
-        <ItemFormDialog
+        <LazyItemFormDialog
           item={dialog.item}
           events={calendarData.events}
           savingsGoals={goalsData.savingsGoals}
@@ -1086,7 +1160,7 @@ export function ShoppingPage() {
       ) : null}
 
       {purchaseTarget ? (
-        <MarkPurchasedDialog
+        <LazyMarkPurchasedDialog
           item={purchaseTarget}
           eventTitle={
             purchaseTarget.eventId ? (eventById.get(purchaseTarget.eventId)?.title ?? null) : null

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, Mic } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
-import { AssistantWorkspace } from './AssistantWorkspace';
+import { LazyAssistantWorkspace, preloadAssistantWorkspace } from './AssistantWorkspace.lazy';
 
 type LauncherMode = 'chat' | 'voice';
 
@@ -26,8 +26,21 @@ export function QuickAssistantLauncher() {
   const hidden = location.pathname === '/assistant';
 
   const openPanel = (nextMode: LauncherMode) => {
+    void preloadAssistantWorkspace();
     setMode(nextMode);
     setOpen(true);
+  };
+
+  const prefetchWorkspaceHandlers = {
+    onPointerEnter: () => {
+      void preloadAssistantWorkspace();
+    },
+    onFocus: () => {
+      void preloadAssistantWorkspace();
+    },
+    onTouchStart: () => {
+      void preloadAssistantWorkspace();
+    },
   };
 
   const closePanel = useCallback(() => {
@@ -64,6 +77,7 @@ export function QuickAssistantLauncher() {
           ref={chatButtonRef}
           type="button"
           onClick={() => openPanel('chat')}
+          {...prefetchWorkspaceHandlers}
           aria-haspopup="dialog"
           aria-expanded={open && mode === 'chat'}
           aria-label="Chat AI — hỏi và báo cáo nhanh"
@@ -84,6 +98,7 @@ export function QuickAssistantLauncher() {
           ref={voiceButtonRef}
           type="button"
           onClick={() => openPanel('voice')}
+          {...prefetchWorkspaceHandlers}
           aria-haspopup="dialog"
           aria-expanded={open && mode === 'voice'}
           aria-label="Báo cáo bằng giọng nói"
@@ -112,7 +127,7 @@ export function QuickAssistantLauncher() {
             aria-label="Trợ lý FinMate"
             className="absolute inset-y-0 right-0 flex w-full max-w-[460px] flex-col overflow-hidden bg-[#fafbff] shadow-[-24px_0_60px_rgba(13,19,58,0.28)] sm:inset-y-3 sm:right-3 sm:rounded-[26px] sm:border sm:border-white/70"
           >
-            <AssistantWorkspace
+            <LazyAssistantWorkspace
               variant="panel"
               displayName={displayName}
               onClose={closePanel}
