@@ -7,7 +7,7 @@
 
 FinMate is a personal finance application. One account owns one private ledger: accounts, categories, transactions, budgets, goals, events, shopping plans, recurring rules and assistant captures all belong to exactly one user. There is no grouping, pairing, invitation or permission layer.
 
-> **Implementation status.** Sections 1–14, 16–19 describe the implemented contract. Section 15 (FinMate Assistant) is the agreed contract for **Increment 7** and is not implemented yet. The web dashboard already ships a local, client-only *Quick Capture* demo that does not call the API.
+> **Implementation status.** Sections 1–14, 16–19 describe the implemented contract. Section 15 (FinMate Assistant) is the agreed contract for **Increment 7** and is not implemented yet. The web dashboard already ships a local, client-only *Quick Capture* demo that does not call the API. Sections 9.4 (Vietnamese holiday catalog, D20), 15.13 (assistant event drafts, D20) and 16.1–16.4 (notification preferences and external channels, D21) are the agreed contracts for **Increments 16–17** and are not implemented yet.
 
 ---
 
@@ -74,19 +74,23 @@ Consequences for implementers: repositories must apply the user predicate in the
 |  409 | `SHOPPING_ITEM_ALREADY_PURCHASED`, `SHOPPING_ITEM_NOT_PLANNED`, `SHOPPING_ITEM_NOT_PURCHASED`, `SHOPPING_ITEM_HAS_REFUNDS`  | Shopping purchase/revert/delete state                      |
 |  409 | `RECURRING_HAS_OCCURRENCES`, `RECURRING_ENDED`, `CONCURRENT_MODIFICATION`                                                   | Recurring/concurrency                                      |
 |  409 | `CAPTURE_NOT_PENDING`                                                                                                       | Assistant capture no longer editable/confirmable           |
+|  409 | `EVENT_DRAFT_NOT_PENDING`                                                                                                   | Assistant event draft no longer editable/confirmable       |
+|  409 | `HOLIDAY_ALREADY_ADDED`                                                                                                     | Active event with the same `holidayKey` already exists     |
 |  422 | `VALIDATION_ERROR`                                                                                                          | Schema/format validation                                   |
 |  422 | `UNSUPPORTED_CURRENCY`, `CATEGORY_KIND_MISMATCH`, `CATEGORY_SYSTEM_PROTECTED`                                               | Configuration semantics                                    |
 |  422 | `REFUND_ORIGINAL_INVALID`, `REFUND_EXCEEDS_ORIGINAL`                                                                        | Refund rules                                               |
 |  422 | `TRANSFER_SAME_ACCOUNT`, `ACCOUNT_ARCHIVED`                                                                                 | Account/transfer semantics                                 |
 |  422 | `INSUFFICIENT_GOAL_BALANCE`, `ANNUAL_GOAL_INVALID_DATES`, `GOAL_INVALID_COUNT`                                              | Goals                                                      |
 |  422 | `EVENT_LINK_INVALID`, `EVENT_TIME_INVALID`                                                                                  | Event invariants                                           |
+|  422 | `EVENT_DRAFT_INVALID`, `HOLIDAY_KEY_INVALID`                                                                                | Event draft / holiday catalog validation                   |
+|  422 | `NOTIFICATION_CHANNEL_UNAVAILABLE`                                                                                          | Channel disabled server-side or not configured/linked      |
 |  422 | `CAPTURE_EMPTY`, `CAPTURE_ITEMS_INVALID`                                                                                    | Assistant capture confirmation                             |
 |  422 | `RECURRING_RULE_LOCKED`                                                                                                     | Schedule edit after occurrences exist                      |
 |  422 | `ATTACHMENT_LIMIT_REACHED`, `ATTACHMENT_TYPE_NOT_ALLOWED`; 413 `ATTACHMENT_TOO_LARGE`                                       | Uploads                                                    |
 |  429 | `RATE_LIMITED`                                                                                                              | Throttling                                                 |
 |  500 | `INTERNAL_ERROR`                                                                                                            | Unexpected failure                                         |
 |  502 | `TRANSCRIPTION_FAILED`                                                                                                      | Speech provider error (optional endpoint)                  |
-|  503 | `AGENT_UNAVAILABLE`, `TRANSCRIPTION_DISABLED`                                                                               | Provider not configured or unavailable                     |
+|  503 | `AGENT_UNAVAILABLE`, `TRANSCRIPTION_DISABLED`, `NOTIFICATION_PROVIDER_UNAVAILABLE`                                          | Provider not configured or unavailable                     |
 
 ---
 
@@ -879,6 +883,7 @@ Events are the user's plans (trips, birthdays, deadlines) with optional estimate
   "status": "PLANNED",
   "reminderMinutesBefore": 1440,
   "notes": "Book before Dec 30",
+  "holidayKey": null,
   "estimatedCost": "5000000.00",
   "actualCost": "4700000.00",
   "checklist": { "done": 2, "total": 5 },
@@ -927,6 +932,7 @@ Events are the user's plans (trips, birthdays, deadlines) with optional estimate
 
 - `category` ∈ `HOLIDAY | BIRTHDAY | ANNIVERSARY | TRAVEL | APPOINTMENT | DEADLINE | PERSONAL | OTHER`.
 - `status` ∈ `PLANNED | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED`.
+- `holidayKey` is `null` for ordinary events, or a stable catalog identifier (e.g., `vn-tet-nguyen-dan-2027`) for events imported from the holiday catalog or confirmed from an assistant event draft. It is read-only through `POST /events`, `PATCH /events/:id` and assistant confirms; clients cannot set it directly.
 - `reminderMinutesBefore` ∈ `{null, 0, 15, 60, 1440, 10080}`.
 - `lineActual` = linked transaction amount − active refunds of that transaction; 0 when unlinked. `actualAmount` on a line = `lineActual`; `variance = plannedAmount − lineActual` (positive = under budget). `totals.variance = estimatedCost − actualCost`. `totals.utilizationPercent = actualCost / estimatedCost × 100`, `null` when `estimatedCost = 0`.
 - `estimatedCost = Σ plannedAmount`; `actualCost = Σ lineActual`. Totals are computed from cost lines.
@@ -994,6 +1000,52 @@ Schedule timestamps may be any valid instants; the UI displays them in the user'
 | `POST /events/:id/checklist`  | Body `{ title, dueDate?, sortOrder? }` → `201 { id, title, isDone: false, dueDate, sortOrder }`. |
 | `PATCH /event-checklist/:id`  | Body `{ title?, isDone?, dueDate?, sortOrder? }` → `200`.                                      |
 | `DELETE /event-checklist/:id` | `204`.                                                                                         |
+
+### 9.4 Vietnamese holiday catalog (D20)
+
+A deterministic, built-in catalog of Vietnamese public holidays and common traditional observances. Dates are resolved from fixed solar dates and a versioned, vetted lunar-calendar table in code — **no provider or LLM is ever asked to compute lunar dates**. The catalog is read-only; adding a holiday creates an ordinary personal `HOLIDAY` event with a `holidayKey`.
+
+**Holiday DTO**
+
+```json
+{
+  "key": "vn-tet-duong-lich-2027",
+  "year": 2027,
+  "name": "Tết Dương lịch",
+  "description": "Tết Dương lịch (ngày 1 tháng 1)",
+  "kind": "PUBLIC_HOLIDAY",
+  "calendarBasis": "SOLAR",
+  "lunarDate": null,
+  "startDate": "2027-01-01",
+  "endDate": "2027-01-01",
+  "allDay": true,
+  "isOfficialDayOff": true,
+  "alreadyAdded": false,
+  "eventId": null,
+  "catalogVersion": "2026.1"
+}
+```
+
+- `kind` ∈ `PUBLIC_HOLIDAY | TRADITIONAL_OBSERVANCE`.
+- `calendarBasis` ∈ `SOLAR | LUNAR`. Lunar entries include `lunarDate: { day, month, isLeapMonth }` (e.g., Tết Nguyên Đán 2027 has `{ "day": 1, "month": 1, "isLeapMonth": false }`); solar entries have `lunarDate: null`.
+- `startDate`/`endDate` are calendar dates in the user's timezone (`YYYY-MM-DD`, inclusive). Multi-day holidays (Tết Nguyên Đán, starting 2027-02-06) return the vetted day span pinned in the catalog table; the default reminder lead time for import is 1 day (`1440`) unless the user chooses another allowed offset.
+- `key` format: `vn-<slug>-<year>`, stable across releases. `catalogVersion` identifies the vetted date table used to compute the response.
+- `alreadyAdded` is `true` when the caller has an active (non-deleted) event with the same `holidayKey`; `eventId` links that event. Deleted events do not count, so a deleted holiday can be re-imported.
+- Required public holidays include Tết Dương lịch (1/1), Tết Nguyên Đán, Giỗ Tổ Hùng Vương (10/3 lunar), Ngày Giải phóng miền Nam (30/4), Ngày Quốc tế Lao động (1/5), Quốc khánh (2/9). Traditional observances include Rằm tháng Giêng (15/1 lunar), Tết Đoan Ngọ (5/5 lunar), Lễ Vu Lan (15/7 lunar), Tết Trung thu (15/8 lunar), Ông Công Ông Táo (23/12 lunar).
+
+| Method & path                          | Description                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /calendar/holidays?year=2027`     | `200 { year, catalogVersion, data: Holiday[] }` for the requested year (default: current year in the user's timezone). Deterministic for a given year/caller; never calls a provider. Years outside the supported catalog range (2000–2100) → `422 HOLIDAY_KEY_INVALID`.                                                               |
+| `POST /calendar/holidays/import`       | Body `{ keys: string[] }` (1–25 distinct keys) or `{ year: 2027, all: true }`, plus optional `reminderMinutesBefore` ∈ `{null, 0, 15, 60, 1440, 10080}` (default `1440`). Creates one new `HOLIDAY` all-day event per key (no cost lines) and returns `201 { created: EventSummary[], skipped: [{ key, reason: "ALREADY_ADDED", eventId }], reminderMinutesBefore }`. Duplicates inside the request are rejected by `422 VALIDATION_ERROR`; unknown or malformed key/year → `422 HOLIDAY_KEY_INVALID`. |
+
+**Import rules**
+
+- Very first action validates every key belongs to the catalog for its year; if any key is invalid, nothing is imported (`422 HOLIDAY_KEY_INVALID`, `details.invalidKeys`).
+- Locks/checks each caller's active event with the same `holidayKey`. Already-added keys are skipped (batch) or, when the request contains a single explicit key and nothing else to create, the whole request returns `409 HOLIDAY_ALREADY_ADDED` with `details: { holidayKey, eventId }`. Nothing is ever updated or duplicated.
+- Imported event fields: `title = holiday.name`, `description = holiday.description`, `category = "HOLIDAY"`, `allDay = true`, `status = "PLANNED"`, `startAt = startOfLocalDay(startDate)` and `endAt = startOfLocalDay(endDate + 1 day)` in the user's timezone (matching manual all-day events; a same-day holiday has `endAt = startAt + 1 day`), `reminderMinutesBefore`, `holidayKey = key`, `notes = null`.
+- Partial failure is not allowed: all newly created events, activity row (`calendar.holidays_imported`), and skipped list are produced in one database transaction.
+- Importing never modifies existing events. A previously deleted imported event no longer blocks re-import (its `holiday_key` is only unique among active rows). Rate limit: 20 imports/min per user.
+- Errors: `404` never applies to catalog keys (invalid key is `422 HOLIDAY_KEY_INVALID`), `409 HOLIDAY_ALREADY_ADDED`, `422 VALIDATION_ERROR`, `422 HOLIDAY_KEY_INVALID`, `429 RATE_LIMITED`.
 
 ---
 
@@ -1475,11 +1527,11 @@ Computes a cash-flow projection for the next 1–24 calendar months. No database
 
 ## 15. FinMate Assistant
 
-> **Status:** Contract for **Increment 7** (not implemented yet). The current web build ships a local, client-only Quick Capture demo on the dashboard that never calls these endpoints.
+> **Status:** Sections 15.1–15.12 are the contract for **Increment 7** (not implemented yet). Section 15.13 (event drafts, D20) is the contract for **Increment 16** (not implemented yet). The current web build ships a local, client-only Quick Capture demo on the dashboard that never calls these endpoints.
 
 ### 15.1 Overview
 
-FinMate Assistant turns a short free-form note — typed or dictated in Vietnamese or English — into **draft** transactions that the user reviews, edits if needed, and confirms. The assistant never writes to the ledger directly: parsed items are stored as an `AgentCapture` with `PENDING` draft items, and money records are created only by an explicit `POST /assistant/captures/:id/confirm`.
+FinMate Assistant turns a short free-form note — typed or dictated in Vietnamese or English — into **draft** transactions (or, in event mode, a **draft** event) that the user reviews, edits if needed, and confirms. The assistant never writes to the ledger or calendar directly: parsed items are stored as an `AgentCapture` with `PENDING` draft items (event requests as an `AgentEventDraft`), and transactions/events are created only by an explicit confirm request. Event drafts are documented in Section 15.13.
 
 ```text
  text / transcript ──► POST /assistant/captures ──► AgentCapture (PENDING) + AgentDraftItem[]
@@ -1491,7 +1543,7 @@ FinMate Assistant turns a short free-form note — typed or dictated in Vietname
                                    Transaction[] (atomic) + AgentCapture (CONFIRMED)
 ```
 
-- **Extraction is provider-agnostic.** A deterministic local rules parser ("rules") is always available and is the default. An optional LLM provider (`ASSISTANT_PROVIDER` ≠ `rules`) may be configured server-side. An LLM response is only ever converted into draft items; it has no tools and no database access.
+- **Extraction is provider-agnostic.** A deterministic local rules parser ("rules") is always available and is the default. An optional LLM provider (`AGENT_PROVIDER` ≠ `rules`) may be configured server-side. An LLM response is only ever converted into draft items or event-draft fields; it has no tools and no database access, and it never computes Vietnamese holiday/lunar dates (those resolve from the built-in catalog, Section 9.4).
 - **Fallback.** If the configured LLM provider fails, times out or returns unparseable output, the server re-parses the same text with the local rules parser, sets `provider: "rules"`, `fallbackUsed: true`, `model: null`. If both paths fail → `503 AGENT_UNAVAILABLE` and no capture is stored.
 - **No direct write.** Confirm is the only endpoint that creates ledger rows, and it re-validates every item deterministically on the server (ownership, active account, category kind, amount, date). Draft fields are never trusted merely because they were stored earlier.
 - **Language.** Parsing supports Vietnamese and English money phrasing (`45k`, `45 nghìn`, `45.000đ`, `1tr2`, `1,5 triệu`, `20$` → rejected as non-VND with a warning, see below). Amounts are always VND.
@@ -1781,28 +1833,96 @@ Runs in a single database transaction:
 | State       | Mutable?          | Confirmable? | Listed by default? | Retention                                              |
 | ----------- | ----------------- | ------------ | ------------------ | ------------------------------------------------------ |
 | `PENDING`   | Yes (items only)  | Yes          | Yes                | until confirmed/discarded/expired                      |
-| `CONFIRMED` | No                | No           | Yes                | text + drafts kept **90 days**, then purged; ledger rows remain forever |
-| `DISCARDED` | No                | No           | Yes                | text + drafts kept **90 days**, then purged            |
-| `EXPIRED`   | No                | No           | Yes                | text + drafts kept **90 days** after expiry, then purged |
+| `CONFIRMED` | No                | No           | Yes                | text + drafts kept **30 days**, then purged; ledger rows remain forever |
+| `DISCARDED` | No                | No           | Yes                | text + drafts kept **30 days**, then purged            |
+| `EXPIRED`   | No                | No           | Yes                | text + drafts kept **30 days** after expiry, then purged |
 
-- **TTL:** `ASSISTANT_CAPTURE_TTL_HOURS` (default **24**, allowed 1–168). `expiresAt` is fixed at creation and never extended by edits.
-- **Expiry job:** an hourly job marks `PENDING` captures with `expiresAt ≤ now()` as `EXPIRED`. Reads treat an unswept expired capture as expired (never editable or confirmable). Nothing is ever auto-confirmed or auto-created.
-- **Retention job:** a daily job deletes capture text and draft rows 90 days after the terminal timestamp, keeping only an anonymised counter for metrics if desired. Created transactions and their activity entries are unaffected.
-- **Limits:** text 1–2000 chars; ≤ 20 draft items; ≤ 5 MB audio; rate limits per 15.3–15.10.
+- **TTL:** `AGENT_DRAFT_TTL_HOURS` (default **24**, allowed 1–168). `expiresAt` is fixed at creation and never extended by edits.
+- **Expiry job:** a periodic cleanup job marks `PENDING` captures with `expiresAt ≤ now()` as `EXPIRED`. Reads treat an unswept expired capture as expired (never editable or confirmable). Nothing is ever auto-confirmed or auto-created.
+- **Retention job:** a daily job deletes capture text and draft rows 30 days after the terminal timestamp, keeping only an anonymised counter for metrics if desired. Created transactions and their activity entries are unaffected.
+- **Limits:** text 1–2000 chars; ≤ 20 draft items; ≤ 5 MB audio; rate limits per 15.3–15.10. Event drafts (`15.13`) share the TTL, cleanup and 30-day retention policy.
 
 ### 15.12 Privacy and security
 
-- Only the capture **text** and the caller's **category and account names** (never ids, balances, transactions, email or profile) may be sent to the configured LLM provider. The default rules parser sends nothing anywhere.
-- Provider selection, API keys and model names live in server environment configuration (`ASSISTANT_PROVIDER`, `ASSISTANT_MODEL`, `TRANSCRIPTION_PROVIDER`), never in the client.
-- Raw capture text and transcripts are never written to application logs; logs contain only capture id, user id (pseudonymous), provider, latency and item count. Error telemetry redacts user content.
-- Draft output from an LLM is treated as untrusted input: length caps, enum checks, and full ownership/existence re-validation at confirm.
-- Every read and write is bound to the caller's `userId`; cross-user capture ids return `404`. Sub-resources (`/items/:itemId`) must belong to the capture in the path, and the capture must belong to the caller.
+- Only the capture **text** and the caller's **category and account names** (never ids, balances, transactions, email or profile) may be sent to the configured LLM provider. In event mode, only the event request text, today's date/timezone, allowed event categories/reminder options and (when relevant) the requested year's public holiday names/keys may be sent — never the caller's existing events, balances, notes or attachments. The default rules parser sends nothing anywhere.
+- Provider selection, API keys and model names live in server environment configuration (`AGENT_PROVIDER`, `AGENT_MODEL`, `TRANSCRIPTION_PROVIDER`), never in the client.
+- Raw capture/event-draft text and transcripts are never written to application logs; logs contain only capture/draft id, user id (pseudonymous), provider, latency and item count. Error telemetry redacts user content.
+- Draft output from an LLM is treated as untrusted input: length caps, enum checks, and full ownership/existence re-validation at confirm. Holiday/lunar dates from provider output are ignored; the server resolves them from the deterministic catalog only.
+- Every read and write is bound to the caller's `userId`; cross-user capture/draft ids return `404`. Sub-resources (`/items/:itemId`) must belong to the capture in the path, and the capture/draft must belong to the caller.
+
+### 15.13 Assistant event drafts (D20)
+
+Turns a free-form Vietnamese/English event request into a **single pending event draft** that the user reviews, edits and explicitly confirms. The assistant never creates, edits, deletes or reschedules an existing event; confirming creates exactly one new `events` row (status `PLANNED`, no cost lines).
+
+```text
+ text ──► POST /assistant/event-drafts ──► AgentEventDraft (PENDING)
+                                               │  PATCH /assistant/event-drafts/:id
+                                               ▼
+                                 POST /assistant/event-drafts/:id/confirm
+                                               │
+                                               ▼
+                              EventDetail (new, atomic) + draft CONFIRMED
+```
+
+**AgentEventDraft**
+
+```json
+{
+  "id": "uuid",
+  "status": "PENDING",
+  "text": "thêm Tết Dương lịch 2027, nhắc trước 1 tuần",
+  "provider": "rules",
+  "fallbackUsed": false,
+  "model": null,
+  "title": "Tết Dương lịch",
+  "description": "Tết Dương lịch (ngày 1 tháng 1)",
+  "location": null,
+  "category": "HOLIDAY",
+  "startAt": "2026-12-31T17:00:00.000Z",
+  "endAt": "2027-01-01T17:00:00.000Z",
+  "allDay": true,
+  "reminderMinutesBefore": 10080,
+  "notes": null,
+  "holidayKey": "vn-tet-duong-lich-2027",
+  "holiday": { "key": "vn-tet-duong-lich-2027", "name": "Tết Dương lịch", "year": 2027, "startDate": "2027-01-01", "endDate": "2027-01-01" },
+  "warnings": [],
+  "needsReview": false,
+  "createdAt": "2026-12-20T02:00:00.000Z",
+  "updatedAt": "2026-12-20T02:00:00.000Z",
+  "expiresAt": "2026-12-21T02:00:00.000Z",
+  "confirmedAt": null,
+  "discardedAt": null,
+  "createdEventId": null
+}
+```
+
+- Field rules match `POST /events` (Section 9): `title` 1–140 chars; `description` ≤ 2000; `location` ≤ 120; `notes` ≤ 2000; `category` ∈ event categories; `allDay` boolean; `reminderMinutesBefore` ∈ `{null, 0, 15, 60, 1440, 10080}`; `startAt`/`endAt` ISO timestamps; `endAt > startAt`.
+- `holidayKey` / `holiday` are server-computed. If the request names a Vietnamese holiday recognized by the Section 9.4 catalog and a year in catalog range, the server sets `category = HOLIDAY`, `allDay = true`, `holidayKey`, `startAt`/`endAt` from the catalog's local dates in the user's timezone, and `reminderMinutesBefore = 1440` unless the request specifies another standard option. The provider supplies only the extracted holiday name/year (or alias); it never supplies a date. If no holiday year is stated, the next upcoming occurrence in the user's timezone is used and a warning `YEAR_INFERRED` is added. If the catalog has no vetted date for the requested year, `startAt`/`endAt` stay `null`, `holidayKey`/`holiday` stay `null`, `needsReview = true` and `warnings` includes `HOLIDAY_DATE_UNRESOLVED`; no date is invented.
+- For non-holiday requests: relative dates ("ngày mai", "tuần sau", "12/3") resolve in the user's timezone at creation time; ambiguous or absent dates leave `startAt`/`endAt` `null` with `needsReview = true` and warning `DATE_UNRESOLVED` (never a silent guess). All-day requests set `allDay = true` with local midnight boundaries and `endAt` exclusive (next day for a single-day event); duration defaults to 1 day when `endAt` is absent and a warning `DURATION_ASSUMED` is added.
+- `warnings` ∈ { `YEAR_INFERRED`, `DATE_UNRESOLVED`, `DURATION_ASSUMED`, `REMINDER_DEFAULTED`, `HOLIDAY_DATE_UNRESOLVED`, `LOW_CONFIDENCE`, `TRUNCATED` }. `needsReview` is true when any field required for confirmation is missing/unresolved or confidence < 0.75.
+- `expiresAt = createdAt + AGENT_DRAFT_TTL_HOURS` (default 24h, allowed 1–168) and is never extended by edits. `status` ∈ `PENDING | CONFIRMED | DISCARDED | EXPIRED`.
+
+| Method & path                               | Description                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /assistant/event-drafts`              | Body `{ text }` (trimmed, 1–2000 chars; invalid → `422 VALIDATION_ERROR`). Creates a `PENDING` draft; no event is created. Provider failure/fallback follows the capture rules (`503 AGENT_UNAVAILABLE` when total failure; nothing persisted). Rate limit: 20/min/user + 200/day/user. Response `201 AgentEventDraft`.                                         |
+| `GET /assistant/event-drafts?status=&page=&pageSize=` | Paginated list of the caller's event drafts, newest first (`createdAt` desc, `id` desc), optional `status` filter; standard `meta`. Cross-user drafts never appear.                                                                                                                                                                                                                                         |
+| `GET /assistant/event-drafts/:id`           | `200 AgentEventDraft`; unknown or another user's id → `404 NOT_FOUND`.                                                                                                                                                                                                                                                                                                                                                   |
+| `PATCH /assistant/event-drafts/:id`         | Partial edit of `{ title?, description?, location?, category?, startAt?, endAt?, allDay?, reminderMinutesBefore?, notes? }`; `holidayKey`/`holiday` are not editable. Only `PENDING` and not expired drafts are editable (else `409 EVENT_DRAFT_NOT_PENDING`). Field validation failures → `422 VALIDATION_ERROR` with `details.issues`, nothing saved; server recomputes `needsReview`/`warnings` for cleared fields. Returns `200 AgentEventDraft`. |
+| `POST /assistant/event-drafts/:id/confirm`  | No body. Runs in one DB transaction: lock draft row `FOR UPDATE` scoped to caller (`404` if missing/foreign); require `status = PENDING` and `now < expiresAt` (else, if expired while still `PENDING`, set `EXPIRED` and commit, then return `409 EVENT_DRAFT_NOT_PENDING`); validate the full event payload — `title` 1–140 non-empty, `description`/`location`/`notes` limits, valid `category`, `startAt` and `endAt` non-null ISO timestamps with `endAt > startAt`, `allDay` boolean, `reminderMinutesBefore` in the allowed set → any failure returns `422 EVENT_DRAFT_INVALID` with `details.issues` and creates nothing. If `holidayKey` is present and the caller already has an active (non-deleted) event with that key → `409 HOLIDAY_ALREADY_ADDED` with `details: { holidayKey, eventId }`, creates nothing. Otherwise create one new event (`status = PLANNED`, fields copied, `holidayKey` when present, no cost lines), set draft `status = CONFIRMED`, `confirmedAt = now()`, `createdEventId = event.id`, write activity `assistant.event_draft.confirmed` (`metadata: { draftId, eventId }`), commit, and return `200 { draft: AgentEventDraft, event: EventDetail }`. Repeat/concurrent confirm returns `409 EVENT_DRAFT_NOT_PENDING`; row lock guarantees exactly one event. Rate limit: 30/min/user. |
+| `DELETE /assistant/event-drafts/:id`        | Discard: `204`; `PENDING` or `EXPIRED` becomes `DISCARDED` with `discardedAt = now()`, no event created; already `DISCARDED` → `204` (idempotent); `CONFIRMED` → `409 EVENT_DRAFT_NOT_PENDING`; unknown/foreign → `404 NOT_FOUND`.                                                                                                                                                                                  |
+
+- **Immutable after terminal state:** confirmed, discarded and expired drafts are read-only and retained 30 days like captures, then purged by the daily retention job. Confirmed drafts keep `createdEventId`; the created event remains forever even if the draft is later purged or the event is later deleted by the user (deleting the event is allowed and follows Section 9; it does not resurrect the draft).
+- **No existing-event mutations:** event drafts never update, cancel, reschedule or delete any event. There is no endpoint to apply an event draft onto an existing event.
+- **Isolation:** every read/write filters by session `userId`; cross-user ids return `404 NOT_FOUND`; payloads omit `userId` and never include other users' events.
+- **Rate limits and errors:** `404 NOT_FOUND`, `409 EVENT_DRAFT_NOT_PENDING`, `409 HOLIDAY_ALREADY_ADDED`, `422 VALIDATION_ERROR`, `422 EVENT_DRAFT_INVALID`, `503 AGENT_UNAVAILABLE`, `429 RATE_LIMITED`.
 
 ---
 
 ## 16. Notifications
 
-Notifications are generated internally for the authenticated user by jobs and mutations (budget thresholds, event reminders, shopping due/overdue, goal deadlines). There is no public create endpoint. Every notification belongs to exactly one user.
+Notifications are generated internally for the authenticated user by jobs and mutations (budget thresholds, event reminders, shopping due/overdue, goal deadlines). There is no public create endpoint. Every notification belongs to exactly one user and is always persisted **in-app first**; optional external channels (Web Push, Email, Zalo ZNS; D21) fan out asynchronously from that in-app row and never replace or suppress it.
+
+### 16.0 Notification center (in-app)
 
 | Method & path                                            | Description                                                                                                        |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -1827,8 +1947,121 @@ Notifications are generated internally for the authenticated user by jobs and mu
 - `type` ∈ `BUDGET_NEAR_LIMIT | BUDGET_EXCEEDED | EVENT_REMINDER | SHOPPING_DUE | GOAL_DEADLINE | SYSTEM`.
 - `linkPath` is an in-app route (never an external URL).
 - `unreadCount` counts all unread notifications of the caller, independent of the page or `unreadOnly` filter.
-- **Retention:** notifications (read or unread) older than 60 days are removed by the daily clean-up job.
-- Budget notifications are de-duplicated per budget item and threshold per month (an item crossing 80% produces one `BUDGET_NEAR_LIMIT`, crossing 100% one `BUDGET_EXCEEDED`).
+- **Retention:** notifications (read or unread) older than 60 days are removed by the daily clean-up job together with their delivery ledger rows.
+- Budget notifications are de-duplicated per budget item and threshold per month (an item crossing 80% produces one `BUDGET_NEAR_LIMIT`, crossing 100% one `BUDGET_EXCEEDED`). Event reminders are de-duplicated per event/start/offset and produced only by the deterministic 5-minute scheduler job, never by an AI provider.
+- `SYSTEM` notifications are informational (e.g., test messages) and are never sent to external channels by the normal fan-out; only the explicit test endpoint in 16.4 dispatches them.
+
+### 16.1 Notification preferences
+
+Per-user channel, type and quiet-hours preferences. Defaults: **all external channels disabled**, no notification types selected for any external channel, quiet hours disabled (stored defaults `22:00`–`07:00` in the user's timezone). In-app notifications are mandatory and cannot be disabled.
+
+**NotificationPreferences**
+
+```json
+{
+  "channels": {
+    "webPush": { "enabled": false, "available": true },
+    "email": { "enabled": false, "available": true },
+    "zalo": { "enabled": false, "available": false }
+  },
+  "types": { "webPush": ["EVENT_REMINDER"], "email": [], "zalo": [] },
+  "quietHours": { "enabled": false, "start": "22:00", "end": "07:00", "timezone": "Asia/Ho_Chi_Minh" }
+}
+```
+
+- `available` is server-derived and read-only: Web Push requires `NOTIFY_WEB_PUSH_ENABLED=true` with VAPID keys; Email requires `NOTIFY_EMAIL_ENABLED=true` with a configured provider and `EMAIL_FROM`; Zalo requires `NOTIFY_ZALO_ENABLED=true` with Zalo OA/app/template configuration. It does not guarantee the user has an active browser subscription or linked Zalo identity (see 16.2–16.3).
+- External notification type groups: `EVENT_REMINDER`, `BUDGET_THRESHOLD` (covers in-app `BUDGET_NEAR_LIMIT` and `BUDGET_EXCEEDED`), `SHOPPING_DUE`, `GOAL_DEADLINE`.
+
+| Method & path                    | Description                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /notifications/preferences` | `200 NotificationPreferences` for the caller. When no row exists, defaults are returned without exposing or accepting `userId`.                                                                                                                                                                                                                                                                    |
+| `PATCH /notifications/preferences` | Body partial `{ channels?: { webPush?: boolean, email?: boolean, zalo?: boolean }, types?: { webPush?: ExternalType[], email?: ExternalType[], zalo?: ExternalType[] }, quietHours?: { enabled?: boolean, start?: "HH:mm", end?: "HH:mm" } }`. Enabling a server-disabled/unavailable channel → `422 NOTIFICATION_CHANNEL_UNAVAILABLE` (nothing saved). `start`/`end` are 24-hour `HH:mm` and must differ; a window may cross midnight (e.g., `22:00`–`07:00`). Unknown properties or invalid types → `422 VALIDATION_ERROR`. Enabling Zalo without a linked Zalo identity is allowed as a preference but deliveries are recorded `SKIPPED` (`ZALO_NOT_LINKED`) until linking completes. Writes activity `notification.preferences_updated`. Returns `200 NotificationPreferences`. |
+
+- Preferences are unique per user. Reading/updating only ever affects the caller's row; payloads omit `userId`.
+- Changing preferences affects **future** notifications only; already-created delivery rows are never rewritten.
+
+### 16.2 Web Push subscriptions
+
+Browser/PWA push subscriptions registered after the user explicitly enables the channel and grants notification permission. Requires HTTPS (or localhost in development). Subscription endpoints are treated as sensitive credentials: returned only to their owning user, never logged and never included in notification payloads.
+
+**WebPushSubscription**
+
+```json
+{
+  "id": "uuid",
+  "endpoint": "https://fcm.googleapis.com/fcm/send/...",
+  "userAgent": "Mozilla/5.0 ...",
+  "createdAt": "2026-12-20T02:00:00.000Z",
+  "lastUsedAt": null,
+  "lastFailureAt": null
+}
+```
+
+| Method & path                                      | Description                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /notifications/web-push/config`              | `200 { enabled: boolean, publicKey: string \| null }`. `publicKey` is the VAPID public key when Web Push is enabled, else `null`. Contains no private key or subject.                                                                                                                                                                                                                                                              |
+| `GET /notifications/web-push/subscriptions`       | `200 { data: WebPushSubscription[] }` for the caller, newest first.                                                                                                                                                                                                                                                                                                                                                                |
+| `POST /notifications/web-push/subscriptions`      | Body `{ endpoint, keys: { p256dh, auth }, userAgent? }` from `PushSubscription.toJSON()`. Endpoint must be `https` URL, `p256dh`/`auth` non-empty strings (else `422 VALIDATION_ERROR`); Web Push disabled → `422 NOTIFICATION_CHANNEL_UNAVAILABLE`. Upserts per `(userId, sha256(endpoint))`, rotating keys if the same browser re-subscribes (no duplicate rows). Creates one subscription row and writes activity `notification.web_push_subscribed`. Returns `201 WebPushSubscription` (or `200` when updating an existing subscription). Rate limit: 30/min/user. |
+| `DELETE /notifications/web-push/subscriptions/:id` | `204`; deletes the caller's subscription. Unknown/another user's id or repeating the delete → `404 NOT_FOUND`. Writes activity `notification.web_push_unsubscribed`. No preference change: if the channel remains enabled with no subscriptions, deliveries are recorded `SKIPPED` (`NO_SUBSCRIPTION`).                                                                                                                                        |
+
+- **Pruning:** a push service `404` or `410` response removes (or marks disabled) the subscription in the same worker cycle and records the delivery `FAILED` with `lastErrorCode = "SUBSCRIPTION_GONE"`; other subscriptions of the user are unaffected.
+- **Idempotency:** delivery per `(notificationId, channel)` is enforced by the delivery ledger in 16.4; multiple browser subscriptions of the same user count as one channel and at most one `SENT` delivery row is recorded for the notification's `WEB_PUSH` channel. Subscription lookup/order is deterministic (`created_at ASC, id ASC`); fan-out stops at the first subscription accepted by the push service.
+
+### 16.3 Zalo ZNS link
+
+Zalo ZNS delivery requires the user to link a Zalo identity through the server-configured Zalo Official Account. Linking requires `NOTIFY_ZALO_ENABLED=true` and Zalo OA/app/template configuration (`ZALO_APP_ID`, `ZALO_APP_SECRET`, `ZALO_OA_ID`, `ZALO_ZNS_TEMPLATE_ID`, `ZALO_OA_LINK_URL`); when disabled/unconfigured every link endpoint returns `422 NOTIFICATION_CHANNEL_UNAVAILABLE`. ZNS messages require an approved template and incur provider fees.
+
+| Method & path                              | Description                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /notifications/zalo`                  | `200 { enabled: boolean, linked: boolean, linkedAt: string \| null, zaloDisplayName: string \| null }`. No provider tokens or raw identity ids are returned.                                                                                                                                                                                                                                                                |
+| `POST /notifications/zalo/link`            | Starts a link: requires Zalo configured (`422 NOTIFICATION_CHANNEL_UNAVAILABLE` otherwise). Creates a single-use, user-owned state valid for 10 minutes in `zalo_link_states` (only its hash is stored; any previous unused state of the caller is invalidated). Returns `201 { authorizeUrl, state, expiresAt }` where `authorizeUrl` points to the configured Zalo OA link flow with `state`. Rate limit: 10/min/user. |
+| `POST /notifications/zalo/link/complete`   | Body `{ state, code }`. Validates that the state exists, belongs to the caller, is unused and not expired (else `422 VALIDATION_ERROR`, details code `ZALO_STATE_INVALID`, nothing linked). Exchanges `code` with the Zalo provider; provider unavailable/error → `503 NOTIFICATION_PROVIDER_UNAVAILABLE` and the state remains usable until expiry. On success stores only the provider identity reference/follower id (never Zalo access tokens unless required for sending, in which case encrypted at rest and never returned), marks state used, writes activity `notification.zalo_linked`, and returns `200 { linked: true, linkedAt, zaloDisplayName }`. |
+| `DELETE /notifications/zalo/link`          | `204` (idempotent even if not linked); clears the caller's stored Zalo identity reference, invalidates pending link states and sets the `zalo` channel preference to disabled. Future deliveries are `SKIPPED` (`ZALO_NOT_LINKED`). Writes activity `notification.zalo_unlinked`.                                                                                                                                        |
+
+- Link states are cleared by a periodic cleanup job after expiry and are never reusable; a concurrent complete of the same state allows exactly one success.
+- Cross-user access to a state or link returns `404 NOT_FOUND` for resource routes and does not reveal whether the state exists.
+- Enabling Zalo delivery without a linked identity is allowed as a preference but yields deliveries recorded `SKIPPED` with `ZALO_NOT_LINKED`.
+
+### 16.4 Delivery ledger, retries and test
+
+**NotificationDelivery**
+
+```json
+{
+  "id": "uuid",
+  "notificationId": "uuid",
+  "channel": "WEB_PUSH",
+  "status": "SENT",
+  "attemptCount": 1,
+  "maxAttempts": 3,
+  "lastErrorCode": null,
+  "lastAttemptAt": "2026-12-18T02:00:05.000Z",
+  "sentAt": "2026-12-18T02:00:05.000Z",
+  "createdAt": "2026-12-18T02:00:01.000Z",
+  "updatedAt": "2026-12-18T02:00:05.000Z"
+}
+```
+
+- `channel` ∈ `WEB_PUSH | EMAIL | ZALO_ZNS`.
+- `status` ∈ `PENDING | SENT | FAILED | SKIPPED | SUPPRESSED_QUIET_HOURS | SUPERSEDED`.
+- `lastErrorCode` is a generic code (`PROVIDER_TIMEOUT`, `PROVIDER_REJECTED`, `PROVIDER_UNAVAILABLE`, `SUBSCRIPTION_GONE`, `NO_SUBSCRIPTION`, `ZALO_NOT_LINKED`, `CHANNEL_DISABLED`, `NO_EMAIL_PROVIDER`, `QUIET_HOURS`) — never raw provider bodies or user data.
+
+| Method & path                                      | Description                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /notifications/deliveries?channel=&status=&page=&pageSize=` | `200 { data: NotificationDelivery[], meta }` — the caller's external delivery ledger newest first (`createdAt` desc, `id` desc), optionally filtered by `channel` (`WEB_PUSH \| EMAIL \| ZALO_ZNS`) and `status`; standard pagination (`pageSize` default 20, max 100). Contract for **Increment 17** (D21, not implemented yet). Invalid filter values → `422 VALIDATION_ERROR`. Uses the `(user_id, created_at DESC)` / `(user_id, channel, created_at DESC)` indexes. |
+| `GET /notifications/:id/deliveries`               | `200 { data: NotificationDelivery[] }` ordered by `channel` (one row per channel), for a notification owned by the caller. Unknown/foreign notification id → `404 NOT_FOUND`.                                                                                                                                                                                                                    |
+| `POST /notifications/deliveries/:id/retry`        | Manual retry of one caller-owned delivery: allowed only when `status = FAILED` and the channel is still available (else `422 VALIDATION_ERROR` / `422 NOTIFICATION_CHANNEL_UNAVAILABLE`; foreign/unknown id → `404`). Resets **the same** ledger row to `PENDING` with `attemptCount = 0` (never creates a second row for the same `(notificationId, channel)`), enqueues dispatch, and returns `202 NotificationDelivery`. Rate limit: 10/min/user. |
+| `POST /notifications/test`                        | Body `{ channel }` (`WEB_PUSH \| EMAIL \| ZALO_ZNS`). Creates a generic `SYSTEM` in-app notification (e.g., title "Thông báo thử FinMate", body "Đây là thông báo thử từ FinMate.", linkPath `/settings/notifications`) and synchronously attempts one delivery on `channel` with generic test copy only. Channel disabled server-side or not enabled by the user or Zalo not linked → `422 NOTIFICATION_CHANNEL_UNAVAILABLE`. Provider failure → records `FAILED` delivery and returns `503 NOTIFICATION_PROVIDER_UNAVAILABLE` with `details: { notificationId, deliveryId }`. Success → `200 { notificationId, deliveryId, status: "SENT" }`. Rate limit: 5/min/user. |
+
+**Fan-out and idempotency rules**
+
+- Unique constraint `(notificationId, channel)` on `notification_deliveries`; a unique violation means a duplicate dispatch attempt is skipped, never sent twice.
+- **Eligibility:** for each external channel in fixed order `WEB_PUSH → EMAIL → ZALO_ZNS`, if the server channel is disabled or the user's preference/channel is off or the notification type (mapped to its external group) is not selected → no dispatch attempt is required (no row, or historical `SKIPPED` row only if a row was pre-created). For notification types `BUDGET_NEAR_LIMIT`/`BUDGET_EXCEEDED` map to external type `BUDGET_THRESHOLD`; `EVENT_REMINDER`, `SHOPPING_DUE`, `GOAL_DEADLINE` map to themselves; `SYSTEM` never auto-fans out.
+- **Quiet hours:** when enabled and the notification creation time in the user's timezone falls inside `[start, end)` (wrapping midnight when `start > end`), the external delivery row is recorded `SUPPRESSED_QUIET_HOURS`; in-app delivery is never suppressed.
+- **Retries:** transient provider failures (timeout, 5xx, rate limit) are retried asynchronously up to `maxAttempts = 3` total attempts with exponential backoff; the ledger row stays `PENDING` between attempts. Non-retryable failures (invalid subscription, rejected template) become `FAILED` immediately. `sentAt` is set once when status becomes `SENT`; later attempts for the same pair are refused.
+- **Payload privacy:** every external payload is built from a generic template by notification type plus `linkPath`: Web Push JSON `{ title, body, url }`, Email subject/body, Zalo ZNS template data. Payloads contain **only** notification type, generic Vietnamese copy and in-app link — never amounts, balances, account names, transaction descriptions, event titles/notes, assistant text or the user's email address/Zalo identity in visible content. Logs record notification/delivery ids, channel, status and error code only.
+- **Isolation:** preferences, subscriptions, link states, link identity and deliveries are all scoped to `user_id = session userId`; cross-user ids return `404 NOT_FOUND`.
+- Rate limits and errors: `404 NOT_FOUND`, `422 VALIDATION_ERROR`, `422 NOTIFICATION_CHANNEL_UNAVAILABLE`, `503 NOTIFICATION_PROVIDER_UNAVAILABLE`, `429 RATE_LIMITED`.
 
 ---
 
@@ -1840,8 +2073,8 @@ A reverse-chronological audit feed of the caller's own actions and system-genera
 
 Query: `cursor?` (opaque), `limit?` (default 30, max 100), `entityType?`, `action?`.
 
-- `entityType` ∈ `transaction | transfer | account | category | budget | annual_goal | savings_goal | savings_contribution | event | event_expense | shopping_item | recurring_rule | assistant_capture`.
-- `action` is a dotted verb such as `transaction.created`, `transaction.updated`, `transaction.deleted`, `refund.created`, `transfer.created`, `budget.created`, `budget.updated`, `goal.contributed`, `goal.withdrawn`, `event.created`, `event.deleted`, `shopping.purchased`, `shopping.reverted`, `recurring.generated`, `assistant.confirmed`, `account.archived`, `category.archived`.
+- `entityType` ∈ `transaction | transfer | account | category | budget | annual_goal | savings_goal | savings_contribution | event | event_expense | shopping_item | recurring_rule | assistant_capture | assistant_event_draft | notification_preference | web_push_subscription | zalo_link`.
+- `action` is a dotted verb such as `transaction.created`, `transaction.updated`, `transaction.deleted`, `refund.created`, `transfer.created`, `budget.created`, `budget.updated`, `goal.contributed`, `goal.withdrawn`, `event.created`, `event.deleted`, `shopping.purchased`, `shopping.reverted`, `recurring.generated`, `assistant.confirmed`, `assistant.event_draft.confirmed`, `assistant.event_draft.discarded`, `calendar.holidays_imported`, `notification.preferences_updated`, `notification.web_push_subscribed`, `notification.web_push_unsubscribed`, `notification.zalo_linked`, `notification.zalo_unlinked`, `account.archived`, `category.archived`.
 
 ```json
 {
@@ -1901,13 +2134,15 @@ All routes are prefixed with `/api/v1`. **Auth** column: "public" = no token; ot
 | Event cost lines      | `POST /events/:id/expenses`, `PATCH /event-expenses/:id`, `DELETE /event-expenses/:id`, `POST /event-expenses/:id/link-transaction`, `DELETE /event-expenses/:id/link`, `POST /event-expenses/:id/create-transaction`                                                                                                          |
 | Event schedule        | `POST /events/:id/schedule`, `PATCH /event-schedule/:id`, `DELETE /event-schedule/:id`                                                                                                                                                                                                                                         |
 | Event checklist       | `POST /events/:id/checklist`, `PATCH /event-checklist/:id`, `DELETE /event-checklist/:id`                                                                                                                                                                                                                                     |
+| Calendar holidays     | `GET /calendar/holidays?year=`, `POST /calendar/holidays/import`                                                                                                                                                                                                                                                             |
 | Shopping              | `GET /shopping-items`, `POST /shopping-items`, `GET /shopping-items/:id`, `PATCH /shopping-items/:id`, `DELETE /shopping-items/:id`, `POST /shopping-items/:id/mark-purchased`, `POST /shopping-items/:id/revert-purchase`                                                                                                     |
 | Recurring             | `GET /recurring-transactions`, `POST /recurring-transactions`, `GET /recurring-transactions/:id`, `PATCH /recurring-transactions/:id`, `DELETE /recurring-transactions/:id`, `POST /recurring-transactions/:id/pause`, `POST /recurring-transactions/:id/resume`, `GET /recurring-transactions/:id/occurrences`             |
 | Dashboard             | `GET /dashboard`                                                                                                                                                                                                                                                                                                                |
 | Reports               | `GET /reports/monthly`, `GET /reports/annual`, `GET /reports/monthly/export`, `GET /reports/annual/export`                                                                                                                                                                                                                     |
 | Forecast              | `POST /forecast/simulate`                                                                                                                                                                                                                                                                                                       |
-| FinMate Assistant     | `POST /assistant/captures`, `GET /assistant/captures`, `GET /assistant/captures/:id`, `PATCH /assistant/captures/:id/items/:itemId`, `DELETE /assistant/captures/:id/items/:itemId`, `POST /assistant/captures/:id/confirm`, `DELETE /assistant/captures/:id`, `POST /assistant/transcriptions` (optional, provider-gated) |
+| FinMate Assistant     | `POST /assistant/captures`, `GET /assistant/captures`, `GET /assistant/captures/:id`, `PATCH /assistant/captures/:id/items/:itemId`, `DELETE /assistant/captures/:id/items/:itemId`, `POST /assistant/captures/:id/confirm`, `DELETE /assistant/captures/:id`, `POST /assistant/transcriptions` (optional, provider-gated), `POST /assistant/event-drafts`, `GET /assistant/event-drafts`, `GET /assistant/event-drafts/:id`, `PATCH /assistant/event-drafts/:id`, `POST /assistant/event-drafts/:id/confirm`, `DELETE /assistant/event-drafts/:id` |
 | Notifications         | `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all`                                                                                                                                                                                                                                           |
+| Notification prefs & deliveries | `GET /notifications/preferences`, `PATCH /notifications/preferences`, `GET /notifications/web-push/config`, `GET /notifications/web-push/subscriptions`, `POST /notifications/web-push/subscriptions`, `DELETE /notifications/web-push/subscriptions/:id`, `GET /notifications/zalo`, `POST /notifications/zalo/link`, `POST /notifications/zalo/link/complete`, `DELETE /notifications/zalo/link`, `GET /notifications/deliveries`, `GET /notifications/:id/deliveries`, `POST /notifications/deliveries/:id/retry`, `POST /notifications/test` |
 | Activity              | `GET /activity`                                                                                                                                                                                                                                                                                                                 |
 | Health                | `GET /health` (public)                                                                                                                                                                                                                                                                                                          |
 
@@ -1925,6 +2160,8 @@ All routes are prefixed with `/api/v1`. **Auth** column: "public" = no token; ot
 - [ ] Confirm export formats, filenames (`finmate-monthly-YYYY-MM.{ext}`, `finmate-annual-YYYY.{ext}`) and report field names match frontend needs before coding.
 - [ ] Confirm `GET /activity` cursor pagination and the `entityType` / `action` vocabularies listed in Section 17, plus the 24-month retention.
 - [ ] Confirm whether `POST /assistant/transcriptions` ships in Increment 7 or is deferred (the web voice path uses the browser Web Speech API and does not depend on it).
+- [ ] Approve the D20 contracts: deterministic Vietnamese holiday catalog (`GET /calendar/holidays`, `POST /calendar/holidays/import` with `holidayKey` idempotency) and assistant event drafts (`/assistant/event-drafts`, explicit confirm only, never edits/deletes existing events).
+- [ ] Approve the D21 contracts: in-app-first notifications with opt-in/default-off Web Push, Email and Zalo ZNS; per-user channel/type/quiet-hours preferences; `(notificationId, channel)` delivery ledger; privacy-preserving generic payloads; planned rollout order In-app → Web Push → Email → Zalo ZNS.
 
 
 

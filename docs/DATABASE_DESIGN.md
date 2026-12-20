@@ -47,6 +47,11 @@ erDiagram
     USERS |o--o{ ACTIVITY_LOGS : acts
     USERS ||--o{ AGENT_CAPTURES : owns
     USERS ||--o{ AGENT_DRAFT_ITEMS : owns
+    USERS ||--o{ AGENT_EVENT_DRAFTS : owns
+    USERS ||--o| NOTIFICATION_PREFERENCES : configures
+    USERS ||--o{ WEB_PUSH_SUBSCRIPTIONS : registers
+    USERS ||--o{ ZALO_LINK_STATES : links
+    USERS ||--o{ NOTIFICATION_DELIVERIES : receives
 
     CATEGORIES ||--o{ TRANSACTIONS : classifies
     CATEGORIES ||--o{ BUDGET_ITEMS : budgets
@@ -85,6 +90,8 @@ erDiagram
     EVENTS ||--o{ SHOPPING_ITEMS : lists
 
     AGENT_CAPTURES ||--|{ AGENT_DRAFT_ITEMS : proposes
+    AGENT_EVENT_DRAFTS ||--o| EVENTS : creates
+    NOTIFICATIONS ||--o{ NOTIFICATION_DELIVERIES : fans_out
 ```
 
 ---
@@ -111,6 +118,10 @@ erDiagram
 | `agent_input_type`     | `TEXT`, `VOICE`                                                                                     |
 | `agent_capture_status` | `PENDING`, `CONFIRMED`, `DISCARDED`, `EXPIRED`                                                      |
 | `agent_draft_type`     | `INCOME`, `EXPENSE`                                                                                 |
+| `agent_event_draft_status` | `PENDING`, `CONFIRMED`, `DISCARDED`, `EXPIRED`                                                  |
+| `notification_channel` | `WEB_PUSH`, `EMAIL`, `ZALO_ZNS`                                                                     |
+| `notification_delivery_status` | `PENDING`, `SENT`, `FAILED`, `SKIPPED`, `SUPPRESSED_QUIET_HOURS`, `SUPERSEDED`              |
+| `external_notification_type` | `EVENT_REMINDER`, `BUDGET_THRESHOLD`, `SHOPPING_DUE`, `GOAL_DEADLINE`                        |
 
 ---
 
@@ -433,6 +444,7 @@ all_day                BOOLEAN NN DEFAULT false
 status                 event_status NN DEFAULT 'PLANNED'
 reminder_minutes_before INTEGER NULL CHECK (reminder_minutes_before >= 0 AND reminder_minutes_before <= 43200)
 notes                  TEXT NULL
+holiday_key            VARCHAR(120) NULL           -- stable catalog key, e.g. 'vn-tet-nguyen-dan-2027'; server-managed only
 created_at             TIMESTAMPTZ NN DEFAULT now()
 updated_at             TIMESTAMPTZ NN
 deleted_at             TIMESTAMPTZ NULL
@@ -440,7 +452,7 @@ UQ (id, user_id)
 CHECK (end_at > start_at)
 ```
 
-Indexes: `(user_id, start_at) WHERE deleted_at IS NULL`, `(user_id, status)`. Events have no participants or assignees in FinMate.
+Indexes: `(user_id, start_at) WHERE deleted_at IS NULL`, `(user_id, status)`, and a **partial unique index** `(user_id, holiday_key) WHERE holiday_key IS NOT NULL AND deleted_at IS NULL` so an active event can exist at most once per user and holiday occurrence (deleting an imported event allows re-import). `holiday_key` is read-only from normal event endpoints; it is set by holiday import or assistant event-draft confirm from the deterministic built-in catalog (the catalog itself lives in versioned code, not in a database table). Events have no participants or assignees in FinMate.
 
 #### `event_expenses` — planned cost lines with optional actual transaction
 
@@ -592,12 +604,91 @@ type       notification_type NN
 title      VARCHAR(160) NN
 body       VARCHAR(500) NN
 link_path  VARCHAR(200) NULL                 -- internal SPA route only
-dedupe_key VARCHAR(200) NULL UQ
+dedupe_key VARCHAR(200) NULL                 -- unique per user when present; multiple NULLs allowed
 read_at    TIMESTAMPTZ NULL
+created_at TIMESTAMPTZ NN DEFAULT now()
+UQ (id, user_id)
+UQ (user_id, dedupe_key)                     -- per-user dedupe guard (NULLs do not collide in PostgreSQL)
+```
+
+Indexes: `(user_id, read_at, created_at DESC)`. List queries always filter `user_id = actor.userId`. Rows are created only for the owning user. Notifications are always created in-app first and are never suppressed by external-channel state. Dedupe keys are scoped per user (matching `SYSTEM_ARCHITECTURE.md` §7) so one user's reminder can never block another user's notification.
+
+#### `notification_preferences` — per-user external channel, type and quiet-hours settings (D21)
+
+```text
+user_id              UUID PK FK -> users(id)
+web_push_enabled     BOOLEAN NN DEFAULT false
+email_enabled        BOOLEAN NN DEFAULT false
+zalo_enabled         BOOLEAN NN DEFAULT false
+web_push_types       JSONB NN DEFAULT '[]'      -- JSON array of external_notification_type
+email_types          JSONB NN DEFAULT '[]'
+zalo_types           JSONB NN DEFAULT '[]'
+quiet_hours_enabled  BOOLEAN NN DEFAULT false
+quiet_hours_start    VARCHAR(5) NN DEFAULT '22:00' CHECK (quiet_hours_start ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+quiet_hours_end      VARCHAR(5) NN DEFAULT '07:00' CHECK (quiet_hours_end ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+zalo_user_id         VARCHAR(191) NULL           -- linked Zalo identity reference; never exposed in API payloads
+zalo_display_name    VARCHAR(120) NULL
+zalo_linked_at       TIMESTAMPTZ NULL
+created_at           TIMESTAMPTZ NN DEFAULT now()
+updated_at           TIMESTAMPTZ NN
+CHECK (quiet_hours_start <> quiet_hours_end)
+```
+
+One row per user; absence of a row means all external channels off, empty type filters, quiet hours off with stored default window 22:00–07:00. Type arrays are validated against `external_notification_type` in the service; defaults are empty for every channel. `zalo_user_id` holds only the provider identity/follower reference needed to address ZNS messages (OAuth/access tokens for the OA live in server configuration, not per-user rows).
+
+#### `web_push_subscriptions` (D21)
+
+```text
+id             UUID PK
+user_id        UUID NN FK -> users(id)
+endpoint       TEXT NN                         -- browser push endpoint; sensitive credential, owner-only reads
+endpoint_hash  CHAR(64) NN                     -- sha256(endpoint) for lookup/uniqueness without indexing long URLs
+p256dh         TEXT NN
+auth           TEXT NN
+user_agent     VARCHAR(300) NULL
+created_at     TIMESTAMPTZ NN DEFAULT now()
+updated_at     TIMESTAMPTZ NN
+last_used_at   TIMESTAMPTZ NULL
+last_failure_at TIMESTAMPTZ NULL
+UQ (user_id, endpoint_hash)
+```
+
+Indexes: `(user_id, created_at ASC)` for deterministic fan-out. Re-subscribing the same browser updates keys on the existing row; `404`/`410` from the push service removes the row and records `SUBSCRIPTION_GONE` on the delivery ledger.
+
+#### `zalo_link_states` (D21)
+
+```text
+id         UUID PK
+user_id    UUID NN FK -> users(id)
+state_hash CHAR(64) NN UQ                      -- sha256(state); raw state is never stored
+expires_at TIMESTAMPTZ NN                      -- now() + 10 minutes
+used_at    TIMESTAMPTZ NULL
 created_at TIMESTAMPTZ NN DEFAULT now()
 ```
 
-Indexes: `(user_id, read_at, created_at DESC)`. List queries always filter `user_id = actor.userId`. Rows are created only for the owning user.
+Indexes: partial `(user_id, expires_at) WHERE used_at IS NULL`; a periodic cleanup job removes expired/used states. Starting a new link invalidates the caller's prior unused states; completing a state consumes it atomically (row lock) so only one completion succeeds.
+
+#### `notification_deliveries` (D21)
+
+```text
+id               UUID PK
+notification_id  UUID NN
+user_id          UUID NN
+channel          notification_channel NN
+status           notification_delivery_status NN DEFAULT 'PENDING'
+attempt_count    INTEGER NN DEFAULT 0 CHECK (attempt_count >= 0)
+max_attempts     INTEGER NN DEFAULT 3 CHECK (max_attempts >= 1)
+last_error_code  VARCHAR(64) NULL              -- generic code only (PROVIDER_TIMEOUT, SUBSCRIPTION_GONE, ...)
+last_attempt_at  TIMESTAMPTZ NULL
+sent_at          TIMESTAMPTZ NULL
+created_at       TIMESTAMPTZ NN DEFAULT now()
+updated_at       TIMESTAMPTZ NN
+UQ (notification_id, channel)
+FK (notification_id, user_id) -> notifications(id, user_id) ON DELETE CASCADE
+CHECK ((status = 'SENT' AND sent_at IS NOT NULL) OR (status <> 'SENT' AND sent_at IS NULL))
+```
+
+Indexes: `(user_id, created_at DESC)`, `(user_id, channel, created_at DESC)`, and partial `(updated_at) WHERE status = 'PENDING'` for the dispatch worker. The unique `(notification_id, channel)` constraint is the final idempotency guard: at most one delivery row and at most one successful send per notification and external channel. Delivery rows are deleted with their notification by the 60-day retention job. Payloads are never stored here (only generic status/error metadata).
 
 #### `activity_logs`
 
@@ -691,6 +782,58 @@ FK (created_transaction_id, user_id) -> transactions(id, user_id)
 - **Discard capture:** lock the capture row; require `status = 'PENDING'`; set `status = 'DISCARDED'`, `discarded_at = now()`. A `CONFIRMED` capture can never be discarded or reverted to `PENDING`.
 - **Expiry cleanup:** mark `PENDING` captures whose `expires_at < now()` as `EXPIRED` (with row locks, `SKIP LOCKED`); a subsequent retention step hard-deletes terminal captures older than 30 days (based on `COALESCE(confirmed_at, discarded_at, updated_at)`), cascading `agent_draft_items`. Created transactions are not deleted because the owning draft rows cascade away while `transactions` remain.
 
+#### `agent_event_drafts` — assistant event proposals (D20)
+
+```text
+id                     UUID PK
+user_id                UUID NN FK -> users(id)
+text                   TEXT NN                          -- original event request; max 2000 chars app-level
+status                 agent_event_draft_status NN DEFAULT 'PENDING'
+provider               VARCHAR(40) NN                   -- 'rules', 'openai', 'gemini', 'ollama'
+fallback_used          BOOLEAN NN DEFAULT false
+model                  VARCHAR(80) NULL
+title                  VARCHAR(140) NULL                -- may be null/unresolved in a draft; required at confirm
+description            TEXT NULL
+location               VARCHAR(120) NULL
+category               event_category NN DEFAULT 'PERSONAL'
+start_at               TIMESTAMPTZ NULL                 -- null until resolved/entered; required at confirm
+end_at                 TIMESTAMPTZ NULL
+all_day                BOOLEAN NN DEFAULT false
+reminder_minutes_before INTEGER NULL CHECK (reminder_minutes_before >= 0 AND reminder_minutes_before <= 43200)
+notes                  TEXT NULL
+holiday_key            VARCHAR(120) NULL                -- set only by server resolution against the built-in catalog
+holiday_data           JSONB NULL                       -- display-safe snapshot: { key, name, year, startDate, endDate, catalogVersion }
+warnings               JSONB NN DEFAULT '[]'
+needs_review           BOOLEAN NN DEFAULT false
+confidence             NUMERIC(4,3) NULL CHECK (confidence >= 0 AND confidence <= 1)
+created_at             TIMESTAMPTZ NN DEFAULT now()
+updated_at             TIMESTAMPTZ NN
+expires_at             TIMESTAMPTZ NN                   -- app sets TTL (default 24 hours)
+confirmed_at           TIMESTAMPTZ NULL
+discarded_at           TIMESTAMPTZ NULL
+created_event_id       UUID NULL UQ                     -- set once on confirm; one event per draft
+UQ (id, user_id)
+FK (created_event_id, user_id) -> events(id, user_id)
+CHECK (
+  (status = 'PENDING'   AND confirmed_at IS NULL     AND discarded_at IS NULL     AND created_event_id IS NULL)
+  OR (status = 'CONFIRMED' AND confirmed_at IS NOT NULL AND discarded_at IS NULL  AND created_event_id IS NOT NULL)
+  OR (status = 'DISCARDED' AND confirmed_at IS NULL     AND discarded_at IS NOT NULL AND created_event_id IS NULL)
+  OR (status = 'EXPIRED'   AND confirmed_at IS NULL     AND discarded_at IS NULL     AND created_event_id IS NULL)
+)
+CHECK (end_at IS NULL OR start_at IS NULL OR end_at > start_at)
+```
+
+Indexes: `(user_id, created_at DESC)` for combined history, `(user_id, status)`, partial `(expires_at) WHERE status = 'PENDING'` for expiry cleanup. Cross-user FK validation uses the composite `(created_event_id, user_id)` reference; a draft without a created event skips it under `MATCH SIMPLE`.
+
+**Event draft lifecycle and service rules:**
+
+- **Create draft:** parse the request and insert an `agent_event_drafts` row in `PENDING`. Nothing is written to `events`. `provider`/`fallback_used`/`model` follow the same provider/fallback contract as captures (`AGENT_PROVIDER`, `AGENT_FALLBACK_PROVIDER`, `AGENT_TIMEOUT_MS`).
+- **Holiday resolution (D20):** the provider may return a holiday name/alias and year only. The service resolves it against the deterministic built-in catalog; `holiday_key`, `holiday_data`, `start_at`, `end_at` and `all_day` are computed server-side. If the requested year has no vetted entry, `start_at`/`end_at`/`holiday_key`/`holiday_data` stay `NULL`, `needs_review = true`, and `HOLIDAY_DATE_UNRESOLVED` is appended to `warnings`; dates are never invented. A user edit cannot set `holiday_key`/`holiday_data` directly.
+- **Edit draft:** allowed only while `status = 'PENDING'` and `expires_at > now()`, under a row lock; full resulting payload must satisfy event limits, otherwise the service rejects with `422 VALIDATION_ERROR`/`EVENT_DRAFT_INVALID`. Edits never extend `expires_at`.
+- **Confirm draft:** lock the draft row `FOR UPDATE`; require `PENDING` and not expired (an expired `PENDING` draft is marked `EXPIRED` and rejected with `409 EVENT_DRAFT_NOT_PENDING`). Validate full event fields, including non-empty title, valid category/reminder range and `start_at`/`end_at` with `end_at > start_at`. If `holiday_key` is present and an active event of the same user exists for it, return `409 HOLIDAY_ALREADY_ADDED` (partial unique index `(user_id, holiday_key)` on active events is the final race guard; map unique violation to the same error) and create nothing. In the same DB transaction insert one new `events` row (`status = 'PLANNED'`, no cost lines, `holiday_key` copied when present), set draft `status = 'CONFIRMED'`, `confirmed_at = now()`, `created_event_id = event.id`, and write activity `assistant.event_draft.confirmed`. Any failure rolls back both the event and draft state.
+- **Discard draft:** lock draft row; `PENDING` or `EXPIRED` → `DISCARDED` with `discarded_at = now()`; already `DISCARDED` is idempotent; `CONFIRMED` is rejected with `409 EVENT_DRAFT_NOT_PENDING`. Never deletes/updates any event.
+- **Expiry/retention:** the same periodic cleanup job marks `PENDING` event drafts with `expires_at < now()` as `EXPIRED`; the daily retention job hard-deletes terminal drafts 30 days after `COALESCE(confirmed_at, discarded_at, updated_at)`. Created events remain forever and are unaffected by draft purge; deleting an event later does not revert or resurrect its draft.
+
 ---
 
 ## 5. Data Integrity and Concurrency
@@ -716,6 +859,13 @@ FK (created_transaction_id, user_id) -> transactions(id, user_id)
 | Draft rows belong to capture and user                       | Composite FK `(capture_id, user_id) -> agent_captures(id, user_id) ON DELETE CASCADE`            |
 | One created transaction per draft row                       | `agent_draft_items.created_transaction_id UQ` + composite FK `(created_transaction_id, user_id)` |
 | Draft amount/confidence bounds                              | `agent_draft_items` CHECK `amount > 0`, `confidence BETWEEN 0 AND 1`                            |
+| Valid event draft state/timestamps                          | `agent_event_drafts` status CHECK (`created_event_id` set iff `CONFIRMED`) and `end_at > start_at` when both present |
+| One active holiday occurrence per user                      | Partial unique index on `events (user_id, holiday_key) WHERE holiday_key IS NOT NULL AND deleted_at IS NULL` |
+| One created event per event draft                           | `agent_event_drafts.created_event_id UQ` + composite FK `(created_event_id, user_id) -> events(id, user_id)` |
+| One external delivery per notification and channel         | `notification_deliveries UQ (notification_id, channel)` + composite FK to `notifications(id, user_id)` |
+| One preference row and one Zalo identity per user           | `notification_preferences.user_id PK`; `zalo_user_id` owned by that user row                             |
+| Web Push subscription uniqueness per user                   | `web_push_subscriptions UQ (user_id, endpoint_hash)`                                                      |
+| Single-use Zalo link states                                 | `zalo_link_states.state_hash UQ`; consumed via `used_at` under row lock                                   |
 
 ### 5.2 Invariants enforced in services inside DB transactions
 
@@ -732,6 +882,11 @@ FK (created_transaction_id, user_id) -> transactions(id, user_id)
 11. **Assistant capture confirm**: capture must be `PENDING` and locked; all draft items validate against owned active category/account and matching kind; description defaults to category name; zero-item or invalid confirm rejected; transactions and status transition commit atomically; repeated confirm never creates duplicate transactions.
 12. **Assistant capture mutation guards**: draft edits/deletes only while capture is `PENDING`; discard only from `PENDING`; confirmed or discarded captures are immutable; expiry job marks only `PENDING` captures whose `expires_at < now()`.
 13. **Retention cleanup**: terminal captures older than 30 days are hard-deleted with draft item cascade; linked transactions survive because only draft rows reference them.
+14. **Holiday import idempotency**: validate every requested key against the deterministic catalog before writing; lock/check the caller's active events per `holiday_key`; create missing `HOLIDAY` all-day events and return already-added keys as skipped (or `409 HOLIDAY_ALREADY_ADDED` for a single explicit key) in one transaction; never update/delete existing events.
+15. **Event draft confirm**: draft must be `PENDING` and unexpired under row lock; full event validation; resolve `holiday_key` only server-side; create exactly one new event, set `created_event_id` and `CONFIRMED` atomically; repeated confirm never creates a second event; holiday key conflict maps to `409 HOLIDAY_ALREADY_ADDED`; drafts never mutate existing events. Draft edits/discards follow the same `PENDING`-only rules as captures; expiry/30-day retention mirrors captures.
+16. **Notification channel preferences**: defaults all external channels off, empty type filters; server availability (env/config) gates enabling; preference changes affect only future deliveries and are logged; in-app notification is always created regardless of preferences, quiet hours or provider failures.
+17. **Delivery fan-out**: eligibility derives from current preferences, channel availability, Zalo link presence and quiet hours in the user's timezone; insert/claim the unique `(notification_id, channel)` row before sending; transient failures retry up to `max_attempts` with backoff, permanent failures become `FAILED`; only generic type/copy/link may leave the system; manual retry resets the same row, never creates a duplicate.
+18. **Zalo linking**: link state is user-owned, hashed, single-use and expires in 10 minutes; completion locks the state row and stores only the provider identity reference; unlinking clears the identity reference, invalidates pending states and disables the zalo preference. Web Push subscriptions are per user and endpoint hash; `404`/`410` prune the row.
 
 ### 5.3 Transaction and lock matrix
 
@@ -753,6 +908,15 @@ FK (created_transaction_id, user_id) -> transactions(id, user_id)
 | Confirm capture                               | `agent_captures` row `FOR UPDATE` (then insert transactions)         | Require `PENDING`; validate all draft items; create transactions, set `created_transaction_id`, mark `CONFIRMED` + `confirmed_at` in one tx |
 | Discard capture                               | `agent_captures` row `FOR UPDATE`                                    | Require `PENDING`; set `DISCARDED` + `discarded_at`; never allowed after confirm                           |
 | Expire / purge captures cleanup               | Expired `PENDING` `agent_captures` rows `FOR UPDATE SKIP LOCKED`     | Mark `EXPIRED`; purge terminal captures past 30-day retention (draft items cascade; transactions preserved) |
+| Import holidays                               | Check caller's active `events` by `(user_id, holiday_key)`; partial unique index guard | Validate all keys first; insert missing events + activity in one tx; partial unique violation maps to `409 HOLIDAY_ALREADY_ADDED` |
+| Confirm event draft                           | `agent_event_drafts` row `FOR UPDATE` (then insert event)            | Require `PENDING`/unexpired; validate full event; reject duplicate active `holiday_key`; create one event + draft `CONFIRMED` atomically |
+| Discard event draft                           | `agent_event_drafts` row `FOR UPDATE`                                | `PENDING`/`EXPIRED` → `DISCARDED`; never touches events                                                      |
+| Expire / purge event drafts cleanup           | Expired `PENDING` `agent_event_drafts` rows `FOR UPDATE SKIP LOCKED` | Mark `EXPIRED`; purge terminal drafts past 30-day retention (events untouched)                              |
+| Update notification preferences               | `notification_preferences` row upsert `FOR UPDATE`                   | Validate channel availability + type arrays/quiet-hours window; update in tx with activity                   |
+| Fan-out notification to external channels     | Claim `notification_deliveries` row by unique `(notification_id, channel)` `FOR UPDATE SKIP LOCKED` | Decide eligibility once; quiet-hours → suppressed; insert row before provider call; update status/attempts |
+| Retry failed delivery                         | `notification_deliveries` row `FOR UPDATE`                           | Only `FAILED`; reset same row to `PENDING`, increment attempts; never insert second row for pair             |
+| Web Push subscription upsert/delete           | `(user_id, endpoint_hash)` unique; row lock on delete                 | Upsert keys for same endpoint; prune on provider `404`/`410`; log activity                                   |
+| Zalo link start/complete/unlink                | `zalo_link_states` row `FOR UPDATE`; preferences row lock on link    | Invalidate prior unused states; single-use completion; store identity ref only; unlink clears reference     |
 
 Isolation: `READ COMMITTED` with explicit locks above. Services use Prisma interactive transactions and throw mapped domain errors (`AppError`) so partial writes roll back.
 
@@ -776,6 +940,9 @@ Isolation: `READ COMMITTED` with explicit locks above. Services use Prisma inter
 | Activity logs         | Never deleted by the app                                                                                                             |
 | Agent captures        | No soft delete. Terminal (`CONFIRMED`, `DISCARDED`, `EXPIRED`) captures hard-deleted by 30-day retention; draft items cascade; never deletes transactions |
 | Agent draft items     | Hard-deleted when the parent capture is purged; editable only while capture is `PENDING`                                              |
+| Agent event drafts    | No soft delete. Terminal drafts hard-deleted by 30-day retention; created events remain; editable only while draft is `PENDING` and unexpired |
+| Notification deliveries | Hard-deleted together with their notification by the 60-day retention job; never independently editable/soft-deleted                    |
+| Notification preferences, Web Push subscriptions, Zalo link states | Deleted/cleared directly by owner actions (unsubscribe, unlink) or cleanup for expired link states; no `deleted_at`             |
 
 Deleted records are excluded from balances, budget actuals, reports, dashboards, goal progress, forecasts and pickers. Refunds of deleted originals are rejected; deleting an original with active refunds is blocked.
 
@@ -812,6 +979,10 @@ Deleted records are excluded from balances, budget actuals, reports, dashboards,
   ```
 - **Search**: `description ILIKE '%' || $q || '%'` filtered by `user_id`, accelerated by the GIN trigram index; queries shorter than 2 characters are rejected by validation.
 - **Assistant capture history**: `SELECT ... FROM agent_captures WHERE user_id = $1 ORDER BY created_at DESC` uses `(user_id, created_at DESC)`; draft rows load by `(capture_id, position)` after verifying ownership. Expiry job scans the partial `(expires_at) WHERE status = 'PENDING'` index, locks due rows with `SKIP LOCKED`, and retention purge scans terminal captures by user-independent age.
+- **Assistant event draft history**: `SELECT ... FROM agent_event_drafts WHERE user_id = $1 ORDER BY created_at DESC` uses `(user_id, created_at DESC)`; expiry scans partial `(expires_at) WHERE status = 'PENDING'`; duplicate holiday check uses active-event partial unique lookup `(user_id, holiday_key)`.
+- **Holiday catalog**: pure in-memory versioned catalog (no table); `alreadyAdded` lookup is one indexed query `SELECT id, holiday_key FROM events WHERE user_id = $1 AND deleted_at IS NULL AND holiday_key = ANY($2)`.
+- **Notification fan-out queue**: worker claims `notification_deliveries WHERE status = 'PENDING' AND updated_at <= now() - backoff` ordered by `created_at ASC` using partial `(updated_at) WHERE status = 'PENDING'` index with `FOR UPDATE SKIP LOCKED`; unique `(notification_id, channel)` guards duplicate creation. Delivery history by notification uses `(notification_id, channel)` unique lookup; user-wide history uses `(user_id, created_at DESC)`.
+- **Notification preferences & subscriptions**: single-row PK `user_id` lookup; Web Push fan-out lists subscriptions by `(user_id, created_at ASC)` with endpoint hash uniqueness; Zalo link state lookup by `state_hash` with active-state partial index and expiry cleanup scan.
 - **Pagination**: offset pagination for transaction/report lists (page ≤ 10,000 guard) with total count; activity feed uses keyset `(created_at, id) < cursor` for stable append-only reads.
 - **Forecast**: narrow indexed queries for trailing 3-month averages, planned shopping/events in horizon, YTD savings, annual goals. No writes.
 
@@ -829,15 +1000,16 @@ Deleted records are excluded from balances, budget actuals, reports, dashboards,
 
 ## 7. Migrations, Seeding and Backup
 
-- **Migrations:** versioned SQL files under `apps/api/prisma/migrations` (database/project name `finmate`), applied in CI and container start with `prisma migrate deploy`. Baseline migration enables `pg_trgm`, creates enums/tables/constraints, then hand-written partial/expression indexes. FinMate pivot migration drops legacy multi-user tables and columns, adds `user_id` ownership and composite FKs, and adds the assistant tables in subsequent increments.
+- **Migrations:** versioned SQL files under `apps/api/prisma/migrations` (database/project name `finmate`), applied in CI and container start with `prisma migrate deploy`. Baseline migration enables `pg_trgm`, creates enums/tables/constraints, then hand-written partial/expression indexes. FinMate pivot migration drops legacy multi-user tables and columns, adds `user_id` ownership and composite FKs, and adds the assistant tables in subsequent increments. Increment 16 migration adds `agent_event_drafts`, `events.holiday_key` and the active-holiday partial unique index plus the new event-draft enums; Increment 17 migration adds `notification_preferences`, `web_push_subscriptions`, `zalo_link_states`, `notification_deliveries`, `notifications` `UQ (id, user_id)` and the notification channel/delivery/external-type enums + indexes. The holiday catalog itself is code, not a table.
 - **Seeding:** `prisma/seed.ts` is development-only (`SEED_DEMO_DATA=true`, never in production):
   - Demo user `demo@finmate.test` with password `DemoPass123!` (dev only, documented, not production) and `locale = 'vi'`, `timezone = 'Asia/Ho_Chi_Minh'`.
   - Default categories seeded by the same registration path as production.
   - Accounts with opening balances: Cash 5,000,000 VND; Bank 50,000,000 VND; E-Wallet 2,000,000 VND; Savings 50,000,000 VND.
-  - A handful of months of realistic transactions, budgets, events, shopping items, goals and a few sample assistant captures/drafts for UI preview.
+  - A handful of months of realistic transactions, budgets, events, shopping items, goals and a few sample assistant captures/drafts for UI preview, plus one imported `HOLIDAY` event with `holidayKey` and one sample pending event draft.
   - Seed is idempotent (delete-and-recreate the demo user by fixed IDs or truncate in dev only). No multi-user setup step exists.
-- **Production data:** no demo or hardcoded production data. System categories are created per new user by application code in the same DB transaction that creates the user, not by a global table. No multi-user bootstrap exists.
-- **Retention & backup:** daily `pg_dump` + uploads volume backup; retention 14 daily / 8 weekly; restore runbook verified during deployment increment. Refresh tokens expired > 30 days, notifications > 60 days (read or unread), orphaned attachment files > 24 hours, and terminal `agent_captures` > 30 days (draft items cascade) are cleaned daily; expired `PENDING` captures are marked `EXPIRED` by the periodic expiry job.
+  - Notification preferences are not required for demo seeding (defaults apply); if seeded for UI preview, all external channels remain off.
+- **Production data:** no demo or hardcoded production data. System categories are created per new user by application code in the same DB transaction that creates the user, not by a global table. No multi-user bootstrap exists. Holiday catalog dates are code-defined, versioned and unit-tested (`catalogVersion`), never stored as user data until imported.
+- **Retention & backup:** daily `pg_dump` + uploads volume backup; retention 14 daily / 8 weekly; restore runbook verified during deployment increment. Refresh tokens expired > 30 days, notifications and their delivery ledger rows > 60 days (read or unread), orphaned attachment files > 24 hours, terminal `agent_captures` > 30 days (draft items cascade), terminal `agent_event_drafts` > 30 days, and expired/used `zalo_link_states` > 24 hours are cleaned daily; expired `PENDING` captures/event drafts are marked `EXPIRED` by the periodic expiry job; the dispatch worker retries `PENDING` deliveries only within their bounded attempt budget.
 - **Test database:** integration tests run against a real PostgreSQL 16 instance (Testcontainers locally/CI or service container), applying the same migrations; each test file uses isolated users with deterministic UUIDs and exact expected decimal strings. Cross-user tests assert `404` on foreign-owned resources and verify composite FKs reject cross-user links.
 
 ---
@@ -848,6 +1020,9 @@ Deleted records are excluded from balances, budget actuals, reports, dashboards,
 - [ ] Composite FKs cover every user-owned reference (no cross-user path); nullable category/account/transaction FKs in assistant drafts validate `user_id` whenever the id is present.
 - [ ] Partial unique indexes for budgets per user/month, recurring guard, and expression category uniqueness are included in migration SQL.
 - [ ] Assistant capture status/timestamp CHECK, expiry partial index, 30-day retention purge, and draft item cascade are included in migration SQL.
+- [ ] Assistant event draft status/timestamp CHECK, `events.holiday_key` active partial unique index, expiry partial index and 30-day retention purge are included in migration SQL.
+- [ ] Notification preference defaults (external channels off), `notifications` `UQ (id, user_id)`, delivery unique `(notification_id, channel)`, delivery status/sent_at CHECK, pending partial index, Web Push endpoint-hash uniqueness and Zalo state-hash uniqueness are included in migration SQL.
+- [ ] External payloads are not persisted in the database (no financial details in delivery ledger), and `zalo_link_states` stores only state hashes.
 - [ ] Soft-delete matrix and blocking rules match API error codes in [API_SPECIFICATION.md](./API_SPECIFICATION.md).
 - [ ] Money columns are all `NUMERIC(18,2)`; no floating-point columns exist.
 - [ ] Default user locale is `'vi'`, timezone `'Asia/Ho_Chi_Minh'`, refresh cookie `finmate_rt`.
