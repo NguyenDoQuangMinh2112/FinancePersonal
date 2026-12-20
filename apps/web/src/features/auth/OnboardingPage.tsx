@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CircleAlert, ClipboardList, LoaderCircle, Sparkles, Wallet } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { Navigate, useNavigate } from 'react-router';
-import { BrandMark } from '@/components/brand/BrandMark';
+import { BrandLogo } from '@/components/brand/BrandMark';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -115,14 +115,8 @@ export function OnboardingPage() {
   return (
     <div className="app-canvas min-h-screen">
       <div className="mx-auto flex min-h-screen w-full max-w-[860px] flex-col px-4 py-6 sm:px-6 sm:py-9">
-        <header className="flex items-center gap-2.5 self-start">
-          <BrandMark className="size-10" />
-          <div>
-            <p className="font-display text-[18px] font-semibold leading-6 tracking-[-0.01em] text-navy-950">
-              FinMate
-            </p>
-            <p className="text-[11px] leading-4 text-text-secondary">Tài chính cá nhân</p>
-          </div>
+        <header className="flex items-center self-start">
+          <BrandLogo className="w-[192px]" />
         </header>
 
         <main className="mx-auto mt-8 w-full max-w-[760px] flex-1 sm:mt-10">

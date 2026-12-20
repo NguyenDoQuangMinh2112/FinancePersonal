@@ -12,7 +12,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Link } from 'react-router';
-import { BrandMark } from '@/components/brand/BrandMark';
+import { BrandLogo, BrandMark } from '@/components/brand/BrandMark';
 import { cn } from '@/lib/utils';
 import { AuthSunriseBackdrop } from './AuthSunriseBackdrop';
 
@@ -66,7 +66,7 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
       <div className="mx-auto flex min-h-screen w-full max-w-[1800px] flex-col lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(430px,0.9fr)]">
         <aside className="relative hidden min-h-screen flex-col justify-between gap-8 px-12 py-11 text-white lg:flex xl:px-16 xl:py-14 2xl:px-20">
           <div className="flex items-start gap-3.5">
-            <BrandMark className="size-[58px] shrink-0 rounded-[17px] shadow-[0_12px_32px_rgba(17,24,64,0.35)]" />
+            <BrandMark className="size-[58px] shrink-0 drop-shadow-[0_12px_28px_rgba(17,24,64,0.4)]" />
             <div>
               <p className="font-display text-[34px] font-extrabold leading-none tracking-[-0.03em] text-white [text-shadow:0_2px_18px_rgba(18,22,62,0.4)]">
                 FinMate
@@ -160,17 +160,8 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
         <main className="flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8 xl:px-12">
           <div className="w-full max-w-[500px]">
             <div className="rounded-[30px] border border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(248,247,255,0.97)_100%)] p-6 shadow-[0_28px_80px_rgba(13,19,58,0.34)] backdrop-blur-xl sm:p-8 lg:p-9">
-              <div className="flex flex-col items-center text-center">
-                <div className="relative">
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-1 -z-10 rounded-[20px] bg-primary/25 blur-xl"
-                  />
-                  <BrandMark className="size-[60px] drop-shadow-[0_8px_18px_rgba(79,125,243,0.28)]" />
-                </div>
-                <p className="mt-2.5 font-display text-[29px] font-extrabold leading-9 tracking-[-0.03em] text-navy-950">
-                  FinMate
-                </p>
+              <div className="flex justify-center">
+                <BrandLogo className="w-[252px]" />
               </div>
 
               <div className="mt-3 text-center">

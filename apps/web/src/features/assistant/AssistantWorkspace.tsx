@@ -396,7 +396,7 @@ export function AssistantWorkspace({
       )}
     >
       <header className="flex items-center gap-3 border-b border-border/80 bg-white/95 px-4 py-3.5 sm:px-5">
-        <BrandMark className="size-10 shrink-0 rounded-[13px] shadow-[0_8px_18px_rgba(79,125,243,0.24)]" />
+        <BrandMark className="size-10 shrink-0 drop-shadow-[0_8px_18px_rgba(79,125,243,0.24)]" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h2 className="font-display text-[16px] font-bold leading-5 tracking-[-0.01em] text-navy-950">

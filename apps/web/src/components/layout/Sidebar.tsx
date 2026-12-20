@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { prefetchRoute } from '@/app/page-loaders';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { cn } from '@/lib/utils';
 
 /** Warm a route chunk on hover, focus or touch intent; repeated calls dedupe. */
@@ -51,36 +52,6 @@ interface SidebarProps {
 }
 
 type GroupKey = 'finance' | 'plan' | 'goals' | 'other';
-
-function BrandMark() {
-  return (
-    <svg viewBox="0 0 40 40" className="h-10 w-10" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="brand-finmate" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#4f7df3" />
-          <stop offset="55%" stopColor="#7c8cf8" />
-          <stop offset="100%" stopColor="#35b997" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="36" height="36" rx="12" fill="url(#brand-finmate)" />
-      <path
-        d="M13 28V13.5C13 12.67 13.67 12 14.5 12H26"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M15 20.2H23.5"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      <circle cx="27.2" cy="26.6" r="3.1" fill="#e8f8f2" />
-    </svg>
-  );
-}
 
 function SidebarArt() {
   return (
@@ -246,7 +217,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
         </button>
 
         <div className="flex flex-col items-center px-4 pb-4 pt-6">
-          <BrandMark />
+          <BrandMark className="size-10 drop-shadow-[0_8px_18px_rgba(4,12,36,0.35)]" />
           <p className="mt-1.5 font-display text-[22px] font-bold leading-7 tracking-[-0.01em] text-white">
             FinMate
           </p>
