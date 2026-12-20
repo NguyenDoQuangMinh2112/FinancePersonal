@@ -25,7 +25,7 @@ const MONTHLY_FINANCE: MonthlyFinancePoint[] = [
 ];
 
 export const dashboardDemoData: DashboardData = {
-  space: { memberNames: ['Minh', 'Linh'] },
+  profile: { displayName: 'Minh' },
   asOfDate: '2026-12-15',
   kpis: {
     income: { amount: 32_500_000, deltaPct: 8 },
@@ -40,12 +40,12 @@ export const dashboardDemoData: DashboardData = {
   },
   upcomingEvents: [
     {
-      id: 'valentine',
-      title: '14/02/2027 · Valentine',
-      dateLabel: 'Hẹn hò, tặng quà',
-      daysUntil: 58,
-      icon: 'heart',
-      tone: 'pink',
+      id: 'tet-2027',
+      title: 'Tết Nguyên Đán',
+      dateLabel: '06/02/2027 · Sum họp gia đình',
+      daysUntil: 53,
+      icon: 'tree',
+      tone: 'green',
     },
     {
       id: 'da-lat',
@@ -56,8 +56,8 @@ export const dashboardDemoData: DashboardData = {
       tone: 'blue',
     },
     {
-      id: 'sinh-nhat-linh',
-      title: 'Sinh nhật Linh',
+      id: 'sinh-nhat-minh',
+      title: 'Sinh nhật Minh',
       dateLabel: '08/08/2027',
       daysUntil: 236,
       icon: 'gift',
@@ -68,8 +68,8 @@ export const dashboardDemoData: DashboardData = {
       title: 'Giáng sinh',
       dateLabel: '25/12/2027',
       daysUntil: 358,
-      icon: 'tree',
-      tone: 'green',
+      icon: 'heart',
+      tone: 'pink',
     },
   ],
   annualGoal: {
@@ -134,7 +134,7 @@ export const dashboardDemoData: DashboardData = {
     {
       id: 'n2',
       title: 'Sự kiện “Du lịch Đà Lạt” sắp tới',
-      body: 'Còn 95 ngày — cùng xem lại kế hoạch chi phí nhé.',
+      body: 'Còn 95 ngày — xem lại kế hoạch chi phí cho chuyến đi nhé.',
       timeLabel: 'Hôm qua',
       tone: 'info',
     },

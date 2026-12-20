@@ -1,10 +1,22 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
 import { App } from './App';
 
+const MINH_SESSION = {
+  id: 'preview-minh@example.com',
+  email: 'minh@example.com',
+  displayName: 'Minh',
+};
+
+afterEach(() => {
+  window.localStorage.clear();
+});
+
 function renderApp(initialPath = '/dashboard') {
+  window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MINH_SESSION));
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <App />
@@ -23,17 +35,25 @@ describe('App routing', () => {
   it('redirects the root path to the Dashboard preview', () => {
     renderApp('/');
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Xin chào Minh & Linh' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Xin chào Minh' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('redirects unknown paths to the Dashboard preview', () => {
     renderApp('/khong-ton-tai');
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Xin chào Minh' })).toBeInTheDocument();
+  });
+
+  it('sends unauthenticated visitors from the Dashboard to the Login screen', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <App />
+      </MemoryRouter>,
+    );
+
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Xin chào Minh & Linh' }),
+      screen.getByRole('heading', { level: 1, name: 'Chào mừng trở lại!' }),
     ).toBeInTheDocument();
   });
 });
@@ -42,11 +62,10 @@ describe('Dashboard preview', () => {
   it('renders the hero greeting, tagline and long Vietnamese date', () => {
     renderApp();
 
+    const heading = screen.getByRole('heading', { level: 1, name: 'Xin chào Minh' });
+    expect(heading).toHaveTextContent('Xin chào Minh');
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Xin chào Minh & Linh' }),
-    ).toHaveTextContent('Xin chào Minh & Linh 👋');
-    expect(
-      screen.getByText('“Cùng nhau lập kế hoạch, cùng nhau chạm tới mục tiêu!”'),
+      screen.getByText('“Hiểu rõ chi tiêu, chủ động chạm tới mọi mục tiêu!”'),
     ).toBeInTheDocument();
     expect(screen.getByText('Thứ Ba, 15 tháng 12, 2026')).toBeInTheDocument();
   });
@@ -95,7 +114,6 @@ describe('Dashboard preview', () => {
       }),
     ).toBeInTheDocument();
 
-    // Inline SVG chart is accompanied by legend labels.
     expect(within(chartCard).getByText('Thu nhập')).toBeInTheDocument();
     expect(within(chartCard).getByText('Chi tiêu')).toBeInTheDocument();
     expect(within(chartCard).getByText('Tiết kiệm')).toBeInTheDocument();
@@ -147,11 +165,11 @@ describe('Dashboard preview', () => {
     renderApp();
 
     const events = sectionOfHeading('Sự kiện sắp tới');
-    expect(within(events).getByText('14/02/2027 · Valentine')).toBeInTheDocument();
-    expect(within(events).getByText('58 ngày')).toBeInTheDocument();
+    expect(within(events).getByText('Tết Nguyên Đán')).toBeInTheDocument();
+    expect(within(events).getByText('53 ngày')).toBeInTheDocument();
     expect(within(events).getByText('Du lịch Đà Lạt')).toBeInTheDocument();
     expect(within(events).getByText('95 ngày')).toBeInTheDocument();
-    expect(within(events).getByText('Sinh nhật Linh')).toBeInTheDocument();
+    expect(within(events).getByText('Sinh nhật Minh')).toBeInTheDocument();
     expect(within(events).getByText('236 ngày')).toBeInTheDocument();
     expect(within(events).getByText('Giáng sinh')).toBeInTheDocument();
     expect(within(events).getByText('358 ngày')).toBeInTheDocument();
@@ -222,7 +240,7 @@ describe('Sidebar', () => {
     for (const label of ['Du lịch', 'Công nợ & Quỹ', 'Khoản khác']) {
       const entry = screen.getByRole('button', { name: new RegExp(label) });
       expect(entry).toBeDisabled();
-      expect(entry).toHaveTextContent(`${label}Sắp ra mắt`);
+      expect(entry).toHaveTextContent('Sắp ra mắt');
     }
     expect(screen.getAllByText('Sắp ra mắt')).toHaveLength(3);
   });
@@ -234,12 +252,6 @@ describe('Sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Giao dịch' }));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Màn hình Giao dịch sẽ ra mắt ở bước tiếp theo.',
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Ngân sách' }));
-    expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Màn hình Ngân sách sẽ ra mắt ở bước tiếp theo.',
     );
 
     const financeToggle = screen.getByRole('button', { name: 'Tài chính' });
@@ -277,7 +289,7 @@ describe('Header controls', () => {
     await user.click(screen.getByRole('button', { name: 'Xem tất cả thông báo' }));
     expect(screen.queryByRole('dialog', { name: 'Thông báo' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Trung tâm thông báo đầy đủ sẽ ra mắt ở Increment 13.',
+      'Trung tâm thông báo đầy đủ sẽ ra mắt ở Increment 14.',
     );
 
     await user.click(bell);
@@ -286,20 +298,20 @@ describe('Header controls', () => {
     expect(screen.queryByRole('dialog', { name: 'Thông báo' })).not.toBeInTheDocument();
   });
 
-  it('opens the account menu and explains that sign-in arrives in Increment 1', async () => {
+  it('opens the account menu for the signed-in user and links to Settings', async () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole('button', { name: 'Tài khoản của Minh và Linh' }));
+    await user.click(screen.getByRole('button', { name: 'Tài khoản của Minh' }));
     const menu = screen.getByRole('menu', { name: 'Tài khoản' });
-    expect(within(menu).getByText('Minh & Linh')).toBeInTheDocument();
+    expect(within(menu).getByText('Minh')).toBeInTheDocument();
+    expect(within(menu).getByText('Tài khoản cá nhân · Bản xem trước')).toBeInTheDocument();
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(3);
 
-    await user.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
+    await user.click(within(menu).getByRole('menuitem', { name: 'Hồ sơ cá nhân' }));
     expect(screen.queryByRole('menu', { name: 'Tài khoản' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Đăng xuất sẽ khả dụng sau khi có đăng nhập (Increment 1).',
-    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Hồ sơ' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('notifies from the search control', async () => {
@@ -314,33 +326,58 @@ describe('Header controls', () => {
 });
 
 describe('Dashboard card actions', () => {
-  it('notifies from each card call-to-action', async () => {
+  it('opens the calendar and shopping screens from the Dashboard cards', async () => {
     const user = userEvent.setup();
     renderApp();
 
     const events = sectionOfHeading('Sự kiện sắp tới');
     await user.click(within(events).getByRole('button', { name: 'Xem tất cả' }));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Màn hình Sự kiện sẽ ra mắt ở bước tiếp theo.',
+    expect(screen.getByRole('heading', { level: 1, name: 'Lịch & Sự kiện' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Lịch & Sự kiện' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
 
-    const goal = sectionOfHeading('Mục tiêu năm 2027');
-    await user.click(within(goal).getByRole('button', { name: 'Xem chi tiết' }));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Màn hình Mục tiêu năm sẽ ra mắt ở bước tiếp theo.',
-    );
-
+    await user.click(screen.getByRole('link', { name: 'Dashboard' }));
     const shopping = sectionOfHeading('Kế hoạch mua sắm');
     await user.click(within(shopping).getByRole('button', { name: 'Xem tất cả' }));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Màn hình Mua sắm sẽ ra mắt ở bước tiếp theo.',
-    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Mua sắm' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mua sắm' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('notifies from the remaining card call-to-actions', async () => {
+    const user = userEvent.setup();
+    renderApp();
 
     const alert = screen.getByRole('region', { name: 'Cảnh báo chi tiêu' });
     await user.click(within(alert).getByRole('button', { name: 'Xem chi tiết' }));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Chi tiết cảnh báo sẽ ra mắt cùng module Ngân sách.',
     );
+  });
+
+  it('opens the annual goals screen from the Dashboard card', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    const goal = sectionOfHeading('Mục tiêu năm 2027');
+    await user.click(within(goal).getByRole('button', { name: 'Xem chi tiết' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Mục tiêu năm' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mục tiêu năm' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('heading', { name: 'Tiết kiệm 120.000.000đ' })).toBeInTheDocument();
+  });
+
+  it('opens the savings screen from the sidebar', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole('link', { name: 'Tiết kiệm' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Tiết kiệm' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tiết kiệm' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'Quỹ khẩn cấp' })).toBeInTheDocument();
   });
 
   it('auto-dismisses the status toast', () => {

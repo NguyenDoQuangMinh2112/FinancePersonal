@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
-/** Shared TanStack Query defaults; server state is authoritative and caching is short-lived. */
+/** Common TanStack Query defaults; server state is authoritative and caching is short-lived. */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

@@ -1,6 +1,6 @@
 /** Application-wide constants shared by the API and the web client. */
 
-export const APP_NAME = 'CoupleOS';
+export const APP_NAME = 'FinMate';
 export const APP_VERSION = '0.1.0';
 
 /** Global API prefix without leading slash, as used by Nest's setGlobalPrefix. */
@@ -10,7 +10,7 @@ export const API_BASE_PATH = '/api/v1';
 
 export const DEFAULT_CURRENCY = 'VND';
 export const DEFAULT_TIMEZONE = 'Asia/Ho_Chi_Minh';
-export const UI_LANGUAGE = 'en';
+export const UI_LANGUAGE = 'vi';
 export const NUMBER_FORMAT_LOCALE = 'vi-VN';
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;

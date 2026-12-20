@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { APP_VERSION } from '@coupleos/contracts';
+import { APP_VERSION } from '@finmate/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { StorageService } from '../../infrastructure/storage/storage.service';
 import type { HealthResponse } from './health.types';

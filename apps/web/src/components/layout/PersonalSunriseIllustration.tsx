@@ -1,9 +1,10 @@
 /**
- * Custom SVG hero illustration for the Dashboard banner (D16 reference):
- * a couple sitting on a mountain summit at sunrise in soft pastel tones.
- * Vector-only so the app ships without external or generated binary assets.
+ * Custom SVG hero illustration for the FinMate Dashboard banner:
+ * one person sitting on a mountain summit watching the sunrise, with a few
+ * rising coin motifs in soft pastel tones. Vector-only so the app ships
+ * without external or generated binary assets.
  */
-export function CoupleSunriseIllustration({ className }: { className?: string }) {
+export function PersonalSunriseIllustration({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 1200 300"
@@ -41,6 +42,10 @@ export function CoupleSunriseIllustration({ className }: { className?: string })
         <linearGradient id="hero-pine" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#2a3763" />
           <stop offset="100%" stopColor="#192444" />
+        </linearGradient>
+        <linearGradient id="hero-coin" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffe8a8" />
+          <stop offset="100%" stopColor="#f5b94c" />
         </linearGradient>
       </defs>
 
@@ -108,62 +113,75 @@ export function CoupleSunriseIllustration({ className }: { className?: string })
       />
       <ellipse cx="1052" cy="249" rx="60" ry="8" fill="#262b52" opacity="0.5" />
 
-      {/* Couple sitting together, seen from behind */}
+      {/* Single person sitting on the summit, seen from behind */}
       <g>
+        {/* Backpack */}
+        <rect x="995" y="217" width="22" height="27" rx="8" fill="#4f7df3" opacity="0.92" />
         <path
-          d="M1004 249 C1002 228 1008 210 1022 203 C1034 197 1050 202 1056 214 C1060 224 1061 238 1060 249 Z"
+          d="M1001 224 C1004 221 1009 221 1012 224"
+          fill="none"
+          stroke="#dce6ff"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        {/* Jacket / torso */}
+        <path
+          d="M1010 249 C1008 229 1015 211 1030 205 C1044 200 1058 210 1062 224 C1065 234 1066 242 1065 249 Z"
           fill="#f1e9dd"
         />
+        {/* Collar */}
         <path
-          d="M1014 204 C1020 215 1036 216 1046 206"
+          d="M1022 208 C1028 219 1044 220 1054 210"
           fill="none"
           stroke="#d8ccbd"
           strokeWidth="2.5"
           strokeLinecap="round"
         />
+        {/* Resting arm */}
         <path
-          d="M1044 216 C1058 228 1070 232 1084 228"
+          d="M1052 221 C1062 231 1072 236 1084 235"
           fill="none"
           stroke="#e8dfd2"
           strokeWidth="10"
           strokeLinecap="round"
         />
-        <circle cx="1088" cy="227" r="4.6" fill="#e6b79b" />
-        <circle cx="1027" cy="187" r="18.5" fill="#2c2739" />
+        <circle cx="1087" cy="235" r="4.4" fill="#e6b79b" />
+        {/* Legs / knee */}
         <path
-          d="M1015 178 C1023 170 1037 172 1041 182"
+          d="M1060 249 C1062 238 1073 232 1085 236 C1092 239 1094 244 1092 249 Z"
+          fill="#3d4a7a"
+        />
+        {/* Head and hair */}
+        <circle cx="1032" cy="189" r="18" fill="#2c2739" />
+        <path
+          d="M1020 181 C1028 173 1042 174 1047 185"
           fill="none"
           stroke="#4a4363"
           strokeWidth="2.4"
           strokeLinecap="round"
           opacity="0.8"
         />
-        <circle cx="1046" cy="190" r="3" fill="#e6b79b" />
+        <circle cx="1050" cy="192" r="2.8" fill="#e6b79b" />
+        {/* Small notebook beside the person */}
+        <rect
+          x="1094"
+          y="240"
+          width="20"
+          height="9"
+          rx="2.5"
+          fill="#ffd9a8"
+          transform="rotate(-8 1094 240)"
+        />
+        <path d="M1099 243 l11 -1.5" stroke="#c98a4b" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
 
-        <path
-          d="M1054 249 C1052 232 1060 217 1076 214 C1090 212 1100 223 1102 237 L1100 249 Z"
-          fill="#e8cbd8"
-        />
-        <path
-          d="M1074 226 C1068 234 1070 243 1076 249"
-          fill="none"
-          stroke="#d9b8c8"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-        <path
-          d="M1072 176 C1086 173 1099 182 1100 196 C1101 212 1098 228 1092 242 C1089 248 1078 248 1076 241 C1078 226 1074 214 1066 203 C1060 191 1063 180 1072 176 Z"
-          fill="#5f3d35"
-        />
-        <path
-          d="M1088 180 C1097 185 1100 197 1098 212"
-          fill="none"
-          stroke="#7d5448"
-          strokeWidth="2"
-          strokeLinecap="round"
-          opacity="0.7"
-        />
-        <circle cx="1070" cy="191" r="14.5" fill="#5f3d35" />
+      {/* Rising coin motifs: small, calm nod to personal finance */}
+      <g>
+        <circle cx="1116" cy="134" r="10" fill="url(#hero-coin)" opacity="0.9" />
+        <circle cx="1116" cy="134" r="5.5" fill="none" stroke="#fff6dd" strokeWidth="1.8" />
+        <circle cx="1142" cy="104" r="7" fill="url(#hero-coin)" opacity="0.78" />
+        <circle cx="1142" cy="104" r="3.6" fill="none" stroke="#fff6dd" strokeWidth="1.5" />
+        <circle cx="1094" cy="112" r="5.5" fill="url(#hero-coin)" opacity="0.65" />
       </g>
 
       {/* Foreground pines */}

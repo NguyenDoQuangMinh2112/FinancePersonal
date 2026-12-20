@@ -37,12 +37,20 @@ export const envSchema = z.object({
     .regex(/^\d+[smhd]$/, 'ACCESS_TOKEN_TTL must be a duration such as 15m')
     .default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
-  REFRESH_COOKIE_NAME: z.string().min(1).max(64).default('coupleos_rt'),
+  REFRESH_COOKIE_NAME: z.string().min(1).max(64).default('finmate_rt'),
   COOKIE_SECURE: booleanString(false),
   WEB_ORIGIN: httpOrigin,
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().max(52_428_800).default(5_242_880),
   SEED_DEMO_DATA: booleanString(false),
+
+  // --- FinMate Assistant (expense-capture agent) ---
+  AGENT_PROVIDER: z.enum(['rules', 'openai', 'gemini', 'ollama']).default('rules'),
+  AGENT_FALLBACK_PROVIDER: z.enum(['rules', 'none']).default('rules'),
+  AGENT_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(15_000),
+  AGENT_MAX_DRAFTS_PER_CAPTURE: z.coerce.number().int().min(1).max(50).default(20),
+  AGENT_DRAFT_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  TRANSCRIPTION_PROVIDER: z.enum(['none', 'openai', 'gemini', 'local']).default('none'),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

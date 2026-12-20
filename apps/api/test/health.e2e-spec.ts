@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { API_PREFIX } from '@coupleos/contracts';
+import { API_PREFIX } from '@finmate/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -14,12 +14,12 @@ describe('GET /api/v1/health (e2e)', () => {
   let previousUploadDir: string | undefined;
 
   beforeAll(async () => {
-    uploadDir = await mkdtemp(path.join(tmpdir(), 'coupleos-health-'));
+    uploadDir = await mkdtemp(path.join(tmpdir(), 'finmate-health-'));
     previousUploadDir = process.env.UPLOAD_DIR;
     process.env.UPLOAD_DIR = uploadDir;
     process.env.NODE_ENV = 'test';
     process.env.JWT_ACCESS_SECRET =
-      process.env.JWT_ACCESS_SECRET ?? 'test-only-secret-coupleos-0123456789abcdef';
+      process.env.JWT_ACCESS_SECRET ?? 'test-only-secret-finmate-0123456789abcdef';
     process.env.WEB_ORIGIN = process.env.WEB_ORIGIN ?? 'http://localhost:8080';
     process.env.COOKIE_SECURE = process.env.COOKIE_SECURE ?? 'false';
     if (!process.env.DATABASE_URL) {

@@ -2,7 +2,7 @@
 @import 'tw-animate-css';
 
 /* ---------------------------------------------------------------------------
- * CoupleOS design tokens — docs/DESIGN_SYSTEM.md §2-§4
+ * FinMate design tokens — docs/DESIGN_SYSTEM.md §2-§4
  * Single source of truth for color, typography, radius and elevation.
  * ------------------------------------------------------------------------- */
 :root {
@@ -56,13 +56,12 @@
   --sidebar-active: rgba(79, 125, 243, 0.24);
   --sidebar-border: rgba(255, 255, 255, 0.08);
 
-  /* Scope accents */
-  --scope-combined: #172541;
-  --scope-shared: #4f7df3;
-  --scope-personal-a: #a78bfa;
-  --scope-personal-b: #35b997;
+  /* Assistant draft & confidence accents (reuse semantic tokens) */
+  --draft-pending: #a78bfa;
+  --draft-review: #f59e0b;
+  --draft-confirmed: #16a779;
 
-  /* D16 reference accents (added 2026-12-18) */
+  /* FinMate Dashboard reference accents (updated 2026-12-18) */
   --chart-income: #4f7df3;
   --chart-expense: #f6a54b;
   --chart-savings: #16a779;
@@ -104,7 +103,7 @@
 }
 
 @theme inline {
-  /* shadcn/ui semantic mapping + CoupleOS palette */
+  /* shadcn/ui semantic mapping + FinMate palette */
   --color-background: var(--bg);
   --color-foreground: var(--text-primary);
   --color-card: var(--card);

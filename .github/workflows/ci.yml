@@ -37,23 +37,26 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: coupleos
-          POSTGRES_PASSWORD: coupleos
-          POSTGRES_DB: coupleos_test
+          POSTGRES_USER: finmate
+          POSTGRES_PASSWORD: finmate
+          POSTGRES_DB: finmate_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U coupleos -d coupleos_test"
+          --health-cmd="pg_isready -U finmate -d finmate_test"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=12
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://coupleos:coupleos@localhost:5432/coupleos_test?schema=public
-      JWT_ACCESS_SECRET: ci-only-secret-coupleos-0123456789abcdef
+      DATABASE_URL: postgresql://finmate:finmate@localhost:5432/finmate_test?schema=public
+      JWT_ACCESS_SECRET: ci-only-secret-finmate-0123456789abcdef
       WEB_ORIGIN: http://localhost:8080
       COOKIE_SECURE: 'false'
       UPLOAD_DIR: ./uploads-test
+      AGENT_PROVIDER: rules
+      AGENT_FALLBACK_PROVIDER: rules
+      TRANSCRIPTION_PROVIDER: none
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -64,7 +67,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @coupleos/contracts build
+      - run: pnpm --filter @finmate/contracts build
       - run: pnpm db:generate
       - run: pnpm db:migrate:deploy
       - run: pnpm test:e2e
@@ -77,5 +80,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
-      - run: docker build -f apps/api/Dockerfile -t coupleos-api:ci .
-      - run: docker build -f apps/web/Dockerfile -t coupleos-web:ci .
+      - run: docker build -f apps/api/Dockerfile -t finmate-api:ci .
+      - run: docker build -f apps/web/Dockerfile -t finmate-web:ci .

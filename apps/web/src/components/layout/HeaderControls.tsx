@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronDown, Search } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { useAuth } from '@/features/auth/auth-context';
 import type { DemoNotification } from '@/features/dashboard/types';
 import { cn } from '@/lib/utils';
 
 interface HeaderControlsProps {
-  memberNames: [string, string];
+  displayName: string;
   notifications: DemoNotification[];
   notify: (message: string) => void;
 }
-
-const AVATAR_TONES = ['avatar-tone-a', 'avatar-tone-b'];
 
 const NOTIFICATION_TONES: Record<DemoNotification['tone'], string> = {
   warning: 'bg-warning',
@@ -17,7 +17,9 @@ const NOTIFICATION_TONES: Record<DemoNotification['tone'], string> = {
   success: 'bg-success',
 };
 
-export function HeaderControls({ memberNames, notifications, notify }: HeaderControlsProps) {
+export function HeaderControls({ displayName, notifications, notify }: HeaderControlsProps) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -50,11 +52,17 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
     };
   }, [menuOpen, notificationsOpen]);
 
-  const initials = memberNames.map((name) => name.charAt(0).toUpperCase());
+  const initial = displayName.charAt(0).toUpperCase();
 
-  const handleMenuAction = (label: string) => {
+  const handleMenuNavigate = (to: string) => {
     setMenuOpen(false);
-    notify(`${label} sẽ khả dụng sau khi có đăng nhập (Increment 1).`);
+    navigate(to);
+  };
+
+  const handleSignOut = () => {
+    setMenuOpen(false);
+    logout();
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -140,7 +148,7 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
               type="button"
               onClick={() => {
                 setNotificationsOpen(false);
-                notify('Trung tâm thông báo đầy đủ sẽ ra mắt ở Increment 13.');
+                notify('Trung tâm thông báo đầy đủ sẽ ra mắt ở Increment 14.');
               }}
               className="mt-1 w-full rounded-inner px-2 py-2 text-center text-[12px] font-semibold text-primary transition-colors hover:bg-info-bg"
             >
@@ -153,7 +161,7 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
       <div className="relative" ref={menuRef}>
         <button
           type="button"
-          aria-label={`Tài khoản của ${memberNames[0]} và ${memberNames[1]}`}
+          aria-label={`Tài khoản của ${displayName}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => {
@@ -162,19 +170,11 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
           }}
           className="flex h-10 items-center gap-1 rounded-pill bg-white/85 p-1 pr-2 shadow-card backdrop-blur-sm transition-colors hover:bg-white"
         >
-          <span className="flex items-center" aria-hidden="true">
-            {memberNames.map((name, index) => (
-              <span
-                key={name}
-                className={cn(
-                  'flex size-8 items-center justify-center rounded-full text-[11.5px] font-bold text-white ring-2 ring-white',
-                  AVATAR_TONES[index % AVATAR_TONES.length],
-                  index > 0 && '-ml-2',
-                )}
-              >
-                {initials[index]}
-              </span>
-            ))}
+          <span
+            aria-hidden="true"
+            className="avatar-tone-a flex size-8 items-center justify-center rounded-full text-[11.5px] font-bold text-white ring-2 ring-white"
+          >
+            {initial}
           </span>
           <ChevronDown
             className={cn(
@@ -192,18 +192,16 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
             className="absolute right-0 top-12 z-50 w-56 rounded-card border border-border bg-card p-1.5 shadow-popover"
           >
             <div className="px-2.5 pb-1.5 pt-1">
-              <p className="text-[13px] font-semibold text-navy-950">
-                {memberNames[0]} & {memberNames[1]}
-              </p>
+              <p className="text-[13px] font-semibold text-navy-950">{displayName}</p>
               <p className="mt-0.5 text-[11px] text-text-secondary">
-                Không gian chung · Bản xem trước
+                Tài khoản cá nhân · Bản xem trước
               </p>
             </div>
             <div className="my-1 h-px bg-border" role="separator" />
             <button
               type="button"
               role="menuitem"
-              onClick={() => handleMenuAction('Hồ sơ cá nhân')}
+              onClick={() => handleMenuNavigate('/settings?tab=profile')}
               className="flex h-9 w-full items-center rounded-inner px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle"
             >
               Hồ sơ cá nhân
@@ -211,7 +209,7 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
             <button
               type="button"
               role="menuitem"
-              onClick={() => handleMenuAction('Cài đặt')}
+              onClick={() => handleMenuNavigate('/settings')}
               className="flex h-9 w-full items-center rounded-inner px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle"
             >
               Cài đặt
@@ -220,7 +218,7 @@ export function HeaderControls({ memberNames, notifications, notify }: HeaderCon
             <button
               type="button"
               role="menuitem"
-              onClick={() => handleMenuAction('Đăng xuất')}
+              onClick={handleSignOut}
               className="flex h-9 w-full items-center rounded-inner px-2.5 text-left text-[13px] font-medium text-danger-text transition-colors hover:bg-danger-bg"
             >
               Đăng xuất

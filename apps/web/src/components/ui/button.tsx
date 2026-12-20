@@ -15,6 +15,8 @@ const buttonVariants = cva(
         outline: 'border border-input bg-card text-text-primary hover:bg-surface-hover',
         ghost: 'text-text-primary hover:bg-surface-hover',
         destructive: 'bg-danger text-white hover:bg-danger/90',
+        brand:
+          'bg-[linear-gradient(100deg,#a78bfa_0%,#7c8cf8_48%,#4f7df3_100%)] text-white shadow-[0_10px_24px_rgba(79,125,243,0.32)] hover:brightness-[1.04] active:brightness-95',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

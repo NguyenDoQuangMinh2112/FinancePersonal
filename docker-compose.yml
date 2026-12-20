@@ -1,13 +1,13 @@
-name: coupleos
+name: finmate
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-coupleos}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coupleos_dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-coupleos}
+      POSTGRES_USER: ${POSTGRES_USER:-finmate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finmate_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-finmate}
       TZ: UTC
     ports:
       - '${POSTGRES_PORT:-5432}:5432'
@@ -29,15 +29,21 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://coupleos:coupleos_dev_password@db:5432/coupleos?schema=public}
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-change-me-coupleos-jwt-secret-0123456789}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://finmate:finmate_dev_password@db:5432/finmate?schema=public}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-change-me-finmate-jwt-secret-0123456789}
       ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
-      REFRESH_COOKIE_NAME: ${REFRESH_COOKIE_NAME:-coupleos_rt}
+      REFRESH_COOKIE_NAME: ${REFRESH_COOKIE_NAME:-finmate_rt}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
       UPLOAD_DIR: /app/uploads
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-5242880}
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-rules}
+      AGENT_FALLBACK_PROVIDER: ${AGENT_FALLBACK_PROVIDER:-rules}
+      AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS:-15000}
+      AGENT_MAX_DRAFTS_PER_CAPTURE: ${AGENT_MAX_DRAFTS_PER_CAPTURE:-20}
+      AGENT_DRAFT_TTL_HOURS: ${AGENT_DRAFT_TTL_HOURS:-24}
+      TRANSCRIPTION_PROVIDER: ${TRANSCRIPTION_PROVIDER:-none}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
     volumes:
       - uploads:/app/uploads

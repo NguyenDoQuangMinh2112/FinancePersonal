@@ -90,7 +90,7 @@ export interface DemoNotification {
 }
 
 export interface DashboardData {
-  space: { memberNames: [string, string] };
+  profile: { displayName: string };
   asOfDate: string;
   kpis: DashboardKpis;
   financeYear: { year: number; months: MonthlyFinancePoint[]; highlightMonth: string };

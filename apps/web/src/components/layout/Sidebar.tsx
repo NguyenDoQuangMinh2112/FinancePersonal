@@ -12,12 +12,13 @@ import {
   Heart,
   House,
   Landmark,
+  LayoutGrid,
   PiggyBank,
   Plane,
   Settings,
   ShoppingBag,
+  Sparkles,
   Target,
-  Users,
   Wallet,
   X,
   type LucideIcon,
@@ -30,25 +31,34 @@ interface SidebarProps {
   notify: (message: string) => void;
 }
 
-type GroupKey = 'finance' | 'plan' | 'goals' | 'shared';
+type GroupKey = 'finance' | 'plan' | 'goals' | 'other';
 
 function BrandMark() {
   return (
-    <svg viewBox="0 0 56 28" className="h-7 w-14" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 40 40" className="h-10 w-10" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="brand-loop" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#c084fc" />
-          <stop offset="55%" stopColor="#e879f9" />
-          <stop offset="100%" stopColor="#fb7185" />
+        <linearGradient id="brand-finmate" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#4f7df3" />
+          <stop offset="55%" stopColor="#7c8cf8" />
+          <stop offset="100%" stopColor="#35b997" />
         </linearGradient>
       </defs>
+      <rect x="2" y="2" width="36" height="36" rx="12" fill="url(#brand-finmate)" />
       <path
-        d="M17 7 C9 7 5 11.5 5 15 C5 18.5 9 23 17 23 C23 23 26 18.5 28 15 C30 11.5 33 7 39 7 C47 7 51 11.5 51 15 C51 18.5 47 23 39 23 C33 23 30 18.5 28 15 C26 11.5 23 7 17 7 Z"
+        d="M13 28V13.5C13 12.67 13.67 12 14.5 12H26"
         fill="none"
-        stroke="url(#brand-loop)"
-        strokeWidth="4.2"
+        stroke="#ffffff"
+        strokeWidth="3.2"
         strokeLinecap="round"
       />
+      <path
+        d="M15 20.2H23.5"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <circle cx="27.2" cy="26.6" r="3.1" fill="#e8f8f2" />
     </svg>
   );
 }
@@ -91,9 +101,9 @@ function SidebarArt() {
         />
       </svg>
       <div className="absolute inset-x-0 bottom-3.5 text-center font-display text-[14.5px] font-semibold italic leading-snug text-white/90 drop-shadow-[0_2px_6px_rgba(10,18,40,0.55)]">
-        Cùng nhau,
+        Hiểu tiền của bạn,
         <br />
-        đi xa hơn ♡
+        sống chủ động hơn ✦
       </div>
     </div>
   );
@@ -104,7 +114,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
     finance: true,
     plan: true,
     goals: true,
-    shared: true,
+    other: true,
   });
 
   const toggleGroup = (key: GroupKey) =>
@@ -129,6 +139,25 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
       </span>
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
     </button>
+  );
+
+  const renderNavLink = (to: string, label: string, Icon: LucideIcon, end = true) => (
+    <NavLink
+      key={to}
+      to={to}
+      end={end}
+      onClick={onClose}
+      className={({ isActive }) => cn(itemClass, isActive ? 'nav-active text-white' : idleClass)}
+    >
+      {({ isActive }) => (
+        <>
+          <span className={cn(iconSlotClass, isActive && 'nav-active-icon')}>
+            <Icon className="size-[18px]" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+        </>
+      )}
+    </NavLink>
   );
 
   const renderSoon = (label: string, Icon: LucideIcon) => (
@@ -198,10 +227,10 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
 
         <div className="flex flex-col items-center px-4 pb-4 pt-6">
           <BrandMark />
-          <p className="mt-1 font-display text-[21px] font-bold leading-7 tracking-[-0.01em] text-white">
-            CoupleOS
+          <p className="mt-1.5 font-display text-[22px] font-bold leading-7 tracking-[-0.01em] text-white">
+            FinMate
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-white/60">Together Better ♡</p>
+          <p className="mt-0.5 text-[11px] font-medium text-white/60">Tài chính cá nhân của bạn</p>
         </div>
 
         <nav aria-label="Menu chính" className="scrollbar-none flex-1 overflow-y-auto px-3.5 pb-2">
@@ -223,12 +252,53 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
             )}
           </NavLink>
 
+          <NavLink
+            to="/assistant"
+            end
+            onClick={onClose}
+            className={({ isActive }) =>
+              cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span className={cn(iconSlotClass, isActive && 'nav-active-icon')}>
+                  <Sparkles className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-left">Trợ lý AI</span>
+                <span className="shrink-0 rounded-pill bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white/70">
+                  Mới
+                </span>
+              </>
+            )}
+          </NavLink>
+
           <div className="mt-2">
             {renderGroupHeader('finance', 'Tài chính', Wallet)}
             {openGroups.finance && (
               <div className="mt-0.5 space-y-0.5 pl-3">
                 {renderLink('Giao dịch', ArrowLeftRight)}
-                {renderLink('Ngân sách', CalendarRange)}
+                <NavLink
+                  to="/budgets"
+                  end
+                  onClick={onClose}
+                  className={({ isActive }) =>
+                    cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span className={cn(iconSlotClass, isActive && 'nav-active-icon')}>
+                        <CalendarRange
+                          className="size-[18px]"
+                          strokeWidth={1.9}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-left">Ngân sách</span>
+                    </>
+                  )}
+                </NavLink>
                 {renderLink('Tài khoản', Landmark)}
                 {renderLink('Báo cáo', ChartColumn)}
               </div>
@@ -239,15 +309,15 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
             {renderGroupHeader('plan', 'Kế hoạch', ClipboardList)}
             {openGroups.plan && (
               <div className="mt-0.5 space-y-0.5 pl-3">
-                {renderLink('Lịch & Sự kiện', CalendarDays)}
-                {renderLink('Mua sắm', ShoppingBag)}
+                {renderNavLink('/calendar', 'Lịch & Sự kiện', CalendarDays)}
+                {renderNavLink('/shopping', 'Mua sắm', ShoppingBag)}
                 {renderSoon('Du lịch', Plane)}
                 <div className="pt-0.5">
                   {renderGroupHeader('goals', 'Mục tiêu', Heart)}
                   {openGroups.goals && (
                     <div className="mt-0.5 space-y-0.5 pl-3">
-                      {renderLink('Mục tiêu năm', Target)}
-                      {renderLink('Tiết kiệm', PiggyBank)}
+                      {renderNavLink('/goals', 'Mục tiêu năm', Target)}
+                      {renderNavLink('/savings', 'Tiết kiệm', PiggyBank, false)}
                     </div>
                   )}
                 </div>
@@ -256,8 +326,8 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
           </div>
 
           <div className="mt-2">
-            {renderGroupHeader('shared', 'Không gian chung', Users)}
-            {openGroups.shared && (
+            {renderGroupHeader('other', 'Khác', LayoutGrid)}
+            {openGroups.other && (
               <div className="mt-0.5 space-y-0.5 pl-3">
                 {renderSoon('Công nợ & Quỹ', HandCoins)}
                 {renderSoon('Khoản khác', Boxes)}
@@ -265,7 +335,22 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
             )}
           </div>
 
-          <div className="mt-2">{renderLink('Cài đặt', Settings)}</div>
+          <NavLink
+            to="/settings"
+            onClick={onClose}
+            className={({ isActive }) =>
+              cn(itemClass, isActive ? 'nav-active text-white' : idleClass)
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span className={cn(iconSlotClass, isActive && 'nav-active-icon')}>
+                  <Settings className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-left">Cài đặt</span>
+              </>
+            )}
+          </NavLink>
         </nav>
 
         <SidebarArt />

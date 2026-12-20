@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { envSchema, validateEnv } from './env';
 
 const baseEnv = {
-  DATABASE_URL: 'postgresql://coupleos:secret@localhost:5432/coupleos?schema=public',
+  DATABASE_URL: 'postgresql://finmate:secret@localhost:5432/finmate?schema=public',
   JWT_ACCESS_SECRET: '0123456789abcdef0123456789abcdef',
   WEB_ORIGIN: 'http://localhost:8080',
 };
@@ -16,11 +16,17 @@ describe('envSchema / validateEnv', () => {
     expect(env.LOG_LEVEL).toBe('info');
     expect(env.ACCESS_TOKEN_TTL).toBe('15m');
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(30);
-    expect(env.REFRESH_COOKIE_NAME).toBe('coupleos_rt');
+    expect(env.REFRESH_COOKIE_NAME).toBe('finmate_rt');
     expect(env.COOKIE_SECURE).toBe(false);
     expect(env.UPLOAD_DIR).toBe('./uploads');
     expect(env.MAX_UPLOAD_BYTES).toBe(5_242_880);
     expect(env.SEED_DEMO_DATA).toBe(false);
+    expect(env.AGENT_PROVIDER).toBe('rules');
+    expect(env.AGENT_FALLBACK_PROVIDER).toBe('rules');
+    expect(env.AGENT_TIMEOUT_MS).toBe(15_000);
+    expect(env.AGENT_MAX_DRAFTS_PER_CAPTURE).toBe(20);
+    expect(env.AGENT_DRAFT_TTL_HOURS).toBe(24);
+    expect(env.TRANSCRIPTION_PROVIDER).toBe('none');
   });
 
   it('strips unknown variables such as Compose-only POSTGRES_* keys', () => {
@@ -38,6 +44,12 @@ describe('envSchema / validateEnv', () => {
       SEED_DEMO_DATA: 'true',
       MAX_UPLOAD_BYTES: '1024',
       REFRESH_TOKEN_TTL_DAYS: '7',
+      AGENT_PROVIDER: 'openai',
+      AGENT_FALLBACK_PROVIDER: 'none',
+      AGENT_TIMEOUT_MS: '8000',
+      AGENT_MAX_DRAFTS_PER_CAPTURE: '10',
+      AGENT_DRAFT_TTL_HOURS: '12',
+      TRANSCRIPTION_PROVIDER: 'openai',
     });
 
     expect(env.NODE_ENV).toBe('production');
@@ -47,12 +59,18 @@ describe('envSchema / validateEnv', () => {
     expect(env.SEED_DEMO_DATA).toBe(true);
     expect(env.MAX_UPLOAD_BYTES).toBe(1024);
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
+    expect(env.AGENT_PROVIDER).toBe('openai');
+    expect(env.AGENT_FALLBACK_PROVIDER).toBe('none');
+    expect(env.AGENT_TIMEOUT_MS).toBe(8000);
+    expect(env.AGENT_MAX_DRAFTS_PER_CAPTURE).toBe(10);
+    expect(env.AGENT_DRAFT_TTL_HOURS).toBe(12);
+    expect(env.TRANSCRIPTION_PROVIDER).toBe('openai');
   });
 
   it('normalizes WEB_ORIGIN to its origin', () => {
     expect(
-      envSchema.parse({ ...baseEnv, WEB_ORIGIN: 'https://coupleos.example/app/' }).WEB_ORIGIN,
-    ).toBe('https://coupleos.example');
+      envSchema.parse({ ...baseEnv, WEB_ORIGIN: 'https://finmate.example/app/' }).WEB_ORIGIN,
+    ).toBe('https://finmate.example');
   });
 
   it('reports all missing required variables without leaking values', () => {
@@ -99,7 +117,7 @@ describe('envSchema / validateEnv', () => {
     ).toBe(true);
   });
 
-  it.each(['not-a-url', 'ftp://coupleos.example', 'javascript:alert(1)', ''])(
+  it.each(['not-a-url', 'ftp://finmate.example', 'javascript:alert(1)', ''])(
     'rejects invalid WEB_ORIGIN %j',
     (webOrigin) => {
       expect(envSchema.safeParse({ ...baseEnv, WEB_ORIGIN: webOrigin }).success).toBe(false);
@@ -118,6 +136,12 @@ describe('envSchema / validateEnv', () => {
     { MAX_UPLOAD_BYTES: '-1' },
     { NODE_ENV: 'staging' },
     { UPLOAD_DIR: '' },
+    { AGENT_PROVIDER: 'claude' },
+    { AGENT_FALLBACK_PROVIDER: 'openai' },
+    { AGENT_TIMEOUT_MS: '100' },
+    { AGENT_MAX_DRAFTS_PER_CAPTURE: '0' },
+    { AGENT_DRAFT_TTL_HOURS: '0' },
+    { TRANSCRIPTION_PROVIDER: 'whisper' },
   ])('rejects invalid override %j', (override) => {
     expect(envSchema.safeParse({ ...baseEnv, ...override }).success).toBe(false);
   });

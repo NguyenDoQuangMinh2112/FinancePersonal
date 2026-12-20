@@ -7,10 +7,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
-RUN pnpm install --frozen-lockfile --filter @coupleos/web...
+RUN pnpm install --frozen-lockfile --filter @finmate/web...
 COPY packages/contracts packages/contracts
 COPY apps/web apps/web
-RUN pnpm --filter @coupleos/contracts build && pnpm --filter @coupleos/web build
+RUN pnpm --filter @finmate/contracts build && pnpm --filter @finmate/web build
 
 FROM nginx:1.27-alpine AS runtime
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
