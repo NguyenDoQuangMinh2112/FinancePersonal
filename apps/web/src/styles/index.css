@@ -392,3 +392,243 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Milo mascot motion system
+ * Each mood owns one subtle loop; timing matches the CoupleOS mascot spec.
+ * ------------------------------------------------------------------------- */
+@keyframes milo-happy {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes milo-celebration {
+  0% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  22% {
+    transform: translateY(-10px) rotate(0deg);
+  }
+  45% {
+    transform: translateY(0) rotate(3deg);
+  }
+  62% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+  78% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+}
+
+@keyframes milo-saving {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+/* Tilt for 1.6s, settle, then rest for 2s (total 4s loop). */
+@keyframes milo-reminder {
+  0% {
+    transform: rotate(-4deg);
+  }
+  15% {
+    transform: rotate(4deg);
+  }
+  30% {
+    transform: rotate(-4deg);
+  }
+  40% {
+    transform: rotate(0deg);
+  }
+  50%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* Shake in 0.4s, then rest for 3s (total 3.4s loop). */
+@keyframes milo-warning {
+  0% {
+    transform: translateX(0);
+  }
+  3% {
+    transform: translateX(-3px);
+  }
+  6% {
+    transform: translateX(3px);
+  }
+  9% {
+    transform: translateX(-3px);
+  }
+  11.765% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes milo-thinking {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes milo-sleeping {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes milo-love {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.05);
+  }
+  30% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.03);
+  }
+  60% {
+    transform: scale(1);
+  }
+}
+
+@keyframes milo-travel {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-4px) rotate(3deg);
+  }
+}
+
+@keyframes milo-encouragement {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  16% {
+    transform: translateY(-10px);
+  }
+  28% {
+    transform: translateY(0);
+  }
+  38% {
+    transform: translateY(-3px);
+  }
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes milo-sad {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(3px) scaleY(0.98);
+  }
+}
+
+@keyframes milo-welcome {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+.milo-mascot__image {
+  transform-origin: 50% 100%;
+}
+
+.milo-mood-happy {
+  animation: milo-happy 1.8s ease-in-out infinite;
+}
+
+.milo-mood-celebration {
+  animation: milo-celebration 1.6s ease-in-out infinite;
+}
+
+.milo-mood-saving {
+  animation: milo-saving 2.5s ease-in-out infinite;
+}
+
+.milo-mood-reminder {
+  animation: milo-reminder 4s ease-in-out infinite;
+}
+
+.milo-mood-warning {
+  animation: milo-warning 3.4s linear infinite;
+}
+
+.milo-mood-thinking {
+  animation: milo-thinking 3.5s ease-in-out infinite;
+}
+
+.milo-mood-sleeping {
+  animation: milo-sleeping 4s ease-in-out infinite;
+}
+
+.milo-mood-love {
+  animation: milo-love 2s ease-in-out infinite;
+}
+
+.milo-mood-travel {
+  animation: milo-travel 2s ease-in-out infinite;
+}
+
+.milo-mood-encouragement {
+  animation: milo-encouragement 2.4s ease-in-out infinite;
+}
+
+.milo-mood-sad {
+  animation: milo-sad 3.5s ease-in-out infinite;
+}
+
+.milo-mood-welcome {
+  animation: milo-welcome 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .milo-mascot__image {
+    animation: none !important;
+  }
+}

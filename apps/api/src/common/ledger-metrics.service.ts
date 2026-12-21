@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AccountBalanceService } from './account-balance.service';
+import { AccountBalanceService, balanceOfAccount, emptyMovements } from './account-balance.service';
 import { addDaysToDateOnly, dateOnlyToUtc, todayInTimeZone } from './date';
 import { toCents } from './money';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
@@ -21,7 +21,7 @@ export interface CategoryBreakdownRow {
   netExpenses: bigint;
 }
 
-type DbClient = Pick<Prisma.TransactionClient, 'transaction' | 'savingsContribution'>;
+type DbClient = Pick<Prisma.TransactionClient, 'transaction' | 'savingsContribution' | 'category'>;
 
 @Injectable()
 export class LedgerMetricsService {
@@ -188,68 +188,17 @@ export class LedgerMetricsService {
 
   /** Liquid balances (non-archived, non-SAVINGS accounts) in cents. */
   async liquidBalancesCents(userId: string): Promise<bigint> {
-    const { AccountBalanceService } = await import('./account-balance.service');
-    void AccountBalanceService;
     const accounts = await this.prisma.account.findMany({
       where: { userId, isArchived: false, type: { not: 'SAVINGS' } },
     });
-    const movements = await this.movementsForAccounts(userId, accounts.map((account) => account.id));
+    const movements = await this.balances.movementsByAccount(
+      userId,
+      accounts.map((account) => account.id),
+    );
     let total = 0n;
     for (const account of accounts) {
-      const movement = movements.get(account.id);
-      const delta = movement
-        ? movement.income + movement.refunds - movement.expenses + movement.transfersIn - movement.transfersOut
-        : 0n;
-      total += toCents(account.openingBalance) + delta;
+      total += balanceOfAccount(account.openingBalance, movements.get(account.id) ?? emptyMovements());
     }
     return total;
-  }
-
-  private async movementsForAccounts(userId: string, accountIds: string[]) {
-    const map = new Map<
-      string,
-      { income: bigint; refunds: bigint; expenses: bigint; transfersIn: bigint; transfersOut: bigint }
-    >();
-    if (accountIds.length === 0) return map;
-    const ensure = (id: string) => {
-      let current = map.get(id);
-      if (!current) {
-        current = { income: 0n, refunds: 0n, expenses: 0n, transfersIn: 0n, transfersOut: 0n };
-        map.set(id, current);
-      }
-      return current;
-    };
-    for (const id of accountIds) ensure(id);
-    const [transactions, out, incoming] = await Promise.all([
-      this.prisma.transaction.groupBy({
-        by: ['accountId', 'type'],
-        where: { userId, deletedAt: null, accountId: { in: accountIds } },
-        _sum: { amount: true },
-      }),
-      this.prisma.transfer.groupBy({
-        by: ['fromAccountId'],
-        where: { userId, deletedAt: null, fromAccountId: { in: accountIds } },
-        _sum: { amount: true },
-      }),
-      this.prisma.transfer.groupBy({
-        by: ['toAccountId'],
-        where: { userId, deletedAt: null, toAccountId: { in: accountIds } },
-        _sum: { amount: true },
-      }),
-    ]);
-    for (const row of transactions) {
-      const current = ensure(row.accountId);
-      const cents = toCents(row._sum.amount);
-      if (row.type === 'INCOME') current.income += cents;
-      else if (row.type === 'REFUND') current.refunds += cents;
-      else current.expenses += cents;
-    }
-    for (const row of out) {
-      ensure(row.fromAccountId).transfersOut += toCents(row._sum.amount);
-    }
-    for (const row of incoming) {
-      ensure(row.toAccountId).transfersIn += toCents(row._sum.amount);
-    }
-    return map;
   }
 }

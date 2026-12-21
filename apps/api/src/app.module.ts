@@ -6,13 +6,20 @@ import { ApiExceptionFilter } from './common/error.filter';
 import { validateEnv } from './config/env';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
+import { ActivityModule } from './modules/activity/activity.module';
+import { AnnualGoalsModule } from './modules/annual-goals/annual-goals.module';
 import { AuthGuard } from './modules/auth/auth.guard';
 import { AuthModule } from './modules/auth/auth.module';
+import { BudgetsModule } from './modules/budgets/budgets.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
+import { RecurringTransactionsModule } from './modules/recurring-transactions/recurring-transactions.module';
+import { ReportingModule } from './modules/reporting/reporting.module';
+import { SavingsGoalsModule } from './modules/savings-goals/savings-goals.module';
 import { ShoppingModule } from './modules/shopping/shopping.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
+import { TransfersModule } from './modules/transfers/transfers.module';
 
 @Module({
   imports: [
@@ -28,8 +35,15 @@ import { TransactionsModule } from './modules/transactions/transactions.module';
     CategoriesModule,
     AccountsModule,
     TransactionsModule,
+    TransfersModule,
+    BudgetsModule,
     EventsModule,
     ShoppingModule,
+    AnnualGoalsModule,
+    SavingsGoalsModule,
+    RecurringTransactionsModule,
+    ActivityModule,
+    ReportingModule,
     HealthModule,
   ],
   providers: [

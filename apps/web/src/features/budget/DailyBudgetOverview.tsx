@@ -1,5 +1,6 @@
 import { CheckCircle2, CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { formatVnd } from '@/features/dashboard/format';
+import { BudgetOverrunBanner } from '@/features/milo/BudgetOverrunBanner';
 import { cn } from '@/lib/utils';
 import { formatDateViShort } from './daily-budget-format';
 import type { DailyBudgetPlan } from './types';
@@ -204,6 +205,26 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
   const ReminderIcon = REMINDER_TONES[reminder.tone].icon;
   const adjustedDays = plan.futureReducedDays;
   const visibleAdjustedDays = adjustedDays.slice(0, 6);
+  const isOverrun =
+    reminder.tone === 'danger' || (plan.status === 'BUDGET_EXHAUSTED' && plan.remainingBudget < 0);
+  const adjustedDaysList =
+    reminder.showAdjustedDays && visibleAdjustedDays.length > 0 ? (
+      <ul aria-label="Các ngày tới đã điều chỉnh" className="flex flex-wrap gap-1.5">
+        {visibleAdjustedDays.map((day) => (
+          <li
+            key={day.date}
+            className="rounded-pill bg-white/75 px-2.5 py-0.5 text-[10.5px] font-semibold leading-4 tabular-nums"
+          >
+            {formatDateViShort(day.date).slice(0, 5)} · {formatVnd(day.allowance)}
+          </li>
+        ))}
+        {adjustedDays.length > visibleAdjustedDays.length && (
+          <li className="rounded-pill bg-white/60 px-2.5 py-0.5 text-[10.5px] font-semibold leading-4">
+            +{adjustedDays.length - visibleAdjustedDays.length} ngày
+          </li>
+        )}
+      </ul>
+    ) : null;
 
   return (
     <div className="space-y-4">
@@ -236,47 +257,46 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
         ))}
       </section>
 
-      <section
-        aria-label="Nhắc nhở hạn mức ngày"
-        className={cn(
-          'rounded-card border p-3.5 shadow-card sm:p-4',
-          REMINDER_TONES[reminder.tone].container,
-        )}
-      >
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-inner',
-              REMINDER_TONES[reminder.tone].iconWrap,
-            )}
-          >
-            <ReminderIcon className="size-[18px]" strokeWidth={2} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-[14px] font-bold leading-5">{reminder.title}</p>
-            <p className="mt-0.5 text-[12px] leading-5 opacity-90">{reminder.body}</p>
+      {isOverrun ? (
+        <BudgetOverrunBanner
+          ariaLabel="Nhắc nhở hạn mức ngày"
+          title={reminder.title}
+          message={reminder.body}
+          speechBubble={
+            plan.todayOverspentBy > 0
+              ? `Hôm nay mình vượt ${formatVnd(plan.todayOverspentBy)} rồi. Ngày mai mình siết lại một chút nhé!`
+              : 'Kỳ ngân sách này đã vượt hạn mức rồi. Mình cùng xem lại các khoản chi nhé!'
+          }
+        >
+          {adjustedDaysList}
+        </BudgetOverrunBanner>
+      ) : (
+        <section
+          aria-label="Nhắc nhở hạn mức ngày"
+          className={cn(
+            'rounded-card border p-3.5 shadow-card sm:p-4',
+            REMINDER_TONES[reminder.tone].container,
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex size-9 shrink-0 items-center justify-center rounded-inner',
+                REMINDER_TONES[reminder.tone].iconWrap,
+              )}
+            >
+              <ReminderIcon className="size-[18px]" strokeWidth={2} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-[14px] font-bold leading-5">{reminder.title}</p>
+              <p className="mt-0.5 text-[12px] leading-5 opacity-90">{reminder.body}</p>
 
-            {reminder.showAdjustedDays && visibleAdjustedDays.length > 0 && (
-              <ul aria-label="Các ngày tới đã điều chỉnh" className="mt-2 flex flex-wrap gap-1.5">
-                {visibleAdjustedDays.map((day) => (
-                  <li
-                    key={day.date}
-                    className="rounded-pill bg-white/75 px-2.5 py-0.5 text-[10.5px] font-semibold leading-4 tabular-nums"
-                  >
-                    {formatDateViShort(day.date).slice(0, 5)} · {formatVnd(day.allowance)}
-                  </li>
-                ))}
-                {adjustedDays.length > visibleAdjustedDays.length && (
-                  <li className="rounded-pill bg-white/60 px-2.5 py-0.5 text-[10.5px] font-semibold leading-4">
-                    +{adjustedDays.length - visibleAdjustedDays.length} ngày
-                  </li>
-                )}
-              </ul>
-            )}
+              {adjustedDaysList ? <div className="mt-2">{adjustedDaysList}</div> : null}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <p className="text-[11px] leading-4 text-text-tertiary">
         Ghi khoản chi bằng nút “Chat AI” hoặc “Báo cáo bằng giọng nói” ở góc dưới bên phải; lịch và

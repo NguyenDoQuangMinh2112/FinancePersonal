@@ -21,7 +21,6 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 
 export function budgetStatus(planned: bigint, actual: bigint): BudgetStatus {
   if (planned <= 0n) return 'OK';
-  const pct = (actual * 100n) / planned;
   // Status thresholds use the exact percentage (not rounded display value):
   // OK < 80%, WARNING 80–100%, OVER > 100%.
   const scaled = actual * 100n;

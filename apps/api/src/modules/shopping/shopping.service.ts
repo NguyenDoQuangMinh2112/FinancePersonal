@@ -185,7 +185,7 @@ export class ShoppingService {
       if (input.eventId !== undefined) {
         data.event = input.eventId ? { connect: { id: input.eventId } } : { disconnect: true };
       }
-      if (input.savingsGoalId !== undefined) data.savingsGoalId = null;
+      if (input.savingsGoalId === null) data.savingsGoal = { disconnect: true };
 
       if (existing.status === 'PURCHASED' && input.actualPrice !== undefined) {
         const newCents = toCents(input.actualPrice);

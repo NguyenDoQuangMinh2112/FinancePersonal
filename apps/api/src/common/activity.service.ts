@@ -4,6 +4,8 @@ import { PrismaService } from '../infrastructure/prisma/prisma.service';
 
 export interface ActivityLogInput {
   userId: string;
+  /** Defaults to `userId`; pass `null` for system-generated entries. */
+  actorUserId?: string | null;
   action: string;
   entityType: string;
   entityId?: string | null;
@@ -23,7 +25,7 @@ export class ActivityService {
     await target.activityLog.create({
       data: {
         userId: input.userId,
-        actorUserId: input.userId,
+        actorUserId: input.actorUserId === undefined ? input.userId : input.actorUserId,
         action: input.action,
         entityType: input.entityType,
         entityId: input.entityId ?? null,

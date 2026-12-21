@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { dashboardDemoData } from '@/features/dashboard/demo-data';
 import { formatVnd } from '@/features/dashboard/format';
+import { SavingsGoalCelebrationModal } from '@/features/milo/SavingsGoalCelebrationModal';
 import {
   calculateSavingsGoalProgress,
   savingsGoalBalance,
@@ -46,6 +47,7 @@ export function SavingsPage() {
     goal: SavingsGoal;
     kind: SavingsEntryKind;
   } | null>(null);
+  const [celebrationGoal, setCelebrationGoal] = useState<SavingsGoal | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -103,12 +105,18 @@ export function SavingsPage() {
       createdAt: new Date().toISOString(),
     };
     const nextEntries = [...data.entries, entry];
+    const previousBalance = savingsGoalBalance(goal.id, data.entries);
     save({ ...data, entries: nextEntries });
     setEntryDialog(null);
 
     const nextBalance = savingsGoalBalance(goal.id, nextEntries);
-    if (kind === 'CONTRIBUTE' && nextBalance >= goal.targetAmount) {
-      notify(`Đã nạp ${formatVnd(input.amount)} và đạt mục tiêu quỹ “${goal.name}”!`);
+    if (
+      kind === 'CONTRIBUTE' &&
+      previousBalance < goal.targetAmount &&
+      nextBalance >= goal.targetAmount
+    ) {
+      setCelebrationGoal(goal);
+      notify(`Đã nạp ${formatVnd(input.amount)} và đạt mục tiêu quỹ "${goal.name}"!`);
       return;
     }
     notify(
@@ -318,6 +326,16 @@ export function SavingsPage() {
             setEntryDialog(null);
           }}
           onSubmit={handleEntrySubmit}
+        />
+      ) : null}
+
+      {celebrationGoal ? (
+        <SavingsGoalCelebrationModal
+          goalName={celebrationGoal.name}
+          targetAmount={celebrationGoal.targetAmount}
+          onClose={() => {
+            setCelebrationGoal(null);
+          }}
         />
       ) : null}
 

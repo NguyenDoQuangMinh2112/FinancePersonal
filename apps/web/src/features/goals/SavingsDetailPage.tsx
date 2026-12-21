@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { dashboardDemoData } from '@/features/dashboard/demo-data';
 import { formatVnd } from '@/features/dashboard/format';
+import { SavingsGoalCelebrationModal } from '@/features/milo/SavingsGoalCelebrationModal';
+import { TransactionsEmptyState } from '@/features/milo/TransactionsEmptyState';
 import { cn } from '@/lib/utils';
 import {
   buildSavingsHistory,
@@ -109,6 +111,7 @@ export function SavingsDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [entryDialog, setEntryDialog] = useState<SavingsEntryKind | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [celebrationGoal, setCelebrationGoal] = useState<SavingsGoal | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const goal = data.savingsGoals.find((entry) => entry.id === id) ?? null;
@@ -157,11 +160,17 @@ export function SavingsDetailPage() {
       createdAt: new Date().toISOString(),
     };
     const nextEntries = [...data.entries, entry];
+    const previousBalance = savingsGoalBalance(goal.id, data.entries);
     save({ ...data, entries: nextEntries });
     setEntryDialog(null);
 
     const nextBalance = savingsGoalBalance(goal.id, nextEntries);
-    if (entryDialog === 'CONTRIBUTE' && nextBalance >= goal.targetAmount) {
+    if (
+      entryDialog === 'CONTRIBUTE' &&
+      previousBalance < goal.targetAmount &&
+      nextBalance >= goal.targetAmount
+    ) {
+      setCelebrationGoal(goal);
       notify(`Đã nạp ${formatVnd(input.amount)} và đạt mục tiêu quỹ “${goal.name}”!`);
       return;
     }
@@ -466,9 +475,25 @@ export function SavingsDetailPage() {
         </div>
 
         {newestFirst.length === 0 ? (
-          <p className="mt-4 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-6 text-center text-[12.5px] leading-5 text-text-secondary">
-            Chưa có khoản nạp nào. Bắt đầu bằng nút “Nạp tiền”.
-          </p>
+          <TransactionsEmptyState
+            className="mt-4"
+            title="Chưa có giao dịch nào"
+            description="Quỹ này chưa có khoản nạp hay rút nào. Bắt đầu bằng nút “Nạp tiền” để Milo cùng bạn theo dõi tiến độ nhé."
+            action={
+              goal.status === 'ACTIVE' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setEntryDialog('CONTRIBUTE');
+                  }}
+                >
+                  <ArrowDownToLine className="size-4" aria-hidden="true" />
+                  Nạp khoản đầu tiên
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[620px] border-collapse text-left text-[12.5px]">
@@ -598,6 +623,16 @@ export function SavingsDetailPage() {
             </Button>
           </div>
         </Modal>
+      ) : null}
+
+      {celebrationGoal ? (
+        <SavingsGoalCelebrationModal
+          goalName={celebrationGoal.name}
+          targetAmount={celebrationGoal.targetAmount}
+          onClose={() => {
+            setCelebrationGoal(null);
+          }}
+        />
       ) : null}
 
       <Toast message={toast?.message ?? null} />
