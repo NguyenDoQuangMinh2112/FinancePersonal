@@ -1,4 +1,5 @@
 import { CircleAlert, RefreshCw } from 'lucide-react';
+import { MiloLoader } from '@/components/milo/MiloLoader';
 import { Button } from '@/components/ui/button';
 
 interface DataLoadStateProps {
@@ -26,13 +27,7 @@ export function DataLoadState({
         className="rounded-card border border-border bg-card px-5 py-10 text-center shadow-card"
       >
         {loading ? (
-          <div className="flex items-center justify-center gap-2.5 text-sm text-text-secondary">
-            <span
-              aria-hidden="true"
-              className="size-4 animate-spin rounded-full border-2 border-border border-t-primary"
-            />
-            {label}
-          </div>
+          <MiloLoader variant="section" message={label} className="py-0" />
         ) : (
           <>
             <span

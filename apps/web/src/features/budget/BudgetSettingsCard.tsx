@@ -1,13 +1,5 @@
 import { useState } from 'react';
-import {
-  CalendarRange,
-  CircleAlert,
-  Power,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { CalendarRange, CircleAlert, Power, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,17 +7,13 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { formatVnd } from '@/features/dashboard/format';
 import { cn } from '@/lib/utils';
 import { isValidDateKey } from './daily-budget';
-import {
-  BUDGET_CATEGORIES,
-  MAX_BUDGET_DAYS,
-  SEPARATE_CATEGORIES,
-  type DailyBudgetConfig,
-} from './types';
+import { MAX_BUDGET_DAYS, type BudgetCategoryOption, type DailyBudgetConfig } from './types';
 
 const DAY_PRESETS = [7, 14, 30, 60] as const;
 
 interface BudgetSettingsCardProps {
   config: DailyBudgetConfig;
+  categories: BudgetCategoryOption[];
   defaultStartDate: string;
   onSave: (next: DailyBudgetConfig, message: string) => void;
   onDisable: () => void;
@@ -55,6 +43,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
  */
 export function BudgetSettingsCard({
   config,
+  categories,
   defaultStartDate,
   onSave,
   onDisable,
@@ -103,7 +92,7 @@ export function BudgetSettingsCard({
       nextErrors.days = `Số ngày phải là số nguyên từ 1 đến ${MAX_BUDGET_DAYS}.`;
     }
 
-    const orderedCategories = BUDGET_CATEGORIES.map((category) => category.id).filter((id) =>
+    const orderedCategories = categories.map((category) => category.id).filter((id) =>
       includedIds.includes(id),
     );
     if (orderedCategories.length === 0) {
@@ -287,7 +276,7 @@ export function BudgetSettingsCard({
             Danh mục tính vào hạn mức ngày
           </legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {BUDGET_CATEGORIES.map((category) => {
+            {categories.map((category) => {
               const checked = includedIds.includes(category.id);
               return (
                 <label
@@ -313,19 +302,6 @@ export function BudgetSettingsCard({
                 </label>
               );
             })}
-
-            {SEPARATE_CATEGORIES.map((category) => (
-              <div
-                key={category.id}
-                className="flex items-center gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2 text-[12.5px] font-medium text-text-secondary"
-              >
-                <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
-                <span>
-                  {category.name}{' '}
-                  <span className="text-[11px] font-semibold text-text-tertiary">· tách riêng</span>
-                </span>
-              </div>
-            ))}
           </div>
           {errors.categories ? (
             <FieldError id="budget-categories-error" message={errors.categories} />

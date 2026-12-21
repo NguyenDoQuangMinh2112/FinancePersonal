@@ -1,4 +1,3 @@
-import { makeId } from './capture-parser';
 import type {
   ActiveDraft,
   AssistantState,
@@ -11,6 +10,15 @@ import type {
 const ASSISTANT_STATE_PREFIX = 'finmate.preview.assistant.v1:';
 export const PREVIEW_TRANSACTIONS_KEY_PREFIX = 'finmate.preview.transactions.v1:';
 export const PREVIEW_LEDGER_UPDATED_EVENT = 'finmate:preview-ledger-updated';
+
+function makeId(prefix: string): string {
+  const cryptoApi = globalThis.crypto as Crypto | undefined;
+  const suffix =
+    typeof cryptoApi?.randomUUID === 'function'
+      ? cryptoApi.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${suffix}`;
+}
 
 export function assistantStorageKey(userId: string): string {
   return `${ASSISTANT_STATE_PREFIX}${userId}`;

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { AuthProvider } from './AuthProvider';
 import { AuthContext, type AuthContextValue } from './auth-context';
@@ -11,6 +11,16 @@ import { SESSION_STORAGE_KEY } from './return-to';
 
 beforeEach(() => {
   window.localStorage.clear();
+  // The Dashboard's daily-budget widget calls the real API once signed in; stub a
+  // harmless empty response so these auth-flow tests never hit the network.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 function renderApp(initialPath = '/login') {

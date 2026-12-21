@@ -1,13 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
-import { previewTransactionsKey } from '@/features/assistant/assistant-storage';
 import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
-import { dailyBudgetStorageKey } from '@/features/budget/daily-budget-storage';
 import { toLocalDateKey } from '@/features/budget/daily-budget';
-import { DEFAULT_INCLUDED_CATEGORY_IDS } from '@/features/budget/types';
 import { BudgetOverrunBanner } from './BudgetOverrunBanner';
 import { SavingsGoalCelebrationModal } from './SavingsGoalCelebrationModal';
 import { TransactionsEmptyState } from './TransactionsEmptyState';
@@ -27,8 +24,57 @@ function renderApp(initialPath: string) {
   );
 }
 
+const FOOD_CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+/** Mocks the daily-budget endpoints with a fixed enabled config and today's spending. */
+function stubDailyBudgetBackend(todaySpend: number) {
+  const today = toLocalDateKey();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.includes('/categories')) {
+        return jsonResponse({ data: [{ id: FOOD_CATEGORY_ID, name: 'Ăn uống', isArchived: false }] });
+      }
+      if (url.includes('/daily-budget-config') && method === 'GET') {
+        return jsonResponse({
+          enabled: true,
+          totalAmount: '60000.00',
+          startDate: today,
+          days: 2,
+          includedCategoryIds: [FOOD_CATEGORY_ID],
+          updatedAt: '2026-12-19T00:00:00.000Z',
+        });
+      }
+      if (url.includes('/transactions')) {
+        return jsonResponse({
+          data: [
+            {
+              type: 'EXPENSE',
+              amount: `${todaySpend}.00`,
+              transactionDate: today,
+              category: { id: FOOD_CATEGORY_ID, name: 'Ăn uống', kind: 'EXPENSE', icon: null, color: null },
+            },
+          ],
+          meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        });
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    }),
+  );
+}
+
 afterEach(() => {
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe('Milo integration examples', () => {
@@ -101,29 +147,12 @@ describe('Milo real screen integrations', () => {
     expect(screen.getByRole('button', { name: 'Nạp khoản đầu tiên' })).toBeInTheDocument();
   });
 
-  it('shows the warning Milo banner on /budgets when today exceeds the daily allowance', () => {
-    const today = toLocalDateKey();
-    window.localStorage.setItem(
-      dailyBudgetStorageKey(MINH_SESSION.id),
-      JSON.stringify({
-        enabled: true,
-        totalAmount: 60_000,
-        startDate: today,
-        days: 2,
-        includedCategoryIds: [...DEFAULT_INCLUDED_CATEGORY_IDS],
-        updatedAt: '2026-12-19T00:00:00.000Z',
-      }),
-    );
-    window.localStorage.setItem(
-      previewTransactionsKey(MINH_SESSION.id),
-      JSON.stringify([
-        { type: 'EXPENSE', amount: 50_000, categoryId: 'food', transactionDate: today },
-      ]),
-    );
+  it('shows the warning Milo banner on /budgets when today exceeds the daily allowance', async () => {
+    stubDailyBudgetBackend(50_000);
 
     renderApp('/budgets');
 
-    const reminder = screen.getByRole('region', { name: 'Nhắc nhở hạn mức ngày' });
+    const reminder = await screen.findByRole('region', { name: 'Nhắc nhở hạn mức ngày' });
     expect(within(reminder).getByRole('img', { name: 'Milo cảnh báo' })).toHaveAttribute(
       'src',
       '/milo/WARNING.png',

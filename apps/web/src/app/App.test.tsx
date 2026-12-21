@@ -13,9 +13,20 @@ const MINH_SESSION = {
 
 afterEach(() => {
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
+// The Dashboard's daily-budget widget calls the real API; stub a harmless empty
+// response so unrelated routing/UI tests never hit the network.
+function stubNetwork() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
+}
+
 function renderApp(initialPath = '/dashboard') {
+  stubNetwork();
   window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MINH_SESSION));
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
@@ -46,6 +57,7 @@ describe('App routing', () => {
   });
 
   it('sends unauthenticated visitors from the Dashboard to the Login screen', () => {
+    stubNetwork();
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <App />

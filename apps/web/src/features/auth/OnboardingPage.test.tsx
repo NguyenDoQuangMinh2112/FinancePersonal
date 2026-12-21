@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { AuthContext, type AuthContextValue } from './auth-context';
 import { PREVIEW_ACCOUNTS_STORAGE_KEY } from './demo-auth';
@@ -21,6 +21,16 @@ const LAN_ANH: AuthUser = {
 
 beforeEach(() => {
   window.localStorage.clear();
+  // The Dashboard's daily-budget widget calls the real API once onboarding completes;
+  // stub a harmless empty response so these tests never hit the network.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 function seedSession(user: Partial<AuthUser> = {}) {

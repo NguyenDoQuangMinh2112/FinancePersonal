@@ -4,8 +4,6 @@ import { afterEach } from 'vitest';
 import { preloadPage } from '@/app/lazy-page';
 import { pageLoaders } from '@/app/page-loaders';
 import { AssistantPage } from '@/features/assistant/AssistantPage';
-import { AssistantWorkspace } from '@/features/assistant/AssistantWorkspace';
-import { assistantWorkspaceLoader } from '@/features/assistant/AssistantWorkspace.lazy';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { OnboardingPage } from '@/features/auth/OnboardingPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
@@ -26,6 +24,8 @@ import { ItemFormDialog } from '@/features/shopping/components/ItemFormDialog';
 import { itemFormDialogLoader } from '@/features/shopping/components/ItemFormDialog.lazy';
 import { MarkPurchasedDialog } from '@/features/shopping/components/MarkPurchasedDialog';
 import { markPurchasedDialogLoader } from '@/features/shopping/components/MarkPurchasedDialog.lazy';
+import { MiloChatWorkspace } from '@/features/milo-chat/MiloChatWorkspace';
+import { miloChatWorkspaceLoader } from '@/features/milo-chat/MiloChatWorkspace.lazy';
 import { registerLazyComponent } from '@/lib/lazy-component';
 
 // Existing page tests assert synchronously right after render; pre-registering
@@ -48,7 +48,7 @@ preloadPage(pageLoaders.settings, SettingsPage);
 // Component-level code splits (chart, assistant workspace, dialogs) are also
 // registered so tests can query them synchronously after the initial render.
 registerLazyComponent(financeChartLoader, FinanceChartView);
-registerLazyComponent(assistantWorkspaceLoader, AssistantWorkspace);
+registerLazyComponent(miloChatWorkspaceLoader, MiloChatWorkspace);
 registerLazyComponent(eventFormDialogLoader, EventFormDialog);
 registerLazyComponent(itemFormDialogLoader, ItemFormDialog);
 registerLazyComponent(markPurchasedDialogLoader, MarkPurchasedDialog);

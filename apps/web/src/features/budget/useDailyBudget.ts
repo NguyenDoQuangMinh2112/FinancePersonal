@@ -1,146 +1,175 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import {
-  PREVIEW_LEDGER_UPDATED_EVENT,
-  previewTransactionsKey,
-} from '@/features/assistant/assistant-storage';
+import { useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  CategoryDto,
+  DailyBudgetConfigDto,
+  PaginatedResponse,
+  TransactionListItemDto,
+} from '@finmate/contracts';
+import { MAX_PAGE_SIZE } from '@finmate/contracts';
+import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { useAuth } from '@/features/auth/auth-context';
-import { calculateDailyBudget, toLocalDateKey } from './daily-budget';
-import {
-  dailyBudgetStorageKey,
-  loadDailyBudgetConfig,
-  loadPreviewSpendingTransactions,
-  saveDailyBudgetConfig,
-} from './daily-budget-storage';
-import type { DailyBudgetConfig, DailyBudgetPlan, DailyBudgetTransaction } from './types';
-
-interface DailyBudgetSnapshot {
-  todayKey: string;
-  config: DailyBudgetConfig;
-  transactions: DailyBudgetTransaction[];
-}
+import { addDaysKey, calculateDailyBudget, toLocalDateKey } from './daily-budget';
+import { DEFAULT_BUDGET_AMOUNT, DEFAULT_BUDGET_DAYS } from './types';
+import type { BudgetCategoryOption, DailyBudgetConfig, DailyBudgetPlan } from './types';
 
 interface DailyBudgetState {
   config: DailyBudgetConfig;
   plan: DailyBudgetPlan;
   todayKey: string;
-  saveConfig: (next: DailyBudgetConfig) => void;
+  categories: BudgetCategoryOption[];
+  isLoading: boolean;
+  loadError: string | null;
+  retry: () => void;
+  saveConfig: (next: DailyBudgetConfig) => Promise<void>;
 }
 
-interface CachedSnapshot {
-  todayKey: string;
-  rawConfig: string | null;
-  rawTransactions: string | null;
-  snapshot: DailyBudgetSnapshot;
-}
-
-const listeners = new Set<() => void>();
-const snapshotCache = new Map<string, CachedSnapshot>();
-let detachListeners: (() => void) | null = null;
-
-function notifyDailyBudgetChange(): void {
-  for (const listener of listeners) listener();
-}
-
-function safeGetItem(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function readSnapshot(userId: string): DailyBudgetSnapshot {
-  const todayKey = toLocalDateKey();
-  const rawConfig = safeGetItem(dailyBudgetStorageKey(userId));
-  const rawTransactions = safeGetItem(previewTransactionsKey(userId));
-  const cached = snapshotCache.get(userId);
-  if (
-    cached &&
-    cached.todayKey === todayKey &&
-    cached.rawConfig === rawConfig &&
-    cached.rawTransactions === rawTransactions
-  ) {
-    return cached.snapshot;
-  }
-
-  const snapshot: DailyBudgetSnapshot = {
-    todayKey,
-    config: loadDailyBudgetConfig(userId, todayKey),
-    transactions: loadPreviewSpendingTransactions(userId),
+function toConfig(dto: DailyBudgetConfigDto): DailyBudgetConfig {
+  return {
+    enabled: dto.enabled,
+    totalAmount: Number(dto.totalAmount),
+    startDate: dto.startDate,
+    days: dto.days,
+    includedCategoryIds: dto.includedCategoryIds,
+    updatedAt: dto.updatedAt,
   };
-  snapshotCache.set(userId, { todayKey, rawConfig, rawTransactions, snapshot });
-  return snapshot;
 }
 
-function subscribeToDailyBudget(listener: () => void): () => void {
-  listeners.add(listener);
+function defaultConfig(todayKey: string, includedCategoryIds: string[]): DailyBudgetConfig {
+  return {
+    enabled: false,
+    totalAmount: DEFAULT_BUDGET_AMOUNT,
+    startDate: todayKey,
+    days: DEFAULT_BUDGET_DAYS,
+    includedCategoryIds,
+    updatedAt: new Date(0).toISOString(),
+  };
+}
 
-  if (!detachListeners) {
-    const handleStorageChange = () => notifyDailyBudgetChange();
-    const timer = window.setInterval(() => {
-      const todayKey = toLocalDateKey();
-      for (const cached of snapshotCache.values()) {
-        if (cached.todayKey !== todayKey) {
-          notifyDailyBudgetChange();
-          break;
-        }
-      }
-    }, 30_000);
+interface PeriodExpense {
+  type: string;
+  amount: number;
+  transactionDate: string;
+  categoryId: string;
+}
 
-    window.addEventListener(PREVIEW_LEDGER_UPDATED_EVENT, handleStorageChange);
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('focus', handleStorageChange);
-
-    detachListeners = () => {
-      window.clearInterval(timer);
-      window.removeEventListener(PREVIEW_LEDGER_UPDATED_EVENT, handleStorageChange);
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('focus', handleStorageChange);
-    };
-  }
-
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0 && detachListeners) {
-      detachListeners();
-      detachListeners = null;
+/** Fetches every EXPENSE transaction in [from, to] (a period can exceed one page). */
+async function fetchPeriodExpenses(from: string, to: string): Promise<PeriodExpense[]> {
+  const transactions: PeriodExpense[] = [];
+  let page = 1;
+  for (;;) {
+    const response = await apiRequest<PaginatedResponse<TransactionListItemDto>>('/transactions', {
+      query: { type: 'EXPENSE', from, to, page, pageSize: MAX_PAGE_SIZE, sort: 'date_asc' },
+    });
+    for (const item of response.data) {
+      transactions.push({
+        type: item.type,
+        amount: Number(item.amount),
+        transactionDate: item.transactionDate,
+        categoryId: item.category.id,
+      });
     }
-  };
+    if (response.data.length === 0 || page >= response.meta.totalPages) break;
+    page += 1;
+  }
+  return transactions;
 }
 
 /**
- * Loads the signed-in user's optional daily-budget settings and confirmed
- * preview spending from an external store (localStorage + window events).
- * Recomputes live when settings, ledger transactions or the local calendar
- * day change, including right after Assistant draft confirmations.
+ * Loads the signed-in user's daily-budget settings (`/daily-budget-config`)
+ * and the real expense transactions in the configured period, then derives
+ * the day-by-day allowance plan with the pure `calculateDailyBudget`.
  */
 export function useDailyBudget(): DailyBudgetState {
   const { user } = useAuth();
-  const userId = user?.id ?? 'preview-guest';
+  const queryClient = useQueryClient();
+  const todayKey = toLocalDateKey();
+  const enabled = Boolean(user);
 
-  const snapshot = useSyncExternalStore(
-    subscribeToDailyBudget,
-    () => readSnapshot(userId),
-    () => readSnapshot(userId),
+  const categoriesQuery = useQuery({
+    queryKey: ['categories', 'EXPENSE'],
+    queryFn: () => apiRequest<{ data: CategoryDto[] }>('/categories', { query: { kind: 'EXPENSE' } }),
+    enabled,
+    staleTime: 30_000,
+  });
+  const categories: BudgetCategoryOption[] = (categoriesQuery.data?.data ?? [])
+    .filter((category) => !category.isArchived)
+    .map((category) => ({ id: category.id, name: category.name }));
+
+  const configQuery = useQuery({
+    queryKey: ['daily-budget-config'],
+    // A query function must never resolve to `undefined` (TanStack Query rejects it);
+    // the API sends an empty body for "no config yet", which api-client turns into
+    // `undefined`, so it is coalesced to `null` here.
+    queryFn: () =>
+      apiRequest<DailyBudgetConfigDto | undefined>('/daily-budget-config').then(
+        (dto) => dto ?? null,
+      ),
+    enabled,
+    staleTime: 10_000,
+  });
+
+  const config = configQuery.data
+    ? toConfig(configQuery.data)
+    : defaultConfig(
+        todayKey,
+        categories.map((category) => category.id),
+      );
+
+  const periodEnd = addDaysKey(config.startDate, Math.max(0, config.days - 1));
+
+  const transactionsQuery = useQuery({
+    queryKey: ['transactions', 'daily-budget', config.startDate, periodEnd],
+    queryFn: () => fetchPeriodExpenses(config.startDate, periodEnd),
+    enabled: enabled && config.enabled,
+  });
+
+  const plan = useMemo(
+    () => calculateDailyBudget(config, transactionsQuery.data ?? [], todayKey),
+    [config, transactionsQuery.data, todayKey],
   );
 
   const saveConfig = useCallback(
-    (next: DailyBudgetConfig) => {
-      saveDailyBudgetConfig(userId, next);
-      notifyDailyBudgetChange();
+    async (next: DailyBudgetConfig) => {
+      const dto = await apiRequest<DailyBudgetConfigDto>('/daily-budget-config', {
+        method: 'PATCH',
+        body: {
+          enabled: next.enabled,
+          totalAmount: String(Math.round(next.totalAmount)),
+          startDate: next.startDate,
+          days: next.days,
+          includedCategoryIds: next.includedCategoryIds,
+        },
+      });
+      queryClient.setQueryData(['daily-budget-config'], dto);
+      void queryClient.invalidateQueries({ queryKey: ['transactions', 'daily-budget'] });
     },
-    [userId],
+    [queryClient],
   );
 
-  const plan = useMemo(
-    () => calculateDailyBudget(snapshot.config, snapshot.transactions, snapshot.todayKey),
-    [snapshot],
-  );
+  const isLoading = categoriesQuery.isLoading || configQuery.isLoading || transactionsQuery.isLoading;
+  const loadError = configQuery.isError
+    ? getApiErrorMessage(configQuery.error, 'Không thể tải thiết lập hạn mức chi tiêu.')
+    : categoriesQuery.isError
+      ? getApiErrorMessage(categoriesQuery.error, 'Không thể tải danh mục chi.')
+      : transactionsQuery.isError
+        ? getApiErrorMessage(transactionsQuery.error, 'Không thể tải giao dịch chi tiêu.')
+        : null;
+
+  const retry = () => {
+    if (configQuery.isError) void configQuery.refetch();
+    if (categoriesQuery.isError) void categoriesQuery.refetch();
+    if (transactionsQuery.isError) void transactionsQuery.refetch();
+  };
 
   return {
-    config: snapshot.config,
+    config,
     plan,
-    todayKey: snapshot.todayKey,
+    todayKey,
+    categories,
+    isLoading,
+    loadError,
+    retry,
     saveConfig,
   };
 }

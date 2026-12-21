@@ -9,8 +9,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
+import { getApiErrorMessage } from '@/lib/api-client';
 import { shellData } from '@/features/dashboard/shell-data';
 import { BudgetSettingsCard } from './BudgetSettingsCard';
 import { DailyBudgetCalendar } from './DailyBudgetCalendar';
@@ -31,7 +33,8 @@ interface ToastState {
  */
 export function BudgetPage() {
   const { user } = useAuth();
-  const { config, plan, todayKey, saveConfig } = useDailyBudget();
+  const { config, plan, todayKey, categories, isLoading, loadError, retry, saveConfig } =
+    useDailyBudget();
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -50,29 +53,31 @@ export function BudgetPage() {
 
   const enabled = plan.status !== 'DISABLED';
 
-  const handleEnable = () => {
-    const next: DailyBudgetConfig = {
-      ...config,
-      enabled: true,
-      updatedAt: new Date().toISOString(),
-    };
-    saveConfig(next);
-    notify('Đã bật hạn mức chi tiêu mỗi ngày.');
+  const handleEnable = async () => {
+    try {
+      await saveConfig({ ...config, enabled: true, updatedAt: new Date().toISOString() });
+      notify('Đã bật hạn mức chi tiêu mỗi ngày.');
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể bật hạn mức chi tiêu.'));
+    }
   };
 
-  const handleDisable = () => {
-    const next: DailyBudgetConfig = {
-      ...config,
-      enabled: false,
-      updatedAt: new Date().toISOString(),
-    };
-    saveConfig(next);
-    notify('Đã tắt hạn mức chi tiêu mỗi ngày.');
+  const handleDisable = async () => {
+    try {
+      await saveConfig({ ...config, enabled: false, updatedAt: new Date().toISOString() });
+      notify('Đã tắt hạn mức chi tiêu mỗi ngày.');
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể tắt hạn mức chi tiêu.'));
+    }
   };
 
-  const handleSave = (next: DailyBudgetConfig, message: string) => {
-    saveConfig(next);
-    notify(message);
+  const handleSave = async (next: DailyBudgetConfig, message: string) => {
+    try {
+      await saveConfig(next);
+      notify(message);
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể lưu thiết lập hạn mức chi tiêu.'));
+    }
   };
 
   return (
@@ -159,7 +164,14 @@ export function BudgetPage() {
           </div>
         </section>
 
-        {!enabled ? (
+        {isLoading || loadError ? (
+          <DataLoadState
+            loading={isLoading}
+            error={loadError}
+            onRetry={retry}
+            label="Đang tải hạn mức chi tiêu…"
+          />
+        ) : !enabled ? (
           <section
             aria-labelledby="budget-disabled-heading"
             className="rounded-card border border-border bg-card p-5 shadow-card sm:p-7"
@@ -243,6 +255,7 @@ export function BudgetPage() {
             <BudgetSettingsCard
               key={`${config.updatedAt}-${plan.today}`}
               config={config}
+              categories={categories}
               defaultStartDate={todayKey}
               onSave={handleSave}
               onDisable={handleDisable}

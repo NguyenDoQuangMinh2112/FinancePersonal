@@ -13,7 +13,7 @@ import { API_ERROR_CODES, type ApiErrorEnvelope } from '@finmate/contracts';
 import { ApiError } from './api-error';
 import { ZodError } from 'zod';
 
-function requestIdFor(req: Request): string {
+export function requestIdFor(req: Request): string {
   const header = req.headers['x-request-id'];
   if (typeof header === 'string' && header.trim().length > 0) {
     return header.trim().slice(0, 120);
@@ -101,7 +101,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       }
     } else {
       this.logger.error(
-        `Unhandled error: ${exception instanceof Error ? exception.stack ?? exception.message : String(exception)}`,
+        `Unhandled error: ${exception instanceof Error ? (exception.stack ?? exception.message) : String(exception)}`,
       );
     }
 

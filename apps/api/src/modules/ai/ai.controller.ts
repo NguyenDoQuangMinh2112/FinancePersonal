@@ -1,0 +1,154 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import {
+  approveProposalSchema,
+  sendChatMessageSchema,
+  type ConversationDetailDto,
+  type ConversationSummaryDto,
+  type TransactionDetailDto,
+} from '@finmate/contracts';
+import { notFound } from '../../common/api-error';
+import { requestIdFor } from '../../common/error.filter';
+import { parseInput, parseUuid } from '../../common/zod';
+import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
+import { AiOrchestratorService } from './ai-orchestrator.service';
+import { ProposalService } from './proposal.service';
+
+function writeSseEvent(res: Response, event: string, data: unknown): void {
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+@Controller('ai')
+export class AiController {
+  constructor(
+    private readonly orchestrator: AiOrchestratorService,
+    private readonly proposals: ProposalService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Post('chat/stream')
+  @HttpCode(HttpStatus.OK)
+  async chatStream(
+    @CurrentUser() user: AuthUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const parsed = parseInput(sendChatMessageSchema, body);
+    const requestId = requestIdFor(req);
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    try {
+      for await (const event of this.orchestrator.handleMessage(
+        user.userId,
+        parsed.conversationId,
+        parsed.message,
+        requestId,
+      )) {
+        writeSseEvent(res, event.event, event.data);
+      }
+    } catch (error) {
+      writeSseEvent(res, 'error', {
+        message: error instanceof Error ? error.message : 'Unexpected error.',
+      });
+      writeSseEvent(res, 'done', { conversationId: parsed.conversationId ?? '' });
+    } finally {
+      res.end();
+    }
+  }
+
+  @Get('conversations')
+  async listConversations(@CurrentUser() user: AuthUser): Promise<ConversationSummaryDto[]> {
+    const conversations = await this.prisma.aiConversation.findMany({
+      where: { userId: user.userId },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return conversations.map((conversation) => ({
+      id: conversation.id,
+      title: conversation.title,
+      updatedAt: conversation.updatedAt.toISOString(),
+    }));
+  }
+
+  @Delete('conversations/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteConversation(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
+    const conversationId = parseUuid(id);
+    const existing = await this.prisma.aiConversation.findFirst({
+      where: { id: conversationId, userId: user.userId },
+    });
+    if (!existing) throw notFound('Conversation not found.');
+    await this.prisma.aiConversation.delete({ where: { id: conversationId } });
+  }
+
+  @Get('conversations/:id')
+  async getConversation(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ): Promise<ConversationDetailDto> {
+    const conversationId = parseUuid(id);
+    const conversation = await this.prisma.aiConversation.findFirst({
+      where: { id: conversationId, userId: user.userId },
+      include: {
+        messages: { orderBy: { createdAt: 'asc' } },
+        proposals: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!conversation) {
+      throw notFound('Conversation not found.');
+    }
+
+    return {
+      id: conversation.id,
+      title: conversation.title,
+      messages: conversation.messages.map((message) => ({
+        id: message.id,
+        role: message.role as 'user' | 'assistant',
+        content: message.content,
+        miloMood:
+          (message.miloMood as ConversationDetailDto['messages'][number]['miloMood']) ?? null,
+        createdAt: message.createdAt.toISOString(),
+      })),
+      proposals: conversation.proposals.map((proposal) => ({
+        proposalId: proposal.id,
+        actionType: proposal.actionType as 'create_transaction',
+        summaryVi: proposal.summaryVi,
+        payload: proposal.payload as Record<string, unknown>,
+        expiresAt: proposal.expiresAt.toISOString(),
+        status: proposal.status,
+      })),
+    };
+  }
+
+  @Post('proposals/:id/approve')
+  async approve(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<{ transaction: TransactionDetailDto }> {
+    const parsed = parseInput(approveProposalSchema, body ?? {});
+    return this.proposals.approve(user.userId, parseUuid(id), parsed.payload);
+  }
+
+  @Post('proposals/:id/reject')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async reject(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
+    await this.proposals.reject(user.userId, parseUuid(id));
+  }
+}

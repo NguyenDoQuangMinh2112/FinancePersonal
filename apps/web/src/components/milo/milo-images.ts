@@ -1,19 +1,6 @@
-export const MILO_MOODS = [
-  'happy',
-  'celebration',
-  'saving',
-  'reminder',
-  'warning',
-  'thinking',
-  'sleeping',
-  'love',
-  'travel',
-  'encouragement',
-  'sad',
-  'welcome',
-] as const;
+import { MILO_MOODS, type MiloMood } from '@finmate/contracts';
 
-export type MiloMood = (typeof MILO_MOODS)[number];
+export { MILO_MOODS, type MiloMood };
 
 /**
  * Paths for the 12 transparent 3D Milo mascot PNGs served from

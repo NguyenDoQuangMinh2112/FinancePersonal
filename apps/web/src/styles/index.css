@@ -627,8 +627,57 @@
   animation: milo-welcome 3.2s ease-in-out infinite;
 }
 
+/* ---------------------------------------------------------------------------
+ * Milo loader (MiloLoader component) — running mascot + indeterminate bar.
+ * ------------------------------------------------------------------------- */
+@keyframes milo-run {
+  0%,
+  100% {
+    transform: translateY(0) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(6deg);
+  }
+}
+
+@keyframes milo-run-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scaleX(0.75);
+    opacity: 0.14;
+  }
+}
+
+@keyframes milo-loader-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.milo-run {
+  animation: milo-run 0.45s ease-in-out infinite;
+}
+
+.milo-run-shadow {
+  animation: milo-run-shadow 0.45s ease-in-out infinite;
+}
+
+.milo-loader-bar {
+  animation: milo-loader-bar 1.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .milo-mascot__image {
+  .milo-mascot__image,
+  .milo-run,
+  .milo-run-shadow,
+  .milo-loader-bar {
     animation: none !important;
   }
 }

@@ -7,11 +7,13 @@ import { validateEnv } from './config/env';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ActivityModule } from './modules/activity/activity.module';
+import { AiModule } from './modules/ai/ai.module';
 import { AnnualGoalsModule } from './modules/annual-goals/annual-goals.module';
 import { AuthGuard } from './modules/auth/auth.guard';
 import { AuthModule } from './modules/auth/auth.module';
 import { BudgetsModule } from './modules/budgets/budgets.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { DailyBudgetModule } from './modules/daily-budget/daily-budget.module';
 import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
 import { RecurringTransactionsModule } from './modules/recurring-transactions/recurring-transactions.module';
@@ -31,12 +33,14 @@ import { TransfersModule } from './modules/transfers/transfers.module';
     }),
     PrismaModule,
     CommonModule,
+    AiModule,
     AuthModule,
     CategoriesModule,
     AccountsModule,
     TransactionsModule,
     TransfersModule,
     BudgetsModule,
+    DailyBudgetModule,
     EventsModule,
     ShoppingModule,
     AnnualGoalsModule,

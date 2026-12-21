@@ -104,11 +104,12 @@ Optional (defaults in `env.ts`):
 | `AGENT_DRAFT_TTL_HOURS`       | `24`                    | Assistant draft TTL                                       |
 | `TRANSCRIPTION_PROVIDER`      | `none`                  | `none \| openai \| gemini \| local`                       |
 
-> **AI keys:** the root `.env` currently holds `GROQ_CLOUD_API_KEY` and
-> `GEMINI_STUDO_API_KEY` (and related agent/transcription settings). They are
-> **not consumed by any code yet** — the assistant and transcription modules are
-> deferred (see §10). Do not expose them as `VITE_*` variables or ship them to
-> the browser; they will be read server-side when the assistant module lands.
+> **AI keys:** `GROQ_CLOUD_API_KEY` and `GEMINI_API_KEY` are optional and read by the
+> Milo AI agent's `LlmGatewayService` (`apps/api/src/modules/ai/llm/`) — Groq, then Gemini, then the
+> deterministic `rules` parser if neither key is set or both providers fail. The
+> `AGENT_*`/`TRANSCRIPTION_PROVIDER` settings above are for the separate, still-deferred
+> capture/draft assistant module (see §10), not Milo. Do not expose any of these as `VITE_*`
+> variables or ship them to the browser.
 
 ### 2.3 Database
 

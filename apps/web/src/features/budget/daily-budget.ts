@@ -1,5 +1,4 @@
 import {
-  DEFAULT_INCLUDED_CATEGORY_IDS,
   MAX_BUDGET_DAYS,
   type BudgetPlanStatus,
   type DailyBudgetConfig,
@@ -254,4 +253,4 @@ export function calculateDailyBudget(
   };
 }
 
-export { DEFAULT_INCLUDED_CATEGORY_IDS, MAX_BUDGET_DAYS };
+export { MAX_BUDGET_DAYS };

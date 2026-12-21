@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
-import { LazyAssistantWorkspace } from './AssistantWorkspace.lazy';
+import { LazyMiloChatWorkspace } from '@/features/milo-chat/MiloChatWorkspace.lazy';
 
 interface ToastState {
   id: number;
@@ -11,9 +11,9 @@ interface ToastState {
 }
 
 /**
- * `/assistant` — full-page FinMate Assistant workspace reachable from the
- * sidebar “Trợ lý AI” item and the “Chat AI” quick dock. Uses the same
- * preview chat/voice/draft-review flow as the dock panel.
+ * `/assistant` — full-page Milo chat workspace reachable from the sidebar
+ * “Trợ lý AI” item. Streams real replies/proposals from `POST
+ * /ai/chat/stream`; approving a proposal writes a real transaction.
  */
 export function AssistantPage() {
   const { user } = useAuth();
@@ -77,18 +77,18 @@ export function AssistantPage() {
                 id="assistant-page-heading"
                 className="mt-0.5 font-display text-[20px] font-bold leading-7 tracking-[-0.02em] text-white sm:text-[23px]"
               >
-                Báo cáo chi tiêu bằng chat hoặc giọng nói
+                Báo cáo chi tiêu bằng chat với Milo
               </h2>
               <p className="mt-1 max-w-[720px] text-[12.5px] leading-5 text-white/78">
-                Nhắn hoặc nói tự nhiên — FinMate tách thành bản nháp để bạn xem lại, sửa và xác nhận
-                trước khi ghi sổ. Bản xem trước lưu dữ liệu trên trình duyệt này.
+                Nhắn tự nhiên — Milo sẽ đề xuất khoản thu/chi để bạn xem lại và bấm Lưu trước khi
+                ghi vào sổ thật.
               </p>
             </div>
           </div>
         </section>
 
         <div className="min-h-0 flex-1">
-          <LazyAssistantWorkspace variant="page" displayName={displayName} />
+          <LazyMiloChatWorkspace variant="page" displayName={displayName} />
         </div>
       </div>
 

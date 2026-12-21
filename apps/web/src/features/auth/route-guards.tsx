@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { MiloLoader } from '@/components/milo/MiloLoader';
 import { useAuth } from './auth-context';
 import { resolveReturnTo } from './return-to';
 
@@ -7,18 +8,11 @@ import { resolveReturnTo } from './return-to';
 function SessionLoadingScreen() {
   return (
     <div
-      role="status"
       aria-live="polite"
       aria-busy="true"
       className="app-canvas flex min-h-screen items-center justify-center"
     >
-      <div className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-3 text-sm text-text-secondary shadow-card">
-        <span
-          aria-hidden="true"
-          className="size-4 animate-spin rounded-full border-2 border-border border-t-primary"
-        />
-        Đang tải FinMate…
-      </div>
+      <MiloLoader variant="page" message="Đang tải FinMate…" />
     </div>
   );
 }

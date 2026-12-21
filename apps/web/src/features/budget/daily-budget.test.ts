@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { calculateDailyBudget, toLocalDateKey } from './daily-budget';
-import { DEFAULT_BUDGET_AMOUNT, DEFAULT_BUDGET_DAYS, DEFAULT_INCLUDED_CATEGORY_IDS } from './types';
+import { DEFAULT_BUDGET_AMOUNT, DEFAULT_BUDGET_DAYS } from './types';
 import type { DailyBudgetConfig, DailyBudgetTransaction } from './types';
+
+const TEST_INCLUDED_CATEGORY_IDS = ['food', 'transport', 'fun'];
 
 function config(overrides: Partial<DailyBudgetConfig> = {}): DailyBudgetConfig {
   return {
@@ -9,7 +11,7 @@ function config(overrides: Partial<DailyBudgetConfig> = {}): DailyBudgetConfig {
     totalAmount: 2_000_000,
     startDate: '2026-12-01',
     days: 30,
-    includedCategoryIds: [...DEFAULT_INCLUDED_CATEGORY_IDS],
+    includedCategoryIds: [...TEST_INCLUDED_CATEGORY_IDS],
     updatedAt: '2026-12-01T00:00:00.000Z',
     ...overrides,
   };
@@ -189,8 +191,7 @@ describe('calculateDailyBudget', () => {
     expect(plan.status).toBe('ACTIVE_OK');
   });
 
-  it('recognizes the rent category as separate from included defaults', () => {
-    expect(DEFAULT_INCLUDED_CATEGORY_IDS).not.toContain('housing');
+  it('exposes the default total amount and period length', () => {
     expect(DEFAULT_BUDGET_AMOUNT).toBe(2_000_000);
     expect(DEFAULT_BUDGET_DAYS).toBe(30);
   });

@@ -160,11 +160,14 @@ model User {
   shoppingItems        ShoppingItem[]
   transfers            Transfer[]
   budgets              Budget[]
+  dailyBudgetConfig    DailyBudgetConfig?
   annualGoals          AnnualGoal[]
   savingsGoals         SavingsGoal[]
   savingsContributions SavingsContribution[]
   recurringRules       RecurringTransaction[]
   recurringOccurrences RecurringOccurrence[]
+  aiConversations      AiConversation[]
+  aiActionProposals    AiActionProposal[]
 
   @@map("users")
 }
@@ -451,6 +454,27 @@ model BudgetItem {
   @@map("budget_items")
 }
 
+/**
+ * The web "hạn mức chi tiêu mỗi ngày" (daily spending allowance) settings —
+ * a distinct feature from Budget/BudgetItem above (custom date range, split
+ * evenly across days, re-spread on overspend) with exactly one row per user.
+ */
+model DailyBudgetConfig {
+  id                  String   @id @db.Uuid
+  userId              String   @unique @map("user_id") @db.Uuid
+  enabled             Boolean  @default(false)
+  totalAmount         Decimal  @map("total_amount") @db.Decimal(18, 2)
+  startDate           DateTime @map("start_date") @db.Date
+  days                Int
+  includedCategoryIds String[] @map("included_category_ids") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("daily_budget_configs")
+}
+
 model AnnualGoal {
   id                       String             @id @db.Uuid
   userId                   String             @map("user_id") @db.Uuid
@@ -595,4 +619,65 @@ model ActivityLog {
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, entityType, entityId])
   @@map("activity_logs")
+}
+
+enum ProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  FAILED
+
+  @@map("proposal_status")
+}
+
+model AiConversation {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AiMessage[]
+  proposals AiActionProposal[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String   @id @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  role           String   @db.VarChar(16)
+  content        String
+  miloMood       String?  @map("milo_mood") @db.VarChar(20)
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiActionProposal {
+  id             String         @id @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  conversationId String         @map("conversation_id") @db.Uuid
+  actionType     String         @map("action_type") @db.VarChar(40)
+  summaryVi      String         @map("summary_vi")
+  payload        Json
+  payloadHash    String         @map("payload_hash") @db.Char(64)
+  status         ProposalStatus @default(PENDING)
+  idempotencyKey String         @unique @map("idempotency_key") @db.Uuid
+  expiresAt      DateTime       @map("expires_at") @db.Timestamptz(6)
+  executedAt     DateTime?      @map("executed_at") @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("ai_action_proposals")
 }

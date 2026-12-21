@@ -51,6 +51,19 @@ export const envSchema = z.object({
   AGENT_MAX_DRAFTS_PER_CAPTURE: z.coerce.number().int().min(1).max(50).default(20),
   AGENT_DRAFT_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
   TRANSCRIPTION_PROVIDER: z.enum(['none', 'openai', 'gemini', 'local']).default('none'),
+
+  // --- Milo AI agent LLM gateway (optional; falls back to the rules parser when absent) ---
+  GROQ_CLOUD_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  // Groq's free/developer tier model lineup changes over time (e.g. llama-3.3-70b-versatile
+  // was removed in favor of the gpt-oss line); keep the model configurable instead of hardcoded.
+  GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
+  // Secondary Groq attempt if the main model errors, before falling back to Gemini/rules.
+  GROQ_FAST_MODEL: z.string().min(1).default('openai/gpt-oss-20b'),
+  // "auto" is the normal Groq -> Gemini -> Groq (fast) -> rules cascade; force a single step
+  // for cost control, demos, or when a provider's quota is temporarily exhausted.
+  MILO_LLM_PROVIDER: z.enum(['auto', 'groq', 'gemini', 'rules']).default('auto'),
+  MILO_LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(12_000),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { Menu, Sparkles } from 'lucide-react';
-import { QuickAssistantLauncher } from '@/features/assistant/QuickAssistantLauncher';
 import type { DashboardData, DemoNotification } from '@/features/dashboard/types';
 import { HeaderControls } from './HeaderControls';
 import { HeroBanner } from './HeroBanner';
@@ -85,8 +84,6 @@ export function AppShell({
           </main>
         </div>
       </div>
-
-      <QuickAssistantLauncher />
     </div>
   );
 }
