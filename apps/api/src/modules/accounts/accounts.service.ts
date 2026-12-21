@@ -116,7 +116,10 @@ export class AccountsService {
     const activityCount = await this.prisma.transaction.count({
       where: { userId, accountId: id, deletedAt: null },
     });
-    return this.toDetail(account, movements, activityCount);
+    const transferCount = await this.prisma.transfer.count({
+      where: { userId, deletedAt: null, OR: [{ fromAccountId: id }, { toAccountId: id }] },
+    });
+    return this.toDetail(account, movements, activityCount + transferCount);
   }
 
   async update(userId: string, id: string, input: UpdateAccountInput): Promise<AccountDto> {
@@ -142,11 +145,21 @@ export class AccountsService {
   async remove(userId: string, id: string): Promise<void> {
     const existing = await this.prisma.account.findFirst({ where: { id, userId } });
     if (!existing) throw notFound();
-    const references = await this.prisma.transaction.count({ where: { userId, accountId: id } });
-    if (references > 0) {
+    const [transactionRefs, transferRefs, recurringRefs, savingsGoalRefs] = await Promise.all([
+      this.prisma.transaction.count({ where: { userId, accountId: id } }),
+      this.prisma.transfer.count({
+        where: {
+          userId,
+          OR: [{ fromAccountId: id }, { toAccountId: id }],
+        },
+      }),
+      this.prisma.recurringTransaction.count({ where: { userId, accountId: id } }),
+      this.prisma.savingsGoal.count({ where: { userId, accountId: id } }),
+    ]);
+    if (transactionRefs + transferRefs + recurringRefs + savingsGoalRefs > 0) {
       throw conflict(
         API_ERROR_CODES.ACCOUNT_HAS_ACTIVITY,
-        'Account has ledger activity; archive it instead.',
+        'Account is referenced by ledger or planning data; archive it instead.',
       );
     }
     await this.prisma.account.delete({ where: { id, userId } });
@@ -167,38 +180,104 @@ export class AccountsService {
     const account = await this.prisma.account.findFirst({ where: { id, userId } });
     if (!account) throw notFound();
 
-    const transactions = await this.prisma.transaction.findMany({
-      where: { userId, accountId: id, deletedAt: null },
-      orderBy: [{ transactionDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      include: { category: true },
+    const [transactions, transfers] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where: { userId, accountId: id, deletedAt: null },
+        include: { category: true },
+      }),
+      this.prisma.transfer.findMany({
+        where: {
+          userId,
+          deletedAt: null,
+          OR: [{ fromAccountId: id }, { toAccountId: id }],
+        },
+        include: { fromAccount: true, toAccount: true },
+      }),
+    ]);
+
+    type SortableRow = {
+      businessDate: string;
+      createdAt: Date;
+      id: string;
+      build: (running: bigint) => AccountActivityItemDto;
+      delta: (cents: bigint) => bigint;
+    };
+    const rows: SortableRow[] = [];
+    for (const transaction of transactions) {
+      const cents = toCents(transaction.amount);
+      const direction = transaction.type === 'EXPENSE' ? 'OUT' : 'IN';
+      rows.push({
+        businessDate: formatDateOnly(transaction.transactionDate) ?? '',
+        createdAt: transaction.createdAt,
+        id: transaction.id,
+        delta: (running) => (direction === 'IN' ? running + cents : running - cents),
+        build: (running) => ({
+          kind: 'TRANSACTION',
+          id: transaction.id,
+          businessDate: formatDateOnly(transaction.transactionDate) ?? '',
+          subtype: transaction.type,
+          amount: centsToMoney(cents),
+          direction,
+          description: transaction.description,
+          category: {
+            id: transaction.category.id,
+            name: transaction.category.name,
+            icon: transaction.category.icon,
+            color: transaction.category.color,
+          },
+          transfer: null,
+          counterpartyAccount: null,
+          counterpartyName: null,
+          runningBalance: centsToMoney(running),
+          createdAt: transaction.createdAt.toISOString(),
+        }),
+      });
+    }
+    for (const transfer of transfers) {
+      const cents = toCents(transfer.amount);
+      const isIncoming = transfer.toAccountId === id;
+      const direction = isIncoming ? 'IN' : 'OUT';
+      const counterparty = isIncoming ? transfer.fromAccount : transfer.toAccount;
+      rows.push({
+        businessDate: formatDateOnly(transfer.transferDate) ?? '',
+        createdAt: transfer.createdAt,
+        id: transfer.id,
+        delta: (running) => (isIncoming ? running + cents : running - cents),
+        build: (running) => ({
+          kind: 'TRANSFER',
+          id: transfer.id,
+          businessDate: formatDateOnly(transfer.transferDate) ?? '',
+          subtype: transfer.purpose,
+          amount: centsToMoney(cents),
+          direction,
+          description:
+            transfer.description ??
+            (isIncoming ? `Chuyển từ ${transfer.fromAccount.name}` : `Chuyển đến ${transfer.toAccount.name}`),
+          category: null,
+          transfer: null,
+          counterpartyAccount: {
+            id: counterparty.id,
+            name: counterparty.name,
+            type: counterparty.type,
+          },
+          counterpartyName: counterparty.name,
+          runningBalance: centsToMoney(running),
+          createdAt: transfer.createdAt.toISOString(),
+        }),
+      });
+    }
+    rows.sort((a, b) => {
+      if (a.businessDate !== b.businessDate) return a.businessDate < b.businessDate ? -1 : 1;
+      const created = a.createdAt.getTime() - b.createdAt.getTime();
+      if (created !== 0) return created;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
 
     let running = toCents(account.openingBalance);
     const allItems: AccountActivityItemDto[] = [];
-    for (const transaction of transactions) {
-      const cents = toCents(transaction.amount);
-      const direction = transaction.type === 'EXPENSE' ? 'OUT' : 'IN';
-      running = direction === 'IN' ? running + cents : running - cents;
-      allItems.push({
-        kind: 'TRANSACTION',
-        id: transaction.id,
-        businessDate: formatDateOnly(transaction.transactionDate) ?? '',
-        subtype: transaction.type,
-        amount: centsToMoney(cents),
-        direction,
-        description: transaction.description,
-        category: {
-          id: transaction.category.id,
-          name: transaction.category.name,
-          icon: transaction.category.icon,
-          color: transaction.category.color,
-        },
-        transfer: null,
-        counterpartyAccount: null,
-        counterpartyName: null,
-        runningBalance: centsToMoney(running),
-        createdAt: transaction.createdAt.toISOString(),
-      });
+    for (const row of rows) {
+      running = row.delta(running);
+      allItems.push(row.build(running));
     }
 
     const filtered = allItems.filter((item) => {
@@ -228,8 +307,8 @@ export class AccountsService {
         income: centsToMoney(movements.income),
         refunds: centsToMoney(movements.refunds),
         expenses: centsToMoney(movements.expenses),
-        transfersIn: '0.00',
-        transfersOut: '0.00',
+        transfersIn: centsToMoney(movements.transfersIn),
+        transfersOut: centsToMoney(movements.transfersOut),
         currentBalance: base.balance,
       },
       activityCount,

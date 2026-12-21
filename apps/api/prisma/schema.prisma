@@ -77,6 +77,70 @@ enum ShoppingStatus {
   @@map("shopping_status")
 }
 
+enum TransferPurpose {
+  GENERAL
+  SAVINGS_CONTRIBUTION
+  SAVINGS_WITHDRAWAL
+
+  @@map("transfer_purpose")
+}
+
+enum AnnualGoalCategory {
+  SAVINGS
+  TRAVEL
+  PURCHASE
+  EDUCATION
+  HEALTH
+  OTHER
+
+  @@map("annual_goal_category")
+}
+
+enum AnnualGoalMetric {
+  AMOUNT
+  COUNT
+
+  @@map("annual_goal_metric")
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  PAUSED
+  MISSED
+  CANCELLED
+
+  @@map("goal_status")
+}
+
+enum SavingsGoalType {
+  EMERGENCY
+  VACATION
+  EDUCATION
+  HOME
+  RETIREMENT
+  GADGET
+  OTHER
+
+  @@map("savings_goal_type")
+}
+
+enum SavingsDirection {
+  CONTRIBUTE
+  WITHDRAW
+
+  @@map("savings_direction")
+}
+
+enum RecurringFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+
+  @@map("recurring_frequency")
+}
+
 model User {
   id           String    @id @db.Uuid
   email        String    @unique @db.VarChar(320)
@@ -88,12 +152,19 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  refreshTokens RefreshToken[]
-  categories    Category[]
-  accounts      Account[]
-  transactions  Transaction[]
-  events        Event[]
-  shoppingItems ShoppingItem[]
+  refreshTokens        RefreshToken[]
+  categories           Category[]
+  accounts             Account[]
+  transactions         Transaction[]
+  events               Event[]
+  shoppingItems        ShoppingItem[]
+  transfers            Transfer[]
+  budgets              Budget[]
+  annualGoals          AnnualGoal[]
+  savingsGoals         SavingsGoal[]
+  savingsContributions SavingsContribution[]
+  recurringRules       RecurringTransaction[]
+  recurringOccurrences RecurringOccurrence[]
 
   @@map("users")
 }
@@ -132,6 +203,8 @@ model Category {
   user          User           @relation(fields: [userId], references: [id])
   transactions  Transaction[]
   eventExpenses EventExpense[]
+  budgetItems   BudgetItem[]
+  recurringRules RecurringTransaction[]
 
   @@unique([id, userId])
   @@index([userId, kind, isArchived])
@@ -153,8 +226,14 @@ model Account {
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user         User          @relation(fields: [userId], references: [id])
-  transactions Transaction[]
+  user            User                   @relation(fields: [userId], references: [id])
+  transactions    Transaction[]
+  transfersOut    Transfer[]             @relation("TransferFrom")
+  transfersIn     Transfer[]             @relation("TransferTo")
+  contributionsOut SavingsContribution[] @relation("ContributionFrom")
+  contributionsIn SavingsContribution[]  @relation("ContributionTo")
+  savingsGoals    SavingsGoal[]
+  recurringRules  RecurringTransaction[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -184,6 +263,7 @@ model Transaction {
   refunds             Transaction[] @relation("RefundOriginal")
   eventExpense        EventExpense?
   shoppingItem        ShoppingItem?
+  recurringOccurrence RecurringOccurrence?
 
   @@unique([id, userId])
   @@index([userId, transactionDate])
@@ -298,14 +378,207 @@ model ShoppingItem {
   purchasedAt         DateTime?        @map("purchased_at") @db.Timestamptz(6)
   deletedAt           DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  user        User         @relation(fields: [userId], references: [id])
-  event       Event?       @relation(fields: [eventId], references: [id])
-  transaction Transaction? @relation(fields: [transactionId], references: [id])
+  user         User             @relation(fields: [userId], references: [id])
+  event        Event?           @relation(fields: [eventId], references: [id])
+  transaction  Transaction?     @relation(fields: [transactionId], references: [id])
+  savingsGoal  SavingsGoal?     @relation(fields: [savingsGoalId], references: [id])
 
   @@index([userId, status, plannedPurchaseDate])
   @@index([eventId])
   @@index([savingsGoalId])
   @@map("shopping_items")
+}
+
+model Transfer {
+  id            String          @id @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  fromAccountId String          @map("from_account_id") @db.Uuid
+  toAccountId   String          @map("to_account_id") @db.Uuid
+  amount        Decimal         @db.Decimal(18, 2)
+  currency      String          @default("VND") @db.Char(3)
+  transferDate  DateTime        @map("transfer_date") @db.Date
+  description   String?         @db.VarChar(200)
+  purpose       TransferPurpose @default(GENERAL)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
+
+  user            User                  @relation(fields: [userId], references: [id])
+  fromAccount     Account               @relation("TransferFrom", fields: [fromAccountId], references: [id])
+  toAccount       Account               @relation("TransferTo", fields: [toAccountId], references: [id])
+  contribution    SavingsContribution?
+
+  @@unique([id, userId])
+  @@index([userId, transferDate])
+  @@index([userId, fromAccountId])
+  @@index([userId, toAccountId])
+  @@map("transfers")
+}
+
+model Budget {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  year      Int       @db.SmallInt
+  month     Int       @db.SmallInt
+  currency  String    @default("VND") @db.Char(3)
+  notes     String?   @db.VarChar(500)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user  User         @relation(fields: [userId], references: [id])
+  items BudgetItem[]
+
+  @@unique([id, userId])
+  @@index([userId, year, month])
+  @@map("budgets")
+}
+
+model BudgetItem {
+  id            String   @id @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  budgetId      String   @map("budget_id") @db.Uuid
+  categoryId    String   @map("category_id") @db.Uuid
+  plannedAmount Decimal  @map("planned_amount") @db.Decimal(18, 2)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  budget   Budget   @relation(fields: [budgetId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+
+  @@unique([budgetId, categoryId])
+  @@index([userId, categoryId])
+  @@map("budget_items")
+}
+
+model AnnualGoal {
+  id                       String             @id @db.Uuid
+  userId                   String             @map("user_id") @db.Uuid
+  planYear                 Int                @map("plan_year") @db.SmallInt
+  title                    String             @db.VarChar(120)
+  description              String?
+  category                 AnnualGoalCategory
+  metric                   AnnualGoalMetric   @default(AMOUNT)
+  targetAmount             Decimal?           @map("target_amount") @db.Decimal(18, 2)
+  targetCount              Int?               @map("target_count")
+  currentCount             Int                @default(0) @map("current_count")
+  startDate                DateTime           @map("start_date") @db.Date
+  deadline                 DateTime           @db.Date
+  monthlyAllocationAmount  Decimal?           @map("monthly_allocation_amount") @db.Decimal(18, 2)
+  status                   GoalStatus         @default(ACTIVE)
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                DateTime?          @map("deleted_at") @db.Timestamptz(6)
+
+  user          User          @relation(fields: [userId], references: [id])
+  savingsGoals  SavingsGoal[]
+
+  @@unique([id, userId])
+  @@index([userId, planYear, status])
+  @@map("annual_goals")
+}
+
+model SavingsGoal {
+  id           String          @id @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  annualGoalId String?         @map("annual_goal_id") @db.Uuid
+  accountId    String          @map("account_id") @db.Uuid
+  name         String          @db.VarChar(120)
+  type         SavingsGoalType
+  targetAmount Decimal         @map("target_amount") @db.Decimal(18, 2)
+  currency     String          @default("VND") @db.Char(3)
+  startDate    DateTime        @map("start_date") @db.Date
+  deadline     DateTime?       @db.Date
+  status       GoalStatus      @default(ACTIVE)
+  notes        String?
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?       @map("deleted_at") @db.Timestamptz(6)
+
+  user           User                  @relation(fields: [userId], references: [id])
+  annualGoal     AnnualGoal?           @relation(fields: [annualGoalId], references: [id])
+  account        Account               @relation(fields: [accountId], references: [id])
+  contributions  SavingsContribution[]
+  shoppingItems  ShoppingItem[]
+
+  @@unique([id, userId])
+  @@index([userId, status])
+  @@index([annualGoalId])
+  @@index([accountId])
+  @@map("savings_goals")
+}
+
+model SavingsContribution {
+  id               String           @id @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  goalId           String           @map("goal_id") @db.Uuid
+  transferId       String           @unique @map("transfer_id") @db.Uuid
+  direction        SavingsDirection
+  amount           Decimal          @db.Decimal(18, 2)
+  fromAccountId    String           @map("from_account_id") @db.Uuid
+  toAccountId      String           @map("to_account_id") @db.Uuid
+  contributionDate DateTime         @map("contribution_date") @db.Date
+  note             String?          @db.VarChar(200)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  user        User      @relation(fields: [userId], references: [id])
+  goal        SavingsGoal @relation(fields: [goalId], references: [id])
+  transfer    Transfer  @relation(fields: [transferId], references: [id])
+  fromAccount Account   @relation("ContributionFrom", fields: [fromAccountId], references: [id])
+  toAccount   Account   @relation("ContributionTo", fields: [toAccountId], references: [id])
+
+  @@index([userId, goalId, contributionDate])
+  @@index([transferId])
+  @@map("savings_contributions")
+}
+
+model RecurringTransaction {
+  id                 String            @id @db.Uuid
+  userId             String            @map("user_id") @db.Uuid
+  accountId          String            @map("account_id") @db.Uuid
+  categoryId         String            @map("category_id") @db.Uuid
+  type               TransactionType
+  amount             Decimal           @db.Decimal(18, 2)
+  currency           String            @default("VND") @db.Char(3)
+  description        String            @db.VarChar(200)
+  notes              String?
+  frequency          RecurringFrequency
+  interval           Int               @default(1)
+  startDate          DateTime          @map("start_date") @db.Date
+  endDate            DateTime?         @map("end_date") @db.Date
+  nextOccurrenceDate DateTime          @map("next_occurrence_date") @db.Date
+  isActive           Boolean           @default(true) @map("is_active")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  user        User                  @relation(fields: [userId], references: [id])
+  account     Account               @relation(fields: [accountId], references: [id])
+  category    Category              @relation(fields: [categoryId], references: [id])
+  occurrences RecurringOccurrence[]
+
+  @@unique([id, userId])
+  @@index([userId, isActive, nextOccurrenceDate])
+  @@map("recurring_transactions")
+}
+
+model RecurringOccurrence {
+  id              String   @id @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  recurringRuleId String   @map("recurring_rule_id") @db.Uuid
+  occurrenceDate  DateTime @map("occurrence_date") @db.Date
+  transactionId   String   @unique @map("transaction_id") @db.Uuid
+  generatedAt     DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+
+  user        User                 @relation(fields: [userId], references: [id])
+  rule        RecurringTransaction @relation(fields: [recurringRuleId], references: [id])
+  transaction Transaction          @relation(fields: [transactionId], references: [id])
+
+  @@unique([recurringRuleId, occurrenceDate])
+  @@index([userId, occurrenceDate])
+  @@map("recurring_occurrences")
 }
 
 model ActivityLog {
