@@ -5,7 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
 import {
   calculateAnnualGoalProgress,
@@ -147,9 +147,9 @@ export function GoalsPage() {
 
   return (
     <AppShell
-      profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
     >
       <div className="mx-auto max-w-5xl space-y-5">

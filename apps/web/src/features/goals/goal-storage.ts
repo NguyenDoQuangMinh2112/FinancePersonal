@@ -1,4 +1,5 @@
 import { isValidDateKey } from './goal-calculations';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { createSeedGoalsData } from './seed-data';
 import {
   GOAL_CATEGORY_OPTIONS,
@@ -209,11 +210,13 @@ function parseSavingsEntry(value: unknown): SavingsEntry | null {
 }
 
 /**
- * Loads per-user preview goals. A missing record starts from the demo seed;
- * a corrupt record also falls back to the seed instead of crashing the page.
+ * Loads per-user preview goals. A missing or corrupt record starts empty
+ * (unit tests start from the demo seed) instead of crashing the page.
  */
 export function loadGoalsData(userId: string): GoalsData {
-  const fallback = createSeedGoalsData();
+  const fallback = USE_PREVIEW_STORES
+    ? createSeedGoalsData()
+    : { annualGoals: [], savingsGoals: [], entries: [] };
   try {
     const raw = window.localStorage.getItem(goalsStorageKey(userId));
     if (!raw) return fallback;

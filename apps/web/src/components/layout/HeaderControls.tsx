@@ -112,6 +112,9 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
                 {unreadCount} mới
               </span>
             </div>
+            {notifications.length === 0 && (
+              <p className="px-2 py-3 text-[12.5px] text-text-secondary">Chưa có thông báo nào.</p>
+            )}
             <ul className="space-y-0.5">
               {notifications.map((item) => (
                 <li key={item.id}>
@@ -195,9 +198,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
             <div className="px-2.5 pb-1.5 pt-1">
               <p className="text-[13px] font-semibold text-navy-950">{displayName}</p>
               <p className="mt-0.5 text-[11px] text-text-secondary">
-                {USE_PREVIEW_STORES
-                  ? 'Tài khoản cá nhân · Bản xem trước'
-                  : 'Tài khoản cá nhân'}
+                {USE_PREVIEW_STORES ? 'Tài khoản cá nhân · Bản xem trước' : 'Tài khoản cá nhân'}
               </p>
             </div>
             <div className="my-1 h-px bg-border" role="separator" />

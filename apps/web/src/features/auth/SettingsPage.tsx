@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth-context';
@@ -530,9 +530,9 @@ export function SettingsPage() {
 
   return (
     <AppShell
-      profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
     >
       <div className="mx-auto max-w-3xl space-y-5">

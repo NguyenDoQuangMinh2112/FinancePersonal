@@ -61,6 +61,12 @@ export function UpcomingEventsCard({ events, onViewAll }: UpcomingEventsCardProp
         </button>
       </div>
 
+      {events.length === 0 && (
+        <p className="mt-3 flex-1 text-[12.5px] leading-5 text-text-secondary">
+          Chưa có sự kiện sắp tới.
+        </p>
+      )}
+
       <ul className="mt-3 flex-1 space-y-0.5">
         {events.map((event) => {
           const Icon = EVENT_ICON[event.icon];

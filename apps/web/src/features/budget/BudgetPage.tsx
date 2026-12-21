@@ -11,7 +11,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { BudgetSettingsCard } from './BudgetSettingsCard';
 import { DailyBudgetCalendar } from './DailyBudgetCalendar';
 import { DailyBudgetOverview } from './DailyBudgetOverview';
@@ -77,9 +77,9 @@ export function BudgetPage() {
 
   return (
     <AppShell
-      profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
     >
       <div className="mx-auto max-w-5xl space-y-5">

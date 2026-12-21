@@ -9,10 +9,12 @@
 export type KpiTone = 'income' | 'expense' | 'savings' | 'budget';
 
 export interface DashboardKpis {
-  income: { amount: number; deltaPct: number };
-  expense: { amount: number; deltaPct: number };
-  savings: { amount: number; deltaPct: number };
-  budget: { remaining: number; usedPct: number };
+  /** `deltaPct` is omitted when no previous-month comparison is available. */
+  income: { amount: number; deltaPct?: number };
+  expense: { amount: number; deltaPct?: number };
+  savings: { amount: number; deltaPct?: number };
+  /** `null` when the user has no budget for the month. */
+  budget: { remaining: number; usedPct: number } | null;
 }
 
 export interface MonthlyFinancePoint {
@@ -98,6 +100,6 @@ export interface DashboardData {
   annualGoal: AnnualGoalSummary;
   categories: CategoryBreakdown;
   shoppingPlan: ShoppingPlanItem[];
-  alert: SpendingAlert;
+  alert: SpendingAlert | null;
   notifications: DemoNotification[];
 }

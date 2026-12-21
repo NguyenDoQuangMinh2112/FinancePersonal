@@ -30,7 +30,7 @@ import {
   todayDateKey,
 } from '@/features/calendar/date-utils';
 import { useCalendar } from '@/features/calendar/useCalendar';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
 import { Modal } from '@/features/goals/components/Modal';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
@@ -354,9 +354,9 @@ export function ShoppingPage() {
 
   return (
     <AppShell
-      profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
     >
       {isLoading || loadError ? (

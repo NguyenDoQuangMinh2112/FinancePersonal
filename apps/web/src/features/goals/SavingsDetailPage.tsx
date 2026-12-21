@@ -11,7 +11,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
 import { SavingsGoalCelebrationModal } from '@/features/milo/SavingsGoalCelebrationModal';
 import { TransactionsEmptyState } from '@/features/milo/TransactionsEmptyState';
@@ -202,9 +202,9 @@ export function SavingsDetailPage() {
 
   const appShell = (children: ReactNode) => (
     <AppShell
-      profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
     >
       {children}

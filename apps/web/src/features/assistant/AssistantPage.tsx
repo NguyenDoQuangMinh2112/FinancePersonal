@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/features/auth/auth-context';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { LazyAssistantWorkspace } from './AssistantWorkspace.lazy';
 
 interface ToastState {
@@ -33,13 +33,13 @@ export function AssistantPage() {
     setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
   };
 
-  const displayName = user?.displayName ?? dashboardDemoData.profile.displayName;
+  const displayName = user?.displayName ?? shellData.fallbackName;
 
   return (
     <AppShell
       profile={{ displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
       heroMode="compact"
     >

@@ -58,6 +58,12 @@ export function ShoppingPlanCard({ items, onViewAll, className }: ShoppingPlanCa
         </button>
       </div>
 
+      {items.length === 0 && (
+        <p className="mt-3 flex-1 text-[12.5px] leading-5 text-text-secondary">
+          Chưa có món nào trong kế hoạch mua sắm.
+        </p>
+      )}
+
       <ul className="mt-3 flex-1 space-y-0.5">
         {items.map((item) => {
           const Icon = SHOP_ICON[item.icon];

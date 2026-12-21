@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { DEFAULT_TIMEZONE } from '@finmate/contracts';
 import { PiggyBank, ShoppingCart, Sparkles, Target, Wallet } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
+import { DashboardPageSkeleton } from '@/components/layout/PageSkeleton';
 import { useAuth } from '@/features/auth/auth-context';
 import { DailyBudgetDashboardCard } from '@/features/budget/DailyBudgetDashboardCard';
 import { AnnualGoalCard } from './components/AnnualGoalCard';
@@ -11,8 +14,12 @@ import { ShoppingPlanCard } from './components/ShoppingPlanCard';
 import { SpendingAlertBanner } from './components/SpendingAlertBanner';
 import { StatCard, type StatCardProps } from './components/StatCard';
 import { UpcomingEventsCard } from './components/UpcomingEventsCard';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
+import { dateKeyInZone, fetchDashboard, toDashboardData } from './dashboard-api';
 import { dashboardDemoData } from './demo-data';
 import { formatVnd } from './format';
+import { shellData } from './shell-data';
 import type { DashboardData } from './types';
 
 interface ToastState {
@@ -20,20 +27,16 @@ interface ToastState {
   message: string;
 }
 
-interface DashboardPageProps {
-  /** Defaults to the isolated D16 preview dataset; later increments pass API data. */
-  data?: DashboardData;
+interface DashboardViewProps {
+  data: DashboardData;
 }
 
 /**
- * Dashboard preview (D16 reference, Vietnamese UI).
- *
- * Every card reads from the `DashboardData` view model. Today that model is
- * fed only by `dashboardDemoData`; as modules land (Increments 6–12) each
- * section is wired to real API responses without changing the presentational
- * components.
+ * Dashboard (D16 reference, Vietnamese UI). Every card reads from the
+ * `DashboardData` view model; `DashboardPage` below supplies it from
+ * `GET /dashboard` (unit tests use the fixed demo dataset instead).
  */
-export function DashboardPage({ data = dashboardDemoData }: DashboardPageProps) {
+function DashboardView({ data }: DashboardViewProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -72,13 +75,15 @@ export function DashboardPage({ data = dashboardDemoData }: DashboardPageProps) 
       icon: PiggyBank,
       deltaPct: kpis.savings.deltaPct,
     },
-    {
-      tone: 'budget',
-      label: 'Ngân sách còn lại',
-      value: formatVnd(kpis.budget.remaining),
-      icon: Target,
-      budgetProgress: { pct: kpis.budget.usedPct },
-    },
+    kpis.budget
+      ? {
+          tone: 'budget',
+          label: 'Ngân sách còn lại',
+          value: formatVnd(kpis.budget.remaining),
+          icon: Target,
+          budgetProgress: { pct: kpis.budget.usedPct },
+        }
+      : { tone: 'budget', label: 'Ngân sách còn lại', value: 'Chưa đặt', icon: Target },
   ];
 
   return (
@@ -125,10 +130,12 @@ export function DashboardPage({ data = dashboardDemoData }: DashboardPageProps) 
           />
         </div>
 
-        <SpendingAlertBanner
-          alert={data.alert}
-          onViewDetail={() => notify('Chi tiết cảnh báo sẽ ra mắt cùng module Ngân sách.')}
-        />
+        {data.alert ? (
+          <SpendingAlertBanner
+            alert={data.alert}
+            onViewDetail={() => notify('Chi tiết cảnh báo sẽ ra mắt cùng module Ngân sách.')}
+          />
+        ) : null}
       </div>
 
       {toast && (
@@ -144,4 +151,61 @@ export function DashboardPage({ data = dashboardDemoData }: DashboardPageProps) 
       )}
     </AppShell>
   );
+}
+
+function ApiDashboard() {
+  const { user } = useAuth();
+  const timeZone = user?.timezone ?? DEFAULT_TIMEZONE;
+  const todayKey = dateKeyInZone(new Date(), timeZone);
+  const year = Number(todayKey.slice(0, 4));
+  const month = Number(todayKey.slice(5, 7));
+
+  const query = useQuery({
+    queryKey: ['dashboard', user?.id, year, month],
+    queryFn: () => fetchDashboard({ year, month }),
+    enabled: Boolean(user),
+    staleTime: 15_000,
+  });
+
+  const data = useMemo(
+    () =>
+      query.data
+        ? toDashboardData(query.data, { displayName: user?.displayName ?? '', timeZone })
+        : null,
+    [query.data, timeZone, user?.displayName],
+  );
+
+  if (data) return <DashboardView data={data} />;
+
+  if (query.isError) {
+    return (
+      <AppShell
+        profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+        asOfDate={shellData.asOfDate}
+        notifications={shellData.notifications}
+        notify={() => undefined}
+      >
+        <div
+          role="alert"
+          className="rounded-card border border-danger/30 bg-danger-bg p-5 text-[13px] text-danger-text shadow-card"
+        >
+          <p className="font-semibold">Không tải được dữ liệu Dashboard.</p>
+          <p className="mt-1">{getApiErrorMessage(query.error)}</p>
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            className="mt-3 rounded-pill bg-navy-950 px-4 py-2 text-[12.5px] font-semibold text-white"
+          >
+            Thử lại
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  return <DashboardPageSkeleton />;
+}
+
+export function DashboardPage() {
+  return USE_PREVIEW_STORES ? <DashboardView data={dashboardDemoData} /> : <ApiDashboard />;
 }

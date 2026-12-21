@@ -34,7 +34,7 @@ import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
-import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
 import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
@@ -191,9 +191,9 @@ export function EventDetailPage() {
   if (pageLoading || pageError) {
     return (
       <AppShell
-        profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-        asOfDate={dashboardDemoData.asOfDate}
-        notifications={dashboardDemoData.notifications}
+        profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+        asOfDate={shellData.asOfDate}
+        notifications={shellData.notifications}
         notify={notify}
       >
         <DataLoadState
@@ -209,9 +209,9 @@ export function EventDetailPage() {
   if (!event) {
     return (
       <AppShell
-        profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-        asOfDate={dashboardDemoData.asOfDate}
-        notifications={dashboardDemoData.notifications}
+        profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+        asOfDate={shellData.asOfDate}
+        notifications={shellData.notifications}
         notify={notify}
       >
         <div className="mx-auto max-w-3xl rounded-card border border-border bg-card px-6 py-10 text-center shadow-card">
@@ -440,9 +440,9 @@ export function EventDetailPage() {
 
   return (
     <AppShell
-      profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
-      asOfDate={dashboardDemoData.asOfDate}
-      notifications={dashboardDemoData.notifications}
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
       notify={notify}
     >
       <div className="mx-auto max-w-6xl space-y-5">
