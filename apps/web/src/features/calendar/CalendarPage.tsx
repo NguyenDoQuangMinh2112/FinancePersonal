@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
@@ -18,6 +19,7 @@ import { dashboardDemoData } from '@/features/dashboard/demo-data';
 import { formatVnd } from '@/features/dashboard/format';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
+import { getApiErrorMessage } from '@/lib/api-client';
 import { intentPrefetch } from '@/lib/lazy-component';
 import { cn } from '@/lib/utils';
 import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
@@ -88,7 +90,7 @@ function eventChipClass(event: CalendarEvent): string {
  */
 export function CalendarPage() {
   const { user } = useAuth();
-  const { data, save } = useCalendar();
+  const { data, save, isLoading, loadError, retry } = useCalendar();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -259,27 +261,47 @@ export function CalendarPage() {
     updateParams({ view: nextView });
   };
 
-  const persistEvent = (event: CalendarEvent): boolean => {
+  const persistEvent = async (event: CalendarEvent): Promise<CalendarEvent> => {
     const exists = data.events.some((entry) => entry.id === event.id);
     const events = exists
       ? data.events.map((entry) => (entry.id === event.id ? event : entry))
       : [...data.events, event];
-    save({ events });
-    return exists;
+    const saved = await save({ events });
+    if (exists) return saved.events.find((entry) => entry.id === event.id) ?? event;
+    const previousIds = new Set(data.events.map((entry) => entry.id));
+    return (
+      saved.events.find((entry) => !previousIds.has(entry.id) && entry.title === event.title) ??
+      saved.events.find((entry) => !previousIds.has(entry.id)) ??
+      event
+    );
   };
 
-  const handleSaveEvent = (event: CalendarEvent) => {
-    const exists = persistEvent(event);
-    setDialog(null);
-    notify(exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.');
+  const handleSaveEvent = async (event: CalendarEvent) => {
+    const exists = data.events.some((entry) => entry.id === event.id);
+    try {
+      await persistEvent(event);
+      setDialog(null);
+      notify(exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.');
+    } catch (error) {
+      notify(
+        getApiErrorMessage(error, 'Không thể lưu sự kiện. Vui lòng kiểm tra lại và thử lại.'),
+      );
+    }
   };
 
-  const handleSaveEventAndOpen = (event: CalendarEvent) => {
-    const exists = persistEvent(event);
-    setDialog(null);
-    navigate(`/events/${event.id}`, {
-      state: { flashToast: exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.' },
-    });
+  const handleSaveEventAndOpen = async (event: CalendarEvent) => {
+    const exists = data.events.some((entry) => entry.id === event.id);
+    try {
+      const saved = await persistEvent(event);
+      setDialog(null);
+      navigate(`/events/${saved.id}`, {
+        state: { flashToast: exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.' },
+      });
+    } catch (error) {
+      notify(
+        getApiErrorMessage(error, 'Không thể lưu sự kiện. Vui lòng kiểm tra lại và thử lại.'),
+      );
+    }
   };
 
   const openCreate = (date?: string) => {
@@ -298,6 +320,14 @@ export function CalendarPage() {
       notifications={dashboardDemoData.notifications}
       notify={notify}
     >
+      {isLoading || loadError ? (
+        <DataLoadState
+          loading={isLoading}
+          error={loadError}
+          onRetry={retry}
+          label="Đang tải lịch & sự kiện…"
+        />
+      ) : (
       <div className="mx-auto max-w-6xl space-y-5">
         <section
           aria-labelledby="calendar-page-heading"
@@ -1011,6 +1041,7 @@ export function CalendarPage() {
           </aside>
         </div>
       </div>
+      )}
 
       {dialog ? (
         <LazyEventFormDialog

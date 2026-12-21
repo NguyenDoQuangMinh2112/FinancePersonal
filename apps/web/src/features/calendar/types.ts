@@ -26,8 +26,10 @@ export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
 export interface EventCostLine {
   id: string;
   title: string;
-  /** Optional expense category label; preview-only free text. */
+  /** Optional expense category label (preview free text / API category name). */
   category?: string;
+  /** API expense category id, when the line is linked to a category. */
+  categoryId?: string;
   plannedAmount: number;
   /** Actual amount recorded in the preview (a real API links a transaction). */
   actualAmount: number;

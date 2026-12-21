@@ -122,6 +122,9 @@ describe('FinMate API vertical slice (e2e)', () => {
       process.env.JWT_ACCESS_SECRET ?? 'test-only-secret-finmate-0123456789abcdef';
     process.env.WEB_ORIGIN = process.env.WEB_ORIGIN ?? 'http://localhost:8080';
     process.env.COOKIE_SECURE = process.env.COOKIE_SECURE ?? 'false';
+    // Pin the access-token lifetime so `expiresIn` assertions stay deterministic
+    // regardless of a developer's local `.env` tuning.
+    process.env.ACCESS_TOKEN_TTL = '15m';
     if (!process.env.DATABASE_URL) {
       throw new Error('DATABASE_URL must be set to run API e2e tests');
     }

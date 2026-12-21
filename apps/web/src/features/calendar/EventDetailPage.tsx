@@ -23,12 +23,16 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import type { CategoryDto } from '@finmate/contracts';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
+import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { dashboardDemoData } from '@/features/dashboard/demo-data';
 import { formatVnd } from '@/features/dashboard/format';
@@ -39,9 +43,11 @@ import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { SHOPPING_STATUS_LABELS } from '@/features/shopping/types';
 import { useShopping } from '@/features/shopping/useShopping';
+import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { intentPrefetch } from '@/lib/lazy-component';
-import { cn } from '@/lib/utils';
 import { createPreviewId } from '@/lib/preview-id';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
+import { cn } from '@/lib/utils';
 import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
 import {
   formatDateVi,
@@ -87,9 +93,22 @@ export function EventDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data, save } = useCalendar();
-  const { data: shoppingData, save: saveShopping } = useShopping();
+  const { data, save, isLoading, loadError, retry } = useCalendar();
+  const {
+    data: shoppingData,
+    save: saveShopping,
+    refresh: refreshShopping,
+    isLoading: shoppingLoading,
+    loadError: shoppingError,
+    retry: retryShopping,
+  } = useShopping();
   const today = todayDateKey();
+  const pageLoading = isLoading || shoppingLoading;
+  const pageError = loadError ?? shoppingError;
+  const retryPage = () => {
+    if (loadError) retry();
+    if (shoppingError) retryShopping();
+  };
 
   const event = useMemo(
     () => data.events.find((entry) => entry.id === id) ?? null,
@@ -107,8 +126,20 @@ export function EventDetailPage() {
     flashToast ? { id: 1, message: flashToast } : null,
   );
 
+  const expenseCategoriesQuery = useQuery({
+    queryKey: ['categories', 'EXPENSE'],
+    queryFn: () =>
+      apiRequest<{ data: CategoryDto[] }>('/categories', { query: { kind: 'EXPENSE' } }),
+    enabled: !USE_PREVIEW_STORES,
+    staleTime: 30_000,
+  });
+  const expenseCategories = (expenseCategoriesQuery.data?.data ?? [])
+    .filter((category) => !category.isArchived)
+    .map((category) => ({ value: category.id, label: category.name }));
+
   const [costTitle, setCostTitle] = useState('');
   const [costCategory, setCostCategory] = useState('');
+  const [costCategoryId, setCostCategoryId] = useState('');
   const [costDigits, setCostDigits] = useState('');
   const [costErrors, setCostErrors] = useState<{ title?: string; amount?: string }>({});
 
@@ -144,12 +175,36 @@ export function EventDetailPage() {
     setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
   };
 
-  const persist = (next: CalendarEvent, message: string) => {
-    save({
-      events: data.events.map((entry) => (entry.id === next.id ? next : entry)),
-    });
-    notify(message);
+  const persist = async (next: CalendarEvent, message: string): Promise<boolean> => {
+    try {
+      await save({
+        events: data.events.map((entry) => (entry.id === next.id ? next : entry)),
+      });
+      notify(message);
+      return true;
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể lưu thay đổi. Vui lòng thử lại.'));
+      return false;
+    }
   };
+
+  if (pageLoading || pageError) {
+    return (
+      <AppShell
+        profile={{ displayName: user?.displayName ?? dashboardDemoData.profile.displayName }}
+        asOfDate={dashboardDemoData.asOfDate}
+        notifications={dashboardDemoData.notifications}
+        notify={notify}
+      >
+        <DataLoadState
+          loading={pageLoading}
+          error={pageError}
+          onRetry={retryPage}
+          label="Đang tải sự kiện…"
+        />
+      </AppShell>
+    );
+  }
 
   if (!event) {
     return (
@@ -206,29 +261,40 @@ export function EventDetailPage() {
   );
 
   const setStatus = (status: EventStatus) => {
-    persist(
+    void persist(
       { ...event, status },
       `Đã chuyển trạng thái sự kiện sang “${EVENT_STATUS_LABELS[status]}”.`,
     );
   };
 
-  const handleDelete = () => {
-    save({ events: data.events.filter((entry) => entry.id !== event.id) });
-    if (linkedShoppingItems.length > 0) {
-      saveShopping({
-        items: shoppingData.items.map((item) =>
-          item.eventId === event.id ? { ...item, eventId: null, eventCostLineId: null } : item,
-        ),
-      });
+  const handleDelete = async () => {
+    try {
+      await save({ events: data.events.filter((entry) => entry.id !== event.id) });
+      if (linkedShoppingItems.length > 0) {
+        if (USE_PREVIEW_STORES) {
+          await saveShopping({
+            items: shoppingData.items.map((item) =>
+              item.eventId === event.id
+                ? { ...item, eventId: null, eventCostLineId: null }
+                : item,
+            ),
+          });
+        } else {
+          // The API detaches linked shopping items when an event is deleted.
+          await refreshShopping();
+        }
+      }
+      const message =
+        linkedShoppingItems.length > 0
+          ? `Đã xoá sự kiện “${event.title}”. Các món mua sắm liên quan vẫn được giữ lại.`
+          : `Đã xoá sự kiện “${event.title}”.`;
+      navigate('/calendar', { state: { flashToast: message } });
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể xoá sự kiện. Vui lòng thử lại.'));
     }
-    const message =
-      linkedShoppingItems.length > 0
-        ? `Đã xoá sự kiện “${event.title}”. Các món mua sắm liên quan vẫn được giữ lại.`
-        : `Đã xoá sự kiện “${event.title}”.`;
-    navigate('/calendar', { state: { flashToast: message } });
   };
 
-  const handleAddCost = (submitEvent: FormEvent<HTMLFormElement>) => {
+  const handleAddCost = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
     const errors: { title?: string; amount?: string } = {};
     const trimmed = costTitle.trim();
@@ -241,7 +307,15 @@ export function EventDetailPage() {
     }
     setCostErrors(errors);
     if (Object.keys(errors).length > 0) return;
-    persist(
+    const selectedCategory = expenseCategories.find((option) => option.value === costCategoryId);
+    const categoryFields = USE_PREVIEW_STORES
+      ? costCategory.trim()
+        ? { category: costCategory.trim() }
+        : {}
+      : costCategoryId
+        ? { categoryId: costCategoryId, ...(selectedCategory ? { category: selectedCategory.label } : {}) }
+        : {};
+    const saved = await persist(
       {
         ...event,
         costLines: [
@@ -249,7 +323,7 @@ export function EventDetailPage() {
           {
             id: createPreviewId('cost'),
             title: trimmed,
-            ...(costCategory.trim() ? { category: costCategory.trim() } : {}),
+            ...categoryFields,
             plannedAmount: Math.round(amount),
             actualAmount: 0,
           },
@@ -257,20 +331,22 @@ export function EventDetailPage() {
       },
       'Đã thêm khoản chi phí dự kiến.',
     );
+    if (!saved) return;
     setCostTitle('');
     setCostCategory('');
+    setCostCategoryId('');
     setCostDigits('');
     setCostErrors({});
   };
 
   const handleDeleteCost = (lineId: string, title: string) => {
-    persist(
+    void persist(
       { ...event, costLines: event.costLines.filter((line) => line.id !== lineId) },
       `Đã xoá khoản chi “${title}”.`,
     );
   };
 
-  const handleAddChecklist = (submitEvent: FormEvent<HTMLFormElement>) => {
+  const handleAddChecklist = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
     const trimmed = checkTitle.trim();
     if (!trimmed) {
@@ -278,7 +354,7 @@ export function EventDetailPage() {
       return;
     }
     setCheckError(undefined);
-    persist(
+    const saved = await persist(
       {
         ...event,
         checklist: [
@@ -288,13 +364,13 @@ export function EventDetailPage() {
       },
       'Đã thêm việc vào checklist.',
     );
-    setCheckTitle('');
+    if (saved) setCheckTitle('');
   };
 
   const toggleChecklist = (itemId: string) => {
     const target = event.checklist.find((item) => item.id === itemId);
     if (!target) return;
-    persist(
+    void persist(
       {
         ...event,
         checklist: event.checklist.map((item) =>
@@ -306,13 +382,13 @@ export function EventDetailPage() {
   };
 
   const handleDeleteChecklist = (itemId: string) => {
-    persist(
+    void persist(
       { ...event, checklist: event.checklist.filter((item) => item.id !== itemId) },
       'Đã xoá việc khỏi checklist.',
     );
   };
 
-  const handleAddSchedule = (submitEvent: FormEvent<HTMLFormElement>) => {
+  const handleAddSchedule = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
     const trimmed = scheduleTitle.trim();
     if (!trimmed) {
@@ -333,7 +409,7 @@ export function EventDetailPage() {
     }
     setScheduleError(undefined);
     const start = `${scheduleDate}T${scheduleTime}`;
-    persist(
+    const saved = await persist(
       {
         ...event,
         schedule: [
@@ -349,13 +425,14 @@ export function EventDetailPage() {
       },
       'Đã thêm hoạt động vào lịch trình.',
     );
+    if (!saved) return;
     setScheduleTitle('');
     setScheduleLocation('');
     setScheduleEndTime('');
   };
 
   const handleDeleteSchedule = (itemId: string) => {
-    persist(
+    void persist(
       { ...event, schedule: event.schedule.filter((item) => item.id !== itemId) },
       'Đã xoá hoạt động khỏi lịch trình.',
     );
@@ -592,7 +669,11 @@ export function EventDetailPage() {
             tone="calendar"
             label="Thực tế đã chi"
             value={formatVnd(actualTotal)}
-            hint="Từ các khoản đã ghi nhận trong bản xem trước."
+            hint={
+              USE_PREVIEW_STORES
+                ? 'Từ các khoản đã ghi nhận trong bản xem trước.'
+                : 'Từ các khoản chi thực tế đã ghi nhận.'
+            }
           />
           <SummaryTile
             tone="calendar"
@@ -719,14 +800,32 @@ export function EventDetailPage() {
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="cost-category">Nhóm (tuỳ chọn)</Label>
-                  <Input
-                    id="cost-category"
-                    value={costCategory}
-                    onChange={(changeEvent) => {
-                      setCostCategory(changeEvent.target.value);
-                    }}
-                    placeholder="Di chuyển, Ăn uống…"
-                  />
+                  {USE_PREVIEW_STORES ? (
+                    <Input
+                      id="cost-category"
+                      value={costCategory}
+                      onChange={(changeEvent) => {
+                        setCostCategory(changeEvent.target.value);
+                      }}
+                      placeholder="Di chuyển, Ăn uống…"
+                    />
+                  ) : (
+                    <Select
+                      id="cost-category"
+                      value={costCategoryId}
+                      disabled={expenseCategoriesQuery.isLoading}
+                      onChange={(changeEvent) => {
+                        setCostCategoryId(changeEvent.target.value);
+                      }}
+                    >
+                      <option value="">Không chọn nhóm</option>
+                      {expenseCategories.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="cost-amount">Dự kiến</Label>
@@ -1158,9 +1257,9 @@ export function EventDetailPage() {
           onClose={() => {
             setEditOpen(false);
           }}
-          onSubmit={(next) => {
-            persist(next, 'Đã cập nhật sự kiện.');
-            setEditOpen(false);
+          onSubmit={async (next) => {
+            const saved = await persist(next, 'Đã cập nhật sự kiện.');
+            if (saved) setEditOpen(false);
           }}
         />
       ) : null}

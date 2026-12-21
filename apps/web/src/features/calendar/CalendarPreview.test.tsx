@@ -149,10 +149,10 @@ describe('Calendar page', () => {
     await user.type(within(dialog).getByLabelText(/Tên sự kiện/), 'Cắm trại Mộc Châu');
     await user.click(within(dialog).getByRole('button', { name: 'Lưu & mở chi tiết' }));
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Cắm trại Mộc Châu' }),
+      await screen.findByRole('heading', { level: 1, name: 'Cắm trại Mộc Châu' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Đã thêm sự kiện mới.');
 
     const stored = JSON.parse(
@@ -295,7 +295,9 @@ describe('Event detail page', () => {
     const dialog = screen.getByRole('dialog', { name: 'Xoá sự kiện?' });
     await user.click(within(dialog).getByRole('button', { name: 'Xoá sự kiện' }));
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Lịch & Sự kiện' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Lịch & Sự kiện' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Đã xoá sự kiện “Du lịch Đà Lạt”. Các món mua sắm liên quan vẫn được giữ lại.',
     );

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { BrandLogo, BrandMark } from '@/components/brand/BrandMark';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { AuthSunriseBackdrop } from './AuthSunriseBackdrop';
 
@@ -205,7 +206,9 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
 
               <div className="mt-6 flex items-center justify-center gap-2 rounded-[14px] border border-[#e5e8f6] bg-[#f3f5fd] px-3.5 py-2.5 text-center text-[11.5px] font-medium leading-4 text-text-secondary">
                 <BadgeCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                Bản xem trước · Dữ liệu demo chỉ lưu trên trình duyệt này
+                {USE_PREVIEW_STORES
+                  ? 'Bản xem trước · Dữ liệu demo chỉ lưu trên trình duyệt này'
+                  : 'Dữ liệu được đồng bộ an toàn với máy chủ FinMate'}
               </div>
             </div>
           </div>

@@ -10,9 +10,12 @@ import type {
 
 export interface AuthContextValue {
   user: AuthUser | null;
+  /** True while the API session bootstrap (`/auth/refresh` + `/auth/me`) is running. */
+  initializing?: boolean;
   login: (input: LoginInput) => Promise<AuthUser>;
   register: (input: RegisterInput) => Promise<AuthUser>;
   logout: () => void;
+  logoutAll: () => void;
   completeOnboarding: (input: CompleteOnboardingInput) => Promise<AuthUser>;
   updateProfile: (input: ProfileUpdateInput) => Promise<AuthUser>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;

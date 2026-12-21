@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Save } from 'lucide-react';
+import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +12,8 @@ import type { CalendarEvent } from '@/features/calendar/types';
 import type { SavingsGoal } from '@/features/goals/types';
 import { createPreviewId } from '@/lib/preview-id';
 import { isValidDateKey } from '@/features/calendar/date-utils';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import {
   SHOPPING_PRIORITY_OPTIONS,
   type ShoppingItem,
@@ -24,7 +27,7 @@ export interface ItemFormDialogProps {
   savingsGoals: SavingsGoal[];
   defaultEventId?: string | null;
   onClose: () => void;
-  onSubmit: (item: ShoppingItem) => void;
+  onSubmit: (item: ShoppingItem) => void | Promise<void>;
 }
 
 interface FormErrors {
@@ -49,6 +52,7 @@ export function ItemFormDialog({
   onSubmit,
 }: ItemFormDialogProps) {
   const purchased = item?.status === 'PURCHASED';
+  const apiMode = !USE_PREVIEW_STORES;
   const [name, setName] = useState(item?.name ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
   const [digits, setDigits] = useState(item ? String(item.estimatedPrice) : '');
@@ -61,8 +65,10 @@ export function ItemFormDialog({
   );
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleSubmit = (submitEvent: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
     const nextErrors: FormErrors = {};
     const trimmedName = name.trim();
@@ -94,14 +100,24 @@ export function ItemFormDialog({
       plannedDate: plannedDate || null,
       priority,
       eventId: purchased ? (item?.eventId ?? null) : eventId || null,
-      savingsGoalId: savingsGoalId || null,
+      savingsGoalId: apiMode ? null : savingsGoalId || null,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       status: purchased ? 'PURCHASED' : status,
       purchasedAt: purchased ? (item?.purchasedAt ?? null) : null,
       ...(item?.eventCostLineId ? { eventCostLineId: item.eventCostLineId } : {}),
       createdAt: item?.createdAt ?? new Date().toISOString(),
     };
-    onSubmit(next);
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      await onSubmit(next);
+    } catch (error) {
+      setSubmitError(
+        getApiErrorMessage(error, 'Không thể lưu món đồ. Vui lòng kiểm tra lại và thử lại.'),
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -159,6 +175,7 @@ export function ItemFormDialog({
               id="item-date"
               type="date"
               value={plannedDate}
+              disabled={apiMode && purchased}
               onChange={(changeEvent) => {
                 setPlannedDate(changeEvent.target.value);
               }}
@@ -175,6 +192,7 @@ export function ItemFormDialog({
             <Select
               id="item-priority"
               value={priority}
+              disabled={apiMode && purchased}
               onChange={(changeEvent) => {
                 setPriority(changeEvent.target.value as ShoppingPriority);
               }}
@@ -236,7 +254,8 @@ export function ItemFormDialog({
             <Label htmlFor="item-goal">Gắn với quỹ tiết kiệm</Label>
             <Select
               id="item-goal"
-              value={savingsGoalId}
+              value={apiMode ? '' : savingsGoalId}
+              disabled={apiMode}
               onChange={(changeEvent) => {
                 setSavingsGoalId(changeEvent.target.value);
               }}
@@ -248,6 +267,11 @@ export function ItemFormDialog({
                 </option>
               ))}
             </Select>
+            {apiMode ? (
+              <p className="text-[11px] leading-4 text-text-tertiary">
+                Liên kết quỹ tiết kiệm sẽ khả dụng khi mô-đun quỹ tiết kiệm hoàn tất.
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -281,11 +305,17 @@ export function ItemFormDialog({
           />
         </div>
 
+        {submitError ? (
+          <AlertBanner tone="danger" role="alert">
+            {submitError}
+          </AlertBanner>
+        ) : null}
+
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={submitting} onClick={onClose}>
             Huỷ
           </Button>
-          <Button type="submit" className="sm:min-w-[140px]">
+          <Button type="submit" disabled={submitting} className="sm:min-w-[140px]">
             <Save className="size-4" aria-hidden="true" />
             Lưu món đồ
           </Button>

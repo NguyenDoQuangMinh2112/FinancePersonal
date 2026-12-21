@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/auth-context';
@@ -18,6 +19,7 @@ import {
   SettingsPage,
   ShoppingPage,
 } from './pages';
+import { createQueryClient } from '@/lib/query-client';
 import { prefetchRoute } from './page-loaders';
 
 type IdleWindow = Window & {
@@ -203,9 +205,12 @@ function AppRoutes() {
  * retry boundary and intent/idle prefetching.
  */
 export function App() {
+  const [queryClient] = useState(createQueryClient);
   return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }

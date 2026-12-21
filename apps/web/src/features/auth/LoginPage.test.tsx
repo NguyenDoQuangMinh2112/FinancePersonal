@@ -27,6 +27,7 @@ function renderLoginWithContext(login: AuthContextValue['login']) {
     login,
     register: vi.fn(),
     logout: vi.fn(),
+    logoutAll: vi.fn(),
     completeOnboarding: vi.fn(),
     updateProfile: vi.fn(),
     changePassword: vi.fn(),

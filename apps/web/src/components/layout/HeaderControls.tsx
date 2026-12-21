@@ -3,6 +3,7 @@ import { Bell, ChevronDown, Search } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
 import type { DemoNotification } from '@/features/dashboard/types';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 
 interface HeaderControlsProps {
@@ -194,7 +195,9 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
             <div className="px-2.5 pb-1.5 pt-1">
               <p className="text-[13px] font-semibold text-navy-950">{displayName}</p>
               <p className="mt-0.5 text-[11px] text-text-secondary">
-                Tài khoản cá nhân · Bản xem trước
+                {USE_PREVIEW_STORES
+                  ? 'Tài khoản cá nhân · Bản xem trước'
+                  : 'Tài khoản cá nhân'}
               </p>
             </div>
             <div className="my-1 h-px bg-border" role="separator" />

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -36,7 +37,8 @@ import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { useGoals } from '@/features/goals/useGoals';
 import { intentPrefetch } from '@/lib/lazy-component';
-import { createPreviewId } from '@/lib/preview-id';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { LazyItemFormDialog, preloadItemFormDialog } from './components/ItemFormDialog.lazy';
 import {
@@ -44,7 +46,6 @@ import {
   preloadMarkPurchasedDialog,
 } from './components/MarkPurchasedDialog.lazy';
 import type { PurchaseDetails } from './components/MarkPurchasedDialog';
-import { PREVIEW_EXPENSE_CATEGORIES } from './purchase-options';
 import {
   isShoppingItemOverdue,
   matchesShoppingSearch,
@@ -107,8 +108,21 @@ function plannedDateLabel(item: ShoppingItem, today: string): string {
  */
 export function ShoppingPage() {
   const { user } = useAuth();
-  const { data: shoppingData, save: saveShopping } = useShopping();
-  const { data: calendarData, save: saveCalendar } = useCalendar();
+  const {
+    data: shoppingData,
+    save: saveShopping,
+    markPurchased,
+    revertPurchase,
+    isLoading: shoppingLoading,
+    loadError: shoppingError,
+    retry: retryShopping,
+  } = useShopping();
+  const {
+    data: calendarData,
+    isLoading: calendarLoading,
+    loadError: calendarError,
+    retry: retryCalendar,
+  } = useCalendar();
   const { data: goalsData } = useGoals();
   const [searchParams, setSearchParams] = useSearchParams();
   const today = todayDateKey();
@@ -170,6 +184,13 @@ export function ShoppingPage() {
 
   const notify = (message: string) => {
     setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
+  };
+
+  const isLoading = shoppingLoading || calendarLoading;
+  const loadError = shoppingError ?? calendarError;
+  const retryLoad = () => {
+    if (shoppingError) retryShopping();
+    if (calendarError) retryCalendar();
   };
 
   const summary = useMemo(
@@ -253,9 +274,9 @@ export function ShoppingPage() {
     setEventParam('ALL');
   };
 
-  const handleSaveItem = (next: ShoppingItem) => {
+  const handleSaveItem = async (next: ShoppingItem) => {
     const exists = shoppingData.items.some((entry) => entry.id === next.id);
-    saveShopping({
+    await saveShopping({
       items: exists
         ? shoppingData.items.map((entry) => (entry.id === next.id ? next : entry))
         : [...shoppingData.items, next],
@@ -264,51 +285,11 @@ export function ShoppingPage() {
     notify(exists ? 'Đã cập nhật món đồ.' : 'Đã thêm món đồ vào kế hoạch mua sắm.');
   };
 
-  const handlePurchase = (details: PurchaseDetails) => {
+  const handlePurchase = async (details: PurchaseDetails) => {
     if (!purchaseTarget) return;
     const item = purchaseTarget;
     const linkedEvent = item.eventId ? eventById.get(item.eventId) : undefined;
-    let costLineId: string | null = null;
-
-    if (linkedEvent) {
-      costLineId = createPreviewId('ev-cost');
-      const categoryLabel = PREVIEW_EXPENSE_CATEGORIES.find(
-        (option) => option.value === details.expenseCategory,
-      )?.label;
-      saveCalendar({
-        events: calendarData.events.map((event) =>
-          event.id === linkedEvent.id
-            ? {
-                ...event,
-                costLines: [
-                  ...event.costLines,
-                  {
-                    id: costLineId as string,
-                    title: item.name,
-                    ...(categoryLabel ? { category: categoryLabel } : {}),
-                    plannedAmount: item.estimatedPrice,
-                    actualAmount: details.actualPrice,
-                  },
-                ],
-              }
-            : event,
-        ),
-      });
-    }
-
-    saveShopping({
-      items: shoppingData.items.map((entry) =>
-        entry.id === item.id
-          ? {
-              ...entry,
-              status: 'PURCHASED' as const,
-              actualPrice: details.actualPrice,
-              purchasedAt: details.purchasedAt,
-              ...(costLineId ? { eventCostLineId: costLineId } : {}),
-            }
-          : entry,
-      ),
-    });
+    await markPurchased(item, details);
     setPurchaseTarget(null);
     notify(
       `Đã mua “${item.name}” với giá ${formatVnd(details.actualPrice)}.${
@@ -317,66 +298,58 @@ export function ShoppingPage() {
     );
   };
 
-  const handleRevert = (item: ShoppingItem) => {
-    const linkedEventId = item.eventId;
-    const linkedEvent =
-      item.eventCostLineId && linkedEventId ? eventById.get(linkedEventId) : undefined;
-    if (linkedEvent && item.eventCostLineId) {
-      saveCalendar({
-        events: calendarData.events.map((event) =>
-          event.id === linkedEvent.id
-            ? {
-                ...event,
-                costLines: event.costLines.filter((line) => line.id !== item.eventCostLineId),
-              }
-            : event,
+  const handleRevert = async (item: ShoppingItem) => {
+    const linkedEvent = item.eventId ? eventById.get(item.eventId) : undefined;
+    try {
+      await revertPurchase(item);
+      notify(
+        `Đã hoàn tác mua “${item.name}” và trả lại trạng thái đang lên kế hoạch.${
+          linkedEvent ? ' Đã gỡ khoản chi tự thêm khỏi sự kiện.' : ''
+        }`,
+      );
+    } catch (error) {
+      notify(
+        getApiErrorMessage(error, 'Không thể hoàn tác mua món đồ này. Vui lòng thử lại.'),
+      );
+    }
+  };
+
+  const handleCancelItem = async (item: ShoppingItem) => {
+    try {
+      await saveShopping({
+        items: shoppingData.items.map((entry) =>
+          entry.id === item.id ? { ...entry, status: 'CANCELLED' as const } : entry,
         ),
       });
+      notify(`Đã huỷ món “${item.name}”.`);
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể huỷ món đồ này. Vui lòng thử lại.'));
     }
-    saveShopping({
-      items: shoppingData.items.map((entry) =>
-        entry.id === item.id
-          ? {
-              ...entry,
-              status: 'PLANNED' as const,
-              actualPrice: null,
-              purchasedAt: null,
-              eventCostLineId: null,
-            }
-          : entry,
-      ),
-    });
-    notify(
-      `Đã hoàn tác mua “${item.name}” và trả lại trạng thái đang lên kế hoạch.${
-        linkedEvent ? ' Đã gỡ khoản chi tự thêm khỏi sự kiện.' : ''
-      }`,
-    );
   };
 
-  const handleCancelItem = (item: ShoppingItem) => {
-    saveShopping({
-      items: shoppingData.items.map((entry) =>
-        entry.id === item.id ? { ...entry, status: 'CANCELLED' as const } : entry,
-      ),
-    });
-    notify(`Đã huỷ món “${item.name}”.`);
+  const handleRestoreItem = async (item: ShoppingItem) => {
+    try {
+      await saveShopping({
+        items: shoppingData.items.map((entry) =>
+          entry.id === item.id ? { ...entry, status: 'PLANNED' as const } : entry,
+        ),
+      });
+      notify(`Đã khôi phục “${item.name}” vào kế hoạch mua sắm.`);
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể khôi phục món đồ này. Vui lòng thử lại.'));
+    }
   };
 
-  const handleRestoreItem = (item: ShoppingItem) => {
-    saveShopping({
-      items: shoppingData.items.map((entry) =>
-        entry.id === item.id ? { ...entry, status: 'PLANNED' as const } : entry,
-      ),
-    });
-    notify(`Đã khôi phục “${item.name}” vào kế hoạch mua sắm.`);
-  };
-
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
     const { id, name } = deleteTarget;
-    saveShopping({ items: shoppingData.items.filter((entry) => entry.id !== id) });
-    setDeleteTarget(null);
-    notify(`Đã xoá “${name}” khỏi kế hoạch mua sắm.`);
+    try {
+      await saveShopping({ items: shoppingData.items.filter((entry) => entry.id !== id) });
+      setDeleteTarget(null);
+      notify(`Đã xoá “${name}” khỏi kế hoạch mua sắm.`);
+    } catch (error) {
+      notify(getApiErrorMessage(error, 'Không thể xoá món đồ này. Vui lòng thử lại.'));
+    }
   };
 
   return (
@@ -386,6 +359,14 @@ export function ShoppingPage() {
       notifications={dashboardDemoData.notifications}
       notify={notify}
     >
+      {isLoading || loadError ? (
+        <DataLoadState
+          loading={isLoading}
+          error={loadError}
+          onRetry={retryLoad}
+          label="Đang tải kế hoạch mua sắm…"
+        />
+      ) : (
       <div className="mx-auto max-w-6xl space-y-5">
         <section
           aria-labelledby="shopping-page-heading"
@@ -733,6 +714,7 @@ export function ShoppingPage() {
                 </Select>
               </div>
 
+              {USE_PREVIEW_STORES ? (
               <div className="space-y-1">
                 <label
                   htmlFor="filter-goal"
@@ -756,6 +738,7 @@ export function ShoppingPage() {
                   ))}
                 </Select>
               </div>
+              ) : null}
 
               <div className="space-y-1">
                 <label
@@ -1139,12 +1122,14 @@ export function ShoppingPage() {
           <p className="mt-4 flex items-start gap-1.5 rounded-inner bg-surface-subtle px-3 py-2 text-[11px] leading-4 text-text-secondary">
             <Sparkles className="mt-px size-3.5 shrink-0 text-[#ef6a5b]" aria-hidden="true" />
             <span>
-              Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi nối API, “Đã mua” sẽ tạo
-              đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.
+              {USE_PREVIEW_STORES
+                ? 'Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi nối API, “Đã mua” sẽ tạo đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.'
+                : 'Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi đánh dấu “Đã mua”, FinMate tạo đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.'}
             </span>
           </p>
         </section>
       </div>
+      )}
 
       {dialog ? (
         <LazyItemFormDialog

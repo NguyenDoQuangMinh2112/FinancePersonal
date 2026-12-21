@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { dashboardDemoData } from '@/features/dashboard/demo-data';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth-context';
 import {
@@ -221,7 +222,7 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
 }
 
 function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
-  const { changePassword, logout } = useAuth();
+  const { changePassword, logoutAll } = useAuth();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirmingLogoutAll, setConfirmingLogoutAll] = useState(false);
@@ -290,11 +291,13 @@ function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
           </div>
         </div>
 
-        <div className="mt-4">
-          <AlertBanner tone="info">
-            Bản xem trước giao diện: mật khẩu chưa được kiểm tra với máy chủ.
-          </AlertBanner>
-        </div>
+        {USE_PREVIEW_STORES ? (
+          <div className="mt-4">
+            <AlertBanner tone="info">
+              Bản xem trước giao diện: mật khẩu chưa được kiểm tra với máy chủ.
+            </AlertBanner>
+          </div>
+        ) : null}
 
         {serverError ? (
           <div ref={errorRef} tabIndex={-1} className="mt-4 outline-none">
@@ -456,7 +459,7 @@ function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
                 type="button"
                 variant="destructive"
                 onClick={() => {
-                  logout();
+                  logoutAll();
                   navigate('/login', { replace: true });
                 }}
               >

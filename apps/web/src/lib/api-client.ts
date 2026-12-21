@@ -1,0 +1,263 @@
+import type { ApiErrorEnvelope, ErrorIssue } from '@finmate/contracts';
+
+/**
+ * Thin fetch client for the FinMate API (docs/API_SPECIFICATION.md).
+ *
+ * - Base URL defaults to the same-origin `/api/v1` path (Vite dev proxy and
+ *   nginx both forward `/api` to the NestJS server). Override with
+ *   `VITE_API_BASE_URL` when the API lives on another origin.
+ * - The short-lived access token is held in memory only; the HttpOnly
+ *   `finmate_rt` cookie is sent with `credentials: 'include'` and exchanged at
+ *   `POST /auth/refresh` on boot or after a 401.
+ */
+export const API_BASE_URL = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
+).replace(/\/+$/, '');
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+  readonly issues: ErrorIssue[];
+  readonly requestId?: string;
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    options: {
+      details?: Record<string, unknown>;
+      issues?: ErrorIssue[];
+      requestId?: string;
+    } = {},
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = options.details;
+    this.issues = options.issues ?? [];
+    this.requestId = options.requestId;
+  }
+}
+
+let accessToken: string | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
+const authFailureListeners = new Set<() => void>();
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
+/** Subscribes to failed session renewal (e.g. revoked/expired refresh family). */
+export function onAuthFailure(listener: () => void): () => void {
+  authFailureListeners.add(listener);
+  return () => {
+    authFailureListeners.delete(listener);
+  };
+}
+
+function notifyAuthFailure(): void {
+  for (const listener of authFailureListeners) listener();
+}
+
+export type QueryValue = string | number | boolean | null | undefined;
+
+export interface ApiRequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  query?: Record<string, QueryValue>;
+  /** Send the stored access token (default true). */
+  auth?: boolean;
+  /** Retry once after refreshing the session on 401 (default true). */
+  retryOnAuthFailure?: boolean;
+}
+
+function buildUrl(path: string, query?: Record<string, QueryValue>): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const search = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value === undefined || value === null || value === '') continue;
+      search.set(key, String(value));
+    }
+  }
+  const queryString = search.toString();
+  return `${API_BASE_URL}${normalizedPath}${queryString ? `?${queryString}` : ''}`;
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let envelope: ApiErrorEnvelope | null = null;
+  try {
+    envelope = (await response.json()) as ApiErrorEnvelope;
+  } catch {
+    envelope = null;
+  }
+  const error = envelope && typeof envelope === 'object' ? envelope.error : undefined;
+  const details = error?.details;
+  const rawIssues = details && Array.isArray(details.issues) ? details.issues : [];
+  const issues: ErrorIssue[] = rawIssues.flatMap((entry): ErrorIssue[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const record = entry as Record<string, unknown>;
+    return [
+      {
+        path: String(record.path ?? ''),
+        message: String(record.message ?? ''),
+        code: String(record.code ?? 'custom'),
+      },
+    ];
+  });
+  return new ApiError(
+    response.status,
+    error?.code ?? (response.status === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN'),
+    error?.message ?? (response.statusText || 'Request failed.'),
+    { details, issues, requestId: error?.requestId },
+  );
+}
+
+const API_ERROR_MESSAGES: Record<string, string> = {
+  INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
+  EMAIL_TAKEN: 'Email đã được sử dụng.',
+  RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
+  UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  TOKEN_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  NOT_FOUND: 'Không tìm thấy dữ liệu. Có thể mục này đã bị xoá.',
+  VALIDATION_ERROR: 'Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.',
+  ACCOUNT_ARCHIVED: 'Tài khoản đã bị lưu trữ và không thể sử dụng.',
+  ACCOUNT_IN_USE: 'Tài khoản đang được sử dụng nên không thể lưu trữ.',
+  ACCOUNT_HAS_ACTIVITY: 'Tài khoản đã có giao dịch nên không thể xoá.',
+  CATEGORY_KIND_MISMATCH: 'Danh mục không đúng loại thu hoặc chi.',
+  CATEGORY_IN_USE: 'Danh mục đang được sử dụng nên không thể xoá.',
+  CATEGORY_NAME_TAKEN: 'Tên danh mục đã tồn tại.',
+  CATEGORY_SYSTEM_PROTECTED: 'Không thể xoá danh mục mặc định của hệ thống.',
+  EVENT_TIME_INVALID: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+  EVENT_LINK_INVALID: 'Sự kiện liên kết không hợp lệ.',
+  EVENT_EXPENSE_LINKED: 'Khoản chi đang gắn giao dịch nên chưa thể xoá.',
+  TRANSACTION_LINKED: 'Giao dịch đang được liên kết nên chưa thể xoá.',
+  TRANSACTION_ALREADY_LINKED: 'Giao dịch đã được liên kết với một khoản chi khác.',
+  TRANSACTION_LINKED_TO_SHOPPING_ITEM: 'Giao dịch được tạo từ món đồ đã mua nên chưa thể xoá.',
+  EXPENSE_HAS_REFUNDS: 'Khoản chi đã có hoàn tiền nên không thể thực hiện thao tác này.',
+  SHOPPING_ITEM_ALREADY_PURCHASED: 'Món đồ này đã được đánh dấu là đã mua.',
+  SHOPPING_ITEM_NOT_PLANNED: 'Chỉ có thể đánh dấu đã mua cho món đồ đang lên kế hoạch.',
+  SHOPPING_ITEM_NOT_PURCHASED: 'Món đồ này chưa được đánh dấu là đã mua.',
+  SHOPPING_ITEM_HAS_REFUNDS:
+    'Khoản chi của món đồ đã có hoàn tiền nên không thể hoàn tác việc mua.',
+  INTERNAL_ERROR: 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.',
+};
+
+/**
+ * Translates API/auth failures into user-facing Vietnamese copy. Never surfaces
+ * raw server messages (which are English) or stack details.
+ */
+export function getApiErrorMessage(
+  error: unknown,
+  fallback = 'Đã có lỗi xảy ra. Vui lòng thử lại.',
+): string {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const record = error as { name?: unknown; code?: unknown };
+    if (
+      (error instanceof ApiError || record.name === 'AuthError') &&
+      typeof record.code === 'string'
+    ) {
+      const mapped = API_ERROR_MESSAGES[record.code];
+      if (mapped) return mapped;
+      if (error instanceof ApiError && error.status >= 500) {
+        return API_ERROR_MESSAGES.INTERNAL_ERROR ?? 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.';
+      }
+      return fallback;
+    }
+  }
+  if (error instanceof TypeError) {
+    return 'Không thể kết nối máy chủ. Kiểm tra kết nối mạng và thử lại.';
+  }
+  return fallback;
+}
+
+/**
+ * Exchanges the refresh cookie for a new access token. Concurrent callers share
+ * one request so token rotation (and reuse detection) is never raced locally.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const response = await fetch(buildUrl('/auth/refresh'), {
+          method: 'POST',
+          credentials: 'include',
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) {
+          setAccessToken(null);
+          return null;
+        }
+        const payload = (await response.json()) as { accessToken?: unknown };
+        if (typeof payload.accessToken !== 'string' || !payload.accessToken) {
+          setAccessToken(null);
+          return null;
+        }
+        setAccessToken(payload.accessToken);
+        return payload.accessToken;
+      } catch {
+        setAccessToken(null);
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const {
+    method = 'GET',
+    body,
+    query,
+    auth = true,
+    retryOnAuthFailure = true,
+  } = options;
+
+  const perform = (token: string | null) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (auth && token) headers.Authorization = `Bearer ${token}`;
+
+    return fetch(buildUrl(path, query), {
+      method,
+      headers,
+      credentials: 'include',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  };
+
+  let response = await perform(auth ? accessToken : null);
+
+  if (response.status === 401 && auth && retryOnAuthFailure) {
+    const nextToken = await refreshAccessToken();
+    if (nextToken) {
+      response = await perform(nextToken);
+    }
+    if (response.status === 401) notifyAuthFailure();
+  } else if (response.status === 401 && auth) {
+    notifyAuthFailure();
+  }
+
+  if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
+
+  const text = await response.text();
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return text as unknown as T;
+  }
+}

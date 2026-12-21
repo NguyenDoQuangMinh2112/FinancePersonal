@@ -1,4 +1,16 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { onAuthFailure } from '@/lib/api-client';
+import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
+import {
+  apiChangePassword,
+  apiCompleteOnboarding,
+  apiLogin,
+  apiLogout,
+  apiLogoutAll,
+  apiRegister,
+  apiRestoreSession,
+  apiUpdateProfile,
+} from './api-auth';
 import { AuthContext, type AuthContextValue } from './auth-context';
 import {
   demoChangePassword,
@@ -24,22 +36,52 @@ interface AuthProviderProps {
 }
 
 /**
- * Client-side session for the preview. Persists the demo user in localStorage
- * so a refresh keeps the Dashboard reachable; Increment 1 swaps the adapter
- * for cookie-based refresh-token sessions.
+ * Unit tests render feature pages against the deterministic demo adapter
+ * (localStorage session), while the real app uses the NestJS API: access token
+ * in memory, HttpOnly refresh cookie, `/auth/refresh` + `/auth/me` on boot.
  */
+const USE_DEMO_ADAPTER = USE_PREVIEW_STORES;
+
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [user, setUser] = useState<AuthUser | null>(() => readStoredSession());
+  const [user, setUser] = useState<AuthUser | null>(() =>
+    USE_DEMO_ADAPTER ? readStoredSession() : null,
+  );
+  const [initializing, setInitializing] = useState(!USE_DEMO_ADAPTER);
+
+  useEffect(() => {
+    if (USE_DEMO_ADAPTER) return;
+    let cancelled = false;
+    const unsubscribe = onAuthFailure(() => {
+      setUser(null);
+    });
+
+    void apiRestoreSession()
+      .then((restored) => {
+        if (cancelled) return;
+        setUser(restored);
+        setInitializing(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setUser(null);
+        setInitializing(false);
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
 
   const persist = useCallback((nextUser: AuthUser) => {
-    writeStoredSession(nextUser);
+    if (USE_DEMO_ADAPTER) writeStoredSession(nextUser);
     setUser(nextUser);
   }, []);
 
   const login = useCallback(
     async (input: LoginInput) => {
-      const nextUser = await demoLogin(input);
-      if (input.remember === false) {
+      const nextUser = USE_DEMO_ADAPTER ? await demoLogin(input) : await apiLogin(input);
+      if (USE_DEMO_ADAPTER && input.remember === false) {
         // Unchecked “Ghi nhớ đăng nhập”: keep the in-memory session only.
         writeStoredSession(null);
         setUser(nextUser);
@@ -53,7 +95,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const register = useCallback(
     async (input: RegisterInput) => {
-      const nextUser = await demoRegister(input);
+      const nextUser = USE_DEMO_ADAPTER ? await demoRegister(input) : await apiRegister(input);
       persist(nextUser);
       return nextUser;
     },
@@ -61,14 +103,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const logout = useCallback(() => {
-    writeStoredSession(null);
+    if (USE_DEMO_ADAPTER) writeStoredSession(null);
+    else void apiLogout();
+    setUser(null);
+  }, []);
+
+  const logoutAll = useCallback(() => {
+    if (USE_DEMO_ADAPTER) writeStoredSession(null);
+    else void apiLogoutAll();
     setUser(null);
   }, []);
 
   const completeOnboarding = useCallback(
     async (input: CompleteOnboardingInput) => {
       if (!user) throw new AuthError('UNKNOWN');
-      const nextUser = await demoCompleteOnboarding(user, input);
+      const nextUser = USE_DEMO_ADAPTER
+        ? await demoCompleteOnboarding(user, input)
+        : await apiCompleteOnboarding(user, input);
       persist(nextUser);
       return nextUser;
     },
@@ -78,7 +129,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const updateProfile = useCallback(
     async (input: ProfileUpdateInput) => {
       if (!user) throw new AuthError('UNKNOWN');
-      const nextUser = await demoUpdateProfile(user, input);
+      const nextUser = USE_DEMO_ADAPTER
+        ? await demoUpdateProfile(user, input)
+        : await apiUpdateProfile(user, input);
       persist(nextUser);
       return nextUser;
     },
@@ -86,20 +139,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const changePassword = useCallback(async (input: ChangePasswordInput) => {
-    await demoChangePassword(input);
+    if (USE_DEMO_ADAPTER) await demoChangePassword(input);
+    else await apiChangePassword(input);
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
+      initializing,
       login,
       register,
       logout,
+      logoutAll,
       completeOnboarding,
       updateProfile,
       changePassword,
     }),
-    [user, login, register, logout, completeOnboarding, updateProfile, changePassword],
+    [
+      user,
+      initializing,
+      login,
+      register,
+      logout,
+      logoutAll,
+      completeOnboarding,
+      updateProfile,
+      changePassword,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

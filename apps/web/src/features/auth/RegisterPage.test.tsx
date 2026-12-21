@@ -123,6 +123,7 @@ describe('Register screen', () => {
       login: vi.fn(),
       register,
       logout: vi.fn(),
+      logoutAll: vi.fn(),
       completeOnboarding: vi.fn(),
       updateProfile: vi.fn(),
       changePassword: vi.fn(),

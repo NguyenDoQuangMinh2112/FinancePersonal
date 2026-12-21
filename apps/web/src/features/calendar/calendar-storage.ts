@@ -56,6 +56,7 @@ function parseCostLine(value: unknown): EventCostLine | null {
     id,
     title,
     ...(optionalText(value.category) ? { category: optionalText(value.category) } : {}),
+    ...(optionalText(value.categoryId) ? { categoryId: optionalText(value.categoryId) } : {}),
     plannedAmount,
     actualAmount,
   };
