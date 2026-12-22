@@ -1,12 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { API_PREFIX } from '@finmate/contracts';
+import { API_PREFIX, UiPayloadSchema } from '@finmate/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import type { RateLimitService } from '../src/modules/auth/rate-limit.service';
+import { addDaysToDateOnly, todayInTimeZone } from '../src/common/date';
 
 const API = `/${API_PREFIX}`;
 
@@ -42,6 +45,8 @@ describe('Milo AI agent (e2e)', () => {
   let previousUploadDir: string | undefined;
   let previousGroqKey: string | undefined;
   let previousGeminiKey: string | undefined;
+  let previousOpenRouterKey: string | undefined;
+  let previousOpenRouterAlias: string | undefined;
   let previousLlmProvider: string | undefined;
 
   const server = () => app.getHttpServer();
@@ -85,9 +90,13 @@ describe('Milo AI agent (e2e)', () => {
     // that value is read directly, never refilled from a missing key.
     previousGroqKey = process.env.GROQ_CLOUD_API_KEY;
     previousGeminiKey = process.env.GEMINI_API_KEY;
+    previousOpenRouterKey = process.env.OPENROUTER_API_KEY;
+    previousOpenRouterAlias = process.env.OPEN_ROUTER;
     previousLlmProvider = process.env.MILO_LLM_PROVIDER;
     delete process.env.GROQ_CLOUD_API_KEY;
     delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.OPEN_ROUTER;
     process.env.MILO_LLM_PROVIDER = 'rules';
     if (!process.env.DATABASE_URL) {
       throw new Error('DATABASE_URL must be set to run API e2e tests');
@@ -111,6 +120,10 @@ describe('Milo AI agent (e2e)', () => {
     else process.env.GROQ_CLOUD_API_KEY = previousGroqKey;
     if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previousGeminiKey;
+    if (previousOpenRouterKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previousOpenRouterKey;
+    if (previousOpenRouterAlias === undefined) delete process.env.OPEN_ROUTER;
+    else process.env.OPEN_ROUTER = previousOpenRouterAlias;
     if (previousLlmProvider === undefined) delete process.env.MILO_LLM_PROVIDER;
     else process.env.MILO_LLM_PROVIDER = previousLlmProvider;
     if (uploadDir) await rm(uploadDir, { recursive: true, force: true });
@@ -325,6 +338,61 @@ describe('Milo AI agent (e2e)', () => {
       .expect(404);
   });
 
+  async function streamChat(token: string, message: string): Promise<SseFrame[]> {
+    const res = await request(server())
+      .post(`${API}/ai/chat/stream`)
+      .set(auth(token))
+      .send({ message })
+      .expect(200);
+    return parseSseEvents(res.text);
+  }
+
+  async function createAccountWithId(
+    token: string,
+    openingBalance: string,
+  ): Promise<{ id: string }> {
+    const res = await request(server())
+      .post(`${API}/accounts`)
+      .set(auth(token))
+      .send({ name: 'Ví tiền mặt', type: 'CASH', openingBalance })
+      .expect(201);
+    return { id: res.body.id as string };
+  }
+
+  async function firstExpenseCategoryId(token: string): Promise<string> {
+    const res = await request(server())
+      .get(`${API}/categories`)
+      .set(auth(token))
+      .expect(200);
+    const existing = (res.body.data as Array<{ id: string; kind: string }>).find(
+      (category) => category.kind === 'EXPENSE',
+    );
+    if (existing) return existing.id;
+    const created = await request(server())
+      .post(`${API}/categories`)
+      .set(auth(token))
+      .send({ name: 'Food', kind: 'EXPENSE' })
+      .expect(201);
+    return created.body.id as string;
+  }
+
+  async function createExpense(
+    token: string,
+    input: {
+      accountId: string;
+      categoryId: string;
+      amount: string;
+      transactionDate: string;
+      description: string;
+    },
+  ): Promise<void> {
+    await request(server())
+      .post(`${API}/transactions`)
+      .set(auth(token))
+      .send({ type: 'EXPENSE', ...input })
+      .expect(201);
+  }
+
   it('rejects a conversationId that belongs to another user', async () => {
     const owner = await registerUser();
     const streamRes = await request(server())
@@ -343,5 +411,276 @@ describe('Milo AI agent (e2e)', () => {
       .expect(200);
     const events = parseSseEvents(intruderRes.text);
     expect(events.find((frame) => frame.event === 'error')).toBeDefined();
+  });
+
+  it('answers Vietnamese spending/balance lookups with real tool data, deterministic dates, and ui_payload', async () => {
+    const user = await registerUser();
+    const account = await createAccountWithId(user.token, '1000000');
+    const categoryId = await firstExpenseCategoryId(user.token);
+    const today = todayInTimeZone('Asia/Ho_Chi_Minh');
+    const threeDaysAgo = addDaysToDateOnly(today, -3);
+    const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
+    const weekStart = addDaysToDateOnly(today, -((weekday + 6) % 7));
+    const monthStart = `${today.slice(0, 8)}01`;
+
+    await createExpense(user.token, {
+      accountId: account.id,
+      categoryId,
+      amount: '50000',
+      transactionDate: today,
+      description: 'Bữa trưa hôm nay',
+    });
+    await createExpense(user.token, {
+      accountId: account.id,
+      categoryId,
+      amount: '20000',
+      transactionDate: threeDaysAgo,
+      description: 'Cà phê ba ngày trước',
+    });
+    const t3SameMonth = threeDaysAgo.slice(0, 7) === today.slice(0, 7);
+    const t3SameWeek = threeDaysAgo >= weekStart;
+
+    const statusTexts = (events: SseFrame[]): string[] =>
+      events
+        .filter((frame) => frame.event === 'status')
+        .map((frame) => String(frame.data.message ?? ''));
+    const summaryCard = (events: SseFrame[]): Record<string, unknown> =>
+      events.find((frame) => frame.event === 'ui_payload')?.data.summary_card as Record<
+        string,
+        unknown
+      >;
+    const textOf = (events: SseFrame[]): string =>
+      String(events.find((frame) => frame.event === 'text_delta')?.data.delta ?? '');
+
+    // "Tháng này tôi đã chi tiêu bao nhiêu?" → month start..today.
+    const monthEvents = await streamChat(user.token, 'Tháng này tôi đã chi tiêu bao nhiêu?');
+    expect(monthEvents.find((frame) => frame.event === 'proposal')).toBeUndefined();
+    expect(monthEvents.find((frame) => frame.event === 'milo_mood')?.data.mood).toBe('warning');
+    expect(statusTexts(monthEvents)).toContain('Milo đang xem chi tiêu của bạn...');
+    expect(summaryCard(monthEvents)).toMatchObject({
+      fromDate: monthStart,
+      toDate: today,
+      totalExpense: t3SameMonth ? '70000.00' : '50000.00',
+      transactionCount: t3SameMonth ? 2 : 1,
+    });
+    expect(textOf(monthEvents)).toContain(t3SameMonth ? '70.000đ' : '50.000đ');
+    const monthConversationId = monthEvents.find((frame) => frame.event === 'done')!.data
+      .conversationId as string;
+    const detailRes = await request(server())
+      .get(`${API}/ai/conversations/${monthConversationId}`)
+      .set(auth(user.token))
+      .expect(200);
+    const messages = detailRes.body.messages as Array<{ role: string; proposalId: string | null }>;
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toMatchObject({ role: 'assistant', proposalId: null });
+
+    // "Tổng chi tiêu trong tuần" → Monday..today.
+    const weekEvents = await streamChat(user.token, 'Tổng chi tiêu trong tuần');
+    expect(weekEvents.find((frame) => frame.event === 'proposal')).toBeUndefined();
+    expect(summaryCard(weekEvents)).toMatchObject({
+      fromDate: weekStart,
+      toDate: today,
+      totalExpense: t3SameWeek ? '70000.00' : '50000.00',
+      transactionCount: t3SameWeek ? 2 : 1,
+    });
+    expect(statusTexts(weekEvents)).toContain('Milo đang xem chi tiêu của bạn...');
+
+    // "3 ngày trước tiêu gì?" → single day T-3, summary + transaction detail list.
+    const t3Events = await streamChat(user.token, '3 ngày trước tiêu gì?');
+    expect(t3Events.find((frame) => frame.event === 'proposal')).toBeUndefined();
+    expect(summaryCard(t3Events)).toMatchObject({
+      fromDate: threeDaysAgo,
+      toDate: threeDaysAgo,
+      totalExpense: '20000.00',
+      transactionCount: 1,
+    });
+    expect(textOf(t3Events)).toContain('20.000đ');
+    expect(textOf(t3Events)).toContain('Cà phê ba ngày trước');
+    expect(statusTexts(t3Events)).toContain('Milo đang tra cứu giao dịch...');
+
+    // "Số dư hiện tại" → real account balance (1.000.000 − 50.000 − 20.000).
+    const balanceEvents = await streamChat(user.token, 'Số dư hiện tại');
+    expect(balanceEvents.find((frame) => frame.event === 'proposal')).toBeUndefined();
+    expect(statusTexts(balanceEvents)).toContain('Milo đang kiểm tra số dư tài khoản...');
+    expect(textOf(balanceEvents)).toContain('Số dư hiện tại');
+    expect(textOf(balanceEvents)).toContain('930.000đ');
+  });
+
+  it('persists emitted ui_payloads on the assistant message and returns summary_card + chart_data from history', async () => {
+    const user = await registerUser();
+    const account = await createAccountWithId(user.token, '2000000');
+    const categoryId = await firstExpenseCategoryId(user.token);
+    const today = todayInTimeZone('Asia/Ho_Chi_Minh');
+    const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
+    const weekStart = addDaysToDateOnly(today, -((weekday + 6) % 7));
+
+    await createExpense(user.token, {
+      accountId: account.id,
+      categoryId,
+      amount: '45000',
+      transactionDate: today,
+      description: 'Bữa trưa hôm nay',
+    });
+
+    const events = await streamChat(user.token, 'Tổng chi tiêu tuần này');
+    const ssePayloads = events
+      .filter((frame) => frame.event === 'ui_payload')
+      .map((frame) => frame.data);
+    expect(ssePayloads).toHaveLength(1);
+    expect(ssePayloads[0]).toMatchObject({
+      summary_card: {
+        title: expect.stringContaining('Chi tiêu'),
+        fromDate: weekStart,
+        toDate: today,
+        totalExpense: '45000.00',
+        totalIncome: '0.00',
+        net: '-45000.00',
+        transactionCount: 1,
+      },
+      chart_data: {
+        type: 'pie',
+        title: 'Chi tiêu theo danh mục',
+        data: [{ label: expect.any(String), value: 45000 }],
+      },
+    });
+    const conversationId = events.find((frame) => frame.event === 'done')!.data
+      .conversationId as string;
+
+    const detailRes = await request(server())
+      .get(`${API}/ai/conversations/${conversationId}`)
+      .set(auth(user.token))
+      .expect(200);
+    const messages = detailRes.body.messages as Array<{ role: string; uiPayloads?: unknown }>;
+    expect(messages).toHaveLength(2);
+    expect(messages[1]?.role).toBe('assistant');
+    const parsed = UiPayloadSchema.array().safeParse(messages[1]?.uiPayloads);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data).toHaveLength(1);
+    expect(parsed.data[0]).toMatchObject({
+      summary_card: {
+        fromDate: weekStart,
+        toDate: today,
+        totalExpense: '45000.00',
+        totalIncome: '0.00',
+        net: '-45000.00',
+        transactionCount: 1,
+      },
+      chart_data: {
+        type: 'pie',
+        title: 'Chi tiêu theo danh mục',
+        data: [{ label: expect.any(String), value: 45000 }],
+      },
+    });
+  });
+
+  it('returns uiPayloads safely for legacy metadata or malformed stored payloads', async () => {
+    const user = await registerUser();
+    const prisma = app.get(PrismaService);
+    const conversationId = randomUUID();
+    const legacyPayload = {
+      summary_card: {
+        title: 'Chi tiêu hôm nay',
+        fromDate: '2026-12-21',
+        toDate: '2026-12-21',
+        totalExpense: '50000.00',
+      },
+    };
+    await prisma.aiConversation.create({ data: { id: conversationId, userId: user.userId } });
+    await prisma.aiMessage.create({
+      data: {
+        id: randomUUID(),
+        conversationId,
+        role: 'assistant',
+        content: 'Tin nhắn cũ chỉ lưu metadata.uiPayload',
+        metadata: { uiPayload: legacyPayload },
+        createdAt: new Date('2026-12-21T10:00:00.000Z'),
+      },
+    });
+    await prisma.aiMessage.create({
+      data: {
+        id: randomUUID(),
+        conversationId,
+        role: 'assistant',
+        content: 'Dữ liệu uiPayloads hỏng',
+        metadata: {},
+        uiPayloads: { broken: true },
+        createdAt: new Date('2026-12-21T10:00:01.000Z'),
+      },
+    });
+
+    const res = await request(server())
+      .get(`${API}/ai/conversations/${conversationId}`)
+      .set(auth(user.token))
+      .expect(200);
+    const messages = res.body.messages as Array<{ content: string; uiPayloads: unknown }>;
+    expect(messages.find((message) => message.content.startsWith('Tin nhắn cũ'))?.uiPayloads).toEqual([
+      legacyPayload,
+    ]);
+    expect(messages.find((message) => message.content.startsWith('Dữ liệu'))?.uiPayloads).toEqual(
+      [],
+    );
+  });
+
+  it('isolates lookup data, conversations, and proposals strictly by authenticated userId (IDOR)', async () => {
+    const owner = await registerUser();
+    const ownerAccount = await createAccountWithId(owner.token, '9990000');
+    const ownerCategory = await firstExpenseCategoryId(owner.token);
+    const today = todayInTimeZone('Asia/Ho_Chi_Minh');
+    await createExpense(owner.token, {
+      accountId: ownerAccount.id,
+      categoryId: ownerCategory,
+      amount: '123000',
+      transactionDate: today,
+      description: 'Chi riêng của chủ tài khoản',
+    });
+
+    const ownerProposalEvents = await streamChat(owner.token, 'cà phê 30 nghìn');
+    const proposalId = ownerProposalEvents.find((frame) => frame.event === 'proposal')!.data
+      .proposalId as string;
+    const ownerConversationId = ownerProposalEvents.find((frame) => frame.event === 'done')!.data
+      .conversationId as string;
+
+    const intruder = await registerUser();
+
+    // Intruder spending lookup must never aggregate the owner's transaction.
+    const monthEvents = await streamChat(intruder.token, 'Tháng này tôi đã chi tiêu bao nhiêu?');
+    const monthText = String(
+      monthEvents.find((frame) => frame.event === 'text_delta')?.data.delta ?? '',
+    );
+    expect(monthText).toContain('chưa có giao dịch nào');
+    expect(monthText).not.toContain('123.000');
+    expect(
+      monthEvents.find((frame) => frame.event === 'ui_payload')?.data.summary_card,
+    ).toMatchObject({ totalExpense: '0.00', transactionCount: 0 });
+
+    // Intruder balance lookup must never expose the owner's account.
+    const balanceEvents = await streamChat(intruder.token, 'Số dư hiện tại');
+    const balanceText = String(
+      balanceEvents.find((frame) => frame.event === 'text_delta')?.data.delta ?? '',
+    );
+    expect(balanceText).toContain('chưa có tài khoản');
+    expect(balanceText).not.toContain('9.990.000');
+
+    // Cross-user proposal approval / conversation access are rejected as not found.
+    await request(server())
+      .post(`${API}/ai/proposals/${proposalId}/approve`)
+      .set(auth(intruder.token))
+      .expect(404);
+    await request(server())
+      .get(`${API}/ai/conversations/${ownerConversationId}`)
+      .set(auth(intruder.token))
+      .expect(404);
+    await request(server())
+      .delete(`${API}/ai/conversations/${ownerConversationId}`)
+      .set(auth(intruder.token))
+      .expect(404);
+
+    // The owner's proposal was untouched and still approves exactly once.
+    const approveRes = await request(server())
+      .post(`${API}/ai/proposals/${proposalId}/approve`)
+      .set(auth(owner.token))
+      .expect(201);
+    expect(approveRes.body.transaction.amount).toBe('30000.00');
   });
 });

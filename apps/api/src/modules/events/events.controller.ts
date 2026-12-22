@@ -9,7 +9,9 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   createChecklistItemSchema,
   createEventExpenseSchema,
@@ -17,7 +19,9 @@ import {
   createExpenseFromLineSchema,
   createScheduleItemSchema,
   eventListQuerySchema,
+  holidayPlanRequestSchema,
   linkTransactionSchema,
+  upcomingHolidaysQuerySchema,
   updateChecklistItemSchema,
   updateEventExpenseSchema,
   updateEventSchema,
@@ -27,15 +31,22 @@ import {
   type EventDetailDto,
   type EventListResponse,
   type EventScheduleItemDto,
+  type HolidayPlanResponse,
   type TransactionDetailDto,
+  type UpcomingHolidaysResponse,
 } from '@finmate/contracts';
+import { requestIdFor } from '../../common/error.filter';
 import { parseInput, parseUuid } from '../../common/zod';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
+import { EventsHolidayService } from './events-holiday.service';
 import { EventsService } from './events.service';
 
 @Controller('events')
 export class EventsController {
-  constructor(private readonly events: EventsService) {}
+  constructor(
+    private readonly events: EventsService,
+    private readonly holidays: EventsHolidayService,
+  ) {}
 
   @Get()
   async list(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<EventListResponse> {
@@ -46,6 +57,29 @@ export class EventsController {
   @HttpCode(HttpStatus.CREATED)
   async create(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<EventDetailDto> {
     return this.events.create(user.userId, parseInput(createEventSchema, body));
+  }
+
+  @Get('upcoming-holidays')
+  async upcomingHolidays(
+    @CurrentUser() user: AuthUser,
+    @Query() query: unknown,
+  ): Promise<UpcomingHolidaysResponse> {
+    const parsed = parseInput(upcomingHolidaysQuerySchema, query);
+    return this.holidays.listUpcoming(user.userId, parsed.days);
+  }
+
+  @Post('ai-plan-holiday')
+  @HttpCode(HttpStatus.OK)
+  async planHoliday(
+    @CurrentUser() user: AuthUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ): Promise<HolidayPlanResponse> {
+    return this.holidays.planHoliday(
+      user.userId,
+      parseInput(holidayPlanRequestSchema, body),
+      requestIdFor(req),
+    );
   }
 
   @Get(':id')

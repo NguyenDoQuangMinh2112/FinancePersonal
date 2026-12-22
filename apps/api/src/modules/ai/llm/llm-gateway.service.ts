@@ -4,18 +4,14 @@ import type { AppEnv } from '../../../config/env';
 import { callGemini, GEMINI_MODEL } from './gemini.provider';
 import { callGroq } from './groq.provider';
 import { TransientLlmError } from './llm-errors';
-import { callRules } from './rules.provider';
-import {
-  buildInterpretPrompt,
-  type InterpretContext,
-  type InterpretResult,
-  type LlmProviderName,
+import { callOpenRouter, OPENROUTER_DEFAULT_MODEL } from './openrouter.provider';
+import type {
+  LlmChatProviderName,
+  LlmChatRequest,
+  LlmGenerateOutcome,
+  LlmProviderName,
+  LlmTurnResult,
 } from './types';
-
-export interface InterpretOutcome {
-  result: InterpretResult;
-  provider: LlmProviderName;
-}
 
 const RETRY_DELAY_MS = 300;
 
@@ -28,82 +24,80 @@ function isTransient(error: unknown): boolean {
 }
 
 /**
- * Groq -> Gemini -> Groq (fast model) -> deterministic rules fallback
- * (docs: finmate_ai_agent_architecture_v2_0.md §8). `MILO_LLM_PROVIDER` can force a
- * single step (cost control / demos); "auto" is the normal cascade. A transient
- * failure (429/5xx/timeout) gets one retry before the provider is skipped; a
- * non-transient one (bad JSON/shape, or a model pulled from the free tier -> 404)
- * is skipped immediately. `rules` never throws, so the chain always terminates.
+ * Free-First LLM chain per turn: Groq (gpt-oss-120b) -> Gemini (2.5 Flash) ->
+ * OpenRouter (free-tier model, configurable) -> caller runs the deterministic
+ * rules fallback. `MILO_LLM_PROVIDER` can force a single provider for
+ * demos/tests. A transient failure (429/5xx/timeout) gets one retry before the
+ * provider is skipped; non-transient failures (bad shape, 404 model removed)
+ * are skipped immediately. Never logs user text, tool args/results, PII, or API keys.
  */
 @Injectable()
 export class LlmGatewayService {
   private readonly logger = new Logger(LlmGatewayService.name);
   private readonly groqApiKey?: string;
   private readonly geminiApiKey?: string;
+  private readonly openRouterApiKey?: string;
   private readonly groqModel: string;
-  private readonly groqFastModel: string;
+  private readonly openRouterModel: string;
   private readonly provider: AppEnv['MILO_LLM_PROVIDER'];
   private readonly timeoutMs: number;
 
   constructor(config: ConfigService<AppEnv, true>) {
     this.groqApiKey = config.get('GROQ_CLOUD_API_KEY', { infer: true });
     this.geminiApiKey = config.get('GEMINI_API_KEY', { infer: true });
+    this.openRouterApiKey =
+      config.get('OPENROUTER_API_KEY', { infer: true }) ??
+      config.get('OPEN_ROUTER', { infer: true });
     this.groqModel = config.get('GROQ_MODEL', { infer: true });
-    this.groqFastModel = config.get('GROQ_FAST_MODEL', { infer: true });
+    this.openRouterModel =
+      config.get('OPENROUTER_MODEL', { infer: true }) ?? OPENROUTER_DEFAULT_MODEL;
     this.provider = config.get('MILO_LLM_PROVIDER', { infer: true });
     this.timeoutMs = config.get('MILO_LLM_TIMEOUT_MS', { infer: true });
   }
 
-  async interpret(
-    userText: string,
-    context: InterpretContext,
-    now: Date,
-    requestId: string,
-  ): Promise<InterpretOutcome> {
+  async generate(request: LlmChatRequest, requestId: string): Promise<LlmGenerateOutcome> {
     const startedAt = Date.now();
-    const prompt = buildInterpretPrompt(userText, context);
     const fallbackReasons: string[] = [];
-    const allow = (name: Exclude<LlmProviderName, 'rules'>) =>
+    const allow = (name: LlmChatProviderName) =>
       this.provider === 'auto' || this.provider === name;
 
     if (this.groqApiKey && allow('groq')) {
-      const result = await this.tryProvider('groq', fallbackReasons, () =>
-        this.withTimeout((signal) =>
-          callGroq(this.groqApiKey as string, this.groqModel, prompt, signal),
-        ),
+      const turn = await this.tryProvider(
+        'groq',
+        this.groqModel,
+        fallbackReasons,
+        (signal) => callGroq(this.groqApiKey as string, this.groqModel, request, signal),
       );
-      if (result) {
-        return this.resolved(
-          'groq',
-          this.groqModel,
-          result,
-          requestId,
-          startedAt,
-          fallbackReasons,
-        );
+      if (turn) {
+        return this.resolved('groq', this.groqModel, turn, requestId, startedAt, fallbackReasons);
       }
     }
 
     if (this.geminiApiKey && allow('gemini')) {
-      const result = await this.tryProvider('gemini', fallbackReasons, () =>
-        this.withTimeout((signal) => callGemini(this.geminiApiKey as string, prompt, signal)),
+      const turn = await this.tryProvider(
+        'gemini',
+        GEMINI_MODEL,
+        fallbackReasons,
+        (signal) => callGemini(this.geminiApiKey as string, request, signal),
       );
-      if (result) {
-        return this.resolved('gemini', GEMINI_MODEL, result, requestId, startedAt, fallbackReasons);
+      if (turn) {
+        return this.resolved('gemini', GEMINI_MODEL, turn, requestId, startedAt, fallbackReasons);
       }
     }
 
-    if (this.groqApiKey && allow('groq')) {
-      const result = await this.tryProvider('groq', fallbackReasons, () =>
-        this.withTimeout((signal) =>
-          callGroq(this.groqApiKey as string, this.groqFastModel, prompt, signal),
-        ),
+    if (this.openRouterApiKey && allow('openrouter')) {
+      const turn = await this.tryProvider(
+        'openrouter',
+        this.openRouterModel,
+        fallbackReasons,
+        (signal) =>
+          callOpenRouter(this.openRouterApiKey as string, this.openRouterModel, request, signal),
       );
-      if (result) {
+      if (turn) {
         return this.resolved(
-          'groq',
-          this.groqFastModel,
-          result,
+          'openrouter',
+          this.openRouterModel,
+          turn,
           requestId,
           startedAt,
           fallbackReasons,
@@ -111,52 +105,47 @@ export class LlmGatewayService {
       }
     }
 
-    return this.resolved(
-      'rules',
-      null,
-      callRules(userText, now),
-      requestId,
-      startedAt,
-      fallbackReasons,
-    );
+    return this.resolved('rules', null, null, requestId, startedAt, fallbackReasons);
   }
 
   private resolved(
     provider: LlmProviderName,
     model: string | null,
-    result: InterpretResult,
+    turn: LlmTurnResult | null,
     requestId: string,
     startedAt: number,
     fallbackReasons: string[],
-  ): InterpretOutcome {
-    // Structured, PII-free: never log the API key, the user's message, or a full statement.
+  ): LlmGenerateOutcome {
+    // Structured, PII-free: never log the API key, the user's message, tool args, or tool data.
     this.logger.log(
       JSON.stringify({
         requestId,
         provider,
         model,
-        intent: result.isTransaction ? 'record_transaction' : 'chitchat',
+        toolCalls: turn ? turn.toolCalls.map((call) => call.name) : [],
+        hasFinalText: Boolean(turn?.text.trim()),
         latencyMs: Date.now() - startedAt,
         fallbackReason: fallbackReasons.length ? fallbackReasons.join('; ') : null,
       }),
     );
-    return { result, provider };
+    return { provider, model, turn };
   }
 
   private async tryProvider(
-    name: Exclude<LlmProviderName, 'rules'>,
+    name: LlmChatProviderName,
+    model: string,
     fallbackReasons: string[],
-    call: () => Promise<InterpretResult>,
-  ): Promise<InterpretResult | null> {
+    call: (signal: AbortSignal) => Promise<LlmTurnResult>,
+  ): Promise<LlmTurnResult | null> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        return await call();
+        return await this.withTimeout(call);
       } catch (error) {
         if (attempt === 0 && isTransient(error)) {
           await sleep(RETRY_DELAY_MS);
           continue;
         }
-        fallbackReasons.push(`${name}: ${(error as Error).message}`);
+        fallbackReasons.push(`${name}(${model}): ${(error as Error).message}`);
         return null;
       }
     }
@@ -164,8 +153,8 @@ export class LlmGatewayService {
   }
 
   private async withTimeout(
-    call: (signal: AbortSignal) => Promise<InterpretResult>,
-  ): Promise<InterpretResult> {
+    call: (signal: AbortSignal) => Promise<LlmTurnResult>,
+  ): Promise<LlmTurnResult> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {

@@ -14,6 +14,8 @@ import {
   EVENT_STATUS_OPTIONS,
   type CalendarEvent,
   type EventCategory,
+  type EventChecklistItem,
+  type EventFormPrefill,
   type EventReminder,
   type EventStatus,
 } from '../types';
@@ -21,6 +23,8 @@ import {
 export interface EventFormDialogProps {
   event: CalendarEvent | null;
   defaultDate?: string;
+  /** Initial values when creating (quick-add holiday / Milo plan). Ignored when `event` is set. */
+  prefill?: EventFormPrefill;
   onClose: () => void;
   onSubmit: (event: CalendarEvent) => void;
   /** Optional footer action that saves and navigates straight to `/events/:id`. */
@@ -40,23 +44,36 @@ const TEXTAREA_CLASS =
 export function EventFormDialog({
   event,
   defaultDate,
+  prefill,
   onClose,
   onSubmit,
   onSubmitAndOpen,
 }: EventFormDialogProps) {
-  const fallbackDate = defaultDate ?? todayDateKey();
-  const [title, setTitle] = useState(event?.title ?? '');
-  const [description, setDescription] = useState(event?.description ?? '');
-  const [category, setCategory] = useState<EventCategory>(event?.category ?? 'PERSONAL');
+  const fallbackDate = defaultDate ?? prefill?.startDate ?? todayDateKey();
+  const [title, setTitle] = useState(event?.title ?? prefill?.title ?? '');
+  const [description, setDescription] = useState(event?.description ?? prefill?.description ?? '');
+  const [category, setCategory] = useState<EventCategory>(
+    event?.category ?? prefill?.category ?? 'PERSONAL',
+  );
   const [status, setStatus] = useState<EventStatus>(event?.status ?? 'PLANNED');
-  const [startDate, setStartDate] = useState(event?.startDate ?? fallbackDate);
-  const [endDate, setEndDate] = useState(event?.endDate ?? fallbackDate);
-  const [allDay, setAllDay] = useState(event?.allDay ?? true);
-  const [startTime, setStartTime] = useState(event?.startTime ?? '09:00');
-  const [endTime, setEndTime] = useState(event?.endTime ?? '10:00');
-  const [location, setLocation] = useState(event?.location ?? '');
+  const [startDate, setStartDate] = useState(event?.startDate ?? prefill?.startDate ?? fallbackDate);
+  const [endDate, setEndDate] = useState(
+    event?.endDate ?? prefill?.endDate ?? prefill?.startDate ?? fallbackDate,
+  );
+  const [allDay, setAllDay] = useState(event?.allDay ?? prefill?.allDay ?? true);
+  const [startTime, setStartTime] = useState(event?.startTime ?? prefill?.startTime ?? '09:00');
+  const [endTime, setEndTime] = useState(event?.endTime ?? prefill?.endTime ?? '10:00');
+  const [location, setLocation] = useState(event?.location ?? prefill?.location ?? '');
   const [reminder, setReminder] = useState<EventReminder>(event?.reminder ?? 'DAY_1');
-  const [notes, setNotes] = useState(event?.notes ?? '');
+  const [notes, setNotes] = useState(event?.notes ?? prefill?.notes ?? '');
+  const [checklist] = useState<EventChecklistItem[]>(() =>
+    event?.checklist ??
+    (prefill?.checklist ?? []).map((itemTitle) => ({
+      id: createPreviewId('chk'),
+      title: itemTitle,
+      done: false,
+    })),
+  );
   const [errors, setErrors] = useState<FormErrors>({});
 
   /** Validate and construct the event, or return null after setting inline errors. */
@@ -99,7 +116,7 @@ export function EventFormDialog({
       reminder,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       costLines: event?.costLines ?? [],
-      checklist: event?.checklist ?? [],
+      checklist,
       schedule: event?.schedule ?? [],
       createdAt: event?.createdAt ?? new Date().toISOString(),
     };

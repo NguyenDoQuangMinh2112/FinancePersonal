@@ -50,4 +50,23 @@ describe('MiloMascot', () => {
     expect(bubble).toHaveTextContent('Cẩn thận nhé!');
     expect(bubble).toHaveClass('bg-[#FFF8EC]', 'text-[#172541]', 'border-[#72CDB1]');
   });
+
+  it('formats multi-line markdown-style copy into readable bullets and bold text', () => {
+    const { container } = render(
+      <MiloMascot
+        mood="celebration"
+        speechBubble={
+          'Các ngày lễ sắp tới:\n- **Đêm Giáng sinh** — 24/12\n• **Giáng sinh** — 25/12'
+        }
+        speechBubbleClassName="max-w-[420px]"
+      />,
+    );
+    const bubble = container.querySelector('[data-slot="milo-speech-bubble"]');
+
+    expect(bubble).toHaveClass('max-w-[420px]');
+    expect(bubble).not.toHaveTextContent('**');
+    expect(bubble?.querySelectorAll('[data-slot="milo-speech-bullet"]')).toHaveLength(2);
+    expect(bubble?.querySelector('strong')).toHaveTextContent('Đêm Giáng sinh');
+    expect(bubble).toHaveTextContent('Đêm Giáng sinh — 24/12');
+  });
 });

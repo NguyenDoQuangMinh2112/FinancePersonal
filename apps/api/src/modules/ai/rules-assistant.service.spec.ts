@@ -1,0 +1,347 @@
+import { describe, expect, it } from 'vitest';
+import type { UiPayload } from '@finmate/contracts';
+import type { ToolContext, ToolResult } from './tools/types';
+import { ToolRegistryService } from './tool-registry.service';
+import type { AssistantLoopEvent } from './assistant-types';
+import { RulesAssistantService } from './rules-assistant.service';
+
+const TODAY = '2026-12-23'; // Wednesday
+const CTX: ToolContext = {
+  userId: 'user-1',
+  timezone: 'Asia/Ho_Chi_Minh',
+  todayLocal: TODAY,
+  now: new Date(2026, 11, 23, 10, 0, 0),
+};
+
+interface FakeOptions {
+  failTools?: string[];
+  uiPayloadsByTool?: Record<string, UiPayload>;
+}
+
+function makeFakeRegistry(options: FakeOptions = {}) {
+  const calls: Array<{ name: string; args: unknown }> = [];
+  const registry = {
+    get: (name: string) => ({ name, statusMessage: `status:${name}` }),
+    execute: async (name: string, args: unknown): Promise<ToolResult> => {
+      calls.push({ name, args });
+      if (options.failTools?.includes(name)) {
+        throw new Error(`tool ${name} failed`);
+      }
+      if (name === 'propose_transaction') {
+        const { amount, description, transactionDate } = args as {
+          amount: number;
+          description?: string | null;
+          transactionDate: string;
+        };
+        return {
+          content: '{}',
+          fallbackText: 'proposal fallback',
+          suggestedMood: 'saving',
+          proposal: {
+            summaryVi: `Chi ${amount} — ${description ?? 'Khoản chi'} (${transactionDate})`,
+            payload: {
+              type: 'EXPENSE',
+              amount: String(amount),
+              categoryId: 'cat-1',
+              accountId: 'acc-1',
+              transactionDate,
+              description: description ?? 'Khoản chi',
+            },
+          },
+        };
+      }
+      const uiPayload = options.uiPayloadsByTool?.[name];
+      return {
+        content: JSON.stringify({ tool: name }),
+        fallbackText: `fallback:${name}`,
+        suggestedMood: 'happy',
+        ...(uiPayload ? { uiPayload } : {}),
+      };
+    },
+  };
+  return { registry: registry as unknown as ToolRegistryService, calls };
+}
+
+async function runRules(message: string, options: FakeOptions = {}) {
+  const fake = makeFakeRegistry(options);
+  const service = new RulesAssistantService(fake.registry);
+  const events: AssistantLoopEvent[] = [];
+  for await (const event of service.respond({ message, ctx: CTX })) {
+    events.push(event);
+  }
+  const answerEvent = events.find((event) => event.type === 'answer');
+  if (!answerEvent || answerEvent.type !== 'answer') {
+    throw new Error('rules assistant did not produce an answer');
+  }
+  return { outcome: answerEvent.outcome, events, calls: fake.calls };
+}
+
+describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
+  it('uses get_spending_summary for today, this week, N days ago, and last N days', async () => {
+    const today = await runRules('Hôm nay tiêu bao nhiêu?');
+    expect(today.calls).toEqual([
+      { name: 'get_spending_summary', args: { fromDate: TODAY, toDate: TODAY } },
+    ]);
+    expect(today.outcome).toMatchObject({
+      provider: 'rules',
+      model: null,
+      iterations: 0,
+      toolsUsed: ['get_spending_summary'],
+      text: 'fallback:get_spending_summary',
+    });
+    expect(today.events[0]).toEqual({ type: 'status', message: 'status:get_spending_summary' });
+
+    const week = await runRules('Tổng chi tiêu tuần này');
+    expect(week.calls).toEqual([
+      {
+        name: 'get_spending_summary',
+        args: { fromDate: '2026-12-21', toDate: TODAY },
+      },
+    ]);
+
+    const threeDaysAgo = await runRules('3 ngày trước tiêu gì?');
+    expect(threeDaysAgo.calls).toEqual([
+      {
+        name: 'get_spending_summary',
+        args: { fromDate: '2026-12-20', toDate: '2026-12-20' },
+      },
+      {
+        name: 'get_transactions',
+        args: { fromDate: '2026-12-20', toDate: '2026-12-20', limit: 5 },
+      },
+    ]);
+    expect(threeDaysAgo.outcome.toolsUsed).toEqual(['get_spending_summary', 'get_transactions']);
+    expect(threeDaysAgo.outcome.text).toBe(
+      'fallback:get_spending_summary\n\nfallback:get_transactions',
+    );
+
+    const lastThreeDays = await runRules('3 ngày qua tôi chi bao nhiêu?');
+    expect(lastThreeDays.calls).toEqual([
+      {
+        name: 'get_spending_summary',
+        args: { fromDate: '2026-12-21', toDate: TODAY },
+      },
+    ]);
+  });
+
+  it('routes specific-amount lookup questions to get_transactions with exact bounds and never proposes a transaction', async () => {
+    const monthly = await runRules('Tháng này 1 triệu tôi dùng cho việc gì?');
+    expect(monthly.calls).toEqual([
+      {
+        name: 'get_transactions',
+        args: {
+          fromDate: '2026-12-01',
+          toDate: TODAY,
+          minAmount: 1_000_000,
+          maxAmount: 1_000_000,
+          limit: 5,
+        },
+      },
+    ]);
+    expect(monthly.outcome).toMatchObject({
+      provider: 'rules',
+      toolsUsed: ['get_transactions'],
+      text: 'fallback:get_transactions',
+    });
+    expect(monthly.outcome.proposal).toBeUndefined();
+
+    const noDate = await runRules('1 triệu dùng để làm gì?');
+    expect(noDate.calls).toEqual([
+      {
+        name: 'get_transactions',
+        args: { minAmount: 1_000_000, maxAmount: 1_000_000, limit: 5 },
+      },
+    ]);
+    expect(noDate.outcome.proposal).toBeUndefined();
+
+    const yesterday = await runRules('Hôm qua 1 triệu tôi dùng vào việc gì?');
+    expect(yesterday.calls).toEqual([
+      {
+        name: 'get_transactions',
+        args: {
+          fromDate: '2026-12-22',
+          toDate: '2026-12-22',
+          minAmount: 1_000_000,
+          maxAmount: 1_000_000,
+          limit: 5,
+        },
+      },
+    ]);
+  });
+
+  it('treats plain "tháng trước" as a period lookup and "so sánh ... tháng trước" as compare_periods', async () => {
+    const previousMonth = await runRules('chi tiêu tháng trước');
+    expect(previousMonth.calls).toEqual([
+      {
+        name: 'get_spending_summary',
+        args: { fromDate: '2026-11-01', toDate: '2026-11-30' },
+      },
+    ]);
+    expect(previousMonth.outcome.toolsUsed).toEqual(['get_spending_summary']);
+
+    const comparison = await runRules('So sánh với tháng trước');
+    expect(comparison.calls).toEqual([
+      {
+        name: 'compare_periods',
+        args: {
+          periodAFrom: '2026-12-01',
+          periodATo: TODAY,
+          periodBFrom: '2026-11-01',
+          periodBTo: '2026-11-23',
+        },
+      },
+    ]);
+    expect(comparison.outcome.toolsUsed).toEqual(['compare_periods']);
+  });
+
+  it('routes balance, budget, events, goals, shopping, and estimate questions to L0 tools', async () => {
+    expect((await runRules('Số dư tài khoản')).calls).toEqual([
+      { name: 'get_account_balances', args: {} },
+    ]);
+
+    expect((await runRules('Ngân sách tháng này')).calls).toEqual([
+      { name: 'get_budget_status', args: { month: '2026-12' } },
+    ]);
+
+    expect((await runRules('Sự kiện sắp tới')).calls).toEqual([
+      { name: 'get_upcoming_events', args: { days: 30 } },
+    ]);
+    expect((await runRules('3 ngày nữa có sự kiện gì')).calls).toEqual([
+      { name: 'get_upcoming_events', args: { days: 3 } },
+    ]);
+
+    const holidays = await runRules('Sắp tới có ngày lễ gì không?');
+    expect(holidays.calls).toEqual([{ name: 'get_upcoming_holidays', args: { days: 90 } }]);
+    expect(holidays.outcome.toolsUsed).toEqual(['get_upcoming_holidays']);
+
+    const tetMoney = await runRules('Tết này cần chuẩn bị bao nhiêu tiền?');
+    expect(tetMoney.calls).toEqual([
+      {
+        name: 'get_upcoming_holidays',
+        args: { days: 366, focus: 'Tết Nguyên Đán' },
+      },
+      { name: 'get_account_balances', args: {} },
+    ]);
+    expect(tetMoney.outcome.toolsUsed).toEqual(['get_upcoming_holidays', 'get_account_balances']);
+
+    const noel = await runRules('Noel sắp đến rồi, nên lên kế hoạch gì?');
+    expect(noel.calls).toEqual([
+      {
+        name: 'get_upcoming_holidays',
+        args: { days: 366, focus: 'Noel' },
+      },
+    ]);
+
+    const generalMoney = await runRules('Sắp tới có lễ gì cần chuẩn bị tiền?');
+    expect(generalMoney.calls).toEqual([{ name: 'get_upcoming_holidays', args: { days: 90 } }]);
+
+    expect((await runRules('Mục tiêu tiết kiệm của tôi')).calls).toEqual([
+      { name: 'get_savings_goals', args: {} },
+    ]);
+    expect((await runRules('Mục tiêu năm 2026')).calls).toEqual([
+      { name: 'get_annual_goals', args: { year: 2026 } },
+    ]);
+
+    expect((await runRules('Danh sách mua sắm ưu tiên cao')).calls).toEqual([
+      { name: 'get_shopping_list', args: { priority: 'HIGH' } },
+    ]);
+
+    const estimate = await runRules('Nếu mua 5 triệu có ảnh hưởng ngân sách không?');
+    expect(estimate.calls).toHaveLength(1);
+    expect(estimate.calls[0]?.name).toBe('estimate_purchase_impact');
+    expect(estimate.calls[0]?.args).toMatchObject({ amount: 5_000_000 });
+    expect(estimate.outcome.toolsUsed).toEqual(['estimate_purchase_impact']);
+  });
+
+  it('collects every ui_payload from a multi-tool rules answer in call order', async () => {
+    const holidayUi: UiPayload = {
+      summary_card: {
+        title: 'Sắp tới có Tết Nguyên Đán',
+        fromDate: TODAY,
+        toDate: '2027-02-06',
+      },
+    };
+    const balancesUi: UiPayload = {
+      chart_data: {
+        type: 'pie',
+        title: 'Phân bổ số dư tài khoản',
+        data: [{ label: 'Ví tiền mặt', value: 1000000 }],
+      },
+    };
+    const result = await runRules('Tết này cần chuẩn bị bao nhiêu tiền?', {
+      uiPayloadsByTool: {
+        get_upcoming_holidays: holidayUi,
+        get_account_balances: balancesUi,
+      },
+    });
+    expect(result.outcome.uiPayloads).toEqual([holidayUi, balancesUi]);
+  });
+
+  it('captures a single transaction through L2 propose_transaction and never summarizes it as a lookup', async () => {
+    const coffee = await runRules('cà phê 30 nghìn');
+    expect(coffee.calls).toEqual([
+      {
+        name: 'propose_transaction',
+        args: {
+          type: 'EXPENSE',
+          amount: 30000,
+          transactionDate: TODAY,
+          description: 'Cà phê',
+          categoryName: 'Food',
+        },
+      },
+    ]);
+    expect(coffee.outcome).toMatchObject({
+      provider: 'rules',
+      mood: 'saving',
+      toolsUsed: ['propose_transaction'],
+    });
+    expect(coffee.outcome.proposal?.payload).toMatchObject({
+      type: 'EXPENSE',
+      amount: '30000',
+      transactionDate: TODAY,
+    });
+    expect(coffee.outcome.text).toContain('30.000đ');
+
+    const yesterday = await runRules('hôm qua ăn lẩu hết 450k');
+    expect(yesterday.calls).toEqual([
+      {
+        name: 'propose_transaction',
+        args: expect.objectContaining({
+          type: 'EXPENSE',
+          amount: 450000,
+          transactionDate: '2026-12-22',
+          categoryName: 'Food',
+        }),
+      },
+    ]);
+    expect(yesterday.outcome.mood).toBe('saving');
+    expect(yesterday.outcome.proposal?.payload.amount).toBe('450000');
+  });
+
+  it('fails gracefully when propose_transaction cannot resolve an account/category', async () => {
+    const failed = await runRules('cà phê 30 nghìn', { failTools: ['propose_transaction'] });
+    expect(failed.calls).toHaveLength(1);
+    expect(failed.outcome.proposal).toBeUndefined();
+    expect(failed.outcome.toolsUsed).toEqual([]);
+    expect(failed.outcome.mood).toBe('thinking');
+    expect(failed.outcome.text).toContain('chưa thể tạo đề xuất');
+    expect(failed.outcome.text).toContain('30.000đ');
+  });
+
+  it('greets without tools and leaves a vague report request as chitchat', async () => {
+    const greeting = await runRules('xin chào');
+    expect(greeting.calls).toEqual([]);
+    expect(greeting.outcome).toMatchObject({
+      provider: 'rules',
+      mood: 'welcome',
+      toolsUsed: [],
+    });
+    expect(greeting.outcome.text).toContain('cà phê 30 nghìn');
+
+    const vague = await runRules('tôi muốn xem báo cáo tháng này');
+    expect(vague.calls).toEqual([]);
+    expect(vague.outcome.proposal).toBeUndefined();
+    expect(vague.outcome.mood).toBe('thinking');
+  });
+});

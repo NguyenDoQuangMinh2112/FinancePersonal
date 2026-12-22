@@ -34,6 +34,22 @@ describe('parseVnExpense', () => {
     expect(result.warnings.length).toBeGreaterThan(0);
   });
 
+  it.each(['học võ 1 triệu', 'đóng tiền tập võ 500k', 'võ thuật 400k', 'karate 200k'])(
+    'maps martial-arts expenses (%s) to Healthcare instead of Other',
+    (text) => {
+      const result = parseVnExpense(text, { now: NOW });
+      expect(result.isTransaction).toBe(true);
+      expect(result.type).toBe('EXPENSE');
+      expect(result.categoryName).toBe('Healthcare');
+      expect(result.warnings).toEqual([]);
+    },
+  );
+
+  it('keeps "mua quà cho vợ" in Shopping instead of matching bare "vo" as martial arts', () => {
+    const result = parseVnExpense('mua quà cho vợ 500k', { now: NOW });
+    expect(result.categoryName).toBe('Shopping');
+  });
+
   it('is not a transaction when no amount is found', () => {
     const result = parseVnExpense('tôi muốn xem báo cáo tháng này', { now: NOW });
     expect(result.isTransaction).toBe(false);
@@ -52,6 +68,13 @@ describe('parseVnExpense', () => {
 
   it('returns null from extractAmountAndDate when there is no amount', () => {
     expect(extractAmountAndDate('xin chào', { now: NOW })).toBeNull();
+  });
+
+  it('never treats day/month durations or slashed dates as money amounts', () => {
+    expect(extractAmountAndDate('3 ngày trước tiêu gì?', { now: NOW })).toBeNull();
+    expect(extractAmountAndDate('xem chi tiêu 2 tuần qua', { now: NOW })).toBeNull();
+    expect(parseVnExpense('3 ngày trước tiêu gì?', { now: NOW }).isTransaction).toBe(false);
+    expect(extractAmountAndDate('giao dịch ngày 20/12', { now: NOW })).toBeNull();
   });
 
   it('extractAmountAndDate normalizes amount and relative date independently of category logic', () => {

@@ -1,6 +1,11 @@
 import { z } from 'zod';
+import { MiloMoodSchema, type MiloMood } from './ai/milo';
 import { dateOnlySchema } from './dates';
-import { nonNegativeMoneyInputSchema, positiveMoneyInputSchema } from './money';
+import {
+  nonNegativeMoneyInputSchema,
+  nonNegativeMoneySchema,
+  positiveMoneyInputSchema,
+} from './money';
 
 /** Calendar events, cost lines, schedule items and checklist (API §9). */
 
@@ -270,3 +275,97 @@ export interface EventDetailDto extends EventSummaryDto {
 export interface EventListResponse {
   data: EventSummaryDto[];
 }
+
+// ---------------------------------------------------------------------------
+// Milo event discovery: upcoming Vietnamese holidays + AI holiday planner
+// ---------------------------------------------------------------------------
+
+export const UPCOMING_HOLIDAYS_DEFAULT_DAYS = 90;
+export const UPCOMING_HOLIDAYS_MAX_DAYS = 366;
+
+export const upcomingHolidaysQuerySchema = z.object({
+  days: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(UPCOMING_HOLIDAYS_MAX_DAYS)
+      .default(UPCOMING_HOLIDAYS_DEFAULT_DAYS),
+  ),
+});
+export type UpcomingHolidaysQuery = z.infer<typeof upcomingHolidaysQuerySchema>;
+
+/** One deterministic holiday suggestion (solar/lunar date computed by the backend). */
+export interface HolidaySuggestionItemDto {
+  /** Stable key such as `noel-2026`, `tet-am-2027`. */
+  key: string;
+  title: string;
+  /** Gregorian local date `YYYY-MM-DD`. */
+  date: string;
+  /** Lunar label, e.g. `1/1 ÂL` (omitted for solar holidays). */
+  lunarLabel?: string;
+  /** Days from the user's local today (0 = today). */
+  daysUntil: number;
+  category: EventCategory;
+  miloMood: MiloMood;
+  defaultChecklist: string[];
+  /** True when the user already has an equivalent event on that date. */
+  isAdded: boolean;
+}
+
+export interface UpcomingHolidaysResponse {
+  data: HolidaySuggestionItemDto[];
+  days: number;
+  /** The user's local "today" date `YYYY-MM-DD` used for the window. */
+  fromDate: string;
+}
+
+export const holidayPlanRequestSchema = z.object({
+  holidayKey: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(1).max(120),
+  date: dateOnlySchema,
+  customNote: z
+    .preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(1).max(500).optional(),
+    )
+    .optional(),
+});
+export type HolidayPlanRequest = z.infer<typeof holidayPlanRequestSchema>;
+
+/** Checklist items Milo returns (4–6 concrete Vietnamese actions). */
+export const holidayChecklistSchema = z
+  .array(z.string().trim().min(1).max(160))
+  .min(4)
+  .max(6);
+
+/**
+ * Zod shape of the JSON the LLM is asked to return for a holiday plan.
+ * `weeklySavingTarget` is NOT requested from the model — code computes it
+ * deterministically from `suggestedBudget` and `daysUntil`.
+ */
+export const holidayPlanAiResponseSchema = z.object({
+  suggestedBudget: z.coerce
+    .number()
+    .finite()
+    .min(0)
+    .max(1_000_000_000_000),
+  checklist: holidayChecklistSchema,
+  miloAdvice: z.string().trim().min(1).max(600),
+  miloMood: MiloMoodSchema,
+});
+export type HolidayPlanAiResponse = z.infer<typeof holidayPlanAiResponseSchema>;
+
+export const holidayPlanResponseSchema = z.object({
+  holidayKey: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(1).max(120),
+  date: dateOnlySchema,
+  daysUntil: z.number().int().min(0),
+  suggestedBudget: nonNegativeMoneySchema,
+  weeklySavingTarget: nonNegativeMoneySchema,
+  checklist: holidayChecklistSchema,
+  miloAdvice: z.string().trim().min(1).max(600),
+  miloMood: MiloMoodSchema,
+});
+export type HolidayPlanResponse = z.infer<typeof holidayPlanResponseSchema>;

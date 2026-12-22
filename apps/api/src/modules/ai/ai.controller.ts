@@ -14,13 +14,16 @@ import type { Request, Response } from 'express';
 import {
   approveProposalSchema,
   sendChatMessageSchema,
+  UiPayloadSchema,
   type ConversationDetailDto,
   type ConversationSummaryDto,
   type TransactionDetailDto,
+  type UiPayload,
 } from '@finmate/contracts';
 import { notFound } from '../../common/api-error';
 import { requestIdFor } from '../../common/error.filter';
 import { parseInput, parseUuid } from '../../common/zod';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
 import { AiOrchestratorService } from './ai-orchestrator.service';
@@ -28,6 +31,44 @@ import { ProposalService } from './proposal.service';
 
 function writeSseEvent(res: Response, event: string, data: unknown): void {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function proposalIdFromMetadata(metadata: Prisma.JsonValue | null): string | null {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+  const value = (metadata as Record<string, unknown>).proposalId;
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function hasRenderableUiPayload(payload: UiPayload): boolean {
+  return payload.summary_card !== undefined || payload.chart_data !== undefined;
+}
+
+/**
+ * Reads persisted `uiPayloads` with safeParse so legacy rows (null column or a
+ * single payload stored on `metadata.uiPayload`) and malformed JSON never make
+ * conversation history fail.
+ */
+function uiPayloadsFromMessage(
+  stored: Prisma.JsonValue | null,
+  metadata: Prisma.JsonValue | null,
+): UiPayload[] {
+  const parsedArray = UiPayloadSchema.array().safeParse(stored);
+  if (parsedArray.success) return parsedArray.data.filter(hasRenderableUiPayload);
+
+  const parsedSingle = UiPayloadSchema.safeParse(stored);
+  if (parsedSingle.success && hasRenderableUiPayload(parsedSingle.data)) {
+    return [parsedSingle.data];
+  }
+
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+    const parsedLegacy = UiPayloadSchema.safeParse(
+      (metadata as Record<string, unknown>).uiPayload,
+    );
+    if (parsedLegacy.success && hasRenderableUiPayload(parsedLegacy.data)) {
+      return [parsedLegacy.data];
+    }
+  }
+  return [];
 }
 
 @Controller('ai')
@@ -123,6 +164,8 @@ export class AiController {
         content: message.content,
         miloMood:
           (message.miloMood as ConversationDetailDto['messages'][number]['miloMood']) ?? null,
+        proposalId: proposalIdFromMetadata(message.metadata),
+        uiPayloads: uiPayloadsFromMessage(message.uiPayloads, message.metadata),
         createdAt: message.createdAt.toISOString(),
       })),
       proposals: conversation.proposals.map((proposal) => ({

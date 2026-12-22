@@ -3,6 +3,9 @@ import type {
   EventDetailDto,
   EventListResponse,
   EventStatus as ApiEventStatus,
+  HolidayPlanRequest,
+  HolidayPlanResponse,
+  UpcomingHolidaysResponse,
 } from '@finmate/contracts';
 import { apiRequest } from '@/lib/api-client';
 import type {
@@ -176,6 +179,25 @@ export async function fetchCalendarEvents(timeZone: string): Promise<CalendarDat
     list.data.map((summary) => apiRequest<EventDetailDto>(`/events/${summary.id}`)),
   );
   return { events: details.map((detail) => mapEventDetailToCalendarEvent(detail, timeZone)) };
+}
+
+/**
+ * Deterministic holiday suggestions (`GET /events/upcoming-holidays`) — pure
+ * solar/lunar computation on the server, zero LLM calls.
+ */
+export async function fetchUpcomingHolidays(days: number): Promise<UpcomingHolidaysResponse> {
+  return apiRequest<UpcomingHolidaysResponse>('/events/upcoming-holidays', { query: { days } });
+}
+
+/**
+ * AI holiday planner (`POST /events/ai-plan-holiday`). Only invoked on
+ * explicit "Milo lập kế hoạch"; never writes events (the user confirms first).
+ */
+export async function fetchHolidayPlan(request: HolidayPlanRequest): Promise<HolidayPlanResponse> {
+  return apiRequest<HolidayPlanResponse>('/events/ai-plan-holiday', {
+    method: 'POST',
+    body: request,
+  });
 }
 
 interface EventCorePayload {

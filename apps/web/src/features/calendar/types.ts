@@ -77,6 +77,21 @@ export interface CalendarData {
   events: CalendarEvent[];
 }
 
+/** Initial values for the create-event dialog (quick add / Milo plan apply). */
+export interface EventFormPrefill {
+  title?: string;
+  description?: string;
+  category?: EventCategory;
+  startDate?: string;
+  endDate?: string;
+  allDay?: boolean;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  notes?: string;
+  checklist?: string[];
+}
+
 export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
   HOLIDAY: 'Lễ / Tết',
   BIRTHDAY: 'Sinh nhật',

@@ -36,6 +36,7 @@ export class LedgerMetricsService {
     from: Date,
     toExclusive: Date,
     db: DbClient = this.prisma,
+    categoryId?: string,
   ): Promise<LedgerSummary> {
     const rows = await db.transaction.groupBy({
       by: ['type'],
@@ -43,6 +44,7 @@ export class LedgerMetricsService {
         userId,
         deletedAt: null,
         transactionDate: { gte: from, lt: toExclusive },
+        ...(categoryId ? { categoryId } : {}),
       },
       _sum: { amount: true },
       _count: { _all: true },
@@ -74,6 +76,7 @@ export class LedgerMetricsService {
     from: Date,
     toExclusive: Date,
     db: DbClient = this.prisma,
+    categoryId?: string,
   ): Promise<CategoryBreakdownRow[]> {
     const rows = await db.transaction.groupBy({
       by: ['categoryId', 'type'],
@@ -82,6 +85,7 @@ export class LedgerMetricsService {
         deletedAt: null,
         transactionDate: { gte: from, lt: toExclusive },
         category: { kind: 'EXPENSE' },
+        ...(categoryId ? { categoryId } : {}),
       },
       _sum: { amount: true },
     });

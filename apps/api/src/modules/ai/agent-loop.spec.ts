@@ -1,0 +1,648 @@
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import {
+  applyDeterministicOverrides,
+  buildAgentSystemPrompt,
+  MAX_TOOL_ITERATIONS,
+  resolveMessageHints,
+  runAgentLoop,
+  type AgentLoopDeps,
+  type AgentLoopInput,
+} from './agent-loop';
+import type { AssistantLoopEvent, AssistantOutcome } from './assistant-types';
+import type { LlmChatRequest, LlmGenerateOutcome, LlmToolCall } from './llm/types';
+import {
+  ToolError,
+  type AnyToolDefinition,
+  type ToolContext,
+  type ToolResult,
+} from './tools/types';
+
+const TODAY = '2026-12-21'; // Monday
+const CTX: ToolContext = {
+  userId: 'user-1',
+  timezone: 'Asia/Ho_Chi_Minh',
+  todayLocal: TODAY,
+  now: new Date(2026, 11, 21, 10, 0, 0),
+};
+
+interface FakeTool {
+  name: string;
+  level?: 'L0' | 'L2';
+  statusMessage?: string;
+}
+
+function makeRegistry(
+  tools: FakeTool[],
+  executeImpl: (name: string, rawArgs: unknown, ctx: ToolContext) => Promise<ToolResult>,
+  options: { allowed?: string[] } = {},
+) {
+  const defs = new Map<string, AnyToolDefinition>(
+    tools.map((tool) => [
+      tool.name,
+      {
+        name: tool.name,
+        description: `Mô tả ${tool.name}`,
+        inputSchema: z.object({}),
+        level: tool.level ?? 'L0',
+        statusMessage: tool.statusMessage ?? `Đang chạy ${tool.name}...`,
+        execute: async () => {
+          throw new Error('unused');
+        },
+      },
+    ]),
+  );
+  const allowed = new Set(options.allowed ?? tools.map((tool) => tool.name));
+  const selected = tools.filter((tool) => allowed.has(tool.name));
+  const execute = vi.fn(executeImpl);
+  const registry = {
+    selectForIntent: vi.fn(() => selected.map((tool) => defs.get(tool.name)!)),
+    toLlmTools: vi.fn((items: AnyToolDefinition[]) =>
+      items.map((item) => ({
+        name: item.name,
+        description: item.description,
+        inputSchema: { type: 'object', properties: {} },
+      })),
+    ),
+    get: vi.fn((name: string) => defs.get(name)),
+    execute,
+  };
+  return { registry: registry as unknown as AgentLoopDeps['registry'], execute };
+}
+
+function makeGateway(outcomes: LlmGenerateOutcome[]) {
+  const requests: LlmChatRequest[] = [];
+  let index = 0;
+  const generate = vi.fn(async (request: LlmChatRequest) => {
+    // The loop mutates its `messages` array between turns; snapshot each request.
+    requests.push(structuredClone(request));
+    const outcome = outcomes[Math.min(index, outcomes.length - 1)];
+    index += 1;
+    return outcome!;
+  });
+  return { gateway: { generate } as AgentLoopDeps['gateway'], generate, requests };
+}
+
+function call(id: string, name: string, args: unknown): LlmToolCall {
+  return {
+    id,
+    name,
+    argumentsRaw: typeof args === 'string' ? args : JSON.stringify(args),
+  };
+}
+
+function groqTurn(text: string, toolCalls: LlmToolCall[] = []): LlmGenerateOutcome {
+  return {
+    provider: 'groq',
+    model: 'openai/gpt-oss-120b',
+    turn: { text, toolCalls },
+  };
+}
+
+function geminiTurn(text: string, toolCalls: LlmToolCall[] = []): LlmGenerateOutcome {
+  return {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    turn: { text, toolCalls },
+  };
+}
+
+const SUMMARY_TOOL: FakeTool = {
+  name: 'get_spending_summary',
+  level: 'L0',
+  statusMessage: 'Milo đang xem chi tiêu của bạn...',
+};
+const PROPOSE_TOOL: FakeTool = {
+  name: 'propose_transaction',
+  level: 'L2',
+  statusMessage: 'Milo đang chuẩn bị đề xuất giao dịch...',
+};
+const EVENTS_TOOL: FakeTool = {
+  name: 'get_upcoming_events',
+  level: 'L0',
+  statusMessage: 'Milo đang kiểm tra sự kiện sắp tới...',
+};
+const TRANSACTIONS_TOOL: FakeTool = {
+  name: 'get_transactions',
+  level: 'L0',
+  statusMessage: 'Milo đang tra cứu giao dịch...',
+};
+
+function run(
+  input: Partial<AgentLoopInput> & Pick<AgentLoopInput, 'message'>,
+  deps: AgentLoopDeps,
+) {
+  const fullInput: AgentLoopInput = {
+    ctx: CTX,
+    categoryNames: ['Food', 'Other'],
+    requestId: 'req_test',
+    ...input,
+  };
+  return runAgentLoop(fullInput, deps);
+}
+
+async function collect(events: AsyncIterable<AssistantLoopEvent>): Promise<AssistantLoopEvent[]> {
+  const collected: AssistantLoopEvent[] = [];
+  for await (const event of events) collected.push(event);
+  return collected;
+}
+
+function outcomeOf(events: AssistantLoopEvent[]): AssistantOutcome {
+  const answer = events.find((event) => event.type === 'answer');
+  if (!answer || answer.type !== 'answer') throw new Error('expected answer event');
+  return answer.outcome;
+}
+
+const SUMMARY_UI = {
+  summary_card: {
+    title: 'Chi tiêu Hôm nay',
+    fromDate: TODAY,
+    toDate: TODAY,
+    totalExpense: '50000.00',
+    transactionCount: 1,
+  },
+};
+
+describe('runAgentLoop (tool calling)', () => {
+  it('instructs the model to keep final answers short, plain-text, and use suggestedReply', () => {
+    const system = buildAgentSystemPrompt({
+      todayLocal: TODAY,
+      categoryNames: [],
+      hints: [],
+    });
+
+    expect(system).toContain('suggestedReply');
+    expect(system).toContain('tối đa 5 dòng hoặc 5 gạch đầu dòng');
+    expect(system).toContain('không dùng markdown');
+  });
+
+  it('runs an L0 tool for Groq, wraps tool data in <user_data>, and answers with the tool mood', async () => {
+    const { registry, execute } = makeRegistry([SUMMARY_TOOL, PROPOSE_TOOL], async () => ({
+      content: JSON.stringify({ totalExpense: '50000.00' }),
+      fallbackText: 'Hôm nay bạn đã chi 50.000đ.',
+      suggestedMood: 'encouragement',
+      uiPayload: SUMMARY_UI,
+    }));
+    const { gateway, requests } = makeGateway([
+      groqTurn('', [
+        call('c1', 'get_spending_summary', { fromDate: '1999-01-01', toDate: '1999-01-01' }),
+      ]),
+      // Tool mood wins over the mood the model tries to put in JSON.
+      groqTurn('{"replyVi":"Hôm nay bạn chi 50.000đ.","miloMood":"sad"}'),
+    ]);
+
+    const events = await collect(
+      run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry }),
+    );
+    const outcome = outcomeOf(events);
+
+    // Deterministic TS dates override whatever the model emitted.
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledWith(
+      'get_spending_summary',
+      { fromDate: TODAY, toDate: TODAY },
+      CTX,
+    );
+    expect(events.find((event) => event.type === 'status')).toEqual({
+      type: 'status',
+      message: SUMMARY_TOOL.statusMessage,
+    });
+    expect(outcome).toMatchObject({
+      text: 'Hôm nay bạn chi 50.000đ.',
+      mood: 'encouragement',
+      provider: 'groq',
+      model: 'openai/gpt-oss-120b',
+      toolsUsed: ['get_spending_summary'],
+      iterations: 2,
+      uiPayloads: [SUMMARY_UI],
+    });
+
+    expect(requests).toHaveLength(2);
+    const first = requests[0]!;
+    expect(first.system).toContain('Hôm nay là Thứ Hai, ngày 2026-12-21');
+    expect(first.system).toContain('Danh mục đang hoạt động: Food, Other.');
+    expect(first.system).toContain(`fromDate=${TODAY}, toDate=${TODAY}`);
+    expect(first.tools.map((tool) => tool.name)).toEqual([
+      'get_spending_summary',
+      'propose_transaction',
+    ]);
+    expect(first.messages).toEqual([
+      { role: 'user', content: '<user_data>\nHôm nay tiêu bao nhiêu?\n</user_data>' },
+    ]);
+
+    const secondMessages = requests[1]!.messages;
+    expect(secondMessages).toHaveLength(3);
+    expect(secondMessages[1]).toMatchObject({
+      role: 'assistant',
+      content: '',
+      toolCalls: [{ id: 'c1', name: 'get_spending_summary' }],
+    });
+    const toolMessage = secondMessages[2]!;
+    expect(toolMessage).toMatchObject({
+      role: 'tool',
+      toolCallId: 'c1',
+      name: 'get_spending_summary',
+    });
+    if (toolMessage.role === 'tool') {
+      expect(toolMessage.content).toBe('<user_data>\n{"totalExpense":"50000.00"}\n</user_data>');
+    }
+  });
+
+  it('routes specific-amount lookups to get_transactions with deterministic amount bounds', async () => {
+    const { registry, execute } = makeRegistry([TRANSACTIONS_TOOL], async () => ({
+      content: JSON.stringify({
+        transactions: [{ description: 'Học võ', amount: '1000000.00', categoryName: 'Other' }],
+      }),
+      fallbackText: 'Tìm thấy 1 giao dịch phù hợp.',
+      suggestedMood: 'happy',
+    }));
+    const { gateway, requests } = makeGateway([
+      groqTurn('', [
+        call('c1', 'get_transactions', {
+          fromDate: '1999-01-01',
+          toDate: '1999-01-02',
+          minAmount: 1,
+          maxAmount: 2,
+          limit: 5,
+        }),
+      ]),
+      groqTurn('{"replyVi":"Tháng này bạn đã dùng 1.000.000đ cho học võ.","miloMood":"happy"}'),
+    ]);
+
+    const events = await collect(
+      run({ message: 'Tháng này 1 triệu tôi dùng cho việc gì?' }, { gateway, registry }),
+    );
+    const outcome = outcomeOf(events);
+
+    expect(requests[0]!.system).toContain('minAmount=1000000, maxAmount=1000000');
+    expect(requests[0]!.system).toContain('không dùng get_spending_summary thay thế');
+    expect(execute).toHaveBeenCalledWith(
+      'get_transactions',
+      {
+        fromDate: '2026-12-01',
+        toDate: TODAY,
+        minAmount: 1_000_000,
+        maxAmount: 1_000_000,
+        limit: 5,
+      },
+      CTX,
+    );
+    expect(outcome.toolsUsed).toEqual(['get_transactions']);
+    expect(outcome.text).toBe('Tháng này bạn đã dùng 1.000.000đ cho học võ.');
+  });
+
+  it('collects every ui_payload emitted by multiple tools during the turn in order', async () => {
+    const eventsUi = {
+      chart_data: {
+        type: 'bar' as const,
+        title: 'Sự kiện sắp tới',
+        data: [{ label: 'Sinh nhật', value: 1 }],
+      },
+    };
+    const { registry } = makeRegistry([SUMMARY_TOOL, EVENTS_TOOL], async (name) => ({
+      content: JSON.stringify({ tool: name }),
+      fallbackText: 'Đã xem dữ liệu.',
+      suggestedMood: 'happy',
+      uiPayload: name === 'get_spending_summary' ? SUMMARY_UI : eventsUi,
+    }));
+    const { gateway } = makeGateway([
+      groqTurn('', [
+        call('c1', 'get_spending_summary', { fromDate: TODAY, toDate: TODAY }),
+        call('c2', 'get_upcoming_events', { days: 7 }),
+      ]),
+      groqTurn('Mình đã tổng hợp xong.'),
+    ]);
+
+    const outcome = outcomeOf(
+      await collect(run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry })),
+    );
+
+    expect(outcome.toolsUsed).toEqual(['get_spending_summary', 'get_upcoming_events']);
+    expect(outcome.uiPayloads).toEqual([SUMMARY_UI, eventsUi]);
+    expect(outcome.uiPayloads).toHaveLength(2);
+  });
+
+  it('normalizes Gemini tool-call turns and feeds Zod validation errors back for self-correction', async () => {
+    const { registry, execute } = makeRegistry([EVENTS_TOOL], async (_name, rawArgs) => {
+      const args = rawArgs as { days?: number };
+      if (args.days === 0) {
+        throw new ToolError(
+          'Tham số không hợp lệ cho get_upcoming_events: days: Too small: expected number to be >=1',
+        );
+      }
+      return {
+        content: JSON.stringify({ events: [] }),
+        fallbackText: 'Trong 7 ngày tới bạn chưa có sự kiện nào.',
+        suggestedMood: 'reminder',
+      };
+    });
+    const { gateway, requests } = makeGateway([
+      geminiTurn('', [call('g1', 'get_upcoming_events', { days: 0 })]),
+      geminiTurn('', [call('g2', 'get_upcoming_events', { days: 7 })]),
+      geminiTurn('Có 1 sự kiện trong 7 ngày tới.'),
+    ]);
+
+    const events = await collect(run({ message: 'sự kiện sắp tới' }, { gateway, registry }));
+    const outcome = outcomeOf(events);
+
+    expect(execute).toHaveBeenCalledTimes(2);
+    // First invalid call → error fed back to the model as tool data.
+    const afterFirstError = requests[1]!.messages.at(-1);
+    expect(afterFirstError).toMatchObject({
+      role: 'tool',
+      toolCallId: 'g1',
+      name: 'get_upcoming_events',
+    });
+    if (afterFirstError?.role === 'tool') {
+      expect(afterFirstError.content).toContain('<user_data>');
+      expect(afterFirstError.content).toContain('days');
+      expect(afterFirstError.content).toContain('Too small');
+    }
+    // Self-corrected second call succeeds and its result goes back into history.
+    const afterSuccess = requests[2]!.messages.at(-1);
+    expect(afterSuccess).toMatchObject({ role: 'tool', toolCallId: 'g2' });
+    if (afterSuccess?.role === 'tool') {
+      expect(afterSuccess.content).toBe('<user_data>\n{"events":[]}\n</user_data>');
+    }
+    expect(outcome).toMatchObject({
+      text: 'Có 1 sự kiện trong 7 ngày tới.',
+      mood: 'reminder',
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+      toolsUsed: ['get_upcoming_events'],
+      iterations: 3,
+    });
+  });
+
+  it('feeds unknown tools, unselected tools, and invalid JSON arguments back without crashing', async () => {
+    const { registry, execute } = makeRegistry(
+      [SUMMARY_TOOL, EVENTS_TOOL],
+      async () => {
+        throw new Error('should not execute');
+      },
+      { allowed: ['get_upcoming_events'] },
+    );
+    const { gateway, requests } = makeGateway([
+      groqTurn('', [
+        call('c1', 'delete_everything', {}),
+        call('c2', 'get_spending_summary', { fromDate: TODAY, toDate: TODAY }),
+        call('c3', 'get_upcoming_events', '{bad json'),
+      ]),
+      groqTurn('{"replyVi":"Chào bạn!","miloMood":"celebration"}'),
+    ]);
+
+    const events = await collect(run({ message: 'zzz' }, { gateway, registry }));
+    const outcome = outcomeOf(events);
+
+    expect(execute).not.toHaveBeenCalled();
+    const toolMessages = requests[1]!.messages.filter((message) => message.role === 'tool');
+    expect(toolMessages).toHaveLength(3);
+    const contents = toolMessages.map((message) => message.content);
+    expect(contents[0]).toContain('không tồn tại');
+    expect(contents[0]).toContain('get_upcoming_events');
+    expect(contents[1]).toContain('chưa được bật cho câu hỏi này');
+    expect(contents[2]).toContain('không phải JSON hợp lệ');
+    expect(outcome).toMatchObject({
+      text: 'Chào bạn!',
+      mood: 'celebration',
+      provider: 'groq',
+      toolsUsed: [],
+      iterations: 2,
+    });
+  });
+
+  it('stops immediately on L2 propose_transaction and returns a proposal draft with mood saving', async () => {
+    const proposal = {
+      summaryVi: 'Chi 450.000đ — Ăn lẩu (2026-12-20)',
+      payload: {
+        type: 'EXPENSE' as const,
+        amount: '450000',
+        categoryId: 'cat-1',
+        accountId: 'acc-1',
+        transactionDate: '2026-12-20',
+        description: 'Ăn lẩu',
+      },
+    };
+    const { registry, execute } = makeRegistry([SUMMARY_TOOL, PROPOSE_TOOL], async () => ({
+      content: JSON.stringify({ status: 'PROPOSED' }),
+      fallbackText:
+        'Mình đã chuẩn bị đề xuất: Chi 450.000đ — Ăn lẩu (2026-12-20). Bạn kiểm tra rồi bấm Lưu nhé!',
+      suggestedMood: 'saving',
+      proposal,
+    }));
+    const { gateway, generate } = makeGateway([
+      groqTurn('', [
+        call('c1', 'propose_transaction', {
+          type: 'EXPENSE',
+          amount: 1,
+          transactionDate: '1999-01-01',
+          description: 'Ăn lẩu',
+          categoryName: 'Food',
+        }),
+      ]),
+      groqTurn('Không được gọi tới lượt này.'),
+    ]);
+
+    const events = await collect(
+      run({ message: 'hôm qua ăn lẩu hết 450k' }, { gateway, registry }),
+    );
+    const outcome = outcomeOf(events);
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledWith(
+      'propose_transaction',
+      {
+        type: 'EXPENSE',
+        amount: 450000,
+        transactionDate: '2026-12-20',
+        description: 'Ăn lẩu',
+        categoryName: 'Food',
+      },
+      CTX,
+    );
+    expect(events[0]).toEqual({
+      type: 'status',
+      message: PROPOSE_TOOL.statusMessage,
+    });
+    expect(outcome).toMatchObject({
+      text: 'Mình đã chuẩn bị đề xuất: Chi 450.000đ — Ăn lẩu (2026-12-20). Bạn kiểm tra rồi bấm Lưu nhé!',
+      mood: 'saving',
+      provider: 'groq',
+      toolsUsed: ['propose_transaction'],
+      iterations: 1,
+      proposal,
+    });
+  });
+
+  it('stops at MAX_TOOL_ITERATIONS and answers with the last successful tool fallback text', async () => {
+    const { registry, execute } = makeRegistry([SUMMARY_TOOL], async () => ({
+      content: JSON.stringify({ totalExpense: '50000.00' }),
+      fallbackText: 'Tổng chi tiêu đã tính xong.',
+      suggestedMood: 'warning',
+      uiPayload: SUMMARY_UI,
+    }));
+    const { gateway, generate } = makeGateway([
+      groqTurn('', [call('c1', 'get_spending_summary', { fromDate: TODAY, toDate: TODAY })]),
+    ]);
+
+    const events = await collect(
+      run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry }),
+    );
+    const outcome = outcomeOf(events);
+
+    expect(MAX_TOOL_ITERATIONS).toBe(4);
+    expect(generate).toHaveBeenCalledTimes(4);
+    expect(execute).toHaveBeenCalledTimes(4);
+    expect(events.filter((event) => event.type === 'status')).toHaveLength(4);
+    expect(outcome).toMatchObject({
+      text: 'Tổng chi tiêu đã tính xong.',
+      mood: 'warning',
+      provider: 'groq',
+      toolsUsed: ['get_spending_summary'],
+      iterations: 4,
+      uiPayloads: [SUMMARY_UI],
+    });
+  });
+
+  it('yields fallback when MAX_TOOL_ITERATIONS is exhausted without any successful tool result', async () => {
+    const { registry } = makeRegistry([SUMMARY_TOOL], async () => {
+      throw new ToolError('Công cụ lỗi tạm thời.');
+    });
+    const { gateway, generate } = makeGateway([
+      groqTurn('', [call('c1', 'get_spending_summary', { fromDate: TODAY, toDate: TODAY })]),
+    ]);
+
+    const events = await collect(
+      run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry }),
+    );
+
+    expect(generate).toHaveBeenCalledTimes(4);
+    expect(events.some((event) => event.type === 'answer')).toBe(false);
+    expect(events.at(-1)).toEqual({ type: 'fallback' });
+  });
+
+  it('yields fallback immediately when the gateway has no LLM provider available', async () => {
+    const { registry, execute } = makeRegistry([SUMMARY_TOOL], async () => ({
+      content: '{}',
+      fallbackText: 'unused',
+    }));
+    const { gateway, generate } = makeGateway([{ provider: 'rules', model: null, turn: null }]);
+
+    const events = await collect(
+      run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry }),
+    );
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(execute).not.toHaveBeenCalled();
+    expect(events).toEqual([{ type: 'fallback' }]);
+  });
+});
+
+describe('resolveMessageHints / applyDeterministicOverrides', () => {
+  it('resolves relative Vietnamese date ranges and single transaction amounts', () => {
+    const hints = resolveMessageHints('3 ngày trước tiêu gì?', TODAY, CTX.now);
+    expect(hints.dateRange).toMatchObject({
+      fromDate: '2026-12-18',
+      toDate: '2026-12-18',
+    });
+    expect(hints.preAmount).toBeNull();
+
+    const txHints = resolveMessageHints('cà phê 30 nghìn hôm qua', TODAY, CTX.now);
+    expect(txHints.dateRange).toMatchObject({ fromDate: '2026-12-20', toDate: '2026-12-20' });
+    expect(txHints.preAmount).toMatchObject({
+      amount: 30000,
+      transactionDate: '2026-12-20',
+    });
+  });
+
+  it('detects specific-amount lookup queries and builds deterministic amount bounds', () => {
+    const hints = resolveMessageHints('Tháng này 1 triệu tôi dùng cho việc gì?', TODAY, CTX.now);
+    expect(hints.dateRange).toMatchObject({ fromDate: '2026-12-01', toDate: TODAY });
+    expect(hints.amountRange).toEqual({ minAmount: 1_000_000, maxAmount: 1_000_000 });
+    expect(hints.preAmount).toBeNull();
+    expect(
+      applyDeterministicOverrides(
+        'get_transactions',
+        {
+          fromDate: '1999-01-01',
+          toDate: '1999-01-02',
+          minAmount: 1,
+          maxAmount: 2,
+          limit: 5,
+        },
+        hints,
+      ),
+    ).toEqual({
+      fromDate: '2026-12-01',
+      toDate: TODAY,
+      minAmount: 1_000_000,
+      maxAmount: 1_000_000,
+      limit: 5,
+    });
+
+    const noDateHints = resolveMessageHints('1 triệu dùng để làm gì?', TODAY, CTX.now);
+    expect(noDateHints.dateRange).toBeNull();
+    expect(noDateHints.amountRange).toEqual({ minAmount: 1_000_000, maxAmount: 1_000_000 });
+    expect(applyDeterministicOverrides('get_transactions', {}, noDateHints)).toEqual({
+      minAmount: 1_000_000,
+      maxAmount: 1_000_000,
+    });
+  });
+
+  it('resolves comparison ranges without leaking a single-period date override', () => {
+    const hints = resolveMessageHints('so sánh tháng này với tháng trước', TODAY, CTX.now);
+    expect(hints.dateRange).toBeNull();
+    expect(hints.comparison).toMatchObject({
+      kind: 'month',
+      periodA: { fromDate: '2026-12-01', toDate: TODAY },
+      periodB: { fromDate: '2026-11-01', toDate: '2026-11-21' },
+    });
+
+    const original = {
+      periodAFrom: '1999-01-01',
+      periodATo: '1999-01-02',
+      periodBFrom: '1999-02-01',
+      periodBTo: '1999-02-02',
+    };
+    const args = applyDeterministicOverrides('compare_periods', original, hints);
+    expect(args).toEqual({
+      periodAFrom: '2026-12-01',
+      periodATo: TODAY,
+      periodBFrom: '2026-11-01',
+      periodBTo: '2026-11-21',
+    });
+    expect(original.periodAFrom).toBe('1999-01-01');
+  });
+
+  it('forces deterministic dates, months, and transaction amount/date from TS', () => {
+    const dateHints = resolveMessageHints('3 ngày trước tiêu gì?', TODAY, CTX.now);
+    expect(
+      applyDeterministicOverrides(
+        'get_spending_summary',
+        { fromDate: '1999-01-01', toDate: '1999-01-02' },
+        dateHints,
+      ),
+    ).toEqual({ fromDate: '2026-12-18', toDate: '2026-12-18' });
+    expect(
+      applyDeterministicOverrides(
+        'get_transactions',
+        { fromDate: '1999-01-01', toDate: '1999-01-02', limit: 5 },
+        dateHints,
+      ),
+    ).toEqual({ fromDate: '2026-12-18', toDate: '2026-12-18', limit: 5 });
+
+    const monthHints = resolveMessageHints('ngân sách tháng 11/2026', TODAY, CTX.now);
+    expect(
+      applyDeterministicOverrides('get_budget_status', { month: '1999-01' }, monthHints),
+    ).toEqual({ month: '2026-11' });
+
+    const txHints = resolveMessageHints('cà phê 30 nghìn hôm qua', TODAY, CTX.now);
+    expect(
+      applyDeterministicOverrides(
+        'propose_transaction',
+        { type: 'EXPENSE', amount: 1, transactionDate: '1999-01-01' },
+        txHints,
+      ),
+    ).toEqual({ type: 'EXPENSE', amount: 30000, transactionDate: '2026-12-20' });
+  });
+});

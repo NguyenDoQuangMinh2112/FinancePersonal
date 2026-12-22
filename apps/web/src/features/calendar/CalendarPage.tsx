@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -9,9 +9,12 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
+import type { HolidayPlanResponse, HolidaySuggestionItemDto } from '@finmate/contracts';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloLoader } from '@/components/milo/MiloLoader';
+import { MILO_ALT_TEXT, MILO_IMAGES } from '@/components/milo/milo-images';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
@@ -22,6 +25,7 @@ import { Toast } from '@/features/goals/components/Toast';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { intentPrefetch } from '@/lib/lazy-component';
 import { cn } from '@/lib/utils';
+import { moneyStringToNumber } from './calendar-api';
 import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
 import {
   addDays,
@@ -54,13 +58,34 @@ import {
   type CalendarEvent,
   type CalendarView,
   type EventCategory,
+  type EventFormPrefill,
   type EventStatus,
 } from './types';
 import { useCalendar } from './useCalendar';
+import { useUpcomingHolidays } from './useHolidays';
 
 interface ToastState {
   id: number;
   message: string;
+}
+
+type HolidayPlanState =
+  | { status: 'loading'; holiday: HolidaySuggestionItemDto }
+  | { status: 'ready'; holiday: HolidaySuggestionItemDto; plan: HolidayPlanResponse }
+  | { status: 'error'; holiday: HolidaySuggestionItemDto; error: string };
+
+interface DialogState {
+  event: CalendarEvent | null;
+  date?: string;
+  prefill?: EventFormPrefill;
+  /** Set when the event was created from a holiday suggestion (hides it after save). */
+  holidayKey?: string;
+}
+
+function formatHolidayCountdown(daysUntil: number): string {
+  if (daysUntil <= 0) return 'Hôm nay';
+  if (daysUntil === 1) return 'Ngày mai';
+  return `Còn ${daysUntil} ngày`;
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
@@ -91,6 +116,14 @@ function eventChipClass(event: CalendarEvent): string {
 export function CalendarPage() {
   const { user } = useAuth();
   const { data, save, isLoading, loadError, retry } = useCalendar();
+  const {
+    holidays,
+    isLoading: holidaysLoading,
+    error: holidaysError,
+    retry: retryHolidays,
+    refetch: refetchHolidays,
+    planHoliday,
+  } = useUpcomingHolidays();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -113,7 +146,10 @@ export function CalendarPage() {
   const today = todayDateKey();
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | EventCategory>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | EventStatus>('ALL');
-  const [dialog, setDialog] = useState<{ event: CalendarEvent | null; date?: string } | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [planState, setPlanState] = useState<HolidayPlanState | null>(null);
+  const [hiddenHolidayKeys, setHiddenHolidayKeys] = useState<Set<string>>(() => new Set());
+  const planRequestRef = useRef(0);
   const flashToast = (location.state as { flashToast?: string } | null)?.flashToast;
   const [toast, setToast] = useState<ToastState | null>(() =>
     flashToast ? { id: 1, message: flashToast } : null,
@@ -177,6 +213,16 @@ export function CalendarPage() {
         .slice()
         .sort(compareEvents),
     [data.events, today],
+  );
+
+  const holidaySuggestions = useMemo(
+    () =>
+      holidays
+        .filter((holiday) => !holiday.isAdded && !hiddenHolidayKeys.has(holiday.key))
+        .slice()
+        .sort((a, b) => a.daysUntil - b.daysUntil || a.date.localeCompare(b.date))
+        .slice(0, 4),
+    [hiddenHolidayKeys, holidays],
   );
 
   const monthStart = `${monthKey}-01`;
@@ -276,11 +322,25 @@ export function CalendarPage() {
     );
   };
 
+  /** After saving an event created from a holiday suggestion, hide it from the block. */
+  const markHolidayAdded = (holidayKey?: string) => {
+    if (!holidayKey) return;
+    setHiddenHolidayKeys((current) => {
+      if (current.has(holidayKey)) return current;
+      const next = new Set(current);
+      next.add(holidayKey);
+      return next;
+    });
+    void refetchHolidays();
+  };
+
   const handleSaveEvent = async (event: CalendarEvent) => {
     const exists = data.events.some((entry) => entry.id === event.id);
+    const holidayKey = dialog?.holidayKey;
     try {
       await persistEvent(event);
       setDialog(null);
+      markHolidayAdded(holidayKey);
       notify(exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.');
     } catch (error) {
       notify(
@@ -291,9 +351,11 @@ export function CalendarPage() {
 
   const handleSaveEventAndOpen = async (event: CalendarEvent) => {
     const exists = data.events.some((entry) => entry.id === event.id);
+    const holidayKey = dialog?.holidayKey;
     try {
       const saved = await persistEvent(event);
       setDialog(null);
+      markHolidayAdded(holidayKey);
       navigate(`/events/${saved.id}`, {
         state: { flashToast: exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.' },
       });
@@ -307,6 +369,73 @@ export function CalendarPage() {
   const openCreate = (date?: string) => {
     void preloadEventFormDialog();
     setDialog({ event: null, date });
+  };
+
+  const openHolidayQuickAdd = (holiday: HolidaySuggestionItemDto) => {
+    void preloadEventFormDialog();
+    planRequestRef.current += 1;
+    setPlanState(null);
+    setDialog({
+      event: null,
+      holidayKey: holiday.key,
+      prefill: {
+        title: holiday.title,
+        category: holiday.category,
+        startDate: holiday.date,
+        endDate: holiday.date,
+        allDay: true,
+        checklist: [...holiday.defaultChecklist],
+      },
+    });
+  };
+
+  const openHolidayPlanInDialog = (
+    holiday: HolidaySuggestionItemDto,
+    plan: HolidayPlanResponse,
+  ) => {
+    void preloadEventFormDialog();
+    planRequestRef.current += 1;
+    setPlanState(null);
+    setDialog({
+      event: null,
+      holidayKey: holiday.key,
+      prefill: {
+        title: plan.title,
+        description: plan.miloAdvice,
+        category: holiday.category,
+        startDate: plan.date,
+        endDate: plan.date,
+        allDay: true,
+        checklist: [...plan.checklist],
+      },
+    });
+  };
+
+  const handlePlanHoliday = async (holiday: HolidaySuggestionItemDto) => {
+    planRequestRef.current += 1;
+    const requestId = planRequestRef.current;
+    setPlanState({ status: 'loading', holiday });
+    try {
+      const plan = await planHoliday({
+        holidayKey: holiday.key,
+        title: holiday.title,
+        date: holiday.date,
+      });
+      if (planRequestRef.current !== requestId) return;
+      setPlanState({ status: 'ready', holiday, plan });
+    } catch (error) {
+      if (planRequestRef.current !== requestId) return;
+      setPlanState({
+        status: 'error',
+        holiday,
+        error: getApiErrorMessage(error, 'Milo chưa lập được kế hoạch lúc này. Vui lòng thử lại.'),
+      });
+    }
+  };
+
+  const cancelHolidayPlan = () => {
+    planRequestRef.current += 1;
+    setPlanState(null);
   };
 
   const agendaEvents = useMemo(() => filteredEvents.slice().sort(compareEvents), [filteredEvents]);
@@ -473,6 +602,239 @@ export function CalendarPage() {
             hint={`${checklistTotals.pct}% việc đã hoàn thành`}
             progress={{ pct: checklistTotals.pct, label: 'Tiến độ checklist sự kiện' }}
           />
+        </section>
+
+        <section
+          aria-labelledby="calendar-holidays-heading"
+          className="rounded-card border border-[#f4d5bd] bg-[linear-gradient(135deg,#fff8ef_0%,#fffdf9_55%,#fff4f5_100%)] p-4 shadow-card sm:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-inner border border-[#f4d5bd] bg-white/80"
+              >
+                <img
+                  src="/milo/CELEBRATION.png"
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  className="size-8 object-contain"
+                />
+              </span>
+              <div>
+                <h2
+                  id="calendar-holidays-heading"
+                  className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+                >
+                  Milo gợi ý dịp lễ sắp tới
+                </h2>
+                <p className="mt-0.5 max-w-[640px] text-[11.5px] leading-4 text-text-secondary">
+                  Ngày Dương lịch và Âm lịch được tính chính xác. Thêm nhanh vào lịch hoặc để Milo
+                  lập kế hoạch ngân sách và checklist trước khi bạn xác nhận lưu.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {holidaysLoading ? (
+            <p className="mt-3 text-[12px] text-text-secondary">
+              Milo đang tìm các dịp lễ sắp tới…
+            </p>
+          ) : holidaysError ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-white/70 px-3 py-2.5">
+              <p className="text-[12px] text-text-secondary">{holidaysError}</p>
+              <Button type="button" size="sm" variant="secondary" onClick={retryHolidays}>
+                Thử lại
+              </Button>
+            </div>
+          ) : holidaySuggestions.length === 0 ? (
+            <p className="mt-3 text-[12px] leading-5 text-text-secondary">
+              Hiện không còn dịp lễ nào chưa thêm trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện
+              mới.
+            </p>
+          ) : (
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {holidaySuggestions.map((holiday) => (
+                <li key={holiday.key}>
+                  <article
+                    aria-label={holiday.title}
+                    className="flex h-full flex-col rounded-inner border border-border bg-white/85 p-3"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <img
+                        src={MILO_IMAGES[holiday.miloMood]}
+                        alt={MILO_ALT_TEXT[holiday.miloMood]}
+                        draggable={false}
+                        decoding="async"
+                        className="size-10 shrink-0 rounded-inner bg-[#FFF8EC] object-contain"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-semibold leading-5 text-navy-950">
+                          {holiday.title}
+                        </p>
+                        <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+                          {formatDateVi(holiday.date)}
+                          {holiday.lunarLabel ? ` · ${holiday.lunarLabel}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-pill border border-[#f4d5bd] bg-[#fff6ea] px-2 py-0.5 text-[10.5px] font-semibold text-[#a55a08]">
+                        {formatHolidayCountdown(holiday.daysUntil)}
+                      </span>
+                      <span
+                        className={cn(
+                          'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
+                          EVENT_PALETTES[holiday.category].chip,
+                        )}
+                      >
+                        {EVENT_CATEGORY_LABELS[holiday.category]}
+                      </span>
+                    </div>
+                    <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          openHolidayQuickAdd(holiday);
+                        }}
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        Thêm nhanh
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={
+                          planState?.status === 'loading' &&
+                          planState.holiday.key === holiday.key
+                        }
+                        onClick={() => {
+                          void handlePlanHoliday(holiday);
+                        }}
+                      >
+                        <Sparkles className="size-3.5" aria-hidden="true" />
+                        Milo lập kế hoạch
+                      </Button>
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {planState?.status === 'loading' ? (
+            <div className="mt-3 rounded-inner border border-[#f4d5bd] bg-white/80 px-3.5 py-3">
+              <MiloLoader variant="chat" message="Milo đang tính ngân sách & checklist..." />
+            </div>
+          ) : null}
+
+          {planState?.status === 'error' ? (
+            <div
+              role="alert"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-danger/30 bg-danger-bg px-3.5 py-2.5"
+            >
+              <p className="text-[12px] text-danger-text">{planState.error}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  void handlePlanHoliday(planState.holiday);
+                }}
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : null}
+
+          {planState?.status === 'ready' ? (
+            <section
+              aria-label={`Kế hoạch Milo cho ${planState.holiday.title}`}
+              className="mt-3 rounded-inner border border-[#bfe7d8] bg-[#f2fcf8] p-3.5"
+            >
+              <div className="flex flex-wrap items-start gap-3">
+                <img
+                  src={MILO_IMAGES[planState.plan.miloMood]}
+                  alt={MILO_ALT_TEXT[planState.plan.miloMood]}
+                  draggable={false}
+                  decoding="async"
+                  className="size-12 shrink-0 rounded-inner bg-white object-contain"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-success-text">
+                    Kế hoạch của Milo · {planState.holiday.title}
+                  </p>
+                  <p className="mt-1 text-[12.5px] leading-5 text-navy-950">
+                    {planState.plan.miloAdvice}
+                  </p>
+                </div>
+              </div>
+
+              <dl className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="rounded-inner border border-[#bfe7d8] bg-white/80 px-3 py-2">
+                  <dt className="text-[10.5px] font-medium text-text-tertiary">
+                    Ngân sách gợi ý
+                  </dt>
+                  <dd className="mt-0.5 text-[13.5px] font-bold tabular-nums text-navy-950">
+                    {formatVnd(moneyStringToNumber(planState.plan.suggestedBudget))}
+                  </dd>
+                </div>
+                <div className="rounded-inner border border-[#bfe7d8] bg-white/80 px-3 py-2">
+                  <dt className="text-[10.5px] font-medium text-text-tertiary">
+                    Tiết kiệm mỗi tuần
+                  </dt>
+                  <dd className="mt-0.5 text-[13.5px] font-bold tabular-nums text-navy-950">
+                    {formatVnd(moneyStringToNumber(planState.plan.weeklySavingTarget))}
+                  </dd>
+                </div>
+                <div className="rounded-inner border border-[#bfe7d8] bg-white/80 px-3 py-2">
+                  <dt className="text-[10.5px] font-medium text-text-tertiary">Ngày diễn ra</dt>
+                  <dd className="mt-0.5 text-[13.5px] font-bold text-navy-950">
+                    {formatDateVi(planState.plan.date)}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-3">
+                <p className="text-[11.5px] font-semibold text-navy-950">Checklist gợi ý</p>
+                <ul className="mt-1.5 space-y-1">
+                  {planState.plan.checklist.map((item, index) => (
+                    <li
+                      key={`${planState.holiday.key}-plan-${index}`}
+                      className="flex items-start gap-1.5 text-[12px] leading-5 text-text-secondary"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="mt-2 size-1.5 shrink-0 rounded-full bg-success"
+                      />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#bfe7d8] pt-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    openHolidayPlanInDialog(planState.holiday, planState.plan);
+                  }}
+                >
+                  Áp dụng &amp; Tạo sự kiện
+                </Button>
+                <Button type="button" size="sm" variant="secondary" onClick={cancelHolidayPlan}>
+                  Huỷ
+                </Button>
+                <p className="text-[11px] leading-4 text-text-secondary">
+                  Bạn sẽ xem lại và có thể chỉnh sửa trước khi lưu vào lịch.
+                </p>
+              </div>
+            </section>
+          ) : null}
         </section>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,330px)]">
@@ -963,9 +1325,40 @@ export function CalendarPage() {
               </div>
 
               {upcomingEvents.length === 0 ? (
-                <p className="mt-3 text-[12px] leading-5 text-text-secondary">
-                  Chưa có sự kiện nào sắp tới.
-                </p>
+                <div className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-center">
+                  <img
+                    src="/milo/SLEEPING.png"
+                    alt="Milo đang ngủ"
+                    draggable={false}
+                    decoding="async"
+                    className="mx-auto size-14 object-contain"
+                  />
+                  <p className="mt-1 text-[12px] leading-5 text-text-secondary">
+                    Chưa có sự kiện nào sắp tới.
+                  </p>
+                  {holidaySuggestions.length > 0 ? (
+                    <div className="mt-2.5">
+                      <p className="text-[11px] font-semibold text-navy-950">
+                        Gợi ý thêm nhanh dịp lễ:
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+                        {holidaySuggestions.slice(0, 3).map((holiday) => (
+                          <button
+                            key={holiday.key}
+                            type="button"
+                            onClick={() => {
+                              openHolidayQuickAdd(holiday);
+                            }}
+                            aria-label={`Thêm nhanh ${holiday.title} vào ngày ${formatDateVi(holiday.date)}`}
+                            className="rounded-pill border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+                          >
+                            {holiday.title} · {formatDateVi(holiday.date)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               ) : (
                 <ul className="mt-3 space-y-1.5">
                   {upcomingEvents.slice(0, 5).map((event) => (
@@ -1047,6 +1440,7 @@ export function CalendarPage() {
         <LazyEventFormDialog
           event={dialog.event}
           defaultDate={dialog.date}
+          prefill={dialog.prefill}
           onClose={() => {
             setDialog(null);
           }}

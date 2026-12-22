@@ -5,6 +5,8 @@ import {
   applyCalendarDiff,
   buildEventCorePayload,
   fetchCalendarEvents,
+  fetchHolidayPlan,
+  fetchUpcomingHolidays,
   localDateKeyInTimeZone,
   mapEventDetailToCalendarEvent,
   moneyStringToNumber,
@@ -215,6 +217,61 @@ describe('calendar-api mapping', () => {
     expect(listUrl).toContain('to=2100-01-01T00%3A00%3A00.000Z');
     const [detailUrl] = fetchMock.mock.calls[1] as [string];
     expect(detailUrl).toBe('/api/v1/events/ev-1');
+  });
+
+  it('fetches deterministic upcoming holidays and posts AI holiday plan requests', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [
+            {
+              key: 'noel-2026',
+              title: 'Đêm Giáng sinh (Noel) 2026',
+              date: '2026-12-24',
+              daysUntil: 2,
+              category: 'HOLIDAY',
+              miloMood: 'celebration',
+              defaultChecklist: ['a', 'b', 'c', 'd'],
+              isAdded: false,
+            },
+          ],
+          days: 366,
+          fromDate: '2026-12-22',
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          holidayKey: 'noel-2026',
+          title: 'Đêm Giáng sinh (Noel) 2026',
+          date: '2026-12-24',
+          daysUntil: 2,
+          suggestedBudget: '1000000.00',
+          weeklySavingTarget: '500000.00',
+          checklist: ['a', 'b', 'c', 'd'],
+          miloAdvice: 'Noel sắp đến gần, bạn hãy chuẩn bị quà và tiệc trong khả năng nhé.',
+          miloMood: 'celebration',
+        }),
+      );
+
+    const upcoming = await fetchUpcomingHolidays(366);
+    expect(upcoming.days).toBe(366);
+    expect(upcoming.data[0]?.key).toBe('noel-2026');
+    const [holidayUrl, holidayInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(holidayUrl).toBe('/api/v1/events/upcoming-holidays?days=366');
+    expect(holidayInit.method).toBe('GET');
+
+    const request = {
+      holidayKey: 'noel-2026',
+      title: 'Đêm Giáng sinh (Noel) 2026',
+      date: '2026-12-24',
+      customNote: 'Tiệc nhỏ ở nhà',
+    };
+    const plan = await fetchHolidayPlan(request);
+    expect(plan.suggestedBudget).toBe('1000000.00');
+    const [planUrl, planInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(planUrl).toBe('/api/v1/events/ai-plan-holiday');
+    expect(planInit.method).toBe('POST');
+    expect(JSON.parse(String(planInit.body))).toEqual(request);
   });
 });
 

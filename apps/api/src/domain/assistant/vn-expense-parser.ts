@@ -93,6 +93,27 @@ const EXPENSE_KEYWORDS: ReadonlyArray<{ categoryName: string; keywords: Readonly
       'bac si',
       'nha khoa',
       'suc khoe',
+      // Martial arts map to Healthcare like gym/yoga (no dedicated sports
+      // category exists). Avoid the bare "vo": accent-stripped Vietnamese
+      // collides with "vợ" (wife) and "vô", causing false matches.
+      'hoc vo',
+      'hoc vo thuat',
+      'vo thuat',
+      'tap vo',
+      'luyen vo',
+      'mon vo',
+      'lop vo',
+      'vo co truyen',
+      'karate',
+      'taekwondo',
+      'boxing',
+      'vovinam',
+      'judo',
+      'aikido',
+      'muay thai',
+      'kickboxing',
+      'kung fu',
+      'wushu',
     ],
   },
   {
@@ -337,6 +358,13 @@ function extractAllAmounts(clause: string): ExtractedAmount[] {
     const [full, rawNumber, rawUnit, half] = match;
     if (!rawNumber) continue;
     if (results.some((r) => overlaps(r, match!.index, full.length))) continue;
+    // Day/month durations ("3 ngày trước", "2 tuần qua") and slashed dates
+    // ("20/12") are calendar references, never money amounts.
+    const matchIndex = match.index;
+    const nextChar = clause[matchIndex + full.length];
+    const afterText = toSearchText(clause.slice(matchIndex + full.length));
+    if (clause[matchIndex - 1] === '/' || nextChar === '/') continue;
+    if (/^(?:ngay|thang|tuan|nam)(?![a-z0-9])/.test(afterText)) continue;
     const parsed = parseAmountMatch(rawNumber, rawUnit, Boolean(half));
     if (parsed.amount > 0) {
       results.push({

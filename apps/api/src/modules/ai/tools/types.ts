@@ -1,0 +1,64 @@
+import type { CreateTransactionInput, MiloMood, UiPayload } from '@finmate/contracts';
+import type { z } from 'zod';
+
+export interface ToolContext {
+  /** Always derived from the authenticated JWT, never from model output/request body. */
+  userId: string;
+  timezone: string;
+  todayLocal: string;
+  now: Date;
+}
+
+export interface ToolProposalDraft {
+  summaryVi: string;
+  payload: CreateTransactionInput;
+}
+
+export interface ToolResult {
+  /** JSON string fed back to the LLM as `<user_data>` tool data. */
+  content: string;
+  /** Deterministic Vietnamese answer used by the rules fallback / max-iteration safety net. */
+  fallbackText: string;
+  uiPayload?: UiPayload;
+  suggestedMood?: MiloMood;
+  /** Only set by L2 tools; the orchestrator persists it via ProposalService. */
+  proposal?: ToolProposalDraft;
+}
+
+export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
+  name: string;
+  description: string;
+  inputSchema: S;
+  level: 'L0' | 'L2';
+  /** Vietnamese progress text streamed via SSE `status` while this tool runs. */
+  statusMessage: string;
+  execute(args: z.infer<S>, ctx: ToolContext): Promise<ToolResult>;
+}
+
+/** Type-erased tool stored in the registry; args are validated before execute is called. */
+export interface AnyToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: z.ZodType;
+  level: 'L0' | 'L2';
+  statusMessage: string;
+  execute(args: unknown, ctx: ToolContext): Promise<ToolResult>;
+}
+
+export class ToolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ToolError';
+  }
+}
+
+export function defineTool<S extends z.ZodType>(definition: ToolDefinition<S>): AnyToolDefinition {
+  return {
+    name: definition.name,
+    description: definition.description,
+    inputSchema: definition.inputSchema,
+    level: definition.level,
+    statusMessage: definition.statusMessage,
+    execute: (args, ctx) => definition.execute(args as z.infer<S>, ctx),
+  };
+}

@@ -1,21 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type { CreateTransactionInput, SseEvent } from '@finmate/contracts';
+import type { SseEvent } from '@finmate/contracts';
 import { todayInTimeZone } from '../../common/date';
-import { extractAmountAndDate } from '../../domain/assistant/vn-expense-parser';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { AccountsService } from '../accounts/accounts.service';
 import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
-import { resolveCategoryId, resolveDefaultAccountId } from './category-account-resolver';
+import { runAgentLoop } from './agent-loop';
+import type { AssistantOutcome } from './assistant-types';
 import { LlmGatewayService } from './llm/llm-gateway.service';
-import { ProposalService } from './proposal.service';
+import { ProposalService, type ProposalDto } from './proposal.service';
+import { RulesAssistantService } from './rules-assistant.service';
+import { ToolRegistryService } from './tool-registry.service';
+import type { ToolContext } from './tools/types';
 
 /**
- * Per-message flow: VN pre-processor -> LlmGatewayService -> resolve real
- * category/account ids -> persist messages (+ a proposal on the finance
- * path) -> yield the SSE events the controller writes out.
+ * Per-message flow: conversation guard -> deterministic tool-calling agent
+ * loop (Groq -> Gemini -> OpenRouter) -> zero-cost rules fallback -> persist
+ * messages (+ a PENDING proposal when L2 `propose_transaction` produced a
+ * draft) -> yield the SSE events the controller writes out.
+ *
+ * `userId` always comes from the authenticated JWT (`CurrentUser`), never from
+ * the message body or model output.
  */
 @Injectable()
 export class AiOrchestratorService {
@@ -24,8 +30,9 @@ export class AiOrchestratorService {
     private readonly gateway: LlmGatewayService,
     private readonly proposals: ProposalService,
     private readonly categories: CategoriesService,
-    private readonly accounts: AccountsService,
     private readonly transactions: TransactionsService,
+    private readonly registry: ToolRegistryService,
+    private readonly rules: RulesAssistantService,
   ) {}
 
   async *handleMessage(
@@ -52,74 +59,92 @@ export class AiOrchestratorService {
     const now = new Date();
     const timezone = await this.transactions.requireUserTimezone(userId);
     const todayLocal = todayInTimeZone(timezone, now);
-    const preNormalized = extractAmountAndDate(message, { now });
+    const ctx: ToolContext = { userId, timezone, todayLocal, now };
 
-    const [{ data: categories }, { data: accounts }] = await Promise.all([
-      this.categories.list(userId, { includeArchived: false }),
-      this.accounts.list(userId, { includeArchived: false }),
-    ]);
+    const { data: categories } = await this.categories.list(userId, { includeArchived: false });
 
-    const { result, provider } = await this.gateway.interpret(
-      message,
+    let outcome: AssistantOutcome | null = null;
+
+    for await (const event of runAgentLoop(
       {
-        todayLocal,
-        normalizedAmount: preNormalized?.amount,
-        normalizedDate: preNormalized?.transactionDate,
+        message,
+        ctx,
         categoryNames: categories.map((category) => category.name),
+        requestId,
       },
-      now,
-      requestId,
-    );
-
-    yield { event: 'milo_mood', data: { mood: result.miloMood } };
-    yield { event: 'text_delta', data: { delta: result.replyVi } };
-
-    let payload: CreateTransactionInput | null = null;
-    let summaryVi = '';
-    if (result.isTransaction && result.amount && result.transactionDate && result.type) {
-      const accountId = resolveDefaultAccountId(accounts);
-      const categoryId = resolveCategoryId(categories, result.type, result.categoryName);
-      if (accountId && categoryId) {
-        const description =
-          result.description ?? (result.type === 'EXPENSE' ? 'Khoản chi' : 'Khoản thu');
-        payload = {
-          type: result.type,
-          amount: String(result.amount),
-          categoryId,
-          accountId,
-          transactionDate: result.transactionDate,
-          description,
-        };
-        summaryVi = `${result.type === 'EXPENSE' ? 'Chi' : 'Thu'} ${new Intl.NumberFormat('vi-VN').format(result.amount)}đ — ${description} (${result.transactionDate})`;
+      { gateway: this.gateway, registry: this.registry },
+    )) {
+      if (event.type === 'status') {
+        yield { event: 'status', data: { message: event.message } };
+      } else if (event.type === 'answer') {
+        outcome = event.outcome;
+      } else {
+        // Every LLM provider failed (or was forced to rules): zero-cost
+        // deterministic fallback that still executes the same L0 tools.
+        for await (const fallbackEvent of this.rules.respond({ message, ctx })) {
+          if (fallbackEvent.type === 'status') {
+            yield { event: 'status', data: { message: fallbackEvent.message } };
+          } else if (fallbackEvent.type === 'answer') {
+            outcome = fallbackEvent.outcome;
+          }
+        }
       }
     }
 
-    const proposalDto = await this.prisma.$transaction(async (tx) => {
+    const finalOutcome: AssistantOutcome = outcome ?? {
+      text: 'Milo chưa thể xử lý yêu cầu này lúc này. Bạn thử diễn đạt lại giúp Milo nhé!',
+      mood: 'thinking',
+      provider: 'rules',
+      model: null,
+      toolsUsed: [],
+      iterations: 0,
+    };
+    const uiPayloads = finalOutcome.uiPayloads ?? [];
+
+    const { proposalDto } = await this.prisma.$transaction(async (tx) => {
       await tx.aiMessage.create({
         data: { id: randomUUID(), conversationId: conv.id, role: 'user', content: message },
       });
+
+      let createdProposal: ProposalDto | null = null;
+      if (finalOutcome.proposal) {
+        createdProposal = await this.proposals.create(tx, {
+          userId,
+          conversationId: conv.id,
+          actionType: 'create_transaction',
+          summaryVi: finalOutcome.proposal.summaryVi,
+          payload: finalOutcome.proposal.payload,
+        });
+      }
+
+      const metadata: Record<string, unknown> = {
+        provider: finalOutcome.provider,
+        model: finalOutcome.model,
+        toolsUsed: finalOutcome.toolsUsed,
+        iterations: finalOutcome.iterations,
+      };
+      if (createdProposal) metadata.proposalId = createdProposal.proposalId;
+
       await tx.aiMessage.create({
         data: {
           id: randomUUID(),
           conversationId: conv.id,
           role: 'assistant',
-          content: result.replyVi,
-          miloMood: result.miloMood,
-          metadata: { provider } as Prisma.InputJsonValue,
+          content: finalOutcome.text,
+          miloMood: finalOutcome.mood,
+          metadata: metadata as Prisma.InputJsonValue,
+          uiPayloads: uiPayloads as unknown as Prisma.InputJsonValue,
         },
       });
       await tx.aiConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
-
-      if (!payload) return null;
-      return this.proposals.create(tx, {
-        userId,
-        conversationId: conv.id,
-        actionType: 'create_transaction',
-        summaryVi,
-        payload,
-      });
+      return { proposalDto: createdProposal };
     });
 
+    yield { event: 'milo_mood', data: { mood: finalOutcome.mood } };
+    yield { event: 'text_delta', data: { delta: finalOutcome.text } };
+    for (const uiPayload of uiPayloads) {
+      yield { event: 'ui_payload', data: uiPayload };
+    }
     if (proposalDto) {
       yield { event: 'proposal', data: proposalDto };
     }

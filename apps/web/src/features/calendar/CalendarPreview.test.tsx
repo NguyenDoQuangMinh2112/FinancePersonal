@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -192,6 +192,163 @@ describe('Calendar page', () => {
 
     expect(within(dialog).getByText('Nhập tên sự kiện.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Thêm sự kiện' })).toBeInTheDocument();
+  });
+
+  it('shows Milo upcoming holiday suggestions with dates, countdown, lunar labels and actions', () => {
+    renderApp('/calendar');
+
+    const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
+    expect(within(region).getByText('Đêm Giáng sinh (Noel) 2026')).toBeInTheDocument();
+    expect(within(region).getByText('24/12/2026')).toBeInTheDocument();
+    expect(within(region).getByText('Còn 2 ngày')).toBeInTheDocument();
+    expect(within(region).getByText('Tết Nguyên Đán 2027')).toBeInTheDocument();
+    expect(within(region).getByText('06/02/2027 · 1/1 ÂL')).toBeInTheDocument();
+    expect(within(region).getByText('Còn 46 ngày')).toBeInTheDocument();
+
+    const cards = within(region).getAllByRole('article');
+    expect(cards).toHaveLength(4);
+    expect(within(cards[0]!).getByRole('img', { name: 'Milo đang ăn mừng' })).toBeInTheDocument();
+    for (const card of cards) {
+      expect(within(card).getByRole('button', { name: 'Thêm nhanh' })).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Milo lập kế hoạch' })).toBeInTheDocument();
+    }
+  });
+
+  it('quick-adds a holiday into the event dialog prefilled with its checklist and hides it after save', async () => {
+    const user = userEvent.setup();
+    renderApp('/calendar');
+
+    const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
+    const card = within(region).getByRole('article', { name: 'Đêm Giáng sinh (Noel) 2026' });
+    await user.click(within(card).getByRole('button', { name: 'Thêm nhanh' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm sự kiện' });
+    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue(
+      'Đêm Giáng sinh (Noel) 2026',
+    );
+    expect(within(dialog).getByLabelText('Ngày bắt đầu')).toHaveValue('2026-12-24');
+    expect(within(dialog).getByLabelText('Ngày kết thúc')).toHaveValue('2026-12-24');
+    expect(within(dialog).getByLabelText('Danh mục')).toHaveValue('HOLIDAY');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu sự kiện' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã thêm sự kiện mới.');
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ?? 'null',
+    ) as CalendarData | null;
+    const created = stored?.events.find(
+      (event) => event.title === 'Đêm Giáng sinh (Noel) 2026',
+    );
+    expect(created).toMatchObject({
+      category: 'HOLIDAY',
+      startDate: '2026-12-24',
+      endDate: '2026-12-24',
+      allDay: true,
+    });
+    expect(created?.checklist.map((item) => item.title)).toEqual([
+      'Trang trí cây thông và đèn Noel',
+      'Mua quà cho người thân',
+      'Lên thực đơn bữa tiệc đêm Giáng sinh',
+      'Dự trù chi phí quà và tiệc',
+    ]);
+    await waitFor(() =>
+      expect(
+        within(region).queryByRole('article', { name: 'Đêm Giáng sinh (Noel) 2026' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('plans a holiday with the Milo loader, previews budget/checklist and saves only after confirmation', async () => {
+    const user = userEvent.setup();
+    renderApp('/calendar');
+
+    const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
+    const card = within(region).getByRole('article', { name: 'Tết Nguyên Đán 2027' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Milo lập kế hoạch' }));
+
+    // Synchronous check while the preview planner's timer is still pending.
+    expect(screen.getByText('Milo đang tính ngân sách & checklist...')).toBeInTheDocument();
+
+    const planRegion = await screen.findByRole('region', {
+      name: 'Kế hoạch Milo cho Tết Nguyên Đán 2027',
+    });
+    expect(within(planRegion).getByText('Ngân sách gợi ý')).toBeInTheDocument();
+    expect(within(planRegion).getByText('1.500.000đ')).toBeInTheDocument();
+    expect(within(planRegion).getByText('Tiết kiệm mỗi tuần')).toBeInTheDocument();
+    expect(within(planRegion).getByText('214.286đ')).toBeInTheDocument();
+    expect(within(planRegion).getByText('Dọn nhà và trang trí ngày Tết')).toBeInTheDocument();
+    expect(within(planRegion).getByText('Mua vé tàu/xe về quê sớm')).toBeInTheDocument();
+
+    // The plan preview never saves by itself.
+    const beforeSave = JSON.parse(
+      window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ??
+        JSON.stringify(createSeedCalendarData()),
+    ) as CalendarData;
+    expect(
+      beforeSave.events.some((event) => event.title === 'Tết Nguyên Đán 2027'),
+    ).toBe(false);
+
+    await user.click(
+      within(planRegion).getByRole('button', { name: 'Áp dụng & Tạo sự kiện' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm sự kiện' });
+    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue('Tết Nguyên Đán 2027');
+    expect(within(dialog).getByLabelText('Ngày bắt đầu')).toHaveValue('2027-02-06');
+    expect(within(dialog).getByLabelText('Ngày kết thúc')).toHaveValue('2027-02-06');
+    expect(within(dialog).getByLabelText('Danh mục')).toHaveValue('HOLIDAY');
+    expect(
+      (within(dialog).getByLabelText('Mô tả') as HTMLTextAreaElement).value,
+    ).toContain('Còn 46 ngày tới Tết Nguyên Đán 2027');
+    expect(
+      screen.queryByRole('region', { name: 'Kế hoạch Milo cho Tết Nguyên Đán 2027' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu sự kiện' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã thêm sự kiện mới.');
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ?? 'null',
+    ) as CalendarData | null;
+    const created = stored?.events.find((event) => event.title === 'Tết Nguyên Đán 2027');
+    expect(created).toMatchObject({
+      category: 'HOLIDAY',
+      startDate: '2027-02-06',
+      endDate: '2027-02-06',
+      allDay: true,
+    });
+    expect(created?.checklist.map((item) => item.title)).toEqual([
+      'Dọn nhà và trang trí ngày Tết',
+      'Mua vé tàu/xe về quê sớm',
+      'Chuẩn bị tiền lì xì',
+      'Lên thực đơn mâm cỗ Tết',
+      'Mua hoa mai hoặc hoa đào',
+    ]);
+  });
+
+  it('shows sleeping Milo with quick holiday suggestions in the empty upcoming sidebar', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      calendarStorageKey(MINH_SESSION.id),
+      JSON.stringify({ events: [] }),
+    );
+    renderApp('/calendar');
+
+    const sidebar = screen
+      .getByRole('heading', { level: 2, name: 'Sự kiện sắp tới' })
+      .closest('section');
+    expect(sidebar).not.toBeNull();
+    const section = sidebar as HTMLElement;
+    expect(within(section).getByRole('img', { name: 'Milo đang ngủ' })).toBeInTheDocument();
+    expect(within(section).getByText('Chưa có sự kiện nào sắp tới.')).toBeInTheDocument();
+
+    const quick = within(section).getByRole('button', {
+      name: 'Thêm nhanh Đêm Giáng sinh (Noel) 2026 vào ngày 24/12/2026',
+    });
+    await user.click(quick);
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm sự kiện' });
+    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue(
+      'Đêm Giáng sinh (Noel) 2026',
+    );
   });
 });
 

@@ -1043,10 +1043,13 @@ describe('FinMate API vertical slice (e2e)', () => {
       .set(auth(other.token))
       .expect(404);
     expect(foreignItem.body.error.code).toBe('NOT_FOUND');
+    // Pick a valid UUID that is guaranteed different from the existing event
+    // (replacing the last char with '0' collides when the UUID already ends in '0').
+    const foreignEventId = `${eventId.slice(0, -1)}${eventId.endsWith('0') ? '1' : '0'}`;
     const badEvent = await request(server())
       .post(`${API}/shopping-items`)
       .set(auth(user.token))
-      .send({ name: 'Ticket', eventId: eventId.replace(/.$/, '0') })
+      .send({ name: 'Ticket', eventId: foreignEventId })
       .expect(422);
     expect(badEvent.body.error.code).toBe('VALIDATION_ERROR');
 

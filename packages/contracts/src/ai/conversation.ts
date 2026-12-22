@@ -1,5 +1,6 @@
 import { MiloMoodSchema } from './milo';
 import { ActionProposalSchema, proposalStatusSchema } from './proposal';
+import { UiPayloadSchema } from './sse';
 import { z } from 'zod';
 
 export const AiMessageDtoSchema = z.object({
@@ -7,6 +8,8 @@ export const AiMessageDtoSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
   miloMood: MiloMoodSchema.nullable(),
+  proposalId: z.uuid().nullable().optional(),
+  uiPayloads: z.array(UiPayloadSchema).default([]),
   createdAt: z.string(),
 });
 export type AiMessageDto = z.infer<typeof AiMessageDtoSchema>;

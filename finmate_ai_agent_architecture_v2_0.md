@@ -168,6 +168,7 @@ model AiMessage {
   content        String
   miloMood       String?  // 'happy' | 'saving' | 'warning' | ...
   metadata       Json?    // token usage, provider, tool calls
+  uiPayloads     Json?    // mảng UiPayload[] đã emit trong lượt (khôi phục card/biểu đồ)
   createdAt      DateTime @default(now())
 
   conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -319,126 +320,313 @@ finmate/
 
 ---
 
-## 11. Tình trạng triển khai thực tế (cập nhật 2026-12-21)
+## 11. Tình trạng triển khai thực tế (cập nhật 2026-12-22)
 
 > Phần này đối chiếu bản thiết kế ở trên với code thật trong repo (`apps/api/src/modules/ai/`,
-> `apps/api/src/domain/assistant/`, `apps/web/src/features/milo-chat/`,
-> `packages/contracts/src/ai/`). Mục 11.1–11.2 là phần đã chạy được và có test thật; 11.3 là sai
-> khác có chủ đích so với bản thiết kế gốc; 11.4 là phần chưa làm.
+> `apps/api/src/domain/assistant/`, `apps/api/src/domain/events/`, `apps/api/src/modules/events/`,
+> `apps/web/src/features/milo-chat/`, `apps/web/src/features/calendar/`, `packages/contracts/src/ai/`,
+> `packages/contracts/src/events.ts`). Mục 11.1–11.2 là phần đã chạy được và có test thật; 11.3 là
+> sai khác có chủ đích so với bản thiết kế gốc; 11.4 là phần chưa làm.
 
-### 11.1 Đã hoàn thành — Phase 0, 1, 2 (MVP một luồng end-to-end)
+### 11.1 Đã hoàn thành — Phase 0, 1, 2, Track C (tool calling + 12 tool) và Milo Event Discovery & AI Planner
 
 **Phase 0 — Environment & Sync**
 - Node local đã là `v22.14.0`, khớp yêu cầu `>=22.0.0` trong `package.json` — không cần nâng cấp.
-- `savings-goals` và `budgets` **chưa** được chuyển khỏi `localStorage` (xem 11.4, Track B) — đây là
-  phần duy nhất của Phase 0 còn nợ.
+- `budgets` ("Ngân sách hàng ngày") đã chuyển khỏi `localStorage` sang API thật
+  (`/daily-budget-config`) + TanStack Query v5. `savings-goals`/`annual-goals` phía frontend
+  **vẫn còn** dùng `localStorage` (xem 11.4).
 
 **Phase 1 — Database & Contracts**
-- `apps/api/prisma/schema.prisma`: đã có `enum ProposalStatus`, `model AiConversation`,
-  `model AiMessage`, `model AiActionProposal` (migration
-  `20261221010000_add_ai_milo_assistant`), đúng tinh thần §6.3 — **trừ khác biệt về khóa phạm vi**,
-  xem 11.3.
-- `packages/contracts/src/ai/`: `milo.ts` (`MILO_MOODS`/`MiloMoodSchema`, 12 mood đúng §7),
-  `proposal.ts` (`ActionProposalSchema`, `approveProposalSchema` mới), `sse.ts` (6 event: `status`,
-  `milo_mood`, `text_delta`, `proposal`, `error`, `done` — đúng §7, **chưa** có `ui_payload` mở rộng
-  cho `summary_card`/`chart_data`, xem 11.4 Track C), `conversation.ts` (`ConversationDetailDto`,
-  `ConversationSummaryDto` mới), `chat.ts`.
+- `apps/api/prisma/schema.prisma`: `enum ProposalStatus`, `model AiConversation`,
+  `model AiMessage` (thêm `uiPayloads Json? @map("ui_payloads")` lưu mảng payload của lượt
+  assistant), `model AiActionProposal` (migration `20261221010000_add_ai_milo_assistant`),
+  `model DailyBudgetConfig` (migration `20261221020000_add_daily_budget_config`) và migration
+  `20261222000000_add_ai_message_ui_payloads` (`ALTER TABLE "ai_messages" ADD COLUMN
+  "ui_payloads" JSONB;`) — đúng tinh thần §6.3, **trừ khác biệt về khóa phạm vi**, xem 11.3.
+  Track C/Cụm Event Discovery-AI Planner không thêm bảng riêng (ngày lễ tính trong bộ nhớ;
+  `isAdded` đọc bảng `Event` hiện có theo `userId`).
+- `packages/contracts/src/ai/`:
+  - `milo.ts`: `MILO_MOODS`/`MiloMoodSchema` (12 mood đúng §7).
+  - `proposal.ts`: `ActionProposalSchema`, `approveProposalSchema`.
+  - `sse.ts`: 7 event `status`, `milo_mood`, `text_delta`, `ui_payload` (mới: `summary_card` +
+    `chart_data` bar/pie), `proposal`, `error`, `done`.
+  - `conversation.ts`: `ConversationDetailDto` (message có thêm `proposalId` để khôi phục badge
+    đề xuất và `uiPayloads: UiPayload[]` — tái dùng `UiPayloadSchema` từ `sse.ts`, mặc định
+    `[]` — để render lại card/biểu đồ sau reload), `ConversationSummaryDto`.
+  - `test/ai.spec.ts` (mới) test schema SSE/`ui_payload`/conversation (gồm `uiPayloads` default
+    `[]` và parse array `summary_card`/`chart_data`).
+- `packages/contracts/src/events.ts` (bổ sung cho Event Discovery & AI Planner):
+  - `UPCOMING_HOLIDAYS_DEFAULT_DAYS = 90`, `UPCOMING_HOLIDAYS_MAX_DAYS = 366`,
+    `upcomingHolidaysQuerySchema`, `HolidaySuggestionItemDto` (`key`, `title`, `date`,
+    `lunarLabel?`, `daysUntil`, `category`, `miloMood`, `defaultChecklist[]`, `isAdded`),
+    `UpcomingHolidaysResponse`.
+  - `holidayPlanRequestSchema` (`holidayKey`, `title`, `date`, `customNote?`),
+    `holidayChecklistSchema` (4–6 mục), `holidayPlanAiResponseSchema` (JSON LLM:
+    `suggestedBudget`, `checklist`, `miloAdvice`, `miloMood`), `holidayPlanResponseSchema`
+    (response có tiền canonical + `weeklySavingTarget` do code tính).
+  - `test/events.spec.ts` (mới) test các schema/contracts trên.
 
-**Phase 2 — LLM Gateway & luồng end-to-end đầu tiên**
-- `LlmGatewayService` (`apps/api/src/modules/ai/llm/llm-gateway.service.ts`): chuỗi fallback
-  `Groq (llama-3.3-70b-versatile) → Gemini (gemini-2.5-flash) → rules`, đúng tinh thần §8 —
-  **đơn giản hoá còn 1 tác vụ "interpret" chung** thay vì 4 chuỗi theo `LlmTaskType` (`routing`/
-  `extraction`/`reasoning`/`copywriting`) vì hiện tại agent chỉ có đúng 1 năng lực (ghi chi tiêu +
-  chitchat) — xem lý do ở 11.3.
-- Có timeout 10–12s qua `AbortController` (`MILO_LLM_TIMEOUT_MS`), retry 1 lần khi lỗi tạm thời
-  (429/5xx, `TransientLlmError`), và log JSON có cấu trúc mỗi request
-  (`requestId, provider, model, intent, latencyMs, fallbackReason`) — không log API key/nội dung
-  tin nhắn/PII.
-- `apps/api/src/domain/assistant/vn-expense-parser.ts`: bộ chuẩn hoá tiền tệ/ngày tất định, độc lập
-  Nest/Prisma. Hỗ trợ: số có đơn vị (`k, nghìn, ngàn, triệu, tr, tỷ, tỉ, vnd, đồng, đ`), tiếng lóng
-  (`củ, cành` = triệu; hậu tố `rưỡi` = +½ đơn vị, vd "2 củ rưỡi" = 2.500.000), viết tắt nhắn tin
-  (`1m5`, `1k5`), số có nhóm chục nghìn (`450.000`), ngày tương đối theo múi giờ
-  `Asia/Ho_Chi_Minh` (`hôm qua, hôm kia, hôm nay, ngày mai`). Khi câu có **nhiều hơn 1 số tiền**,
-  Milo hỏi lại thay vì đoán; khi **không có số tiền**, Milo trả lời thân thiện kèm 2–3 ví dụ thay vì
-  báo lỗi.
+**Phase 2 — LLM Gateway & luồng end-to-end (đã nâng lên tool calling)**
+- `LlmGatewayService` (`apps/api/src/modules/ai/llm/llm-gateway.service.ts`): mỗi lượt gọi
+  chuỗi **Groq main → Gemini → OpenRouter → rules** (rules do orchestrator chạy). Model mặc định
+  `GROQ_MODEL=openai/gpt-oss-120b`, Gemini `gemini-2.5-flash`, OpenRouter
+  `OPENROUTER_MODEL=openai/gpt-oss-120b:free` (`llama-3.3-70b-versatile` đã bị Groq gỡ khỏi gói
+  Free; đã bỏ `GROQ_FAST_MODEL`). Timeout `MILO_LLM_TIMEOUT_MS` (mặc định 12000ms) qua
+  `AbortController`; retry 1 lần (300ms) cho lỗi transient (429/5xx/timeout); 404/sai định dạng
+  bỏ qua ngay. `MILO_LLM_PROVIDER` = `auto|groq|gemini|openrouter|rules`; key OpenRouter đọc
+  `OPENROUTER_API_KEY` hoặc alias cũ `OPEN_ROUTER`. Log JSON có cấu trúc (`requestId, provider,
+  model, toolCalls (tên), hasFinalText, latencyMs, fallbackReason`) — không log API key, tin
+  nhắn, tham số/kết quả tool, PII.
+- `groq.provider.ts`: gọi chat completions với `tools`/`tool_choice: auto`; `max_completion_tokens:
+  2048`, `reasoning_effort: 'low'`, `include_reasoning: false`; không gửi `response_format`.
+  `gemini.provider.ts`: `gemini-2.5-flash`, `functionDeclarations` (schema sanitize cho OpenAPI
+  subset), bỏ qua part `thought`, map `functionResponse` gộp lượt. `openrouter.provider.ts`
+  (mới): gọi `https://openrouter.ai/api/v1/chat/completions` OpenAI-compatible kèm `Authorization:
+  Bearer`, `X-Title: FinMate`, `tools`/`tool_choice: auto` khi có tool, parse `tool_calls`/`content`;
+  429/5xx transient, lỗi khác không retry. `tool-schema.ts`: chuyển Zod 4 → JSON Schema dùng
+  chung cho cả ba provider. `llm.module.ts` (mới): export `LlmGatewayService` dùng chung cho
+  `AiModule` và `EventsModule`.
+- `apps/api/src/domain/assistant/vn-expense-parser.ts`: bộ chuẩn hoá tiền tệ/ngày tất định, độc
+  lập Nest/Prisma. Hỗ trợ số có đơn vị (`k, nghìn, ngàn, triệu, tr, tỷ, tỉ, vnd, đồng, đ`),
+  tiếng lóng (`củ`, `chai` = triệu; **`cành` = nghìn** — đã sửa), `rưỡi`, `1m5`/`1k5`, nhóm chục
+  nghìn; bỏ qua số chỉ thời lượng (`3 ngày`, `2 tuần`...) và ngày (`20/12`) để không nhận nhầm
+  thành tiền; ngày tương đối (`hôm qua, hôm kia, hôm nay, ngày mai`). `vn-date-range.ts` (mới)
+  giải khoảng ngày/tháng/so sánh tất định theo múi giờ người dùng (`3 ngày trước` = đúng T−3;
+  `3 ngày qua/gần đây` = T−2..T; tuần = Thứ Hai..T; tháng trước trọn tháng; so sánh tháng này
+  với cùng cửa sổ ngày tháng trước; ngày tuyệt đối ISO/dd/mm/`ngày D tháng M`).
 - `AiOrchestratorService` + `ProposalService` + `AiController`: luồng *"hôm qua ăn lẩu hết 450k"* →
-  proposal (Milo mood `saving`) → `POST /ai/proposals/:id/approve` → giao dịch thật qua
-  `TransactionsService.create()` → ghi `ActivityService` log, đúng sequence diagram ở §4.
-- Routes đang có: `POST /ai/chat/stream` (SSE), `GET /ai/conversations` (danh sách),
-  `GET /ai/conversations/:id` (chi tiết), `DELETE /ai/conversations/:id`,
-  `POST /ai/proposals/:id/approve`, `POST /ai/proposals/:id/reject`.
-- Frontend: `apps/web/src/features/milo-chat/` (không phải `features/ai-chat/` như §9 — trùng với
-  tên route `/assistant` đã có sẵn) gồm `MiloChatWorkspace.tsx`, `sse-client.ts` (đọc SSE qua
-  `fetch` + `ReadableStream` vì `EventSource` không hỗ trợ POST/header `Authorization`),
-  `useProposalEditOptions.ts`. Trang `/assistant` cũ (100% localStorage, demo) đã bị xoá hoàn toàn.
-- `MiloMascot` (12 mood, đã có sẵn trong repo từ trước) được tái sử dụng nguyên trạng; thêm mới
-  `MiloLoader` (3 biến thể `page`/`section`/`chat`) thay thế spinner cũ ở các màn hình tải dữ liệu.
+  `propose_transaction` (L2) → proposal PENDING (TTL 15m, hash SHA-256, chặn double-click nguyên
+  tử `WHERE status='PENDING'`) → `POST /ai/proposals/:id/approve` → giao dịch thật qua
+  `TransactionsService.create()` → `ActivityService` log; approve có thể sửa payload và validate
+  lại toàn bộ. 100% `userId` lấy từ JWT, không có `coupleSpaceId`.
+- Routes: `POST /ai/chat/stream` (SSE), `GET /ai/conversations`, `GET /ai/conversations/:id`,
+  `DELETE /ai/conversations/:id`, `POST /ai/proposals/:id/approve`,
+  `POST /ai/proposals/:id/reject`.
 
-**Việc phần cứng hoá bổ sung (đã làm thêm, không nằm trong Phase 0–2 gốc nhưng cùng nền tảng)**
-- Đổi tên biến môi trường `GEMINI_STUDO_API_KEY` (lỗi chính tả) → `GEMINI_API_KEY`.
-- Thêm `MILO_LLM_PROVIDER` (`auto|groq|gemini|rules`, mặc định `auto`) để ép dùng 1 bước cụ thể
-  trong chuỗi fallback (demo, kiểm soát chi phí, hoặc khi 1 provider hết quota tạm thời) và
-  `MILO_LLM_TIMEOUT_MS` (mặc định 12000).
-- **Thẻ đề xuất có thể chỉnh sửa trước khi Lưu**: `POST /ai/proposals/:id/approve` nhận thêm body
-  `{ payload: {...} }` (số tiền/ngày/mô tả/tài khoản/danh mục); dữ liệu chỉnh sửa được merge vào
-  payload gốc và **validate lại toàn bộ** bằng đúng schema `POST /transactions` dùng (bao gồm kiểm
-  tra quyền sở hữu tài khoản/danh mục), sau đó payload + hash SHA-256 được ghi đè để bản ghi trong
-  DB luôn phản ánh đúng những gì đã thực thi.
-- Chống double-click ở cả 2 lớp: frontend (`useRef` đồng bộ, chặn trước khi React kịp re-render) và
-  backend (`updateMany ... WHERE status = 'PENDING'` chạy nguyên tử trong Postgres — đây mới là cơ
-  chế chặn trùng giao dịch thật sự).
-- Lịch sử hội thoại được khôi phục khi tải lại trang: nếu còn `conversationId` trong
-  `sessionStorage`, client gọi `GET /ai/conversations/:id` để nạp lại tin nhắn + đề xuất còn
-  `PENDING` và chưa hết hạn, thay vì âm thầm bắt đầu lại trong khi server vẫn nối tiếp hội thoại cũ.
+**Track C — Tool calling loop, 11 tool L0 + 1 tool L2, rules fallback, UI**
+- `agent-loop.ts`: vòng lặp tool calling `MAX_TOOL_ITERATIONS = 4`:
+  - System prompt có ngày hiện tại + thứ tiếng Việt (`Hôm nay là Thứ Hai, ngày 2026-12-21 (múi giờ
+    Asia/Ho_Chi_Minh)`), cấm LLM tự cộng/trừ/%; hướng dẫn dùng tool; dữ liệu bọc trong
+    `<user_data>...</user_data>` để chống prompt injection. Câu trả lời cuối ngắn gọn, ưu tiên
+    `suggestedReply` của tool, tối đa 5 dòng/5 gạch đầu dòng, không markdown/checklist dài.
+  - Hints ngày/tháng/số tiền tính tất định trong TS (`resolveMessageHints`) và override tham số
+    tool (`applyDeterministicOverrides`) — LLM không quyết định ngày tương đối/số tiền.
+  - Emit `status` khi gọi tool; lỗi JSON/Zod/unknown/unselected tool được trả lại model dưới dạng
+    tool message để tự sửa; L0 chạy trực tiếp và kết quả append vào lịch sử; L2 dừng loop ngay với
+    `proposal` + mood `saving`; hết 4 vòng dùng `fallbackText` tất định của tool cuối; mọi provider
+    lỗi → yield `fallback` để orchestrator chạy rules. Mọi `result.uiPayload` được gom theo thứ tự
+    gọi vào `AssistantOutcome.uiPayloads?: UiPayload[]`, dedupe payload giống hệt bằng khóa
+    `JSON.stringify` (tool lặp lại trong loop không sinh card/biểu đồ trùng); `ToolResult` vẫn
+    chỉ có `uiPayload?` đơn lẻ.
+  - Thứ tự SSE cuối: `milo_mood` → `text_delta` → từng `ui_payload` theo thứ tự mảng →
+    `proposal?` → `done`; orchestrator persist `AiMessage` (user + assistant + metadata
+    provider/model/toolsUsed/iterations/proposalId + cột `uiPayloads` mảng) và proposal PENDING
+    trong 1 transaction.
+- `tool-registry.service.ts` + `tools/`: registry validate Zod, lỗi tiếng Việt trả model, lỗi
+  không xác định bọc kín không lộ DB/PII; **Dynamic Tool Selection** theo nhóm ý định (`core`,
+  `budget`, `compare`, `planning`, `transaction`) bằng từ khóa tiếng Việt bỏ dấu + có số tiền hay
+  không (đã thêm từ khóa ngày lễ vào nhóm `planning`). 12 tool:
+  - L0: `get_spending_summary`, `get_transactions`, `get_account_balances`, `get_budget_status`
+    (không có ngân sách → items rỗng + câu nhắc nhẹ; >100% → `sad`, ≥80% → `warning`, ổn định →
+    `encouragement`), `get_savings_goals` (empty-safe), `get_annual_goals` (empty-safe),
+    `get_upcoming_events` (chi phí ghi rõ **ước tính**), `get_upcoming_holidays` (mới — ngày lễ
+    Việt Nam tất định trong `days`, mặc định 90/tối đa 366; nhận `focus?` để lọc lễ cụ thể;
+    trả JSON gọn tối đa 5 dịp kèm `lunarLabel`/`daysUntil`/`isAdded`, `suggestedReply`,
+    `responseGuide`, `featuredChecklist` tối đa 3 mục, không nhồi checklist từng dịp),
+    `get_shopping_list`, `estimate_purchase_impact` (không ghi giao dịch),
+    `compare_periods`.
+  - L2: `propose_transaction` (chỉ trả draft, không ghi DB; orchestrator lưu PENDING qua
+    `ProposalService`).
+- `rules-assistant.service.ts` (thay `llm/rules.provider.ts` đã xoá): fallback zero-cost chạy
+  cùng 11 tool L0 qua registry cho tổng chi tiêu, số dư, ngân sách, ngày lễ, sự kiện, so sánh,
+  mục tiêu, danh sách mua, ước tính mua; vẫn giữ chào hỏi và luồng capture giao dịch qua
+  `propose_transaction`. Nhánh ngày lễ đặt trước nhánh sự kiện; tên lễ cụ thể dùng `days=366`
+  kèm `focus` canonical (`HOLIDAY_FOCUS_RULES`/`resolveHolidayFocus`), câu chung `days=90`
+  không `focus`, câu hỏi kèm tiền gọi thêm `get_account_balances`. Gom mọi payload của
+  nhiều tool trong cùng câu trả lời (ngày lễ + số dư, tổng chi + giao dịch, tiết kiệm + mục tiêu
+  năm...) theo thứ tự gọi qua `uiPayloadsOf(...)` vào `uiPayloads`.
+- `ai.controller.ts` (`GET /ai/conversations/:id`): trả `uiPayloads` đọc an toàn bằng
+  `UiPayloadSchema.array().safeParse`, fallback payload đơn / legacy `metadata.uiPayload`, lọc
+  object rỗng không có `summary_card` hay `chart_data` — row legacy (`ui_payloads` null) hoặc
+  JSON hỏng trả `[]` thay vì lỗi history.
+- Frontend `apps/web/src/features/milo-chat/MiloChatWorkspace.tsx`:
+  - Hiển thị `status` trong `<MiloLoader variant="chat" />`.
+  - Message assistant giữ `uiPayloads?: UiPayload[]`: SSE `ui_payload` append vào mảng; hydrate
+    `message.uiPayloads` từ `GET /ai/conversations/:id` vào cùng shape state để render lại card/
+    biểu đồ sau F5; render từng payload trong wrapper `max-w-[440px] space-y-2`.
+  - Render `summary_card` + biểu đồ Recharts 3 (bar/pie) theo palette `#72CDB1`, `#FFF8EC`,
+    `#172541`, `#F5A9C7`, `#A78BFA`; ẩn dòng khoảng ngày phụ khi tiêu đề đã chứa đúng chuỗi ngày;
+    legend pie không truncate tên category (`min-w-[190px] flex-1`, `break-words`, tiền
+    `whitespace-nowrap`).
+  - Bong bóng chat `MiloMascot`: render có cấu trúc (xuống dòng, bullet `-`/`*`/`•`, heading
+    `#`, `**bold**` → `<strong>`, không `dangerouslySetInnerHTML`); chat dùng bong bóng rộng
+    hơn `max-w-[min(78vw,420px)]` để câu trả lời dài dễ đọc.
+  - Badge dưới tin nhắn có đề xuất: `Đã lưu` / `Đã huỷ` / `Hết hạn` (live + khôi phục lịch sử qua
+    `proposalId` + `proposals[]`, tick 30s cho hết hạn).
+  - Chip gợi ý: "Hôm nay tiêu bao nhiêu?", "Tổng chi tiêu tuần này", "3 ngày trước tiêu gì?", "Số
+    dư tài khoản", "So sánh với tháng trước", "Sắp tới có lễ gì cần chuẩn bị tiền?".
+  - Invalidate sau khi duyệt: `['accounts']`, `['dashboard']`, `['transactions']`,
+    `['daily-budget']`, `['daily-budget-config']`, `['categories']`.
+  - Test `MiloChatWorkspace.test.tsx` 10 test, gồm test hydrate `uiPayloads` từ lịch sử render
+    summary card + pie chart (ngày không lặp, legend `Transportation` không bị cắt) và test stream
+    câu trả lời ngày lễ markdown-style render bullet + `<strong>` không lộ `**`;
+    `MiloMascot.test.tsx` có test format nhiều dòng/gạch đầu dòng/`**bold**` + override chiều rộng.
 
-### 11.2 Kết quả kiểm thử thật (lần chạy gần nhất)
-- `pnpm --filter @finmate/api typecheck` / `pnpm --filter @finmate/web typecheck` — sạch.
-- `pnpm --filter @finmate/api test` — 61/61 pass (gồm cả fallback Groq→Gemini→rules, retry,
-  parser tiếng Việt, ambiguity).
-- `pnpm --filter @finmate/api test:e2e` — 21/21 pass (gồm duyệt đề xuất đã chỉnh sửa, double-click,
-  hết hạn, sai chủ sở hữu, danh sách/xoá hội thoại).
-- `pnpm --filter @finmate/web test` — 222/222 pass.
-- `pnpm --filter @finmate/contracts test` — 77/77 pass.
-- `pnpm lint` — sạch (trừ 1 lỗi không liên quan, có từ trước, ở `annual-goals.service.ts`).
-- `pnpm build` — sạch ở cả 3 package.
+**Milo Event Discovery & AI Planner (Cụm D — hoàn thành trong phiên)**
+- **Engine ngày lễ Việt Nam tất định** (`apps/api/src/domain/events/`):
+  - `lunar-calendar.ts`: cài thuật toán thiên văn Hồ Ngọc Đức thuần TS, UTC+7, không thư viện
+    ngoài/không đọc đồng hồ/không mạng (`jdFromDate`, `jdToDate`, `solarToLunar`, `lunarToSolar`,
+    `formatSolarDate`, `parseSolarDate`, `addSolarDays`, `daysBetweenSolarDates`).
+  - `vn-holidays.ts`: `upcomingHolidays({ fromDate, days })` sắp xếp gần nhất trước, dedup theo
+    `key`, tính `daysUntil`; `findHolidayByKey`; `isEquivalentHolidayTitle` (NFD bỏ dấu, `đ`→`d`,
+    lowercase, gom ký tự đặc biệt). Gồm 13 dịp Dương lịch (Tết Dương lịch, Valentine, Quốc tế Phụ
+    nữ, Giải phóng miền Nam, Quốc tế Lao động, Quốc tế Thiếu nhi, Quốc khánh, Phụ nữ Việt Nam,
+    Halloween, Nhà giáo Việt Nam, Đêm Giáng sinh 24/12, Giáng sinh 25/12, Giao thừa Dương lịch) +
+    Âm lịch (Tết Nguyên Đán gồm Giao thừa + Mùng 1–3 liên tiếp, Rằm tháng Giêng 15/01, Giỗ Tổ
+    Hùng Vương 10/03, Tết Đoan Ngọ 05/05, Lễ Vu Lan 15/07, Tết Trung Thu 15/08, Ông Công Ông Táo
+    23/12), mỗi dịp có `key` kết thúc năm Dương lịch, `category`, `miloMood`, checklist 4–6 mục,
+    `lunarLabel` cho dịp Âm lịch. Test khẳng định đúng Noel 2026=24/12/2026, Tết Dương lịch
+    2027=01/01/2027, Tết Nguyên Đán 2027=06/02/2027, Valentine 2027=14/02/2027, Giỗ Tổ Hùng Vương
+    2027=16/04/2027, Trung Thu 2027=15/09/2027.
+- **REST + AI planner** (`apps/api/src/modules/events/`):
+  - `GET /events/upcoming-holidays?days=90` (1..366, mặc định 90): engine + DB `isAdded` theo
+    `userId` (sự kiện chưa xoá giao khoảng ngày, ngày local start..end chứa ngày lễ, tiêu đề tương
+    đương) — **zero LLM**, không ghi DB.
+  - `POST /events/ai-plan-holiday` (200): body `{ holidayKey, title, date, customNote? }`; chỉ
+    gọi LLM khi người dùng bấm "Milo lập kế hoạch"; ngữ cảnh chỉ tổng số dư (AccountsService) +
+    chi tiêu trung bình tháng 90 ngày gần nhất (`netExpenses/3`); dữ liệu bọc `<user_data>`; ép
+    JSON `{ suggestedBudget, checklist (4–6), miloAdvice, miloMood }` validate Zod; gateway
+    Groq→Gemini→OpenRouter→rules; fallback tất định theo dịp (luật %/mặc định + chặn 50% số dư
+    dương); `weeklySavingTarget` luôn do code tính (`ceil(budget/ceil(days/7))`, budget 0 → 0);
+    ngày lễ lấy từ engine theo `holidayKey`; **không tự lưu/tạo event**; log PII-free.
+  - `EventsModule` import `TransactionsModule`, `AccountsModule`, `LlmModule`; export
+    `EventsHolidayService` cho controller và tool registry.
+- **Tool L0 `get_upcoming_holidays`** (`tools/planning-tools.ts`) + routing chat tiếng Việt:
+  nhận `days` + `focus?`; trả JSON gọn tối đa 5 dịp (metadata + `isAdded`, không kèm
+  `defaultChecklist` từng dịp) cùng `suggestedReply`, `responseGuide` và `featuredChecklist`
+  tối đa 3 mục (ưu tiên mục ngân sách/chi phí); fallback tiếng Việt ngắn gọn (≤5 bullet +
+  `… và N ngày lễ khác.` + 1 dòng gợi ý; có `focus` thì chỉ nêu đúng dịp); khớp `focus` bỏ dấu,
+  "Tết" khớp key `tet-am-*`; nhóm `planning` mở rộng từ khóa ngày lễ; rules-assistant trả lời câu
+  hỏi ngày lễ (kèm tiền → thêm `get_account_balances`).
+- **Frontend trang `/calendar`**:
+  - `calendar-api.ts`: `fetchUpcomingHolidays(days)` + `fetchHolidayPlan(request)`;
+    `useHolidays.ts`: TanStack Query `['upcoming-holidays', userId, 366]`, staleTime 60s, preview
+    fixture cho Vitest; `holiday-preview.ts`: 6 fixture ngày lễ + planner tất định preview.
+  - Khối **"Milo gợi ý dịp lễ sắp tới"**: tối đa 4 dịp kế tiếp chưa thêm, ảnh mascot theo
+    `miloMood`, ngày Dương + Âm lịch, đếm ngược (`Hôm nay`/`Ngày mai`/`Còn N ngày`), chip category;
+    nút **Thêm nhanh** mở `EventFormDialog` prefill (title/category/ngày/allDay/checklist);
+    nút **Milo lập kế hoạch** hiện `<MiloLoader variant="chat" message="Milo đang tính ngân sách &
+    checklist..." />`, rồi preview lời khuyên/ngân sách/tuần/ngày/checklist với **"Áp dụng & Tạo sự
+    kiện"** (mở dialog prefill, sửa/lưu sau) và **"Huỷ"**; lỗi có thử lại; bỏ response cũ bằng
+    request ref; lưu sự kiện gắn `holidayKey` thì ẩn thẻ + refetch; **không auto-save**.
+  - `EventFormDialog` nhận `prefill?: EventFormPrefill`; sidebar "Sự kiện sắp tới" rỗng hiển thị
+    Milo ngủ (`/milo/SLEEPING.png`) + tối đa 3 chip gợi ý nhanh ngày lễ mở dialog prefill.
+
+**Việc phần cứng hoá bổ sung (đã làm thêm)**
+- Đổi tên biến môi trường `GEMINI_STUDO_API_KEY` → `GEMINI_API_KEY`; thêm
+  `MILO_LLM_PROVIDER` (`auto|groq|gemini|openrouter|rules`), `MILO_LLM_TIMEOUT_MS`,
+  `OPENROUTER_API_KEY` (alias cũ `OPEN_ROUTER`) và `OPENROUTER_MODEL`; bỏ `GROQ_FAST_MODEL`.
+- Thẻ đề xuất sửa được trước khi Lưu; validate lại bằng đúng schema `POST /transactions`, ghi đè
+  payload + hash SHA-256.
+- Chống double-click 2 lớp: frontend (`useRef` đồng bộ) + backend (`updateMany ... WHERE status =
+  'PENDING'` trong Postgres).
+- Khôi phục lịch sử hội thoại từ `sessionStorage` (`GET /ai/conversations/:id`), badge trạng thái
+  đề xuất; hydrate `message.uiPayloads` vào state chat để render lại summary card/chart sau
+  reload; ẩn dòng ngày trùng tiêu đề và không cắt tên category ở legend pie.
+
+### 11.2 Kết quả kiểm thử thật (lần chạy cuối)
+- `pnpm --filter @finmate/contracts typecheck` / `@finmate/api typecheck` / `@finmate/web typecheck`
+  — sạch cả 3.
+- `pnpm --filter @finmate/contracts test` — **95/95 pass** (5 file, gồm `test/ai.spec.ts` và
+  `test/events.spec.ts` mới; có test `uiPayloads` default `[]` + parse array payload).
+- `pnpm --filter @finmate/api test` — **145/145 pass** (13 file; gồm parser tiếng Việt, date-range,
+  `lunar-calendar`/`vn-holidays`, `events-holiday.service.spec.ts`, tool-schema, tool-registry
+  (có test holiday tool gọn + focus), agent-loop (có test gom nhiều `uiPayloads` theo thứ tự +
+  dedupe + prompt trả lời ngắn không markdown), rules-assistant (có test multi-tool payload order
+  + focus Tết/Noel), llm-gateway 13 test với Groq/Gemini/OpenRouter/`MAX_TOOL_ITERATIONS`/
+  fallback 429/404, finance-tools date/budget).
+- `pnpm --filter @finmate/api test:e2e` — **32/32 pass** (5 file; `ai.e2e-spec.ts` gồm L2 cũ, tra
+  cứu tiếng Việt với dữ liệu thật + `ui_payload`, IDOR cách ly tra cứu/hội thoại/proposal giữa
+  2 user, 2 test mới: stream "Tổng chi tiêu tuần này" lưu/đọc lại history có `summary_card` +
+  `chart_data`; legacy `metadata.uiPayload` khôi phục và `uiPayloads` hỏng trả `[]`;
+  `events-holiday.e2e-spec.ts` 4/4 gồm upcoming-holidays mặc định/tùy chỉnh không gọi LLM,
+  `isAdded` đúng user/sự kiện, AI plan rules fallback tiền canonical + weekly target code tính,
+  chat hỏi lễ qua tool L0 với câu trả lời gọn ≤5 bullet và câu hỏi Tết chỉ nêu Tết Nguyên Đán).
+  Đã sửa 1 flake có sẵn ở `api.e2e-spec.ts` (UUID thay ký tự cuối có thể trùng id cũ khi UUID
+  kết thúc bằng `0`).
+- `pnpm --filter @finmate/web exec vitest run --maxWorkers=1` — **228/230 pass** (32 file; full
+  suite; gồm `calendar-api.test.ts` 7 test, `MiloChatWorkspace.test.tsx` 10 test có test hydrate
+  `uiPayloads` render summary card + pie chart, ẩn ngày trùng, legend không truncate, và test
+  stream câu trả lời ngày lễ render bullet + `<strong>`). 2 test timeout 5s ở
+  `RegisterPage.test.tsx` dưới tải; chạy riêng `RegisterPage.test.tsx` pass **6/6**; chạy riêng
+  nhóm Milo (`MiloMascot.test.tsx` + `MiloChatWorkspace.test.tsx`) pass **27/27** (gồm test format
+  bong bóng nhiều dòng/gạch đầu dòng/`**bold**`).
+- `pnpm --filter @finmate/contracts build` / `@finmate/web build` — thành công (`tsup`;
+  `tsc --noEmit && vite build`). `pnpm --filter @finmate/api build`: script `prisma generate &&
+  nest build` dừng ở `prisma generate` do Windows `EPERM` khi rename
+  `query_engine-windows.dll.node` — tiến trình `pnpm dev:api` đang chạy trong terminal VS Code
+  giữ file engine (không phải lỗi code/type); generate đã cập nhật Prisma client có field
+  `uiPayloads` trước lỗi rename nên typecheck/unit/e2e pass, và `pnpm --filter @finmate/api exec
+  nest build` compile thành công. Dừng dev server API rồi chạy lại sẽ pass trọn vẹn.
 
 ### 11.3 Sai khác có chủ đích so với bản thiết kế gốc
-- **Không có `coupleSpaceId`**: toàn bộ codebase hiện tại chỉ có khái niệm `userId` (giống hệt
-  `Category`, `Account`, `Transaction`...), **chưa hề có** khái niệm cặp đôi/workspace chung ở bất
-  kỳ đâu. `AiConversation`/`AiActionProposal` dùng `userId`, không dùng `coupleSpaceId` như §6.3 mô
-  tả — đây là tầm nhìn sản phẩm tương lai, chưa phải hiện trạng. Nếu khái niệm couple-space được
-  xây sau này, các bảng AI cần thêm cột và migrate theo.
-- **1 tác vụ "interpret" chung thay vì 4 chuỗi theo `LlmTaskType`**: vì hiện Milo chỉ có đúng 1 năng
-  lực (ghi chi tiêu/chitchat), tách 4 loại routing/extraction/reasoning/copywriting sẽ là trừu tượng
-  hoá thừa, chưa dùng tới. Sẽ tách khi có năng lực thứ 2 cần model khác nhau theo bước.
-- **`payloadHash` được tính lại khi duyệt** (không chỉ ghi để audit như §6.3 ngụ ý): vì giờ người
-  dùng có thể sửa payload trước khi Lưu, hash phải phản ánh đúng bản cuối cùng đã chạy, không phải
-  bản Milo đề xuất ban đầu.
+- **Không có `coupleSpaceId`**: toàn bộ codebase chỉ có khái niệm `userId` (giống `Category`,
+  `Account`, `Transaction`...), chưa có khái niệm cặp đôi/workspace chung. `AiConversation`/
+  `AiActionProposal` dùng `userId` và luôn lấy từ JWT. Nếu sau này có couple-space phải thêm cột
+  và migrate.
+- **Không tách 4 chuỗi theo `LlmTaskType`**: hiện dùng 1 transport tool-calling chung
+  (`LlmChatRequest`/`LlmMessage`) cho mọi lượt; chuỗi fallback mỗi lượt là
+  `Groq (gpt-oss-120b) → Gemini (2.5 Flash) → OpenRouter (gpt-oss-120b:free) → rules` (thêm
+  OpenRouter free-tier thay cho Groq fast cũ để tăng khả năng dự phòng khi quota Groq hết).
+- **12 tool thay vì danh sách §5.2**: giữ 11 tool L0 (`get_spending_summary`, `get_transactions`,
+  `get_account_balances`, `get_budget_status`, `get_savings_goals`, `get_annual_goals`,
+  `get_upcoming_events`, `get_upcoming_holidays`, `get_shopping_list`, `estimate_purchase_impact`,
+  `compare_periods`) + 1 tool L2 `propose_transaction`; không có `get_monthly_report` riêng (báo
+  cáo tháng dùng `get_spending_summary`/`compare_periods`/`get_budget_status`). L2 khác
+  (`update_budget`, `create_savings_goal`, `create_event`, `create_shopping_item`...) chưa làm.
+- **Ngày lễ do engine tất định, không do LLM**: thuật toán Âm lịch Hồ Ngọc Đức (UTC+7) chạy trên
+  backend cho cả API discovery lẫn tool/planner; LLM chỉ viết lời khuyên/checklist/đề xuất ngân
+  sách từ ngữ cảnh tài chính tổng hợp. `weeklySavingTarget` luôn tính bằng code; planner không ghi
+  DB, người dùng xác nhận qua dialog mới tạo sự kiện. `isAdded` là heuristic so khớp tiêu đề
+  chuẩn hóa + khoảng ngày local (có thể false-positive/negative với tên sự kiện khác lạ).
+- **Ngày/số tiền được override tất định**: LLM nhận hints nhưng tham số ngày/tháng/số tiền bị
+  ghi đè bằng kết quả TS (`vn-date-range.ts`, `vn-expense-parser.ts`) — mạnh hơn bản thiết kế
+  "chỉ dặn LLM".
+- **Rules fallback dùng chung registry/tool L0** (thay vì một parser riêng): đảm bảo số liệu
+  zero-cost giống hệt đường LLM; `llm/rules.provider.ts` cũ đã xoá. Rules vẫn là heuristic từ
+  khóa, không phải NLU đầy đủ.
+- **`payloadHash` được tính lại khi duyệt có sửa payload**: hash phản ánh bản cuối đã thực thi;
+  khi không gửi payload, hash chỉ để audit.
+- **Tên thư mục UI `features/milo-chat/`** (không phải `features/ai-chat/` như §9) để khớp route
+  `/assistant` hiện có.
+- **Lịch sử hội thoại trả `uiPayloads`**: persist mảng payload của lượt vào cột riêng
+  `ai_messages.ui_payloads` (không nhét `metadata`), DTO trả `uiPayloads` (default `[]`) và UI
+  hydrate lại card/biểu đồ sau reload; API đọc `safeParse` + fallback legacy `metadata.uiPayload`
+  + lọc payload rỗng. `ToolResult` vẫn mang 1 `uiPayload?`; agent-loop/rules gom nhiều tool thành
+  mảng, dedupe payload giống hệt trong loop.
 
-### 11.4 Chưa làm — Phase 3, Phase 4 và các hạng mục mở rộng
-- **Phase 0 còn thiếu:** chuyển `savings-goals`/`budgets` khỏi `localStorage` sang gọi API thật +
-  TanStack Query (hiện 2 feature này **vẫn hoàn toàn chạy bằng `localStorage`**, kể cả ở production,
-  không chỉ test).
-- **Phase 3 — chưa bắt đầu:** không có thư mục `modules/ai/tools/`; chưa có tool đọc L0 nào
-  (`get_spending_summary`, `get_budget_status`, `get_account_balances`, `get_transactions`,
-  `get_savings_goals`, `get_annual_goals`, `get_upcoming_events`, `get_shopping_list`,
-  `estimate_purchase_impact`, `get_monthly_report`...). Hệ quả: câu hỏi kiểu *"Tháng này tôi đã chi
-  tiêu bao nhiêu?"* **vẫn chưa được trả lời** — Milo hiện chỉ xử lý được 2 việc: ghi 1 giao dịch
-  hoặc chitchat. Chưa có phân loại ý định đa nhóm (`query_finance`, `planning_goal`,
-  `events_calendar`, `shopping_wishlist`, `analytics_report`) hay Dynamic Tool Injection. Chưa có
-  `ui_payload` (`summary_card`, `chart_data`) trong SSE, nên chưa thể vẽ biểu đồ Recharts trong chat.
-  L2 cũng mới chỉ có `create_transaction` — chưa có `update_budget`, `create_savings_goal`,
-  `create_event`, `create_shopping_item`.
-- **Phase 4 — chưa bắt đầu:** chưa có `apps/api/src/modules/ai/evals/`; bộ test tiếng Việt hiện có
-  (~19 ca ở `vn-expense-parser.spec.ts` + ~9 kịch bản e2e) còn xa quy mô 100 câu theo kế hoạch. Chưa
-  tích hợp Langfuse hay structured-log dashboard nào ngoài log JSON thô theo request. Chưa có
-  auto-backup PostgreSQL lên Cloudflare R2.
-- **Bảo mật/vận hành còn thiếu so với mục tiêu Track F:** chưa có rate limit riêng cho
-  `POST /ai/chat/stream` (mới chỉ có rate limit chung ở `auth`); chưa có test IDOR/prompt-injection
-  tự động hoá thành bộ riêng (phần chống injection ở §6.2 — bọc `<user_data>...</user_data>` trong
-  prompt — **đã được cài đặt** trong `buildInterpretPrompt`, nhưng chưa có test tự động xác nhận).
-- **Bộ nhớ nhẹ (`ai_memories`) và thông báo chủ động:** chưa có bảng `AiMemory`, chưa có cron/rule
-  engine kiểm tra ngưỡng ngân sách hoặc sự kiện sắp tới để chủ động nhắc Milo.
-- **Hình ảnh Milo:** 12 ảnh mascot hiện có đều nặng 2.8–6MB mỗi ảnh (chưa nén/chuyển `.webp`); biểu
-  tượng nút chat AI chưa đổi sang `AVATAR.png`; widget "Sự kiện sắp tới" chưa gắn ảnh theo loại sự
-  kiện (`SLEEPING` khi rỗng, `LOVE`/`TRAVEL`/`REMINDER` theo loại).
+### 11.4 Chưa làm — Phase 3 mở rộng, Phase 4 và các hạng mục khác
+- **UI `savings-goals`/`annual-goals`**: backend service + tool đọc đã có, nhưng frontend vẫn
+  dùng `localStorage` cho 2 tính năng này.
+- **L2 mở rộng**: chỉ có `propose_transaction`; chưa có `update_budget`, `create_savings_goal`,
+  `create_event`, `create_shopping_item`, `update_transaction`.
+- **Phase 4 — chưa bắt đầu:** chưa có `apps/api/src/modules/ai/evals/` hay bộ 100 câu tiếng Việt
+  (hiện có 145 unit + 32 e2e); chưa có test prompt injection tự động quy mô lớn; chưa tích hợp
+  Langfuse/structured-log dashboard ngoài log JSON theo request; chưa auto-backup PostgreSQL lên
+  Cloudflare R2.
+- **Bảo mật/vận hành:** chưa có rate limit riêng cho `POST /ai/chat/stream` (mới có rate limit
+  chung ở `auth`). Chống injection đã cài `<user_data>` trong prompt (cả tool lẫn holiday
+  planner) nhưng chưa có bộ test tấn công riêng.
+- **Bộ nhớ nhẹ (`ai_memories`), thông báo chủ động:** chưa có bảng `AiMemory`/cron kiểm tra ngưỡng
+  ngân sách hay sự kiện/ngày lễ sắp tới.
+- **Hình ảnh Milo:** 12 ảnh mascot hiện có nặng 2.8–6MB mỗi ảnh (chưa nén/webp); khối gợi ý ngày
+  lễ đã dùng ảnh theo mood nhưng widget "Sự kiện sắp tới" chung chưa gắn ảnh theo loại sự kiện.
+- **Event Discovery & AI Planner còn để mở:** chưa có sự kiện định kỳ hằng năm/notification nhắc
+  trước ngày lễ; `suggestedBudget` từ LLM mới validate Zod (0..1e12) chưa chặn theo số dư như
+  fallback; engine chưa có bộ đối chiếu lịch chính thức cho năm rất xa/leap month đặc biệt.
+- **Flake test có sẵn:** timeout 5s khi chạy full-suite web dưới tải cao (`CalendarPreview.test.tsx`
+  / `RegisterPage.test.tsx`); lần chạy `--maxWorkers=1` gần nhất pass 228/230 (2 test
+  `RegisterPage` timeout), chạy riêng `RegisterPage` pass 6/6; các test Milo mới ổn định.
+- **Build API trên Windows:** `prisma generate` trong script build cần dừng `pnpm dev:api` đang
+  giữ file engine DLL (generate vẫn cập nhật client `uiPayloads` trước lỗi rename); `pnpm
+  --filter @finmate/api exec nest build` đã pass.
