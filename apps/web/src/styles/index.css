@@ -362,6 +362,28 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Tailwind v4 leaves buttons with the default arrow; show a hand on anything clickable. */
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  input:is([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='submit']):not(
+      :disabled
+    ) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
   h1,
   h2,
   h3 {

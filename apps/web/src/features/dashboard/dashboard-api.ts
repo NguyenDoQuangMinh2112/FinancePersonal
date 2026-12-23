@@ -9,6 +9,9 @@ import type {
   MonthlyFinancePoint,
 } from './types';
 
+/** Dashboard spec (§9.1 row 5): a compact 5-row list; `/activity` has the rest. */
+export const RECENT_ACTIVITY_LIMIT = 5;
+
 export interface DashboardPeriod {
   year: number;
   month: number;
@@ -155,7 +158,8 @@ export function toDashboardData(
       status: item.plannedPurchaseDate ? 'planned' : 'notStarted',
       icon: 'gift',
     })),
-    alert: alert ? { title: alert.title, body: alert.message } : null,
+    alert: alert ? { title: alert.title, body: alert.message, linkPath: alert.linkPath } : null,
     notifications: [],
+    recentActivity: dto.recentActivity.slice(0, RECENT_ACTIVITY_LIMIT),
   };
 }

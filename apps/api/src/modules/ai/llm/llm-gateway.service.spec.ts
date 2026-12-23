@@ -40,7 +40,10 @@ function groqText(content: string): Response {
   return jsonResponse({ choices: [{ message: { content } }] });
 }
 
-function requestBody(fetchMock: ReturnType<typeof vi.fn>, callIndex: number): Record<string, unknown> {
+function requestBody(
+  fetchMock: ReturnType<typeof vi.fn>,
+  callIndex: number,
+): Record<string, unknown> {
   const call = fetchMock.mock.calls[callIndex] as [unknown, RequestInit] | undefined;
   return JSON.parse(String(call?.[1]?.body)) as Record<string, unknown>;
 }
@@ -119,7 +122,10 @@ describe('LlmGatewayService (tool calling)', () => {
   });
 
   it('returns plain final text without tool calls', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => groqText('Hôm nay bạn chưa chi gì.')));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => groqText('Hôm nay bạn chưa chi gì.')),
+    );
     const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'test-groq-key' }));
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
@@ -139,7 +145,12 @@ describe('LlmGatewayService (tool calling)', () => {
               content: {
                 parts: [
                   { text: 'internal reasoning that must stay hidden', thought: true },
-                  { functionCall: { name: 'get_spending_summary', args: { fromDate: '2026-12-21', toDate: '2026-12-21' } } },
+                  {
+                    functionCall: {
+                      name: 'get_spending_summary',
+                      args: { fromDate: '2026-12-21', toDate: '2026-12-21' },
+                    },
+                  },
                 ],
               },
             },
@@ -210,11 +221,20 @@ describe('LlmGatewayService (tool calling)', () => {
           role: 'assistant',
           content: '',
           toolCalls: [
-            { id: 'a', name: 'get_spending_summary', argumentsRaw: '{"fromDate":"2026-12-21","toDate":"2026-12-21"}' },
+            {
+              id: 'a',
+              name: 'get_spending_summary',
+              argumentsRaw: '{"fromDate":"2026-12-21","toDate":"2026-12-21"}',
+            },
             { id: 'b', name: 'get_transactions', argumentsRaw: '{}' },
           ],
         },
-        { role: 'tool', toolCallId: 'a', name: 'get_spending_summary', content: '{"totalExpense":"100.00"}' },
+        {
+          role: 'tool',
+          toolCallId: 'a',
+          name: 'get_spending_summary',
+          content: '{"totalExpense":"100.00"}',
+        },
         { role: 'tool', toolCallId: 'b', name: 'get_transactions', content: '{"transactions":[]}' },
       ],
     };
@@ -230,13 +250,28 @@ describe('LlmGatewayService (tool calling)', () => {
     };
     expect(body.contents.map((item) => item.role)).toEqual(['user', 'model', 'user']);
     expect(body.contents[1]?.parts).toEqual([
-      { functionCall: { name: 'get_spending_summary', args: { fromDate: '2026-12-21', toDate: '2026-12-21' } } },
+      {
+        functionCall: {
+          name: 'get_spending_summary',
+          args: { fromDate: '2026-12-21', toDate: '2026-12-21' },
+        },
+      },
       { functionCall: { name: 'get_transactions', args: {} } },
     ]);
     // Consecutive tool results are merged into one user turn for Gemini.
     expect(body.contents[2]?.parts).toEqual([
-      { functionResponse: { name: 'get_spending_summary', response: { content: '{"totalExpense":"100.00"}' } } },
-      { functionResponse: { name: 'get_transactions', response: { content: '{"transactions":[]}' } } },
+      {
+        functionResponse: {
+          name: 'get_spending_summary',
+          response: { content: '{"totalExpense":"100.00"}' },
+        },
+      },
+      {
+        functionResponse: {
+          name: 'get_transactions',
+          response: { content: '{"transactions":[]}' },
+        },
+      },
     ]);
   });
 
@@ -329,7 +364,9 @@ describe('LlmGatewayService (tool calling)', () => {
   });
 
   it('falls through when Groq returns empty content with no tool calls', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ choices: [{ message: { content: null } }] }));
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ choices: [{ message: { content: null } }] }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'test-groq-key' }));
 

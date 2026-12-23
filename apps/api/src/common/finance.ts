@@ -62,7 +62,7 @@ export function addMonthsToMonthKey(monthKey: string, delta: number): string {
   const { year, month } = parseMonthKey(monthKey);
   const index = year * 12 + (month - 1) + delta;
   const nextYear = Math.floor(index / 12);
-  const nextMonth = (index % 12 + 12) % 12 + 1;
+  const nextMonth = (((index % 12) + 12) % 12) + 1;
   return monthKeyOf(nextYear, nextMonth);
 }
 
@@ -86,7 +86,7 @@ export function addMonthsClamped(dateOnly: string, months: number): string {
   const { year, month, day } = parseDateParts(dateOnly);
   const index = year * 12 + (month - 1) + months;
   const nextYear = Math.floor(index / 12);
-  const nextMonth = (index % 12 + 12) % 12 + 1;
+  const nextMonth = (((index % 12) + 12) % 12) + 1;
   return formatDateParts({
     year: nextYear,
     month: nextMonth,

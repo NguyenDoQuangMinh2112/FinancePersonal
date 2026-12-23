@@ -24,14 +24,16 @@ export interface VnExpenseParseResult {
   miloMood: MiloMood;
 }
 
+// Unit words also match typed without diacritics ("15 trieu", "2 cu", "30 nghin"); not bare
+// "dong", which is just as often "đóng" (pay): "thang 12 dong tien nha".
 const AMOUNT_PATTERN =
-  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(nghìn|ngàn|triệu|tỷ|tỉ|vnd|đồng|củ|cành|chai|tr|k|đ|d)?(\s*rưỡi)?(?![\p{L}\p{N}])/giu;
+  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(nghìn|nghin|ngàn|ngan|triệu|trieu|tỷ|ty|tỉ|ti|vnd|đồng|củ|cu|cành|chai|tr|k|đ|d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}\p{N}])/giu;
 
 /** Chat shorthand with the unit letter wedged between two digit groups: "1m5" = 1.5 triệu, "1k5" = 1500. */
 const SHORTHAND_AMOUNT_PATTERN = /(\d+)(m|k)(\d)(?![\p{L}\p{N}])/giu;
 
 const DATE_PATTERN =
-  /(?<![\p{L}])(sáng hôm nay|sáng nay|trưa nay|chiều nay|tối nay|hôm nay|sáng mai|chiều mai|ngày mai|tối qua|hôm qua|hôm kia|sang hom nay|sang nay|trua nay|chieu nay|toi nay|hom nay|sang mai|chieu mai|ngay mai|toi qua|hom qua|hom kia|sáng|trưa|chiều|tối|sang|trua|chieu|toi)(?![\p{L}])/giu;
+  /(?<![\p{L}])(sáng hôm nay|sáng nay|trưa nay|chiều nay|tối nay|hôm nay|sáng mai|chiều mai|ngày mai|tối qua|hôm qua|hôm kia|sang hom nay|sang nay|trua nay|chieu nay|toi nay|hom nay|sang mai|chieu mai|ngay mai|toi qua|hom qua|hom kia|(?<!(?:ăn|an|bữa|bua)\s)(?:sáng|trưa|chiều|tối|sang|trua|chieu|toi))(?![\p{L}])/giu;
 
 /** Keyword groups mapped to the real seeded category names (auth.ts DEFAULT_CATEGORY_SEEDS). */
 const EXPENSE_KEYWORDS: ReadonlyArray<{ categoryName: string; keywords: ReadonlyArray<string> }> = [
@@ -182,6 +184,10 @@ const EXPENSE_KEYWORDS: ReadonlyArray<{ categoryName: string; keywords: Readonly
       'sieu thi',
       'thuc pham',
       'trai cay',
+      'hoa qua',
+      'rau',
+      'thit',
+      'trung',
       'snack',
       'banh',
       'sua',
@@ -365,6 +371,27 @@ function extractAllAmounts(clause: string): ExtractedAmount[] {
     const afterText = toSearchText(clause.slice(matchIndex + full.length));
     if (clause[matchIndex - 1] === '/' || nextChar === '/') continue;
     if (/^(?:ngay|thang|tuan|nam)(?![a-z0-9])/.test(afterText)) continue;
+    // Numbers in a formula ("x^2 + 2x + 1 = 0") are not money.
+    if (!rawUnit && (clause[matchIndex - 1] === '^' || afterText.startsWith('='))) continue;
+    // A bare number after a calendar word ("tháng 12", "năm 2027", "thứ 7", "quý 1") is a date;
+    // "quý" (quarter) only with its accent, since stripped it is "quỹ" (fund).
+    const before = clause.slice(0, matchIndex);
+    if (
+      !rawUnit &&
+      (/(?:^|[^a-z0-9])(?:ngay|thang|tuan|nam|thu|mung|luc)\s*$/.test(toSearchText(before)) ||
+        /(?:^|[^\p{L}\p{N}])quý\s*$/iu.test(before.normalize('NFC')))
+    ) {
+      continue;
+    }
+    // A bare count before a classifier ("2 ly cà phê 50k", "3 kg cam") is a quantity.
+    if (
+      !rawUnit &&
+      /^(?:ly|coc|cai|chiec|hop|goi|kg|lit|qua|bat|to|suat|phan|lon|cuon|doi|tui|ve)(?![a-z0-9])/.test(
+        afterText,
+      )
+    ) {
+      continue;
+    }
     const parsed = parseAmountMatch(rawNumber, rawUnit, Boolean(half));
     if (parsed.amount > 0) {
       results.push({
@@ -400,6 +427,10 @@ function buildDescription(clause: string, amount: ExtractedAmount): string {
     .replace(DATE_PATTERN, ' ')
     .replace(/^[\s,.;:–-]+|[\s,.;:–-]+$/g, '')
     .replace(/\s+/g, ' ')
+    .trim()
+    // "tôi ăn trưa", "mua rau hết": the speaker and the "it cost" verb are not the item.
+    .replace(/^(?:tôi|mình|em|anh|chị|minh)\s+/iu, '')
+    .replace(/\s+(?:hết|tốn|mất|het|ton|mat)$/iu, '')
     .trim();
   if (!cleaned) return '';
   return cleaned.charAt(0).toLocaleUpperCase('vi-VN') + cleaned.slice(1);
@@ -478,7 +509,7 @@ export function parseVnExpense(
     return {
       isTransaction: false,
       warnings: ['Có nhiều số tiền trong câu này.'],
-      replyVi: `Mình thấy có ${allAmounts.length} số tiền trong câu này (${formatted}) nên chưa biết ghi khoản nào. Bạn nhắn lại với đúng 1 khoản thu/chi thôi nhé, ví dụ "cà phê 30 nghìn".`,
+      replyVi: `Mình thấy có ${allAmounts.length} số tiền trong câu này (${formatted}) nên chưa chắc tách thành những khoản nào. Nếu là nhiều khoản, bạn ghi mỗi khoản kèm số tiền và ngăn bằng dấu phẩy nhé, ví dụ "ăn trưa 30k, cà phê 25k".`,
       miloMood: 'thinking',
     };
   }
@@ -538,4 +569,74 @@ export function parseVnExpense(
     replyVi: `Mình đã ghi nhận ${type === 'EXPENSE' ? 'khoản chi' : 'khoản thu'} ${amountVi}đ cho "${description}". Bạn kiểm tra rồi bấm Lưu nhé!`,
     miloMood: type === 'EXPENSE' ? 'saving' : 'happy',
   };
+}
+
+/** Items per message; a longer list is more likely pasted text than one chat message. */
+export const MAX_EXPENSE_ITEMS = 10;
+
+const DAY_PHRASES = [
+  'hom nay',
+  'hom qua',
+  'hom kia',
+  'toi qua',
+  'ngay mai',
+  'sang mai',
+  'chieu mai',
+];
+
+/**
+ * Splits on `separator` (one capturing group) so every clause holds one priced piece;
+ * amount-less text ("hôm nay tôi", "ở Highlands") stays with its neighbour.
+ */
+function splitPricedClauses(text: string, separator: RegExp): string[] {
+  const parts = text.split(separator);
+  const clauses: string[] = [];
+  let current = '';
+  for (let index = 0; index < parts.length; index += 2) {
+    const piece = parts[index] ?? '';
+    if (extractAllAmounts(current).length > 0 && extractAllAmounts(piece).length > 0) {
+      clauses.push(current);
+      current = piece;
+    } else {
+      current += (index > 0 ? (parts[index - 1] ?? '') : '') + piece;
+    }
+  }
+  clauses.push(current);
+  return clauses.map((clause) => clause.trim()).filter(Boolean);
+}
+
+/**
+ * "hôm nay ăn trưa 30k, uống nước 35k, mua rau hết 23k" → one parse per item.
+ * `null` unless there are 2..MAX_EXPENSE_ITEMS amounts and each ends up alone in
+ * its own clause (commas/semicolons/new lines, then "và", "với", "+"...): an
+ * ambiguous message is never guessed. A day said once ("hôm nay") covers every item
+ * that does not name its own.
+ */
+export function parseVnExpenseItems(
+  text: string,
+  options: ParseVnExpenseOptions = {},
+): VnExpenseParseResult[] | null {
+  const trimmed = text.trim();
+  const amountCount = extractAllAmounts(trimmed).length;
+  if (amountCount < 2 || amountCount > MAX_EXPENSE_ITEMS) return null;
+  const clauses = splitPricedClauses(trimmed, /([,;\n]+)/u).flatMap((clause) =>
+    extractAllAmounts(clause).length > 1
+      ? splitPricedClauses(clause, /(\s+(?:và|va|với|voi|còn|con|rồi|roi|cộng|cong|\+)\s+)/iu)
+      : [clause],
+  );
+  if (clauses.some((clause) => extractAllAmounts(clause).length !== 1)) return null;
+  // "…, tổng cộng 88k" restates the items; recording it would double count.
+  if (clauses.some((clause) => includesAnyPhrase(toSearchText(clause), ['tong', 'tat ca']))) {
+    return null;
+  }
+
+  const now = options.now ?? new Date();
+  const messageDate = resolveTransactionDate(toSearchText(trimmed), now);
+  const items = clauses.map((clause) => {
+    const parsed = parseVnExpense(clause, { now });
+    return includesAnyPhrase(toSearchText(clause), DAY_PHRASES)
+      ? parsed
+      : { ...parsed, transactionDate: messageDate };
+  });
+  return items.every((item) => item.isTransaction) ? items : null;
 }

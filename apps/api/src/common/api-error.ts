@@ -27,11 +27,18 @@ export function notFound(message = 'Resource not found.'): ApiError {
   return new ApiError(404, API_ERROR_CODES.NOT_FOUND, message);
 }
 
-export function unauthenticated(code: ApiErrorCode = API_ERROR_CODES.UNAUTHENTICATED, message = 'Authentication required.'): ApiError {
+export function unauthenticated(
+  code: ApiErrorCode = API_ERROR_CODES.UNAUTHENTICATED,
+  message = 'Authentication required.',
+): ApiError {
   return new ApiError(401, code, message);
 }
 
-export function conflict(code: ApiErrorCode, message: string, details?: Record<string, unknown>): ApiError {
+export function conflict(
+  code: ApiErrorCode,
+  message: string,
+  details?: Record<string, unknown>,
+): ApiError {
   return new ApiError(409, code, message, details);
 }
 
@@ -43,11 +50,7 @@ export function unprocessable(
   return new ApiError(422, code, message, details);
 }
 
-export function validationError(
-  path: string,
-  message: string,
-  code = 'custom',
-): ApiError {
+export function validationError(path: string, message: string, code = 'custom'): ApiError {
   return new ApiError(422, API_ERROR_CODES.VALIDATION_ERROR, 'Request validation failed.', {
     issues: [{ path, message, code }],
   });

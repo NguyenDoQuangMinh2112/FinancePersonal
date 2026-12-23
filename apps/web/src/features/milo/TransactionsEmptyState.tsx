@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { MiloMascot } from '@/components/milo/MiloMascot';
-import { cn } from '@/lib/utils';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 
 export interface TransactionsEmptyStateProps {
   title?: string;
@@ -20,20 +19,12 @@ export function TransactionsEmptyState({
   className,
 }: TransactionsEmptyStateProps) {
   return (
-    <div
-      className={cn(
-        'flex flex-col items-center justify-center gap-4 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-5 py-8 text-center sm:flex-row sm:gap-5 sm:text-left',
-        className,
-      )}
-    >
-      <MiloMascot mood="sleeping" size="md" className="shrink-0" />
-      <div className="min-w-0 max-w-md">
-        <p className="font-display text-[16px] font-bold leading-6 tracking-[-0.01em] text-navy-950">
-          {title}
-        </p>
-        <p className="mt-1 text-[12.5px] leading-5 text-text-secondary">{description}</p>
-        {action ? <div className="mt-3">{action}</div> : null}
-      </div>
-    </div>
+    <MiloEmptyState
+      mood="sleeping"
+      title={title}
+      description={description}
+      action={action}
+      className={className}
+    />
   );
 }

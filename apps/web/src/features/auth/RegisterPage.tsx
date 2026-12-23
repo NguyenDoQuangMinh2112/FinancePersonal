@@ -1,21 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  CircleAlert,
-  Eye,
-  EyeOff,
-  LoaderCircle,
-  LockKeyhole,
-  Mail,
-  UserPlus,
-  UserRound,
-} from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, UserPlus, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { AuthLayout } from './AuthLayout';
 import { useAuth } from './auth-context';
 import { getRegisterErrorDisplay, type AuthErrorDisplay } from './errors';
@@ -93,121 +84,91 @@ export function RegisterPage() {
       ) : null}
 
       <form noValidate onSubmit={onSubmit} className="space-y-4">
-        <div>
-          <Label htmlFor="register-display-name" className="sr-only">
-            Tên hiển thị
-          </Label>
-          <div className="relative">
-            <UserRound className={FIELD_ICON_CLASS} aria-hidden="true" />
-            <Input
-              id="register-display-name"
-              type="text"
-              autoComplete="name"
-              placeholder="Tên hiển thị (ví dụ: Minh)"
-              className={FIELD_CLASS}
-              aria-required="true"
-              aria-invalid={errors.displayName ? true : undefined}
-              aria-describedby={errors.displayName ? 'register-display-name-error' : undefined}
-              disabled={isSubmitting}
-              {...register('displayName')}
-            />
-          </div>
-          {errors.displayName ? (
-            <p
-              id="register-display-name-error"
-              className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.displayName.message}</span>
-            </p>
-          ) : null}
-        </div>
-
-        <div>
-          <Label htmlFor="register-email" className="sr-only">
-            Email
-          </Label>
-          <div className="relative">
-            <Mail className={FIELD_ICON_CLASS} aria-hidden="true" />
-            <Input
-              id="register-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="Email của bạn"
-              className={FIELD_CLASS}
-              aria-required="true"
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? 'register-email-error' : undefined}
-              disabled={isSubmitting}
-              {...register('email')}
-            />
-          </div>
-          {errors.email ? (
-            <p
-              id="register-email-error"
-              className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.email.message}</span>
-            </p>
-          ) : null}
-        </div>
-
-        <div>
-          <Label htmlFor="register-password" className="sr-only">
-            Mật khẩu
-          </Label>
-          <div className="relative">
-            <LockKeyhole className={FIELD_ICON_CLASS} aria-hidden="true" />
-            <Input
-              id="register-password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="Mật khẩu (ít nhất 8 ký tự)"
-              className={`${FIELD_CLASS} pr-11`}
-              aria-required="true"
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={
-                errors.password ? 'register-password-error' : 'register-password-helper'
-              }
-              disabled={isSubmitting}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((visible) => !visible)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              aria-pressed={showPassword}
-              aria-controls="register-password"
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-[#7d88aa] transition-colors hover:text-navy-900"
-            >
-              {showPassword ? (
-                <EyeOff className="size-[18px]" aria-hidden="true" />
-              ) : (
-                <Eye className="size-[18px]" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          {errors.password ? (
-            <p
-              id="register-password-error"
-              className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.password.message}</span>
-            </p>
-          ) : (
-            <p
-              id="register-password-helper"
-              className="mt-1.5 text-xs leading-4 text-text-tertiary"
-            >
-              Từ 8 đến 72 ký tự. Bạn có thể bổ sung hồ sơ và tài khoản đầu tiên ở bước tiếp theo.
-            </p>
+        <FormField
+          id="register-display-name"
+          label="Tên hiển thị"
+          required
+          hint="FinMate dùng tên này để chào bạn, tối đa 50 ký tự."
+          error={errors.displayName?.message}
+        >
+          {(field) => (
+            <div className="relative">
+              <UserRound className={FIELD_ICON_CLASS} aria-hidden="true" />
+              <Input
+                {...field}
+                type="text"
+                autoComplete="name"
+                placeholder="Ví dụ: Minh"
+                className={FIELD_CLASS}
+                disabled={isSubmitting}
+                {...register('displayName')}
+              />
+            </div>
           )}
-        </div>
+        </FormField>
+
+        <FormField
+          id="register-email"
+          label="Email"
+          required
+          hint="Bạn sẽ dùng email này để đăng nhập."
+          error={errors.email?.message}
+        >
+          {(field) => (
+            <div className="relative">
+              <Mail className={FIELD_ICON_CLASS} aria-hidden="true" />
+              <Input
+                {...field}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Ví dụ: minh@gmail.com"
+                className={FIELD_CLASS}
+                disabled={isSubmitting}
+                {...register('email')}
+              />
+            </div>
+          )}
+        </FormField>
+
+        <FormField
+          id="register-password"
+          label="Mật khẩu"
+          required
+          hint="Từ 8 đến 72 ký tự, không bắt buộc chữ hoa, chữ số hay ký tự đặc biệt."
+          error={errors.password?.message}
+        >
+          {(field) => (
+            <div className="relative">
+              <LockKeyhole className={FIELD_ICON_CLASS} aria-hidden="true" />
+              <Input
+                {...field}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder="Ít nhất 8 ký tự"
+                className={`${FIELD_CLASS} pr-11`}
+                disabled={isSubmitting}
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-pressed={showPassword}
+                aria-controls="register-password"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-[#7d88aa] transition-colors hover:text-navy-900"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-[18px]" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-[18px]" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+        </FormField>
 
         <Button
           type="submit"
@@ -228,6 +189,10 @@ export function RegisterPage() {
             </>
           )}
         </Button>
+        <p className="text-center text-xs leading-[18px] text-text-secondary">
+          Bước tiếp theo: xác nhận hồ sơ và thêm ví hoặc tài khoản ngân hàng bạn đang dùng (có thể
+          bỏ qua).
+        </p>
       </form>
     </AuthLayout>
   );

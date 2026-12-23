@@ -1,9 +1,20 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { ActivityService } from '../../common/activity.service';
-import { addDaysToDateOnly, dateOnlyToUtc, formatDateOnly, todayInTimeZone } from '../../common/date';
+import {
+  addDaysToDateOnly,
+  dateOnlyToUtc,
+  formatDateOnly,
+  todayInTimeZone,
+} from '../../common/date';
 import { centsToMoney, toCents } from '../../common/money';
 import {
   firstOccurrenceOnOrAfter,
@@ -11,6 +22,7 @@ import {
   occurrenceIndexFor,
 } from '../../domain/dates/recurring';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { NotificationEngineService } from '../notifications/notification-engine.service';
 
 const MAX_OCCURRENCES_PER_RUN = 60;
 const HOUR_MS = 60 * 60 * 1000;
@@ -37,6 +49,7 @@ export class RecurringSchedulerService implements OnModuleInit, OnModuleDestroy 
     private readonly prisma: PrismaService,
     private readonly activity: ActivityService,
     private readonly config: ConfigService,
+    @Optional() private readonly notifications?: NotificationEngineService,
   ) {}
 
   onModuleInit(): void {
@@ -82,7 +95,7 @@ export class RecurringSchedulerService implements OnModuleInit, OnModuleDestroy 
         deletedAt: null,
         nextOccurrenceDate: { lte: upperBound },
       },
-      select: { id: true },
+      select: { id: true, userId: true, user: { select: { timezone: true } } },
       orderBy: [{ nextOccurrenceDate: 'asc' }, { id: 'asc' }],
     });
 
@@ -93,6 +106,13 @@ export class RecurringSchedulerService implements OnModuleInit, OnModuleDestroy 
         const count = await this.processRule(rule.id, now);
         rulesProcessed += 1;
         generated += count;
+        if (count > 0) {
+          // Budget thresholds for the user's current month (evaluation never throws).
+          await this.notifications?.evaluateBudgetsForTransactionDate(
+            rule.userId,
+            dateOnlyToUtc(todayInTimeZone(rule.user.timezone, now)),
+          );
+        }
       } catch (error) {
         this.logger.error(
           `Recurring rule ${rule.id} generation failed: ${

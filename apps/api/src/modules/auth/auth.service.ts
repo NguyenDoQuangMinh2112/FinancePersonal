@@ -117,7 +117,10 @@ export class AuthService {
     }
 
     this.setRefreshCookie(res, refresh.token, this.tokens.refreshTtlSeconds);
-    const accessToken = this.tokens.signAccessToken({ sub: user.id, email: user.email, fam: familyId }, now);
+    const accessToken = this.tokens.signAccessToken(
+      { sub: user.id, email: user.email, fam: familyId },
+      now,
+    );
     return { user: toUserDto(user), accessToken, expiresIn: this.tokens.accessTtlSeconds };
   }
 
@@ -153,13 +156,19 @@ export class AuthService {
     });
 
     this.setRefreshCookie(res, refresh.token, this.tokens.refreshTtlSeconds);
-    const accessToken = this.tokens.signAccessToken({ sub: user.id, email: user.email, fam: familyId }, now);
+    const accessToken = this.tokens.signAccessToken(
+      { sub: user.id, email: user.email, fam: familyId },
+      now,
+    );
     return { user: toUserDto(user), accessToken, expiresIn: this.tokens.accessTtlSeconds };
   }
 
   async refresh(refreshCookie: string | undefined, res: Response): Promise<RefreshResponse> {
     if (!refreshCookie) {
-      throw unauthenticated(API_ERROR_CODES.REFRESH_TOKEN_INVALID, 'Refresh token is missing or invalid.');
+      throw unauthenticated(
+        API_ERROR_CODES.REFRESH_TOKEN_INVALID,
+        'Refresh token is missing or invalid.',
+      );
     }
     const tokenHash = this.tokens.hashRefreshToken(refreshCookie);
     const existing = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
@@ -273,7 +282,11 @@ export class AuthService {
     }
     const valid = await this.safeVerify(user.passwordHash, input.currentPassword);
     if (!valid) {
-      throw new ApiError(401, API_ERROR_CODES.INVALID_CREDENTIALS, 'Current password is incorrect.');
+      throw new ApiError(
+        401,
+        API_ERROR_CODES.INVALID_CREDENTIALS,
+        'Current password is incorrect.',
+      );
     }
     if (input.currentPassword === input.newPassword) {
       throw new ApiError(422, API_ERROR_CODES.VALIDATION_ERROR, 'Request validation failed.', {

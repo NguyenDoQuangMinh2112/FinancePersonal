@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { cn } from '@/lib/utils';
 
 type SummaryTone = 'neutral' | 'goals' | 'savings' | 'calendar' | 'shopping';
@@ -6,6 +8,8 @@ interface SummaryTileProps {
   label: string;
   value: string;
   hint?: string;
+  /** How the value is computed, behind an (i) button next to the label. */
+  info?: ReactNode;
   progress?: { pct: number; label: string };
   /** Page-specific accent so the goals and savings overviews read differently. */
   tone?: SummaryTone;
@@ -48,19 +52,39 @@ const TONE_STYLES: Record<
 };
 
 /** Compact overview tile used by the annual-goal and savings summary strips. */
-export function SummaryTile({ label, value, hint, progress, tone = 'neutral' }: SummaryTileProps) {
+export function SummaryTile({
+  label,
+  value,
+  hint,
+  info,
+  progress,
+  tone = 'neutral',
+}: SummaryTileProps) {
   const barPct = progress ? Math.min(100, Math.max(0, progress.pct)) : 0;
   const styles = TONE_STYLES[tone];
+  const labelText = (
+    <p
+      className={cn(
+        'text-[11px] font-semibold uppercase leading-4 tracking-[0.05em]',
+        styles.label,
+      )}
+    >
+      {label}
+    </p>
+  );
   return (
     <div className={cn('rounded-card border p-4 shadow-card', styles.card)}>
-      <p
-        className={cn(
-          'text-[11px] font-semibold uppercase leading-4 tracking-[0.05em]',
-          styles.label,
-        )}
-      >
-        {label}
-      </p>
+      {info ? (
+        <div className="flex items-center gap-1">
+          {labelText}
+          {/* -my-1: the 24px button must not make this tile taller than its neighbours. */}
+          <InfoTooltip label={`Giải thích: ${label}`} className="-my-1">
+            {info}
+          </InfoTooltip>
+        </div>
+      ) : (
+        labelText
+      )}
       <p className="mt-1 font-display text-[20px] font-extrabold leading-7 tracking-[-0.015em] text-navy-950 tabular-nums">
         {value}
       </p>

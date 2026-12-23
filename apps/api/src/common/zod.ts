@@ -18,7 +18,12 @@ export function parseInput<T extends z.ZodType>(
   input: unknown,
   options?: { rejectForeignCurrency?: boolean },
 ): z.infer<T> {
-  if (options?.rejectForeignCurrency !== false && input && typeof input === 'object' && !Array.isArray(input)) {
+  if (
+    options?.rejectForeignCurrency !== false &&
+    input &&
+    typeof input === 'object' &&
+    !Array.isArray(input)
+  ) {
     const currency = (input as Record<string, unknown>).currency;
     if (currency !== undefined && currency !== 'VND') {
       throw new ApiError(

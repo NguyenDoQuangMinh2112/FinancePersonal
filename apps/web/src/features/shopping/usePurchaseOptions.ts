@@ -7,6 +7,8 @@ import { PREVIEW_EXPENSE_CATEGORIES, PREVIEW_FUNDING_ACCOUNTS } from './purchase
 export interface PurchaseOption {
   value: string;
   label: string;
+  /** Accounts only, API mode: current balance as the API's decimal string. */
+  balance?: string;
 }
 
 export interface PurchaseOptionsState {
@@ -47,7 +49,7 @@ export function usePurchaseOptions(): PurchaseOptionsState {
 
   const accounts = (accountsQuery.data?.data ?? [])
     .filter((account) => !account.isArchived)
-    .map((account) => ({ value: account.id, label: account.name }));
+    .map((account) => ({ value: account.id, label: account.name, balance: account.balance }));
   const categories = (categoriesQuery.data?.data ?? [])
     .filter((category) => !category.isArchived)
     .map((category) => ({ value: category.id, label: category.name }));

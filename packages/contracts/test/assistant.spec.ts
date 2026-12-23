@@ -77,9 +77,9 @@ describe('agentParseResultSchema', () => {
 
   it('accepts a valid parse result with drafts and a clarification message', () => {
     expect(agentParseResultSchema.parse({ drafts: [draft], message: null }).drafts).toHaveLength(1);
-    expect(agentParseResultSchema.parse({ drafts: [], message: 'Chưa nhận ra khoản nào.' })).toEqual(
-      { drafts: [], message: 'Chưa nhận ra khoản nào.' },
-    );
+    expect(
+      agentParseResultSchema.parse({ drafts: [], message: 'Chưa nhận ra khoản nào.' }),
+    ).toEqual({ drafts: [], message: 'Chưa nhận ra khoản nào.' });
   });
 
   it('rejects invalid structured provider output', () => {

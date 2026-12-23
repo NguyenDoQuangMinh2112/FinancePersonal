@@ -16,10 +16,15 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { shellData } from '@/features/dashboard/shell-data';
+import { CategoriesTab } from '@/features/settings/CategoriesTab';
+import { NotificationsTab } from '@/features/settings/NotificationsTab';
+import { RecurringTab } from '@/features/settings/RecurringTab';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth-context';
@@ -31,7 +36,23 @@ import {
 } from './settings-schema';
 import { timezoneOptionsWith } from './timezones';
 
-type SettingsTab = 'profile' | 'security';
+type SettingsTab = 'profile' | 'security' | 'categories' | 'recurring' | 'notifications';
+
+const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
+  { id: 'profile', label: 'Hồ sơ' },
+  { id: 'security', label: 'Bảo mật' },
+  { id: 'categories', label: 'Danh mục' },
+  { id: 'recurring', label: 'Giao dịch định kỳ' },
+  { id: 'notifications', label: 'Thông báo' },
+];
+
+const SETTINGS_GUIDE_STEPS = [
+  'Hồ sơ: tên hiển thị và múi giờ. Múi giờ quyết định “hôm nay” khi FinMate tính số liệu tháng và ngày đến hạn.',
+  'Bảo mật: đổi mật khẩu, hoặc đăng xuất khỏi mọi thiết bị nếu nghi tài khoản bị người khác dùng.',
+  'Danh mục: các nhóm thu và chi để phân loại giao dịch, lập ngân sách và xem báo cáo theo danh mục.',
+  'Giao dịch định kỳ: khoản lặp lại như lương, tiền nhà; FinMate tự ghi giao dịch vào ngày đến hạn.',
+  'Thông báo: chọn kênh nhận nhắc nhở ngoài ứng dụng (Web Push, Email, Zalo), giờ yên tĩnh và email báo cáo.',
+];
 
 interface ToastState {
   id: number;
@@ -108,94 +129,78 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
       ) : null}
 
       <form noValidate onSubmit={onSubmit} className="mt-5 space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="settings-display-name">
-            Tên hiển thị{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Input
-            id="settings-display-name"
-            type="text"
-            autoComplete="name"
-            aria-required="true"
-            aria-invalid={errors.displayName ? true : undefined}
-            aria-describedby={errors.displayName ? 'settings-display-name-error' : undefined}
-            disabled={isSubmitting}
-            {...register('displayName')}
-          />
-          {errors.displayName ? (
-            <p
-              id="settings-display-name-error"
-              className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.displayName.message}</span>
-            </p>
-          ) : null}
-        </div>
+        <FormField
+          id="settings-display-name"
+          label="Tên hiển thị"
+          required
+          hint="Tên FinMate dùng để chào bạn ở đầu các trang."
+          error={errors.displayName?.message}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="text"
+              autoComplete="name"
+              placeholder="Ví dụ: Minh"
+              disabled={isSubmitting}
+              {...register('displayName')}
+            />
+          )}
+        </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="settings-timezone">Múi giờ</Label>
-            <Select
-              id="settings-timezone"
-              aria-invalid={errors.timezone ? true : undefined}
-              aria-describedby={
-                errors.timezone ? 'settings-timezone-error' : 'settings-timezone-helper'
-              }
-              disabled={isSubmitting}
-              {...register('timezone')}
-            >
-              {timezoneOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            {errors.timezone ? (
-              <p
-                id="settings-timezone-error"
-                className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-              >
-                <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                <span>{errors.timezone.message}</span>
-              </p>
-            ) : (
-              <p id="settings-timezone-helper" className="text-xs leading-4 text-text-tertiary">
-                Múi giờ mới chỉ áp dụng cho dữ liệu ghi từ bây giờ.
-              </p>
+          <FormField
+            id="settings-timezone"
+            label="Múi giờ"
+            hint="Xác định “hôm nay” của bạn khi tính số liệu tháng này và ngày đến hạn giao dịch định kỳ."
+            info="Đổi múi giờ không làm đổi ngày của các giao dịch đã ghi. Giờ yên tĩnh và giờ gửi email báo cáo cũng tính theo múi giờ này."
+            error={errors.timezone?.message}
+          >
+            {(field) => (
+              <Select {...field} disabled={isSubmitting} {...register('timezone')}>
+                {timezoneOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
             )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="settings-email">Email</Label>
+          <FormField
+            id="settings-email"
+            label="Email"
+            hint="Dùng để đăng nhập và nhận email thông báo, báo cáo. Tính năng đổi email chưa khả dụng."
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="email"
+                value={user?.email ?? ''}
+                readOnly
+                aria-readonly="true"
+                className="bg-surface-subtle text-text-secondary"
+              />
+            )}
+          </FormField>
+        </div>
+
+        <FormField
+          id="settings-locale"
+          label="Ngôn ngữ & tiền tệ"
+          hint="Mọi số tiền trong FinMate được ghi bằng đồng Việt Nam (VND)."
+        >
+          {(field) => (
             <Input
-              id="settings-email"
-              type="email"
-              value={user?.email ?? ''}
+              {...field}
+              type="text"
+              value="Tiếng Việt · VND (vi-VN)"
               readOnly
               aria-readonly="true"
-              className="bg-surface-subtle text-text-secondary"
+              className="bg-surface-subtle text-text-secondary sm:max-w-[calc(50%-0.5rem)]"
             />
-            <p className="text-xs leading-4 text-text-tertiary">
-              Email dùng để đăng nhập và chưa thể thay đổi trong phiên bản này.
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="settings-locale">Ngôn ngữ & tiền tệ</Label>
-          <Input
-            id="settings-locale"
-            type="text"
-            value="Tiếng Việt · VND (vi-VN)"
-            readOnly
-            aria-readonly="true"
-            className="bg-surface-subtle text-text-secondary sm:max-w-[calc(50%-0.5rem)]"
-          />
-        </div>
+          )}
+        </FormField>
 
         <div className="flex justify-end pt-1">
           <Button
@@ -358,7 +363,7 @@ function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
               ) : (
                 <p
                   id="settings-new-password-helper"
-                  className="text-xs leading-4 text-text-tertiary"
+                  className="text-xs leading-4 text-text-secondary"
                 >
                   Từ 8 đến 72 ký tự, khác mật khẩu hiện tại.
                 </p>
@@ -487,14 +492,16 @@ function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
 }
 
 /**
- * Settings — Profile & Security preview (docs/DESIGN_SYSTEM.md §9.16, §5.2).
- * Tabs are URL-synced (`?tab=profile|security`).
+ * Settings — profile, security, categories and recurring rules
+ * (docs/DESIGN_SYSTEM.md §9.15). Tabs are URL-synced
+ * (`?tab=profile|security|categories|recurring|notifications`, unknown → profile).
  */
 export function SettingsPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [toast, setToast] = useState<ToastState | null>(null);
-  const tab: SettingsTab = searchParams.get('tab') === 'security' ? 'security' : 'profile';
+  const tab: SettingsTab =
+    SETTINGS_TABS.find((item) => item.id === searchParams.get('tab'))?.id ?? 'profile';
 
   useEffect(() => {
     document.title = 'Cài đặt · FinMate';
@@ -511,22 +518,19 @@ export function SettingsPage() {
   };
 
   const selectTab = (next: SettingsTab) => {
-    setSearchParams(next === 'security' ? { tab: 'security' } : { tab: 'profile' }, {
-      replace: true,
-    });
+    setSearchParams({ tab: next }, { replace: true });
   };
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
-    const next: SettingsTab = tab === 'profile' ? 'security' : 'profile';
-    selectTab(next);
+    const index = SETTINGS_TABS.findIndex((item) => item.id === tab);
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = SETTINGS_TABS[(index + step + SETTINGS_TABS.length) % SETTINGS_TABS.length];
+    if (!next) return;
+    selectTab(next.id);
+    document.getElementById(`settings-tab-${next.id}`)?.focus();
   };
-
-  const tabs: ReadonlyArray<{ id: SettingsTab; label: string }> = [
-    { id: 'profile', label: 'Hồ sơ' },
-    { id: 'security', label: 'Bảo mật' },
-  ];
 
   return (
     <AppShell
@@ -573,7 +577,7 @@ export function SettingsPage() {
                   Cài đặt
                 </h1>
                 <p className="mt-0.5 text-sm leading-5 text-text-secondary">
-                  Quản lý hồ sơ cá nhân và bảo mật tài khoản.
+                  Quản lý hồ sơ, bảo mật, danh mục, giao dịch định kỳ và thông báo.
                 </p>
               </div>
             </div>
@@ -589,14 +593,24 @@ export function SettingsPage() {
                 <p className="max-w-[170px] truncate text-[12.5px] font-semibold text-navy-950">
                   {user?.displayName ?? 'Tài khoản của bạn'}
                 </p>
-                <p className="text-[11px] leading-4 text-text-secondary">Hồ sơ &amp; bảo mật</p>
+                <p className="text-[11px] leading-4 text-text-secondary">Tài khoản cá nhân</p>
               </div>
             </div>
           </div>
         </section>
 
-        <div role="tablist" aria-label="Mục cài đặt" className="flex gap-1 border-b border-border">
-          {tabs.map((item) => {
+        <PageGuide
+          id="settings"
+          summary="Nơi chỉnh những thiết lập dùng chung cho cả FinMate. Chọn một thẻ bên dưới để xem và thay đổi."
+          steps={SETTINGS_GUIDE_STEPS}
+        />
+
+        <div
+          role="tablist"
+          aria-label="Mục cài đặt"
+          className="scrollbar-none flex gap-1 overflow-x-auto border-b border-border"
+        >
+          {SETTINGS_TABS.map((item) => {
             const selected = tab === item.id;
             return (
               <button
@@ -610,7 +624,7 @@ export function SettingsPage() {
                 onClick={() => selectTab(item.id)}
                 onKeyDown={onTabKeyDown}
                 className={cn(
-                  '-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
+                  '-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
                   selected
                     ? 'border-primary text-primary'
                     : 'border-transparent text-text-secondary hover:text-navy-900',
@@ -630,8 +644,14 @@ export function SettingsPage() {
         >
           {tab === 'profile' ? (
             <ProfileForm onSaved={notify} />
-          ) : (
+          ) : tab === 'security' ? (
             <SecurityPanel onSaved={notify} />
+          ) : tab === 'categories' ? (
+            <CategoriesTab onNotify={notify} />
+          ) : tab === 'recurring' ? (
+            <RecurringTab onNotify={notify} />
+          ) : (
+            <NotificationsTab onNotify={notify} />
           )}
         </div>
       </div>

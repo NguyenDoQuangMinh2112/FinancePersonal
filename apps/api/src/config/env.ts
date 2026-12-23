@@ -6,6 +6,11 @@ const booleanString = (defaultValue: boolean) =>
     .default(defaultValue ? 'true' : 'false')
     .transform((value) => value === 'true');
 
+const optionalString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+
 const postgresUrl = z
   .string()
   .min(1, 'DATABASE_URL is required')
@@ -67,6 +72,23 @@ export const envSchema = z.object({
   // for cost control, demos, or when a provider's quota is temporarily exhausted.
   MILO_LLM_PROVIDER: z.enum(['auto', 'groq', 'gemini', 'openrouter', 'rules']).default('auto'),
   MILO_LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(12_000),
+
+  // --- D21 external notifications (all disabled by default; in-app is always on) ---
+  NOTIFY_WEB_PUSH_ENABLED: booleanString(false),
+  VAPID_PUBLIC_KEY: optionalString,
+  VAPID_PRIVATE_KEY: optionalString,
+  VAPID_SUBJECT: optionalString,
+  NOTIFY_EMAIL_ENABLED: booleanString(false),
+  EMAIL_PROVIDER: z.enum(['none', 'smtp', 'resend']).default('none'),
+  EMAIL_FROM: optionalString,
+  SMTP_URL: optionalString,
+  RESEND_API_KEY: optionalString,
+  NOTIFY_ZALO_ENABLED: booleanString(false),
+  ZALO_APP_ID: optionalString,
+  ZALO_APP_SECRET: optionalString,
+  ZALO_OA_ID: optionalString,
+  ZALO_ZNS_TEMPLATE_ID: optionalString,
+  ZALO_OA_LINK_URL: optionalString,
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -356,17 +356,13 @@ export function lunarHolidays(lunarYear: number): HolidayTemplate[] {
     const mung1Key = formatSolarDate(mung1);
     const eveKey = addSolarDays(mung1Key, -1);
     const eveParts = parseSolarDate(eveKey);
-    const eveLunar = eveParts
-      ? solarToLunar(eveParts.day, eveParts.month, eveParts.year)
-      : null;
+    const eveLunar = eveParts ? solarToLunar(eveParts.day, eveParts.month, eveParts.year) : null;
 
     holidays.push({
       key: `tet-am-eve-${solarYear}`,
       title: `Giao thừa Tết Nguyên Đán ${solarYear}`,
       date: eveKey,
-      ...(eveLunar
-        ? { lunarLabel: lunarDateLabel(eveLunar.day, eveLunar.month) }
-        : {}),
+      ...(eveLunar ? { lunarLabel: lunarDateLabel(eveLunar.day, eveLunar.month) } : {}),
       category: 'HOLIDAY',
       miloMood: 'celebration',
       defaultChecklist: TET_EVE_CHECKLIST,

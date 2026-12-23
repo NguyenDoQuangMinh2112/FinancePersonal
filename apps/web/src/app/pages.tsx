@@ -12,6 +12,9 @@ import { pageLoaders } from './page-loaders';
 
 export const LoginPage = lazyPage(pageLoaders.login, { fallback: <AuthPageSkeleton /> });
 export const RegisterPage = lazyPage(pageLoaders.register, { fallback: <AuthPageSkeleton /> });
+export const EmailDigestUnsubscribePage = lazyPage(pageLoaders.emailDigestUnsubscribe, {
+  fallback: <AuthPageSkeleton />,
+});
 export const OnboardingPage = lazyPage(pageLoaders.onboarding, { fallback: <AuthPageSkeleton /> });
 export const DashboardPage = lazyPage(pageLoaders.dashboard, {
   fallback: <DashboardPageSkeleton />,
@@ -35,3 +38,17 @@ export const ShoppingPage = lazyPage(pageLoaders.shopping, {
   fallback: <ShoppingPageSkeleton />,
 });
 export const SettingsPage = lazyPage(pageLoaders.settings, { fallback: <ListPageSkeleton /> });
+export const TransactionsPage = lazyPage(pageLoaders.transactions, {
+  fallback: <ListPageSkeleton />,
+});
+export const TransactionDetailPage = lazyPage(pageLoaders.transactionDetail, {
+  fallback: <ListPageSkeleton />,
+});
+export const AccountsPage = lazyPage(pageLoaders.accounts, { fallback: <ListPageSkeleton /> });
+export const AccountDetailPage = lazyPage(pageLoaders.accountDetail, {
+  fallback: <ListPageSkeleton />,
+});
+export const ReportsPage = lazyPage(pageLoaders.reports, { fallback: <ListPageSkeleton /> });
+export const FinancialPage = lazyPage(pageLoaders.financial, { fallback: <ListPageSkeleton /> });
+export const ForecastPage = lazyPage(pageLoaders.forecast, { fallback: <ListPageSkeleton /> });
+export const ActivityPage = lazyPage(pageLoaders.activity, { fallback: <ListPageSkeleton /> });

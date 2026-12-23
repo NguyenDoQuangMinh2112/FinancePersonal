@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { onAuthFailure } from '@/lib/api-client';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import {
@@ -47,6 +48,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
     USE_DEMO_ADAPTER ? readStoredSession() : null,
   );
   const [initializing, setInitializing] = useState(!USE_DEMO_ADAPTER);
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? null;
+  const cachedUserId = useRef(userId);
+
+  useEffect(() => {
+    // Most query keys are not user-scoped: drop the cache once its owner is gone
+    // (logout, expiry, account switch) so the next account in this tab never sees it.
+    if (cachedUserId.current !== null && cachedUserId.current !== userId) queryClient.clear();
+    cachedUserId.current = userId;
+  }, [queryClient, userId]);
 
   useEffect(() => {
     if (USE_DEMO_ADAPTER) return;

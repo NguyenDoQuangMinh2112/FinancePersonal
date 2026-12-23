@@ -1,6 +1,7 @@
 import { ArrowRight, Target, Trophy } from 'lucide-react';
 import { formatMillions, formatVnd } from '../format';
 import type { AnnualGoalSummary } from '../types';
+import { CardLink } from './CardLink';
 
 const RING_RADIUS = 48;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -122,8 +123,16 @@ export function AnnualGoalCard({ goal, onViewDetail }: AnnualGoalCardProps) {
             />
           </div>
           <p className="mt-2 text-[11.5px] leading-4 text-text-secondary">
-            Còn {goal.monthsLeft} tháng để hoàn thành mục tiêu!
+            {goal.target > 0
+              ? `Còn ${goal.monthsLeft} tháng để hoàn thành mục tiêu!`
+              : 'Tạo mục tiêu năm “Theo số tiền” (ví dụ: tiết kiệm 120.000.000đ) để theo dõi tiến độ tại đây.'}
           </p>
+          <div className="-ml-1.5 mt-1 flex flex-wrap">
+            {goal.target > 0 ? null : (
+              <CardLink to={`/goals?year=${goal.year}`}>Đặt mục tiêu năm</CardLink>
+            )}
+            <CardLink to="/forecast">Xem dự báo cuối năm</CardLink>
+          </div>
         </div>
       </div>
 

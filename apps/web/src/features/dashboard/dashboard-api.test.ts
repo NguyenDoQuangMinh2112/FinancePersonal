@@ -59,6 +59,7 @@ describe('toDashboardData', () => {
     expect(data.categories.items).toEqual([]);
     expect(data.alert).toBeNull();
     expect(data.notifications).toEqual([]);
+    expect(data.recentActivity).toEqual([]);
   });
 
   it('maps real values and folds categories beyond the fourth into "Khác"', () => {
@@ -91,8 +92,20 @@ describe('toDashboardData', () => {
       },
     ];
 
+    dto.recentActivity = Array.from({ length: 7 }, (_, i) => ({
+      id: String(10 - i),
+      actor: null,
+      action: 'transaction.created',
+      entityType: 'transaction',
+      entityId: `tx-${i}`,
+      summary: 'Created expense transaction',
+      metadata: null,
+      createdAt: '2026-12-20T00:00:00.000Z',
+    }));
+
     const data = toDashboardData(dto, context);
 
+    expect(data.recentActivity.map((row) => row.id)).toEqual(['10', '9', '8', '7', '6']);
     expect(data.kpis.budget).toEqual({ remaining: 3_000_000, usedPct: 80 });
     expect(data.financeYear.months[11]).toMatchObject({ income: 30_000_000, savings: 18_000_000 });
     expect(data.categories.items.map((i) => i.label)).toEqual(['A', 'B', 'C', 'D', 'Khác']);

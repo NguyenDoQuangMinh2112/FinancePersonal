@@ -8,8 +8,8 @@ export const emailFieldSchema = z
   .string()
   .trim()
   .min(1, { error: 'Vui lòng nhập email.' })
-  .max(EMAIL_MAX, { error: 'Email quá dài.' })
-  .pipe(z.email({ error: 'Email không hợp lệ.' }));
+  .max(EMAIL_MAX, { error: 'Email quá dài, tối đa 254 ký tự.' })
+  .pipe(z.email({ error: 'Email chưa đúng định dạng, ví dụ: minh@gmail.com.' }));
 
 export const passwordFieldSchema = z
   .string()

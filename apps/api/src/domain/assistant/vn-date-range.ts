@@ -106,7 +106,7 @@ function previousMonth(year: number, month: number): { year: number; month: numb
 function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
   const index = year * 12 + (month - 1) + delta;
   const nextYear = Math.floor(index / 12);
-  const nextMonth = ((index % 12) + 12) % 12 + 1;
+  const nextMonth = (((index % 12) + 12) % 12) + 1;
   return { year: nextYear, month: nextMonth };
 }
 
@@ -178,16 +178,13 @@ function extractExplicitDates(
  * - `tháng này` → 1st..today
  * - `tháng trước` → full previous month
  */
-export function resolveVnDateRange(
-  message: string,
-  todayLocal: string,
-): DateRangeResult | null {
+export function resolveVnDateRange(message: string, todayLocal: string): DateRangeResult | null {
   const normalized = normalizeVnText(message);
   const today = parseDateOnlyParts(todayLocal);
   const hasPhrase = (phrase: string) =>
-    new RegExp(`(?:^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`).test(
-      normalized,
-    );
+    new RegExp(
+      `(?:^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`,
+    ).test(normalized);
 
   // Explicit calendar dates win over relative phrases ("từ 1/12 đến 10/12", "ngày 20/12").
   const explicit = extractExplicitDates(normalized, today);
@@ -204,9 +201,10 @@ export function resolveVnDateRange(
     return { fromDate: date, toDate: date, label: `Ngày ${d}/${m}/${y}` };
   }
 
-  const dayCount = /(?:^|[^a-z0-9])(\d{1,4})\s*ngay\s*(truoc|qua|gan day|vua qua|nay)(?![a-z0-9])/.exec(
-    normalized,
-  );
+  const dayCount =
+    /(?:^|[^a-z0-9])(\d{1,4})\s*ngay\s*(truoc|qua|gan day|vua qua|nay)(?![a-z0-9])/.exec(
+      normalized,
+    );
   if (dayCount) {
     const count = Number(dayCount[1]);
     const kind = dayCount[2]!;
@@ -283,9 +281,9 @@ export function resolveVnMonth(message: string, todayLocal: string): ResolvedMon
   const normalized = normalizeVnText(message);
   const today = parseDateOnlyParts(todayLocal);
   const hasPhrase = (phrase: string) =>
-    new RegExp(`(?:^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`).test(
-      normalized,
-    );
+    new RegExp(
+      `(?:^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`,
+    ).test(normalized);
 
   if (hasPhrase('thang truoc')) {
     const prev = previousMonth(today.year, today.month);
@@ -334,9 +332,9 @@ export function resolveVnComparison(
   const normalized = normalizeVnText(message);
   const today = parseDateOnlyParts(todayLocal);
   const hasPhrase = (phrase: string) =>
-    new RegExp(`(?:^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`).test(
-      normalized,
-    );
+    new RegExp(
+      `(?:^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`,
+    ).test(normalized);
 
   // Any comparison phrase ("so sánh", "so với", "với", "hơn", "kém"...) must be
   // present: a plain "chi tiêu tháng trước" / "tuần trước" is a period lookup,
@@ -345,8 +343,7 @@ export function resolveVnComparison(
     /(?:^|[^a-z0-9])(so sanh|so voi|voi|hon|kem|chenh lech|tang hay giam)(?![a-z0-9])/.test(
       normalized,
     );
-  const mentionsWeek =
-    hasPhrase('tuan nay') || hasPhrase('tuan truoc') || hasPhrase('trong tuan');
+  const mentionsWeek = hasPhrase('tuan nay') || hasPhrase('tuan truoc') || hasPhrase('trong tuan');
   const mentionsMonth =
     hasPhrase('thang nay') || hasPhrase('thang truoc') || hasPhrase('trong thang');
 

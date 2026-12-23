@@ -7,8 +7,10 @@ import {
   TreePine,
   type LucideIcon,
 } from 'lucide-react';
+import { MiloMascot } from '@/components/milo/MiloMascot';
 import { cn } from '@/lib/utils';
 import type { EventIcon, EventTone, UpcomingEventItem } from '../types';
+import { CardLink } from './CardLink';
 
 const EVENT_ICON: Record<EventIcon, LucideIcon> = {
   heart: Heart,
@@ -62,9 +64,14 @@ export function UpcomingEventsCard({ events, onViewAll }: UpcomingEventsCardProp
       </div>
 
       {events.length === 0 && (
-        <p className="mt-3 flex-1 text-[12.5px] leading-5 text-text-secondary">
-          Chưa có sự kiện sắp tới.
-        </p>
+        <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-1 py-2 text-center">
+          <MiloMascot mood="sleeping" size="md" />
+          <p className="text-[12.5px] leading-5 text-text-secondary">Chưa có sự kiện sắp tới.</p>
+          <p className="max-w-xs text-[12px] leading-[18px] text-text-secondary">
+            Lưu sinh nhật, chuyến đi hay ngày lễ để được nhắc trước và dự trù chi phí.
+          </p>
+          <CardLink to="/calendar?new=1">Thêm sự kiện</CardLink>
+        </div>
       )}
 
       <ul className="mt-3 flex-1 space-y-0.5">

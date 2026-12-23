@@ -1,74 +1,62 @@
 import { useId } from 'react';
-import { ArrowRight, Pencil, Plus } from 'lucide-react';
+import { ArrowRight, Landmark, Minus, Pencil, Plus } from 'lucide-react';
 import { Link } from 'react-router';
+import type { SavingsGoalDto } from '@finmate/contracts';
 import { Button } from '@/components/ui/button';
-import { formatVnd } from '@/features/dashboard/format';
+import { formatDateDisplay, formatVndMoney, isPositiveMoney } from '@/features/transactions/format';
 import { cn } from '@/lib/utils';
-import type { SavingsGoalProgress } from '../goal-calculations';
-import { formatDateShortVi, formatDeadlineHint } from '../format';
 import {
   SAVINGS_GOAL_STATUS_LABELS,
   SAVINGS_GOAL_TYPE_LABELS,
-  type AnnualGoal,
-  type SavingsGoal,
-  type SavingsGoalStatus,
-} from '../types';
+  barPercent,
+  formatDeadlineHint,
+  formatPercent,
+  statusBadgeClass,
+} from '../format';
 
 interface SavingsGoalCardProps {
-  goal: SavingsGoal;
-  progress: SavingsGoalProgress;
-  linkedAnnualGoal: AnnualGoal | null;
+  goal: SavingsGoalDto;
   today: string;
   onContribute: () => void;
+  onWithdraw: () => void;
   onEdit: () => void;
 }
 
-function statusClass(status: SavingsGoalStatus): string {
-  switch (status) {
-    case 'ACHIEVED':
-      return 'border-success/30 bg-success-bg text-success-text';
-    case 'PAUSED':
-      return 'border-warning/30 bg-warning-bg text-warning-text';
-    case 'CANCELLED':
-      return 'border-border bg-surface-subtle text-text-secondary';
-    default:
-      return 'border-info/25 bg-info-bg text-info-text';
-  }
-}
-
-/** One savings fund card with balance, target, pace and quick actions. */
+/** One savings fund card: balance, target, pace and quick actions (all values from the API). */
 export function SavingsGoalCard({
   goal,
-  progress,
-  linkedAnnualGoal,
   today,
   onContribute,
+  onWithdraw,
   onEdit,
 }: SavingsGoalCardProps) {
   const headingId = useId();
-  const barPct = Math.min(100, progress.progressPct);
-  const canContribute = goal.status === 'ACTIVE';
+  const barPct = barPercent(goal.progressPercent);
+  const active = goal.status === 'ACTIVE';
 
   return (
     <article
       aria-labelledby={headingId}
-      className="flex flex-col rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+      className={cn(
+        'flex flex-col rounded-card border border-border bg-card p-4 shadow-card sm:p-5',
+        (goal.status === 'PAUSED' || goal.status === 'CANCELLED') && 'opacity-75',
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-pill bg-info-bg px-2 py-0.5 text-[10.5px] font-semibold text-info-text">
             {SAVINGS_GOAL_TYPE_LABELS[goal.type]}
           </span>
-          {linkedAnnualGoal ? (
+          {goal.linkedAnnualGoal ? (
             <span className="rounded-pill border border-border bg-surface-subtle px-2 py-0.5 text-[10.5px] font-medium text-text-secondary">
-              Mục tiêu {linkedAnnualGoal.year}
+              Mục tiêu {goal.linkedAnnualGoal.planYear}
             </span>
           ) : null}
         </div>
         <span
           className={cn(
             'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-            statusClass(goal.status),
+            statusBadgeClass(goal.status),
           )}
         >
           {SAVINGS_GOAL_STATUS_LABELS[goal.status]}
@@ -82,23 +70,19 @@ export function SavingsGoalCard({
         {goal.name}
       </h3>
 
-      {linkedAnnualGoal ? (
-        <p className="mt-0.5 truncate text-[11.5px] leading-4 text-text-secondary">
-          Thuộc mục tiêu: {linkedAnnualGoal.title}
-        </p>
-      ) : (
-        <p className="mt-0.5 text-[11.5px] leading-4 text-text-tertiary">
-          Chưa liên kết mục tiêu năm
-        </p>
-      )}
+      <p className="mt-0.5 truncate text-[11.5px] leading-4 text-text-secondary">
+        {goal.linkedAnnualGoal
+          ? `Thuộc mục tiêu: ${goal.linkedAnnualGoal.title}`
+          : 'Chưa liên kết mục tiêu năm'}
+      </p>
 
       <div className="mt-3">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
           <span className="font-display text-[18px] font-extrabold leading-6 tracking-[-0.015em] text-navy-950 tabular-nums">
-            {formatVnd(progress.balance)}
+            {formatVndMoney(goal.currentBalance)}
           </span>
           <span className="text-[11.5px] font-medium text-text-secondary tabular-nums">
-            / {formatVnd(progress.target)}
+            / {formatVndMoney(goal.targetAmount)}
           </span>
         </p>
 
@@ -117,29 +101,35 @@ export function SavingsGoalCard({
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] leading-4">
-          <span className="font-semibold text-navy-950">{progress.progressPct}%</span>
+          <span className="font-semibold text-navy-950">{formatPercent(goal.progressPercent)}</span>
           <span className="text-text-secondary">
-            {progress.remaining === 0 ? 'Đã đạt mục tiêu' : `Còn ${formatVnd(progress.remaining)}`}
+            {isPositiveMoney(goal.remainingAmount)
+              ? `Còn ${formatVndMoney(goal.remainingAmount)}`
+              : 'Đã đạt mục tiêu'}
           </span>
         </div>
       </div>
 
       <div className="mt-3 space-y-1 rounded-inner border border-border bg-surface-subtle px-3 py-2 text-[11.5px] leading-4 text-text-secondary">
+        <p className="flex items-center gap-1.5">
+          <Landmark className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Tài khoản: {goal.account.name}</span>
+        </p>
         {goal.deadline ? (
           <>
             <p>
-              Hạn {formatDateShortVi(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
+              Hạn {formatDateDisplay(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
             </p>
             <p>
-              {progress.monthlyNeeded === null
+              {goal.monthlyNeeded === null
                 ? 'Hạn chót đã qua — điều chỉnh hạn để tiếp tục theo dõi.'
-                : progress.monthlyNeeded === 0
+                : goal.monthlyNeeded === '0.00'
                   ? 'Bạn đã tích lũy đủ cho quỹ này.'
-                  : `Cần ${formatVnd(progress.monthlyNeeded)}/tháng để kịp hạn.`}
+                  : `Cần ${formatVndMoney(goal.monthlyNeeded)}/tháng để kịp hạn.`}
             </p>
           </>
         ) : (
-          <p>Không có hạn chót — tích lũy theo tốc độ của bạn.</p>
+          <p>Không có hạn — tích lũy theo tốc độ của bạn.</p>
         )}
       </div>
 
@@ -149,11 +139,22 @@ export function SavingsGoalCard({
           size="sm"
           variant="secondary"
           onClick={onContribute}
-          disabled={!canContribute}
-          title={canContribute ? 'Nạp tiền vào quỹ' : 'Quỹ không ở trạng thái đang tích luỹ'}
+          disabled={!active}
+          title={active ? 'Nạp tiền vào quỹ' : 'Quỹ không ở trạng thái đang tích luỹ'}
         >
           <Plus className="size-4" aria-hidden="true" />
           Nạp tiền
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onWithdraw}
+          disabled={!isPositiveMoney(goal.currentBalance)}
+          title="Rút tiền từ quỹ"
+        >
+          <Minus className="size-4" aria-hidden="true" />
+          Rút tiền
         </Button>
 
         <Link

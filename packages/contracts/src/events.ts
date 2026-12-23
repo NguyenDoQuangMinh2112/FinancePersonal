@@ -108,9 +108,15 @@ export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export const eventListQuerySchema = z.object({
   from: z.preprocess((value) => (value === '' ? undefined : value), isoTimestampSchema.optional()),
   to: z.preprocess((value) => (value === '' ? undefined : value), isoTimestampSchema.optional()),
-  category: z.preprocess((value) => (value === '' ? undefined : value), eventCategorySchema.optional()),
+  category: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    eventCategorySchema.optional(),
+  ),
   status: z.preprocess((value) => (value === '' ? undefined : value), eventStatusSchema.optional()),
-  q: z.preprocess((value) => (value === '' ? undefined : value), z.string().trim().max(120).optional()),
+  q: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().trim().max(120).optional(),
+  ),
 });
 export type EventListQuery = z.infer<typeof eventListQuerySchema>;
 
@@ -193,6 +199,8 @@ export interface EventDto {
   status: EventStatus;
   reminderMinutesBefore: number | null;
   notes: string | null;
+  /** D20 catalog key for imported/confirmed holidays; read-only, `null` otherwise. */
+  holidayKey: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -335,10 +343,7 @@ export const holidayPlanRequestSchema = z.object({
 export type HolidayPlanRequest = z.infer<typeof holidayPlanRequestSchema>;
 
 /** Checklist items Milo returns (4–6 concrete Vietnamese actions). */
-export const holidayChecklistSchema = z
-  .array(z.string().trim().min(1).max(160))
-  .min(4)
-  .max(6);
+export const holidayChecklistSchema = z.array(z.string().trim().min(1).max(160)).min(4).max(6);
 
 /**
  * Zod shape of the JSON the LLM is asked to return for a holiday plan.
@@ -346,11 +351,7 @@ export const holidayChecklistSchema = z
  * deterministically from `suggestedBudget` and `daysUntil`.
  */
 export const holidayPlanAiResponseSchema = z.object({
-  suggestedBudget: z.coerce
-    .number()
-    .finite()
-    .min(0)
-    .max(1_000_000_000_000),
+  suggestedBudget: z.coerce.number().finite().min(0).max(1_000_000_000_000),
   checklist: holidayChecklistSchema,
   miloAdvice: z.string().trim().min(1).max(600),
   miloMood: MiloMoodSchema,

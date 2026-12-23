@@ -28,10 +28,7 @@ export class AnnualGoalsController {
   constructor(private readonly goals: AnnualGoalsService) {}
 
   @Get()
-  list(
-    @CurrentUser() user: AuthUser,
-    @Query() query: unknown,
-  ): Promise<AnnualGoalListResponse> {
+  list(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<AnnualGoalListResponse> {
     return this.goals.list(user.userId, parseInput(annualGoalListQuerySchema, query));
   }
 
@@ -42,10 +39,7 @@ export class AnnualGoalsController {
   }
 
   @Get(':id')
-  get(
-    @CurrentUser() user: AuthUser,
-    @Param('id') id: string,
-  ): Promise<AnnualGoalDetailDto> {
+  get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<AnnualGoalDetailDto> {
     return this.goals.get(user.userId, parseUuid(id, 'id'));
   }
 

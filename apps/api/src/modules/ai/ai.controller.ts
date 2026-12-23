@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   Param,
   Post,
   Req,
@@ -26,8 +27,12 @@ import { parseInput, parseUuid } from '../../common/zod';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
+import { RateLimitService } from '../auth/rate-limit.service';
 import { AiOrchestratorService } from './ai-orchestrator.service';
 import { ProposalService } from './proposal.service';
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 function writeSseEvent(res: Response, event: string, data: unknown): void {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -37,6 +42,18 @@ function proposalIdFromMetadata(metadata: Prisma.JsonValue | null): string | nul
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
   const value = (metadata as Record<string, unknown>).proposalId;
   return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** Every proposal of a multi-item turn (`propose_transactions`), else the single one. */
+function proposalIdsFromMetadata(metadata: Prisma.JsonValue | null): string[] {
+  const single = proposalIdFromMetadata(metadata);
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return [];
+  const value = (metadata as Record<string, unknown>).proposalIds;
+  return Array.isArray(value) && value.every((id) => typeof id === 'string')
+    ? (value as string[])
+    : single
+      ? [single]
+      : [];
 }
 
 function hasRenderableUiPayload(payload: UiPayload): boolean {
@@ -61,9 +78,7 @@ function uiPayloadsFromMessage(
   }
 
   if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
-    const parsedLegacy = UiPayloadSchema.safeParse(
-      (metadata as Record<string, unknown>).uiPayload,
-    );
+    const parsedLegacy = UiPayloadSchema.safeParse((metadata as Record<string, unknown>).uiPayload);
     if (parsedLegacy.success && hasRenderableUiPayload(parsedLegacy.data)) {
       return [parsedLegacy.data];
     }
@@ -73,10 +88,13 @@ function uiPayloadsFromMessage(
 
 @Controller('ai')
 export class AiController {
+  private readonly logger = new Logger(AiController.name);
+
   constructor(
     private readonly orchestrator: AiOrchestratorService,
     private readonly proposals: ProposalService,
     private readonly prisma: PrismaService,
+    private readonly rateLimits: RateLimitService,
   ) {}
 
   @Post('chat/stream')
@@ -87,6 +105,10 @@ export class AiController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
+    this.rateLimits.consumeRules(user.userId, [
+      { bucket: 'ai:chat:minute', limit: 20, windowMs: MINUTE_MS },
+      { bucket: 'ai:chat:day', limit: 200, windowMs: DAY_MS },
+    ]);
     const parsed = parseInput(sendChatMessageSchema, body);
     const requestId = requestIdFor(req);
 
@@ -105,8 +127,13 @@ export class AiController {
         writeSseEvent(res, event.event, event.data);
       }
     } catch (error) {
+      // Headers are already sent, so ApiExceptionFilter can't handle this: log the real error
+      // here and never stream internals (Prisma messages, file paths) to the browser.
+      this.logger.error(
+        `Chat stream failed (request ${requestId}): ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+      );
       writeSseEvent(res, 'error', {
-        message: error instanceof Error ? error.message : 'Unexpected error.',
+        message: 'Milo gặp lỗi khi xử lý tin nhắn này. Bạn thử gửi lại sau nhé!',
       });
       writeSseEvent(res, 'done', { conversationId: parsed.conversationId ?? '' });
     } finally {
@@ -147,7 +174,8 @@ export class AiController {
     const conversation = await this.prisma.aiConversation.findFirst({
       where: { id: conversationId, userId: user.userId },
       include: {
-        messages: { orderBy: { createdAt: 'asc' } },
+        // A turn's user + assistant rows can share a millisecond; 'user' > 'assistant' keeps the question first.
+        messages: { orderBy: [{ createdAt: 'asc' }, { role: 'desc' }] },
         proposals: { orderBy: { createdAt: 'asc' } },
       },
     });
@@ -155,6 +183,7 @@ export class AiController {
       throw notFound('Conversation not found.');
     }
 
+    const now = Date.now();
     return {
       id: conversation.id,
       title: conversation.title,
@@ -165,6 +194,7 @@ export class AiController {
         miloMood:
           (message.miloMood as ConversationDetailDto['messages'][number]['miloMood']) ?? null,
         proposalId: proposalIdFromMetadata(message.metadata),
+        proposalIds: proposalIdsFromMetadata(message.metadata),
         uiPayloads: uiPayloadsFromMessage(message.uiPayloads, message.metadata),
         createdAt: message.createdAt.toISOString(),
       })),
@@ -174,7 +204,11 @@ export class AiController {
         summaryVi: proposal.summaryVi,
         payload: proposal.payload as Record<string, unknown>,
         expiresAt: proposal.expiresAt.toISOString(),
-        status: proposal.status,
+        // The row only flips to EXPIRED on a late approve; history shows the effective state.
+        status:
+          proposal.status === 'PENDING' && proposal.expiresAt.getTime() <= now
+            ? 'EXPIRED'
+            : proposal.status,
       })),
     };
   }

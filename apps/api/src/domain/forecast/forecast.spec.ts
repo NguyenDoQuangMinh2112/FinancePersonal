@@ -156,10 +156,22 @@ describe('simulateForecast', () => {
       goldenContext(),
     );
 
-    expect(result.months[2]).toMatchObject({ totalExpenses: '27000000.00', netCashFlow: '3000000.00' });
-    expect(result.months[3]).toMatchObject({ totalExpenses: '22000000.00', netCashFlow: '8000000.00' });
-    expect(result.months[4]).toMatchObject({ totalExpenses: '22000000.00', netCashFlow: '8000000.00' });
-    expect(result.months[5]).toMatchObject({ totalExpenses: '19000000.00', netCashFlow: '11000000.00' });
+    expect(result.months[2]).toMatchObject({
+      totalExpenses: '27000000.00',
+      netCashFlow: '3000000.00',
+    });
+    expect(result.months[3]).toMatchObject({
+      totalExpenses: '22000000.00',
+      netCashFlow: '8000000.00',
+    });
+    expect(result.months[4]).toMatchObject({
+      totalExpenses: '22000000.00',
+      netCashFlow: '8000000.00',
+    });
+    expect(result.months[5]).toMatchObject({
+      totalExpenses: '19000000.00',
+      netCashFlow: '11000000.00',
+    });
     expect(result.totals.expenses).toBe('265000000.00');
     expect(result.totals.endingLiquidBalance).toBe('145000000.00');
     expect(result.totals.negativeCashFlowMonths).toEqual(['2027-01']);

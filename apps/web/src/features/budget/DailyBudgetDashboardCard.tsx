@@ -83,7 +83,7 @@ export function DailyBudgetDashboardCard() {
         </div>
 
         <Link
-          to="/budgets"
+          to="/budgets?tab=daily"
           className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-white px-3 py-1.5 text-[11.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
         >
           Xem lịch ngân sách
@@ -120,7 +120,7 @@ export function DailyBudgetDashboardCard() {
             {summaryValue}
           </dd>
           {summaryHint ? (
-            <p className="text-[10.5px] leading-4 text-text-tertiary">{summaryHint}</p>
+            <p className="text-[10.5px] leading-4 text-text-secondary">{summaryHint}</p>
           ) : null}
         </div>
       </dl>

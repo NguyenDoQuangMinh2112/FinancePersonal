@@ -58,15 +58,11 @@ export class LlmGatewayService {
   async generate(request: LlmChatRequest, requestId: string): Promise<LlmGenerateOutcome> {
     const startedAt = Date.now();
     const fallbackReasons: string[] = [];
-    const allow = (name: LlmChatProviderName) =>
-      this.provider === 'auto' || this.provider === name;
+    const allow = (name: LlmChatProviderName) => this.provider === 'auto' || this.provider === name;
 
     if (this.groqApiKey && allow('groq')) {
-      const turn = await this.tryProvider(
-        'groq',
-        this.groqModel,
-        fallbackReasons,
-        (signal) => callGroq(this.groqApiKey as string, this.groqModel, request, signal),
+      const turn = await this.tryProvider('groq', this.groqModel, fallbackReasons, (signal) =>
+        callGroq(this.groqApiKey as string, this.groqModel, request, signal),
       );
       if (turn) {
         return this.resolved('groq', this.groqModel, turn, requestId, startedAt, fallbackReasons);
@@ -74,11 +70,8 @@ export class LlmGatewayService {
     }
 
     if (this.geminiApiKey && allow('gemini')) {
-      const turn = await this.tryProvider(
-        'gemini',
-        GEMINI_MODEL,
-        fallbackReasons,
-        (signal) => callGemini(this.geminiApiKey as string, request, signal),
+      const turn = await this.tryProvider('gemini', GEMINI_MODEL, fallbackReasons, (signal) =>
+        callGemini(this.geminiApiKey as string, request, signal),
       );
       if (turn) {
         return this.resolved('gemini', GEMINI_MODEL, turn, requestId, startedAt, fallbackReasons);

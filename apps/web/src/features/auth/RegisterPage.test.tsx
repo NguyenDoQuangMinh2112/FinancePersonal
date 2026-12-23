@@ -69,8 +69,31 @@ describe('Register screen', () => {
     expect(
       await screen.findByText('Tên hiển thị không được vượt quá 50 ký tự.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Email không hợp lệ.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Email chưa đúng định dạng, ví dụ: minh@gmail.com.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Mật khẩu phải có ít nhất 8 ký tự.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/Mật khẩu/)).toHaveAccessibleDescription(
+      'Từ 8 đến 72 ký tự, không bắt buộc chữ hoa, chữ số hay ký tự đặc biệt. Mật khẩu phải có ít nhất 8 ký tự.',
+    );
+  });
+
+  it('explains each field and the next step before the user submits', () => {
+    renderApp('/register');
+
+    expect(screen.getByLabelText(/Tên hiển thị/)).toHaveAccessibleDescription(
+      'FinMate dùng tên này để chào bạn, tối đa 50 ký tự.',
+    );
+    expect(screen.getByLabelText(/Tên hiển thị/)).toHaveAttribute('placeholder', 'Ví dụ: Minh');
+    expect(screen.getByLabelText(/Email/)).toHaveAccessibleDescription(
+      'Bạn sẽ dùng email này để đăng nhập.',
+    );
+    // Same rule as passwordFieldSchema: 8–72 characters, no complexity requirement.
+    expect(screen.getByLabelText(/Mật khẩu/)).toHaveAccessibleDescription(
+      'Từ 8 đến 72 ký tự, không bắt buộc chữ hoa, chữ số hay ký tự đặc biệt.',
+    );
+    expect(screen.getByText(/Bước tiếp theo: xác nhận hồ sơ/)).toBeInTheDocument();
   });
 
   it('toggles password visibility', async () => {

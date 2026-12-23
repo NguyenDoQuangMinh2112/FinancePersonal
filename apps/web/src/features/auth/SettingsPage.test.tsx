@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +74,7 @@ describe('Settings — Profile & Security', () => {
     await user.selectOptions(screen.getByLabelText('Múi giờ'), 'Asia/Tokyo');
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
-    expect(await screen.findByRole('button', { name: /Đang lưu/ })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Đang lưu/ })).toBeDisabled());
     expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ.');
     expect(
       screen.getByRole('heading', { level: 1, name: /Xin chào Minh Mới/ }),

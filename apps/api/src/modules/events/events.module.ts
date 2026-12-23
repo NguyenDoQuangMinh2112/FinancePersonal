@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AccountsModule } from '../accounts/accounts.module';
 import { LlmModule } from '../ai/llm/llm.module';
 import { TransactionsModule } from '../transactions/transactions.module';
+import { CalendarHolidaysController } from './calendar-holidays.controller';
 import {
   EventChecklistController,
   EventExpensesController,
@@ -10,6 +11,7 @@ import {
 } from './events.controller';
 import { EventsHolidayService } from './events-holiday.service';
 import { EventsService } from './events.service';
+import { HolidayCatalogService } from './holiday-catalog.service';
 
 @Module({
   imports: [TransactionsModule, AccountsModule, LlmModule],
@@ -18,8 +20,9 @@ import { EventsService } from './events.service';
     EventExpensesController,
     EventScheduleController,
     EventChecklistController,
+    CalendarHolidaysController,
   ],
-  providers: [EventsService, EventsHolidayService],
-  exports: [EventsService, EventsHolidayService],
+  providers: [EventsService, EventsHolidayService, HolidayCatalogService],
+  exports: [EventsService, EventsHolidayService, HolidayCatalogService],
 })
 export class EventsModule {}

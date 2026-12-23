@@ -49,8 +49,7 @@ function buildCategories(rows: CategoryBreakdownRow[]): ReportCategoryRow[] {
     grossExpenses: centsToMoney(row.grossExpenses),
     refunds: centsToMoney(row.refunds),
     netExpenses: centsToMoney(row.netExpenses),
-    sharePercent:
-      row.netExpenses > 0n ? percentOneDecimal(row.netExpenses, positiveTotal) : null,
+    sharePercent: row.netExpenses > 0n ? percentOneDecimal(row.netExpenses, positiveTotal) : null,
   }));
 }
 
@@ -79,8 +78,7 @@ export class ReportsService {
     const budgets = sortBudgetRows(budgetList.data.map(toBudgetRow));
     const budgetTotals = budgets[0] ? budgetRowTotals(budgets[0]) : null;
     const budgetActual = budgetTotals ? toCents(budgetTotals.actual) : 0n;
-    const unbudgetedNetExpenses =
-      summary.netExpenses - budgetActual;
+    const unbudgetedNetExpenses = summary.netExpenses - budgetActual;
 
     return {
       period: { year, month, from: period.from, to: period.to },
@@ -214,8 +212,7 @@ export class ReportsService {
       totalPlannedSavings += plannedSavings;
       totalBudgetActual += budgetActual;
 
-      const hasActivity =
-        summary.income + summary.grossExpenses + summary.refunds > 0n;
+      const hasActivity = summary.income + summary.grossExpenses + summary.refunds > 0n;
       if (hasActivity) {
         if (bestNet === null || summary.netCashFlow > bestNet) {
           bestNet = summary.netCashFlow;

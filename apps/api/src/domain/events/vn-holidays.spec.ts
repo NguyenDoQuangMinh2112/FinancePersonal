@@ -26,6 +26,17 @@ describe('lunar-calendar (Hồ Ngọc Đức, UTC+7)', () => {
     expect(lunarSolar(10, 3, 2027)).toBe('2027-04-16');
     expect(lunarSolar(15, 8, 2027)).toBe('2027-09-15');
 
+    // Years before a leap month regressed when month 11 was resolved with the wrong arc.
+    expect(lunarSolar(1, 1, 2001)).toBe('2001-01-24');
+    expect(lunarSolar(1, 1, 2012)).toBe('2012-01-23');
+    expect(lunarSolar(1, 1, 2017)).toBe('2017-01-28');
+    expect(lunarSolar(1, 1, 2020)).toBe('2020-01-25');
+    expect(lunarSolar(1, 1, 2023)).toBe('2023-01-22');
+    expect(lunarSolar(1, 1, 2025)).toBe('2025-01-29');
+    expect(lunarSolar(1, 1, 2028)).toBe('2028-01-26');
+    expect(lunarSolar(10, 3, 2028)).toBe('2028-04-04');
+    expect(lunarSolar(1, 1, 2031)).toBe('2031-01-23');
+
     const parts = solar('2027-02-06');
     expect(solarToLunar(parts.day, parts.month, parts.year)).toMatchObject({
       day: 1,

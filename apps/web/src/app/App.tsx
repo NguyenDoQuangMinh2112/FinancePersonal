@@ -5,19 +5,28 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/auth-context';
 import { OnboardedRoute, ProtectedRoute, PublicOnlyRoute } from '@/features/auth/route-guards';
 import {
+  AccountDetailPage,
+  AccountsPage,
+  ActivityPage,
   AssistantPage,
   BudgetPage,
   CalendarPage,
   DashboardPage,
+  EmailDigestUnsubscribePage,
   EventDetailPage,
+  FinancialPage,
+  ForecastPage,
   GoalsPage,
   LoginPage,
   OnboardingPage,
   RegisterPage,
+  ReportsPage,
   SavingsDetailPage,
   SavingsPage,
   SettingsPage,
   ShoppingPage,
+  TransactionDetailPage,
+  TransactionsPage,
 } from './pages';
 import { createQueryClient } from '@/lib/query-client';
 import { prefetchRoute } from './page-loaders';
@@ -32,7 +41,13 @@ type NetworkInformationLike = {
   effectiveType?: string;
 };
 
-const IDLE_PREFETCH_ROUTES = ['/calendar', '/shopping', '/assistant', '/goals'] as const;
+const IDLE_PREFETCH_ROUTES = [
+  '/transactions',
+  '/calendar',
+  '/shopping',
+  '/assistant',
+  '/goals',
+] as const;
 
 /**
  * Route-level experience helpers: reset scroll on pathname changes and warm
@@ -84,6 +99,17 @@ function useRouteExperience() {
   }, [user?.onboarded]);
 }
 
+/**
+ * `/settings/notifications` (notification links, Zalo link redirect URI) →
+ * the Settings “Thông báo” tab, keeping any query such as Zalo's `code`/`state`.
+ */
+function NotificationSettingsRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set('tab', 'notifications');
+  return <Navigate to={`/settings?${params.toString()}`} replace />;
+}
+
 function AppRoutes() {
   useRouteExperience();
   return (
@@ -126,6 +152,70 @@ function AppRoutes() {
         element={
           <OnboardedRoute>
             <AssistantPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/transactions"
+        element={
+          <OnboardedRoute>
+            <TransactionsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/transactions/:id"
+        element={
+          <OnboardedRoute>
+            <TransactionDetailPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/accounts"
+        element={
+          <OnboardedRoute>
+            <AccountsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/accounts/:id"
+        element={
+          <OnboardedRoute>
+            <AccountDetailPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/reports"
+        element={
+          <OnboardedRoute>
+            <ReportsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/financial"
+        element={
+          <OnboardedRoute>
+            <FinancialPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/forecast"
+        element={
+          <OnboardedRoute>
+            <ForecastPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/activity"
+        element={
+          <OnboardedRoute>
+            <ActivityPage />
           </OnboardedRoute>
         }
       />
@@ -193,6 +283,9 @@ function AppRoutes() {
           </OnboardedRoute>
         }
       />
+      <Route path="/settings/notifications" element={<NotificationSettingsRedirect />} />
+      {/* Public on purpose (link from the digest email): no guard, works signed in or out. */}
+      <Route path="/email-digest/unsubscribe" element={<EmailDigestUnsubscribePage />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );

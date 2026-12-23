@@ -27,6 +27,25 @@ function makeFakeRegistry(options: FakeOptions = {}) {
       if (options.failTools?.includes(name)) {
         throw new Error(`tool ${name} failed`);
       }
+      if (name === 'propose_transactions') {
+        const { items } = args as { items: Array<{ amount: number; transactionDate: string }> };
+        return {
+          content: '{}',
+          fallbackText: `batch fallback ${items.length}`,
+          suggestedMood: 'saving',
+          proposals: items.map((item) => ({
+            summaryVi: `Chi ${item.amount}`,
+            payload: {
+              type: 'EXPENSE',
+              amount: String(item.amount),
+              categoryId: 'cat-1',
+              accountId: 'acc-1',
+              transactionDate: item.transactionDate,
+              description: 'Khoản chi',
+            },
+          })),
+        };
+      }
       if (name === 'propose_transaction') {
         const { amount, description, transactionDate } = args as {
           amount: number;
@@ -77,6 +96,36 @@ async function runRules(message: string, options: FakeOptions = {}) {
 }
 
 describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
+  it('proposes every item of a multi-item message instead of summarising the day', async () => {
+    const run = await runRules('hôm nay tôi ăn trưa 30k, uống nước 35k, mua rau hết 23k');
+    expect(run.calls).toEqual([
+      {
+        name: 'propose_transactions',
+        args: {
+          items: [
+            expect.objectContaining({
+              amount: 30000,
+              transactionDate: TODAY,
+              description: 'Ăn trưa',
+            }),
+            expect.objectContaining({
+              amount: 35000,
+              transactionDate: TODAY,
+              description: 'Uống nước',
+            }),
+            expect.objectContaining({
+              amount: 23000,
+              transactionDate: TODAY,
+              description: 'Mua rau',
+            }),
+          ],
+        },
+      },
+    ]);
+    expect(run.outcome).toMatchObject({ toolsUsed: ['propose_transactions'], mood: 'saving' });
+    expect(run.outcome.proposals).toHaveLength(3);
+  });
+
   it('uses get_spending_summary for today, this week, N days ago, and last N days', async () => {
     const today = await runRules('Hôm nay tiêu bao nhiêu?');
     expect(today.calls).toEqual([
@@ -202,6 +251,12 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
     expect((await runRules('Ngân sách tháng này')).calls).toEqual([
       { name: 'get_budget_status', args: { month: '2026-12' } },
     ]);
+    expect((await runRules('Hạn mức hôm nay còn bao nhiêu?')).calls).toEqual([
+      { name: 'get_daily_budget_status', args: {} },
+    ]);
+    expect((await runRules('Mỗi ngày tôi được tiêu bao nhiêu?')).calls).toEqual([
+      { name: 'get_daily_budget_status', args: {} },
+    ]);
 
     expect((await runRules('Sự kiện sắp tới')).calls).toEqual([
       { name: 'get_upcoming_events', args: { days: 30 } },
@@ -251,6 +306,23 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
     expect(estimate.calls[0]?.name).toBe('estimate_purchase_impact');
     expect(estimate.calls[0]?.args).toMatchObject({ amount: 5_000_000 });
     expect(estimate.outcome.toolsUsed).toEqual(['estimate_purchase_impact']);
+
+    // A what-if amount runs the baseline forecast and is never captured as a transaction.
+    const whatIf = await runRules(
+      'Nếu tăng thu nhập 2 triệu từ tháng 4 thì cuối năm còn bao nhiêu?',
+    );
+    expect(whatIf.calls).toEqual([{ name: 'simulate_forecast', args: {} }]);
+    expect(whatIf.outcome.toolsUsed).toEqual(['simulate_forecast']);
+    expect(whatIf.outcome.text).toContain('chưa tính được tình huống "nếu…"');
+    expect(whatIf.outcome.text).toContain('fallback:simulate_forecast');
+
+    expect((await runRules('Mô phỏng nếu lương giảm một nửa')).outcome.text).toContain(
+      'đây là dự báo cơ bản',
+    );
+
+    const baseline = await runRules('du bao so du 6 thang toi');
+    expect(baseline.outcome.toolsUsed).toEqual(['simulate_forecast']);
+    expect(baseline.outcome.text).toBe('fallback:simulate_forecast');
   });
 
   it('collects every ui_payload from a multi-tool rules answer in call order', async () => {
@@ -343,5 +415,81 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
     expect(vague.calls).toEqual([]);
     expect(vague.outcome.proposal).toBeUndefined();
     expect(vague.outcome.mood).toBe('thinking');
+  });
+
+  it('answers shopping questions with the read-only shopping tools', async () => {
+    expect((await runRules('Tổng quan mua sắm')).calls).toEqual([
+      { name: 'get_shopping_summary', args: {} },
+    ]);
+    expect((await runRules('Món nào quá hạn chưa mua?')).calls).toEqual([
+      { name: 'get_shopping_list', args: { overdue: true } },
+    ]);
+    expect((await runRules('Cần mua gì trong 7 ngày tới?')).calls).toEqual([
+      { name: 'get_shopping_list', args: { dueWithinDays: 7 } },
+    ]);
+    // "đã mua gì" asks about past spending, not the shopping list.
+    expect((await runRules('Hôm qua tôi đã mua gì?')).calls.map((call) => call.name)).toEqual([
+      'get_spending_summary',
+      'get_transactions',
+    ]);
+  });
+
+  it('answers recurring questions with L0 tools only, using the tool text verbatim', async () => {
+    const due = await runRules('Khoản nào sắp đến hạn?');
+    expect(due.calls).toEqual([
+      { name: 'get_upcoming_recurring_occurrences', args: { days: 30 } },
+      { name: 'get_upcoming_events', args: { days: 30 } },
+    ]);
+    expect(due.outcome).toMatchObject({
+      toolsUsed: ['get_upcoming_recurring_occurrences', 'get_upcoming_events'],
+      text: 'fallback:get_upcoming_recurring_occurrences\n\nfallback:get_upcoming_events',
+    });
+    expect(due.outcome.proposal).toBeUndefined();
+
+    expect((await runRules('Định kỳ tuần này có gì?')).calls).toEqual([
+      { name: 'get_upcoming_recurring_occurrences', args: { days: 7 } },
+    ]);
+    expect((await runRules('Có quy tắc nào đang tạm dừng?')).calls).toEqual([
+      { name: 'get_recurring_rules', args: { status: 'PAUSED' } },
+    ]);
+    // "mỗi tháng tôi" normalizes like "tháng tới" but asks for the monthly burden.
+    expect((await runRules('Mỗi tháng tôi có bao nhiêu khoản cố định?')).calls).toEqual([
+      { name: 'get_recurring_burden', args: {} },
+    ]);
+    expect((await runRules('Tôi có những khoản định kỳ nào?')).calls).toEqual([
+      { name: 'get_recurring_rules', args: {} },
+    ]);
+    // "hàng tháng" alone stays a budget question.
+    expect((await runRules('Ngân sách hàng tháng')).calls.map((call) => call.name)).toEqual([
+      'get_budget_status',
+    ]);
+  });
+
+  it('falls through without numbers of its own when a recurring tool fails', async () => {
+    const failed = await runRules('Tôi có những khoản định kỳ nào?', {
+      failTools: ['get_recurring_rules'],
+    });
+    expect(failed.calls.map((call) => call.name)).toEqual(['get_recurring_rules']);
+    expect(failed.outcome.toolsUsed).toEqual([]);
+    expect(failed.outcome.text).not.toContain('fallback:');
+  });
+
+  it('never claims to have recorded an amount from a question it did not capture', async () => {
+    const quiz = await runRules('Đội nào vô địch World Cup 2022?');
+    expect(quiz.calls).toEqual([]);
+    expect(quiz.outcome.proposal).toBeUndefined();
+    expect(quiz.outcome.text).not.toContain('ghi nhận');
+  });
+
+  it('turns calendar requests into an event draft, never an expense proposal', async () => {
+    const run = await runRules('nhắc mình đóng tiền điện 500k ngày 5');
+    expect(run.calls).toEqual([
+      { name: 'propose_event_draft', args: { text: 'nhắc mình đóng tiền điện 500k ngày 5' } },
+    ]);
+    expect(run.outcome).toMatchObject({
+      toolsUsed: ['propose_event_draft'],
+      text: 'fallback:propose_event_draft',
+    });
+    expect(run.outcome.proposal).toBeUndefined();
   });
 });

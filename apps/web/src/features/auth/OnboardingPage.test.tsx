@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,23 @@ describe('Onboarding screen', () => {
     expect(screen.getByRole('button', { name: 'Bắt đầu' })).toBeEnabled();
   });
 
+  it('lets Milo greet the new user and explains why each field is needed', () => {
+    seedSession();
+    renderApp('/onboarding');
+
+    expect(screen.getByRole('img', { name: 'Milo chào mừng' })).toBeInTheDocument();
+    expect(screen.getByText(/Chào Lan Anh, mình là Milo!/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Múi giờ/)).toHaveAccessibleDescription(
+      'Dùng để tính đúng “hôm nay”, ngân sách theo tháng và giờ của sự kiện.',
+    );
+    expect(
+      screen.getByText(/mỗi khoản thu\/chi đều được ghi vào một tài khoản/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Số dư ban đầu')).toHaveAccessibleDescription(
+      'Nhập số tiền đang có trong tài khoản này. Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.',
+    );
+  });
+
   it('validates the profile name and requires an account name when a balance is entered', async () => {
     seedSession();
     const user = userEvent.setup();
@@ -111,7 +128,7 @@ describe('Onboarding screen', () => {
     await user.selectOptions(screen.getByLabelText(/Múi giờ/), 'Asia/Tokyo');
     await user.click(screen.getByRole('button', { name: 'Bỏ qua bước này' }));
 
-    expect(await screen.findByRole('button', { name: /Đang lưu/ })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Đang lưu/ })).toBeDisabled());
     expect(
       await screen.findByRole('heading', { level: 1, name: /Xin chào Lan/ }),
     ).toBeInTheDocument();

@@ -43,7 +43,9 @@ export class TokenService {
 
   constructor(config: ConfigService<AppEnv, true>) {
     this.secret = config.get('JWT_ACCESS_SECRET', { infer: true });
-    this.accessTokenTtlSeconds = parseDurationSeconds(config.get('ACCESS_TOKEN_TTL', { infer: true }));
+    this.accessTokenTtlSeconds = parseDurationSeconds(
+      config.get('ACCESS_TOKEN_TTL', { infer: true }),
+    );
     this.refreshTokenTtlDays = config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
     this.refreshCookieName = config.get('REFRESH_COOKIE_NAME', { infer: true });
     this.cookieSecure = config.get('COOKIE_SECURE', { infer: true });

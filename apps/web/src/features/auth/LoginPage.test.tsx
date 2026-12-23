@@ -1,10 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { AuthProvider } from './AuthProvider';
-import { AuthContext, type AuthContextValue } from './auth-context';
+import { AuthContext, useAuth, type AuthContextValue } from './auth-context';
 import { AuthError } from './errors';
 import { LoginPage } from './LoginPage';
 import { SESSION_STORAGE_KEY } from './return-to';
@@ -110,8 +111,14 @@ describe('Login screen', () => {
     await user.type(screen.getByLabelText(/Mật khẩu/), '1234567');
     await user.tab();
 
-    expect(await screen.findByText('Email không hợp lệ.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Email chưa đúng định dạng, ví dụ: minh@gmail.com.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Mật khẩu phải có ít nhất 8 ký tự.')).toBeInTheDocument();
+    // The hint stays next to the error, so the fix is right there.
+    expect(screen.getByLabelText(/Mật khẩu/)).toHaveAccessibleDescription(
+      'Mật khẩu bạn đặt khi đăng ký, dài từ 8 đến 72 ký tự. Mật khẩu phải có ít nhất 8 ký tự.',
+    );
   });
 
   it('toggles password visibility with an accessible label', async () => {
@@ -171,21 +178,23 @@ describe('Login screen', () => {
 
   it('returns to the original protected route after login', async () => {
     render(
-      <AuthProvider>
-        <MemoryRouter
-          initialEntries={[
-            {
-              pathname: '/login',
-              state: { from: { pathname: '/transactions', search: '?type=expense' } },
-            },
-          ]}
-        >
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/transactions" element={<h1>Danh sách giao dịch</h1>} />
-          </Routes>
-        </MemoryRouter>
-      </AuthProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <MemoryRouter
+            initialEntries={[
+              {
+                pathname: '/login',
+                state: { from: { pathname: '/transactions', search: '?type=expense' } },
+              },
+            ]}
+          >
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/transactions" element={<h1>Danh sách giao dịch</h1>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
     );
 
     const user = await fillCredentials('alex@example.com');
@@ -272,10 +281,48 @@ describe('Login screen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tài khoản của Alex' }));
     await user.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Đăng xuất khỏi FinMate?' });
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Đăng xuất' }));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Chào mừng trở lại!' }),
     ).toBeInTheDocument();
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("drops the previous account's cached queries on sign-out", async () => {
+    window.localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'user-a',
+        email: 'a@example.com',
+        displayName: 'A',
+        timezone: 'Asia/Ho_Chi_Minh',
+        locale: 'vi-VN',
+        onboarded: true,
+      }),
+    );
+    const client = new QueryClient();
+    client.setQueryData(['reports', 'annual', 2026], { owner: 'user-a' });
+    function SignOut() {
+      const { logout } = useAuth();
+      return (
+        <button type="button" onClick={logout}>
+          Thoát
+        </button>
+      );
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <SignOut />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Thoát' }));
+
+    expect(client.getQueryData(['reports', 'annual', 2026])).toBeUndefined();
   });
 });

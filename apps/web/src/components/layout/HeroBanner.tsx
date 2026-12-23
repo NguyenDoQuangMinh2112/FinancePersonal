@@ -22,9 +22,15 @@ export function HeroBanner({
   const longDate = formatLongDateVi(asOfDate);
 
   return (
-    <header className="hero-surface relative overflow-hidden rounded-modal shadow-card">
-      <PersonalSunriseIllustration className="pointer-events-none absolute inset-0 h-full w-full opacity-80 sm:opacity-100" />
-      <div className="hero-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+    <header className="hero-surface relative rounded-modal shadow-card">
+      {/* Art is clipped on its own layer so header popovers (bell, menus) can overflow the banner. */}
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-modal"
+        aria-hidden="true"
+      >
+        <PersonalSunriseIllustration className="absolute inset-0 h-full w-full opacity-80 sm:opacity-100" />
+        <div className="hero-scrim absolute inset-0" />
+      </div>
 
       <div className="relative z-10 flex min-h-[236px] flex-col px-4 pb-6 pt-4 sm:min-h-[248px] sm:px-7 sm:pb-7 sm:pt-5 lg:min-h-[256px] lg:px-9 lg:pt-6">
         <div className="flex items-start justify-between gap-3">

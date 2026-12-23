@@ -1,5 +1,6 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { trapTabKey } from '@/lib/focus-trap';
 import { cn } from '@/lib/utils';
 
 interface ModalProps {
@@ -8,15 +9,39 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   size?: 'md' | 'lg';
+  /** `alertdialog` for confirmations that interrupt the user. */
+  role?: 'dialog' | 'alertdialog';
 }
 
 /**
  * Lightweight accessible dialog for preview forms. Closes on Escape or a
  * backdrop click; the panel itself stops propagation so inputs stay usable.
+ * Focus moves into the panel (unless a field autofocused), Tab cycles inside
+ * it, and focus returns to the opener on close.
  */
-export function Modal({ title, description, onClose, children, size = 'md' }: ModalProps) {
+export function Modal({
+  title,
+  description,
+  onClose,
+  children,
+  size = 'md',
+  role = 'dialog',
+}: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Captured during the first render, before an autoFocus field steals focus.
+  const [opener] = useState(() =>
+    typeof document === 'undefined' ? null : document.activeElement,
+  );
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [opener]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -35,12 +60,15 @@ export function Modal({ title, description, onClose, children, size = 'md' }: Mo
       role="presentation"
     >
       <div
-        role="dialog"
+        ref={panelRef}
+        role={role}
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
+        onKeyDown={(event) => trapTabKey(event, panelRef.current)}
         className={cn(
-          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-modal bg-card shadow-popover sm:rounded-modal',
+          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-modal bg-card shadow-popover outline-none sm:rounded-modal',
           size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >

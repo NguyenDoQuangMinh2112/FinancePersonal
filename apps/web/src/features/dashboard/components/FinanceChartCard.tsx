@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { formatMillions } from '../format';
 import type { MonthlyFinancePoint } from '../types';
 import type { FinanceChartViewProps } from './FinanceChartView';
+import { CardLink } from './CardLink';
 import { financeChartLoader } from './finance-chart-loader';
 
 type RangeValue = 12 | 6 | 3;
@@ -154,7 +155,8 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
         />
       )}
 
-      <div className="mt-2 flex justify-end">
+      <div className="mt-2 flex items-center justify-end gap-1">
+        <CardLink to={`/reports?tab=annual&year=${year}`}>Xem báo cáo</CardLink>
         <button
           type="button"
           aria-pressed={showTable}

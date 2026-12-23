@@ -169,7 +169,10 @@ function createGetSpendingSummaryTool(deps: FinanceToolDeps): AnyToolDefinition 
         topCategories,
       });
 
-      const rangeText = `${formatDateVi(args.fromDate)} – ${formatDateVi(args.toDate)}`;
+      const rangeText =
+        args.fromDate === args.toDate
+          ? formatDateVi(args.fromDate)
+          : `${formatDateVi(args.fromDate)} – ${formatDateVi(args.toDate)}`;
       const fallbackText =
         summary.transactionCount === 0
           ? `Từ ${formatDateVi(args.fromDate)} đến ${formatDateVi(args.toDate)}${categoryLabel ? ` cho danh mục ${categoryLabel}` : ''}, bạn chưa có giao dịch nào được ghi nhận.`
@@ -455,7 +458,7 @@ function createGetAccountBalancesTool(deps: FinanceToolDeps): AnyToolDefinition 
 // get_budget_status
 // ---------------------------------------------------------------------------
 
-const BUDGET_STATUS_LABEL: Record<string, string> = {
+export const BUDGET_STATUS_LABEL: Record<string, string> = {
   OK: 'ổn định',
   WARNING: 'sắp chạm giới hạn',
   OVER: 'vượt ngân sách',

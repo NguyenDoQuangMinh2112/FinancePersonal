@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  capHolidayBudgetCents,
   computeWeeklySavingTargetCents,
   EventsHolidayService,
   fallbackHolidayBudgetCents,
+  HOLIDAY_BUDGET_CAPPED_NOTE,
 } from './events-holiday.service';
 
 const USER_ID = 'user-1';
@@ -88,6 +90,21 @@ describe('holiday planner deterministic helpers', () => {
         totalBalanceCents: 2_000_000_00n,
       }),
     ).toBe(1_000_000_00n); // capped at 50% of a positive balance
+  });
+
+  it('caps an AI budget at half a positive balance, else at the deterministic plan', () => {
+    expect(capHolidayBudgetCents(5_000_000_00n, 2_000_000_00n, 300_000_00n)).toEqual({
+      cents: 1_000_000_00n,
+      capped: true,
+    });
+    expect(capHolidayBudgetCents(5_000_000_00n, -1_00n, 300_000_00n)).toEqual({
+      cents: 300_000_00n,
+      capped: true,
+    });
+    expect(capHolidayBudgetCents(200_000_00n, 0n, 300_000_00n)).toEqual({
+      cents: 200_000_00n,
+      capped: false,
+    });
   });
 
   it('computes a deterministic weekly saving target with ceiling rounding', () => {
@@ -199,7 +216,12 @@ describe('EventsHolidayService', () => {
     vi.setSystemTime(new Date('2026-12-22T03:00:00.000Z'));
     const aiJson = {
       suggestedBudget: 1_500_000,
-      checklist: ['Trang trí cây thông', 'Mua quà Giáng sinh', 'Lên thực đơn tiệc', 'Dự trù tiền quà'],
+      checklist: [
+        'Trang trí cây thông',
+        'Mua quà Giáng sinh',
+        'Lên thực đơn tiệc',
+        'Dự trù tiền quà',
+      ],
       miloAdvice: 'Noel đang đến gần, bạn hãy chuẩn bị quà và tiệc trong khả năng nhé.',
       miloMood: 'celebration',
       // A stray model-calculated field must be ignored; code computes this.
@@ -234,6 +256,32 @@ describe('EventsHolidayService', () => {
     const message = (llm.generate.mock.calls[0]?.[0] as { messages: Array<{ content: string }> })
       .messages[0]?.content;
     expect(message).toContain('Tổ chức tiệc nhỏ ở nhà');
+  });
+
+  it('caps an LLM budget above half the balance and says so in the advice', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-22T03:00:00.000Z'));
+    const aiJson = {
+      suggestedBudget: 30_000_000,
+      checklist: ['Mua quà', 'Đặt bàn', 'Trang trí nhà', 'Dự trù chi phí'],
+      miloAdvice: 'Hãy tận hưởng mùa lễ hội nhé.',
+      miloMood: 'celebration',
+    };
+    const { service } = makeService({
+      llmProvider: 'groq',
+      llmText: JSON.stringify(aiJson),
+      totalBalance: '20000000.00',
+    });
+
+    const plan = await service.planHoliday(
+      USER_ID,
+      { holidayKey: 'noel-2026', title: 'Noel 2026', date: '2026-12-24' },
+      'req_cap',
+    );
+
+    expect(plan.suggestedBudget).toBe('10000000.00');
+    expect(plan.weeklySavingTarget).toBe('10000000.00');
+    expect(plan.miloAdvice).toBe(`${aiJson.miloAdvice} ${HOLIDAY_BUDGET_CAPPED_NOTE}`);
   });
 
   it('falls back safely when the LLM returns invalid JSON or invalid shape', async () => {

@@ -1,54 +1,69 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PiggyBank, Plus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
+import {
+  SAVINGS_GOAL_STATUSES,
+  type SavingsDirection,
+  type SavingsGoalDto,
+  type SavingsGoalStatus,
+} from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
+import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
-import { formatVnd } from '@/features/dashboard/format';
 import { SavingsGoalCelebrationModal } from '@/features/milo/SavingsGoalCelebrationModal';
-import {
-  calculateSavingsGoalProgress,
-  savingsGoalBalance,
-  summarizeSavingsGoals,
-  todayDateKey,
-} from './goal-calculations';
+import { formatVndMoney, todayDateKey } from '@/features/transactions/format';
+import { getApiErrorMessage } from '@/lib/api-client';
 import { SavingsEntryDialog } from './components/SavingsEntryDialog';
 import { SavingsGoalCard } from './components/SavingsGoalCard';
 import { SavingsGoalFormDialog } from './components/SavingsGoalFormDialog';
 import { SummaryTile } from './components/SummaryTile';
 import { Toast } from './components/Toast';
-import { createPreviewId } from './ids';
-import type { SavingsEntry, SavingsEntryKind, SavingsGoal, SavingsGoalStatus } from './types';
-import { useGoals } from './useGoals';
+import { SAVINGS_GOAL_STATUS_LABELS, contributionToast, reachedTarget } from './format';
+import { fetchSavingsGoals, goalKeys } from './goals-api';
 
 interface ToastState {
   id: number;
   message: string;
 }
 
-const STATUS_RANK: Record<SavingsGoalStatus, number> = {
-  ACTIVE: 0,
-  ACHIEVED: 1,
-  PAUSED: 2,
-  CANCELLED: 3,
-};
+type StatusFilter = SavingsGoalStatus | 'ALL';
+
+function parseStatusFilter(value: string | null): StatusFilter {
+  if (value === 'ALL') return 'ALL';
+  return SAVINGS_GOAL_STATUSES.find((status) => status === value) ?? 'ACTIVE';
+}
 
 /**
- * `/savings` — savings funds with target progress and quick contributions.
- * Detail, contribution history and withdrawals live on `/savings/:id`.
+ * `/savings` — savings funds from `GET /savings-goals` filtered by `?status=`
+ * (active by default). Detail and contribution history live on `/savings/:id`.
  */
 export function SavingsPage() {
   const { user } = useAuth();
-  const { data, save } = useGoals();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFilter = parseStatusFilter(searchParams.get('status'));
   const today = todayDateKey();
 
-  const [dialog, setDialog] = useState<{ goal: SavingsGoal | null } | null>(null);
+  const [dialog, setDialog] = useState<{ goal: SavingsGoalDto | null } | null>(null);
   const [entryDialog, setEntryDialog] = useState<{
-    goal: SavingsGoal;
-    kind: SavingsEntryKind;
+    goal: SavingsGoalDto;
+    direction: SavingsDirection;
   } | null>(null);
-  const [celebrationGoal, setCelebrationGoal] = useState<SavingsGoal | null>(null);
+  const [celebrationName, setCelebrationName] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  const apiStatus = statusFilter === 'ALL' ? undefined : statusFilter;
+  const savingsQuery = useQuery({
+    queryKey: goalKeys.savingsList(apiStatus),
+    queryFn: () => fetchSavingsGoals(apiStatus),
+  });
+  const goals = savingsQuery.data?.data ?? [];
+  const summary = savingsQuery.data?.summary;
 
   useEffect(() => {
     document.title = 'Tiết kiệm · FinMate';
@@ -64,67 +79,83 @@ export function SavingsPage() {
     setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
   };
 
-  const summary = useMemo(
-    () => summarizeSavingsGoals(data.savingsGoals, data.entries, today),
-    [data.savingsGoals, data.entries, today],
-  );
-
-  const sortedGoals = useMemo(
-    () =>
-      data.savingsGoals
-        .slice()
-        .sort(
-          (a, b) =>
-            STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
-            (a.deadline ?? '9999-12-31').localeCompare(b.deadline ?? '9999-12-31') ||
-            a.name.localeCompare(b.name),
-        ),
-    [data.savingsGoals],
-  );
-
-  const handleSaveGoal = (goal: SavingsGoal) => {
-    const exists = data.savingsGoals.some((entry) => entry.id === goal.id);
-    const savingsGoals = exists
-      ? data.savingsGoals.map((entry) => (entry.id === goal.id ? goal : entry))
-      : [...data.savingsGoals, goal];
-    save({ ...data, savingsGoals });
-    setDialog(null);
-    notify(exists ? 'Đã cập nhật quỹ tiết kiệm.' : 'Đã tạo quỹ tiết kiệm mới.');
+  const handleStatusChange = (value: string) => {
+    const params = new URLSearchParams(searchParams);
+    if (value === 'ACTIVE') params.delete('status');
+    else params.set('status', value);
+    setSearchParams(params, { replace: true });
   };
 
-  const handleEntrySubmit = (input: { amount: number; date: string; note?: string }) => {
-    if (!entryDialog) return;
-    const { goal, kind } = entryDialog;
-    const entry: SavingsEntry = {
-      id: createPreviewId('entry'),
-      goalId: goal.id,
-      kind,
-      amount: input.amount,
-      date: input.date,
-      ...(input.note ? { note: input.note } : {}),
-      createdAt: new Date().toISOString(),
-    };
-    const nextEntries = [...data.entries, entry];
-    const previousBalance = savingsGoalBalance(goal.id, data.entries);
-    save({ ...data, entries: nextEntries });
-    setEntryDialog(null);
-
-    const nextBalance = savingsGoalBalance(goal.id, nextEntries);
-    if (
-      kind === 'CONTRIBUTE' &&
-      previousBalance < goal.targetAmount &&
-      nextBalance >= goal.targetAmount
-    ) {
-      setCelebrationGoal(goal);
-      notify(`Đã nạp ${formatVnd(input.amount)} và đạt mục tiêu quỹ "${goal.name}"!`);
-      return;
-    }
-    notify(
-      kind === 'CONTRIBUTE'
-        ? `Đã nạp ${formatVnd(input.amount)} vào “${goal.name}”.`
-        : `Đã rút ${formatVnd(input.amount)} từ “${goal.name}”.`,
+  let content;
+  if (savingsQuery.isPending) {
+    content = <DataLoadState loading label="Đang tải quỹ tiết kiệm…" />;
+  } else if (savingsQuery.isError) {
+    content = (
+      <DataLoadState
+        error={getApiErrorMessage(savingsQuery.error, 'Không thể tải quỹ tiết kiệm.')}
+        onRetry={() => void savingsQuery.refetch()}
+      />
     );
-  };
+  } else if (goals.length === 0) {
+    content =
+      statusFilter === 'ACTIVE' || statusFilter === 'ALL' ? (
+        <section aria-label="Chưa có quỹ tiết kiệm nào">
+          <MiloEmptyState
+            mood="saving"
+            title="Chưa có quỹ tiết kiệm nào"
+            description="Tạo quỹ cho mục tiêu khẩn cấp, du lịch hoặc mua sắm. FinMate tự tạo một tài khoản tiết kiệm riêng cho quỹ; tiền nạp vào quỹ không bị tính là chi tiêu."
+            action={
+              <Button
+                type="button"
+                onClick={() => {
+                  setDialog({ goal: null });
+                }}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Tạo quỹ đầu tiên
+              </Button>
+            }
+          />
+        </section>
+      ) : (
+        <div className="rounded-card border border-border bg-card px-6 py-8 text-center shadow-card">
+          <p className="text-[12.5px] leading-5 text-text-secondary">
+            Không có quỹ nào ở trạng thái “{SAVINGS_GOAL_STATUS_LABELS[statusFilter]}”.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-3"
+            onClick={() => {
+              handleStatusChange('ACTIVE');
+            }}
+          >
+            Xoá bộ lọc
+          </Button>
+        </div>
+      );
+  } else {
+    content = (
+      <section aria-label="Danh sách quỹ tiết kiệm" className="grid gap-4 md:grid-cols-2">
+        {goals.map((goal) => (
+          <SavingsGoalCard
+            key={goal.id}
+            goal={goal}
+            today={today}
+            onContribute={() => {
+              setEntryDialog({ goal, direction: 'CONTRIBUTE' });
+            }}
+            onWithdraw={() => {
+              setEntryDialog({ goal, direction: 'WITHDRAW' });
+            }}
+            onEdit={() => {
+              setDialog({ goal });
+            }}
+          />
+        ))}
+      </section>
+    );
+  }
 
   return (
     <AppShell
@@ -179,6 +210,21 @@ export function SavingsPage() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Select
+                  aria-label="Lọc trạng thái quỹ"
+                  value={statusFilter}
+                  onChange={(event) => {
+                    handleStatusChange(event.target.value);
+                  }}
+                  wrapperClassName="w-[180px]"
+                >
+                  {SAVINGS_GOAL_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {SAVINGS_GOAL_STATUS_LABELS[status]}
+                    </option>
+                  ))}
+                  <option value="ALL">Tất cả</option>
+                </Select>
                 <Button
                   type="button"
                   onClick={() => {
@@ -188,120 +234,64 @@ export function SavingsPage() {
                   <Plus className="size-4" aria-hidden="true" />
                   Tạo quỹ tiết kiệm
                 </Button>
-                <span className="inline-flex items-center rounded-pill border border-[#bfe7d8] bg-white/70 px-3 py-1.5 text-[11px] font-medium text-success-text">
-                  Khoản nạp không tính là chi tiêu
-                </span>
               </div>
             </div>
 
             <div className="rounded-inner border border-white/75 bg-white/70 p-4 backdrop-blur-sm">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-success-text">
-                Tổng đã tích lũy
+                Tổng đã tiết kiệm
               </p>
               <p className="mt-0.5 font-display text-[28px] font-extrabold leading-9 tracking-[-0.02em] text-navy-950 tabular-nums">
-                {formatVnd(summary.balance)}
+                {summary ? formatVndMoney(summary.totalBalance) : '—'}
               </p>
-              <div
-                role="progressbar"
-                aria-label="Tiến độ chung các quỹ tiết kiệm"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, summary.progressPct)}
-                className="mt-3 h-2.5 w-full overflow-hidden rounded-pill bg-white/80"
-              >
-                <div
-                  className="h-full rounded-pill bg-[linear-gradient(90deg,var(--mint-400)_0%,var(--success)_100%)]"
-                  style={{ width: `${Math.min(100, summary.progressPct)}%` }}
-                />
-              </div>
-              <p className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] leading-4 text-text-secondary">
-                <span className="font-semibold text-navy-950">{summary.progressPct}%</span>
-                <span>Còn {formatVnd(Math.max(0, summary.target - summary.balance))}</span>
+              <p className="mt-1.5 text-[11.5px] leading-4 text-text-secondary">
+                Khoản nạp không tính là chi tiêu.
               </p>
             </div>
           </div>
         </section>
 
-        <section aria-label="Tổng quan tiết kiệm" className="grid gap-4 sm:grid-cols-3">
-          <SummaryTile
-            tone="savings"
-            label="Quỹ đang theo dõi"
-            value={String(summary.activeCount)}
-            hint="Quỹ đang tích luỹ hoặc đã đạt."
-          />
-          <SummaryTile
-            tone="savings"
-            label="Tổng mục tiêu"
-            value={formatVnd(summary.target)}
-            hint="Chỉ tính quỹ đang tích luỹ hoặc đã đạt."
-          />
-          <SummaryTile
-            tone="savings"
-            label="Còn thiếu"
-            value={formatVnd(Math.max(0, summary.target - summary.balance))}
-            hint="Phần còn lại để hoàn thành tất cả quỹ."
-          />
-        </section>
+        <PageGuide
+          id="savings"
+          summary="Mỗi quỹ là một khoản bạn để dành cho một mục tiêu (du lịch, quỹ khẩn cấp…), giữ trong một tài khoản tiết kiệm riêng, tách khỏi chi tiêu."
+          steps={[
+            'Bấm “Tạo quỹ tiết kiệm”, nhập tên, số tiền mục tiêu và hạn chót (nếu có). FinMate tạo sẵn tài khoản tiết kiệm cho quỹ, hoặc bạn chọn tài khoản có sẵn.',
+            '“Nạp tiền” chuyển tiền từ tài khoản của bạn vào quỹ, “Rút tiền” chuyển ngược lại. Đây là chuyển khoản, không phải thu nhập hay chi tiêu, nên ngân sách không bị ảnh hưởng.',
+            'Tiến độ (%) = số dư quỹ ÷ số tiền mục tiêu, với số dư quỹ = tổng tiền đã nạp − tổng tiền đã rút.',
+            'Có hạn chót: “Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng từ tháng này đến tháng hạn chót, làm tròn lên.',
+            'Liên kết quỹ với một mục tiêu năm để tiền nạp được cộng vào tiến độ mục tiêu đó.',
+          ]}
+        />
 
-        {sortedGoals.length === 0 ? (
-          <section
-            aria-labelledby="savings-empty-heading"
-            className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card"
-          >
-            <span
-              aria-hidden="true"
-              className="mx-auto flex size-12 items-center justify-center rounded-inner bg-success-bg text-success-text"
-            >
-              <PiggyBank className="size-6" strokeWidth={2} />
-            </span>
-            <h2
-              id="savings-empty-heading"
-              className="mt-3 font-display text-[18px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-            >
-              Chưa có quỹ tiết kiệm nào
-            </h2>
-            <p className="mx-auto mt-1 max-w-[460px] text-[12.5px] leading-5 text-text-secondary">
-              Tạo quỹ cho mục tiêu khẩn cấp, du lịch hoặc mua sắm. Các khoản nạp vào quỹ không bị
-              tính là chi tiêu.
-            </p>
-            <Button
-              type="button"
-              className="mt-4"
-              onClick={() => {
-                setDialog({ goal: null });
-              }}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Tạo quỹ đầu tiên
-            </Button>
+        {summary ? (
+          <section aria-label="Tổng quan tiết kiệm" className="grid gap-4 sm:grid-cols-3">
+            <SummaryTile
+              tone="savings"
+              label="Tổng đã tiết kiệm"
+              value={formatVndMoney(summary.totalBalance)}
+              hint="Tổng số dư các quỹ trong bộ lọc."
+            />
+            <SummaryTile
+              tone="savings"
+              label="Tổng mục tiêu"
+              value={formatVndMoney(summary.totalTarget)}
+              hint="Tổng mục tiêu các quỹ trong bộ lọc."
+            />
+            <SummaryTile
+              tone="savings"
+              label="Quỹ đang hoạt động"
+              value={String(summary.activeCount)}
+            />
           </section>
-        ) : (
-          <section aria-label="Danh sách quỹ tiết kiệm" className="grid gap-4 md:grid-cols-2">
-            {sortedGoals.map((goal) => (
-              <SavingsGoalCard
-                key={goal.id}
-                goal={goal}
-                progress={calculateSavingsGoalProgress(goal, data.entries, today)}
-                linkedAnnualGoal={
-                  data.annualGoals.find((entry) => entry.id === goal.linkedAnnualGoalId) ?? null
-                }
-                today={today}
-                onContribute={() => {
-                  setEntryDialog({ goal, kind: 'CONTRIBUTE' });
-                }}
-                onEdit={() => {
-                  setDialog({ goal });
-                }}
-              />
-            ))}
-          </section>
-        )}
+        ) : null}
+
+        {content}
 
         <p className="flex items-start gap-2 rounded-card border border-border bg-surface-subtle px-4 py-3 text-[12px] leading-5 text-text-secondary">
           <PiggyBank className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
           <span>
-            Bản xem trước: khoản nạp/rút được lưu trên trình duyệt này và chưa tạo giao dịch chuyển
-            khoản thật. Mở chi tiết một quỹ để xem lịch sử và rút tiền.
+            Nạp/rút quỹ là lệnh chuyển khoản giữa tài khoản của bạn và tài khoản tiết kiệm của quỹ —
+            không tính là thu nhập hay chi tiêu. Mở chi tiết một quỹ để xem lịch sử.
           </span>
         </p>
       </div>
@@ -309,32 +299,37 @@ export function SavingsPage() {
       {dialog ? (
         <SavingsGoalFormDialog
           goal={dialog.goal}
-          annualGoals={data.annualGoals}
           onClose={() => {
             setDialog(null);
           }}
-          onSubmit={handleSaveGoal}
+          onSaved={(message) => {
+            setDialog(null);
+            notify(message);
+          }}
         />
       ) : null}
 
       {entryDialog ? (
         <SavingsEntryDialog
           goal={entryDialog.goal}
-          kind={entryDialog.kind}
-          balance={savingsGoalBalance(entryDialog.goal.id, data.entries)}
+          direction={entryDialog.direction}
           onClose={() => {
             setEntryDialog(null);
           }}
-          onSubmit={handleEntrySubmit}
+          onSaved={(result) => {
+            const { goal, direction } = entryDialog;
+            setEntryDialog(null);
+            notify(contributionToast(direction, result));
+            if (reachedTarget(goal, result)) setCelebrationName(goal.name);
+          }}
         />
       ) : null}
 
-      {celebrationGoal ? (
+      {celebrationName ? (
         <SavingsGoalCelebrationModal
-          goalName={celebrationGoal.name}
-          targetAmount={celebrationGoal.targetAmount}
+          goalName={celebrationName}
           onClose={() => {
-            setCelebrationGoal(null);
+            setCelebrationName(null);
           }}
         />
       ) : null}

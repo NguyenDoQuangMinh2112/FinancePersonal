@@ -120,7 +120,7 @@ function getLunarMonth11(year: number, timeZone: number): number {
   const off = jdFromDate(31, 12, year) - 2415021;
   let nm = int(off / SYNODIC_MONTH);
   const sunLong = getSunLongitude(getNewMoonDay(nm, timeZone), timeZone);
-  if (sunLong >= 10) nm -= 1;
+  if (sunLong >= 9) nm -= 1;
   return getNewMoonDay(nm, timeZone);
 }
 

@@ -96,11 +96,7 @@ export class ForecastService {
     if (input.includePlannedEvents) {
       const firstParts = parseMonthKey(firstMonthKey);
       const lastParts = parseMonthKey(lastMonthKey);
-      const horizonFrom = monthBoundsInTimeZone(
-        timeZone,
-        firstParts.year,
-        firstParts.month,
-      ).from;
+      const horizonFrom = monthBoundsInTimeZone(timeZone, firstParts.year, firstParts.month).from;
       const horizonTo = monthBoundsInTimeZone(timeZone, lastParts.year, lastParts.month).to;
       const events = await this.prisma.event.findMany({
         where: {
@@ -128,9 +124,9 @@ export class ForecastService {
       }
     }
 
-    const horizonYears = [
-      ...new Set(monthKeys.map((key) => Number(key.slice(0, 4)))),
-    ].sort((a, b) => a - b);
+    const horizonYears = [...new Set(monthKeys.map((key) => Number(key.slice(0, 4))))].sort(
+      (a, b) => a - b,
+    );
     const targets = new Map<number, bigint>();
     for (const year of horizonYears) {
       targets.set(year, await this.metrics.annualSavingsTarget(userId, year));
@@ -167,9 +163,7 @@ export class ForecastService {
     if (!earliestDate) return [];
     const earliestMonthKey = earliestDate.slice(0, 7);
 
-    const candidates = [-3, -2, -1].map((delta) =>
-      addMonthsToMonthKey(todayMonthKey, delta),
-    );
+    const candidates = [-3, -2, -1].map((delta) => addMonthsToMonthKey(todayMonthKey, delta));
     const available = candidates.filter((monthKey) => monthKey >= earliestMonthKey);
     return Promise.all(
       available.map(async (monthKey) => {

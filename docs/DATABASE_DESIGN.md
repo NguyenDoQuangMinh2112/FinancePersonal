@@ -114,7 +114,8 @@ erDiagram
 | `shopping_priority`    | `LOW`, `MEDIUM`, `HIGH`                                                                             |
 | `shopping_status`      | `PLANNED`, `PURCHASED`, `CANCELLED`                                                                 |
 | `recurring_frequency`  | `WEEKLY`, `MONTHLY`, `YEARLY`                                                                       |
-| `notification_type`    | `BUDGET_NEAR_LIMIT`, `BUDGET_EXCEEDED`, `EVENT_REMINDER`, `SHOPPING_DUE`, `GOAL_DEADLINE`, `SYSTEM` |
+| `notification_type`    | `BUDGET_NEAR_LIMIT`, `BUDGET_EXCEEDED`, `EVENT_REMINDER`, `SHOPPING_DUE`, `GOAL_DEADLINE`, `SYSTEM`, `REPORT_DIGEST` |
+| `email_digest_frequency` | `MONTHLY`, `WEEKLY` |
 | `agent_input_type`     | `TEXT`, `VOICE`                                                                                     |
 | `agent_capture_status` | `PENDING`, `CONFIRMED`, `DISCARDED`, `EXPIRED`                                                      |
 | `agent_draft_type`     | `INCOME`, `EXPENSE`                                                                                 |
@@ -629,10 +630,16 @@ quiet_hours_end      VARCHAR(5) NN DEFAULT '07:00' CHECK (quiet_hours_end ~ '^([
 zalo_user_id         VARCHAR(191) NULL           -- linked Zalo identity reference; never exposed in API payloads
 zalo_display_name    VARCHAR(120) NULL
 zalo_linked_at       TIMESTAMPTZ NULL
+email_digest_enabled   BOOLEAN NN DEFAULT false                       -- Milo Email Digest (API §16.5)
+email_digest_frequency email_digest_frequency NN DEFAULT 'MONTHLY'    -- MONTHLY | WEEKLY
+email_digest_send_time VARCHAR(5) NN DEFAULT '08:00' CHECK (email_digest_send_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+email_digest_since     TIMESTAMPTZ NULL      -- set on enable / frequency change; periods due earlier are never sent
 created_at           TIMESTAMPTZ NN DEFAULT now()
 updated_at           TIMESTAMPTZ NN
 CHECK (quiet_hours_start <> quiet_hours_end)
 ```
+
+Email digests are sent once per period: the in-app `REPORT_DIGEST` notification carries `dedupe_key = email_digest:{MONTHLY|WEEKLY}:{YYYY-MM|YYYY-Www}`, so the existing `UQ (user_id, dedupe_key)` is the idempotency guard (migration `20261223020000_add_email_digest`).
 
 One row per user; absence of a row means all external channels off, empty type filters, quiet hours off with stored default window 22:00–07:00. Type arrays are validated against `external_notification_type` in the service; defaults are empty for every channel. `zalo_user_id` holds only the provider identity/follower reference needed to address ZNS messages (OAuth/access tokens for the OA live in server configuration, not per-user rows).
 

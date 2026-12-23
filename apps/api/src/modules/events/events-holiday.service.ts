@@ -9,17 +9,9 @@ import {
   type UpcomingHolidaysResponse,
 } from '@finmate/contracts';
 import { LedgerMetricsService } from '../../common/ledger-metrics.service';
-import {
-  addDaysToDateOnly,
-  dateOnlyToUtc,
-  localDateOf,
-  todayInTimeZone,
-} from '../../common/date';
+import { addDaysToDateOnly, dateOnlyToUtc, localDateOf, todayInTimeZone } from '../../common/date';
 import { centsToMoney, toCents } from '../../common/money';
-import {
-  addSolarDays,
-  daysBetweenSolarDates,
-} from '../../domain/events/lunar-calendar';
+import { addSolarDays, daysBetweenSolarDates } from '../../domain/events/lunar-calendar';
 import {
   findHolidayByKey,
   isEquivalentHolidayTitle,
@@ -88,9 +80,7 @@ export interface FallbackBudgetInput {
  * capped at half the tracked total balance when the balance is positive.
  */
 export function fallbackHolidayBudgetCents(input: FallbackBudgetInput): bigint {
-  const matched = FALLBACK_BUDGET_RULES.find((entry) =>
-    input.holidayKey.startsWith(entry.prefix),
-  );
+  const matched = FALLBACK_BUDGET_RULES.find((entry) => input.holidayKey.startsWith(entry.prefix));
   const rule = matched?.rule ?? DEFAULT_FALLBACK_BUDGET;
   const baseCents =
     input.averageMonthlyCents > 0n
@@ -101,6 +91,30 @@ export function fallbackHolidayBudgetCents(input: FallbackBudgetInput): bigint {
     if (baseCents > capCents) return capCents;
   }
   return baseCents < 0n ? 0n : baseCents;
+}
+
+/** Shown when an LLM budget was cut down to the balance cap below. */
+export const HOLIDAY_BUDGET_CAPPED_NOTE =
+  'Milo đã giới hạn ngân sách gợi ý ở mức một nửa tổng số dư hiện tại để bạn không bị hụt tiền.';
+
+/** Shown instead when there is no positive balance and the cap is the deterministic plan. */
+export const HOLIDAY_BUDGET_CAPPED_NO_BALANCE_NOTE =
+  'Milo đã giới hạn ngân sách gợi ý theo mức chi tiêu thường ngày vì tổng số dư hiện chưa dương.';
+
+/**
+ * Guardrail for LLM budgets: half the tracked total balance when it is positive
+ * (same cap as the fallback); otherwise the deterministic fallback budget, so a
+ * model can never suggest more than the user's finances support.
+ */
+export function capHolidayBudgetCents(
+  budgetCents: bigint,
+  totalBalanceCents: bigint,
+  fallbackCents: bigint,
+): { cents: bigint; capped: boolean } {
+  const capCents = totalBalanceCents > 0n ? totalBalanceCents / 2n : fallbackCents;
+  return budgetCents > capCents
+    ? { cents: capCents, capped: true }
+    : { cents: budgetCents, capped: false };
 }
 
 /**
@@ -130,18 +144,18 @@ function fallbackAdvice(input: {
   const weekly = formatWholeVndFromCents(input.weeklySavingCents);
   let lead: string;
   if (input.holidayKey.startsWith('tet-am') || input.holidayKey.startsWith('ong-cong-ong-tao')) {
-    lead = 'Tết đang đến gần, bạn hãy tách ngân sách thành mua sắm, lì xì và đi lại để chủ động nhé.';
-  } else if (
-    input.holidayKey.startsWith('noel') ||
-    input.holidayKey.startsWith('giang-sinh')
-  ) {
-    lead = 'Giáng sinh sắp tới rồi, bạn thử dự trù quà tặng và tiệc trước để chi tiêu nhẹ nhàng hơn nhé.';
+    lead =
+      'Tết đang đến gần, bạn hãy tách ngân sách thành mua sắm, lì xì và đi lại để chủ động nhé.';
+  } else if (input.holidayKey.startsWith('noel') || input.holidayKey.startsWith('giang-sinh')) {
+    lead =
+      'Giáng sinh sắp tới rồi, bạn thử dự trù quà tặng và tiệc trước để chi tiêu nhẹ nhàng hơn nhé.';
   } else if (
     input.holidayKey.startsWith('valentine') ||
     input.holidayKey.includes('phu-nu') ||
     input.holidayKey.startsWith('nha-giao')
   ) {
-    lead = 'Đây là dịp để gửi trao yêu thương, bạn hãy chọn món quà vừa với khả năng tài chính nhé.';
+    lead =
+      'Đây là dịp để gửi trao yêu thương, bạn hãy chọn món quà vừa với khả năng tài chính nhé.';
   } else if (
     input.holidayKey.startsWith('trung-thu') ||
     input.holidayKey.startsWith('quoc-te-thieu-nhi')
@@ -212,13 +226,7 @@ export class EventsHolidayService {
     const timezone = await this.transactions.requireUserTimezone(userId);
     const fromDate = todayInTimeZone(timezone, new Date());
     const holidays = upcomingHolidays({ fromDate, days });
-    const addedKeys = await this.findAddedHolidayKeys(
-      userId,
-      timezone,
-      fromDate,
-      days,
-      holidays,
-    );
+    const addedKeys = await this.findAddedHolidayKeys(userId, timezone, fromDate, days, holidays);
     return {
       data: holidays.map((holiday) => ({
         key: holiday.key,
@@ -273,20 +281,23 @@ export class EventsHolidayService {
       ...(input.customNote ? { customNote: input.customNote } : {}),
     });
 
-    const suggestedBudgetCents = ai
-      ? vndNumberToCents(ai.suggestedBudget)
-      : fallbackHolidayBudgetCents({
-          holidayKey: input.holidayKey,
-          averageMonthlyCents: averageMonthlySpendingCents,
+    const fallbackBudgetCents = fallbackHolidayBudgetCents({
+      holidayKey: input.holidayKey,
+      averageMonthlyCents: averageMonthlySpendingCents,
+      totalBalanceCents,
+    });
+    const aiBudget = ai
+      ? capHolidayBudgetCents(
+          vndNumberToCents(ai.suggestedBudget),
           totalBalanceCents,
-        });
-    const weeklySavingTargetCents = computeWeeklySavingTargetCents(
-      suggestedBudgetCents,
-      daysUntil,
-    );
+          fallbackBudgetCents,
+        )
+      : null;
+    const suggestedBudgetCents = aiBudget ? aiBudget.cents : fallbackBudgetCents;
+    const weeklySavingTargetCents = computeWeeklySavingTargetCents(suggestedBudgetCents, daysUntil);
     const checklist = ai ? ai.checklist : fallbackChecklist(template);
     const miloMood: MiloMood = ai ? ai.miloMood : (template?.miloMood ?? 'saving');
-    const miloAdvice = ai
+    let miloAdvice = ai
       ? ai.miloAdvice
       : fallbackAdvice({
           holidayKey: input.holidayKey,
@@ -294,6 +305,12 @@ export class EventsHolidayService {
           daysUntil,
           weeklySavingCents: weeklySavingTargetCents,
         });
+    if (aiBudget?.capped) {
+      const note =
+        totalBalanceCents > 0n ? HOLIDAY_BUDGET_CAPPED_NOTE : HOLIDAY_BUDGET_CAPPED_NO_BALANCE_NOTE;
+      // Keep the note inside the 600-char advice limit applied below.
+      miloAdvice = `${miloAdvice.slice(0, 600 - note.length - 1)} ${note}`;
+    }
 
     const response = holidayPlanResponseSchema.parse({
       holidayKey: input.holidayKey,
@@ -400,7 +417,8 @@ export class EventsHolidayService {
     const events = rows.map((row) => ({
       title: row.title,
       startDate: localDateOf(row.startAt, timezone),
-      endDate: localDateOf(row.endAt, timezone),
+      // All-day ends may be exclusive (next local midnight): the last day is the instant before.
+      endDate: localDateOf(new Date(row.endAt.getTime() - 1), timezone),
     }));
     const added = new Set<string>();
     for (const holiday of holidays) {

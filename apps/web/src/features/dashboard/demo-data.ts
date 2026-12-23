@@ -122,6 +122,7 @@ export const dashboardDemoData: DashboardData = {
   alert: {
     title: 'Tháng này chi tiêu cao hơn dự kiến 8%',
     body: 'Chủ yếu do chi phí đi chơi và mua sắm tăng. Hãy cân nhắc cắt giảm các khoản không cần thiết nhé!',
+    linkPath: '/budgets',
   },
   notifications: [
     {
@@ -130,6 +131,7 @@ export const dashboardDemoData: DashboardData = {
       body: 'Còn 1.120.000đ cho đến hết tháng 12.',
       timeLabel: '2 giờ trước',
       tone: 'warning',
+      linkPath: '/budgets',
     },
     {
       id: 'n2',
@@ -137,6 +139,7 @@ export const dashboardDemoData: DashboardData = {
       body: 'Còn 95 ngày — xem lại kế hoạch chi phí cho chuyến đi nhé.',
       timeLabel: 'Hôm qua',
       tone: 'info',
+      linkPath: '/calendar',
     },
     {
       id: 'n3',
@@ -144,6 +147,39 @@ export const dashboardDemoData: DashboardData = {
       body: 'Tiết kiệm thêm 3.0tr mỗi tháng để đúng hẹn.',
       timeLabel: '3 ngày trước',
       tone: 'success',
+      linkPath: '/goals',
+    },
+  ],
+  recentActivity: [
+    {
+      id: 'demo-3',
+      actor: { userId: 'demo', displayName: 'Minh' },
+      action: 'ai_proposal.approve',
+      entityType: 'ai_action_proposal',
+      entityId: 'demo-proposal',
+      summary: 'Milo: Ăn trưa 45.000đ',
+      metadata: null,
+      createdAt: '2026-12-15T05:10:00.000Z',
+    },
+    {
+      id: 'demo-2',
+      actor: { userId: 'demo', displayName: 'Minh' },
+      action: 'goal.contributed',
+      entityType: 'savings_contribution',
+      entityId: 'demo-contribution',
+      summary: 'Contributed 3000000.00 to Quỹ khẩn cấp',
+      metadata: { goalId: 'sg-emergency', transferId: 'demo-transfer' },
+      createdAt: '2026-12-14T02:00:00.000Z',
+    },
+    {
+      id: 'demo-1',
+      actor: { userId: 'demo', displayName: 'Minh' },
+      action: 'budget.created',
+      entityType: 'budget',
+      entityId: 'demo-budget',
+      summary: 'Created budget for 2026-12',
+      metadata: null,
+      createdAt: '2026-12-01T01:00:00.000Z',
     },
   ],
 };

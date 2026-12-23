@@ -28,7 +28,7 @@ export const onboardingSchema = z
       .string()
       .regex(/^\d*$/, { error: 'Số dư ban đầu chỉ gồm chữ số.' })
       .refine((value) => value === '' || Number(value) <= 999_999_999_999, {
-        error: 'Số dư ban đầu quá lớn.',
+        error: 'Số dư ban đầu quá lớn, tối đa 999.999.999.999đ.',
       }),
   })
   .superRefine((data, ctx) => {

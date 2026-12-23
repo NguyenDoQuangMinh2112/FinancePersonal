@@ -360,10 +360,7 @@ describe('Milo AI agent (e2e)', () => {
   }
 
   async function firstExpenseCategoryId(token: string): Promise<string> {
-    const res = await request(server())
-      .get(`${API}/categories`)
-      .set(auth(token))
-      .expect(200);
+    const res = await request(server()).get(`${API}/categories`).set(auth(token)).expect(200);
     const existing = (res.body.data as Array<{ id: string; kind: string }>).find(
       (category) => category.kind === 'EXPENSE',
     );
@@ -574,6 +571,78 @@ describe('Milo AI agent (e2e)', () => {
     });
   });
 
+  it('keeps every proposal of a multi-item turn, in order, with its latest status after a reload', async () => {
+    const user = await registerUser();
+    await createAccountWithId(user.token, '1000000');
+
+    const events = await streamChat(user.token, 'hôm nay ăn sáng 20k, ăn trưa 35k');
+    const streamed = events
+      .filter((frame) => frame.event === 'proposal')
+      .map((frame) => frame.data as { proposalId: string; payload: { amount: string } });
+    expect(streamed.map((proposal) => proposal.payload.amount)).toEqual(['20000', '35000']);
+    const proposalIds = streamed.map((proposal) => proposal.proposalId);
+    const conversationId = events.find((frame) => frame.event === 'done')!.data
+      .conversationId as string;
+
+    const load = async () => {
+      const res = await request(server())
+        .get(`${API}/ai/conversations/${conversationId}`)
+        .set(auth(user.token))
+        .expect(200);
+      return res.body as {
+        messages: Array<{ role: string; content: string; proposalIds?: string[] }>;
+        proposals: Array<{ proposalId: string; status: string; summaryVi: string }>;
+      };
+    };
+    const statusOf = (detail: Awaited<ReturnType<typeof load>>): Array<string | undefined> =>
+      proposalIds.map(
+        (id) => detail.proposals.find((proposal) => proposal.proposalId === id)?.status,
+      );
+
+    let detail = await load();
+    expect(detail.messages.map((message) => message.role)).toEqual(['user', 'assistant']);
+    expect(detail.messages[1]!.proposalIds).toEqual(proposalIds);
+    expect(statusOf(detail)).toEqual(['PENDING', 'PENDING']);
+    // Vietnamese dates in the stored card titles and in Milo's reply.
+    for (const proposal of detail.proposals) {
+      expect(proposal.summaryVi).toMatch(/\(\d{2}\/\d{2}\/\d{4}\)$/);
+    }
+    expect(detail.messages[1]!.content).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+
+    // Latest statuses survive a reload: one approved, the other past its TTL.
+    await request(server())
+      .post(`${API}/ai/proposals/${proposalIds[0]}/approve`)
+      .set(auth(user.token))
+      .expect(201);
+    await app.get(PrismaService).aiActionProposal.update({
+      where: { id: proposalIds[1] },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    detail = await load();
+    expect(statusOf(detail)).toEqual(['APPROVED', 'EXPIRED']);
+  });
+
+  it('saves a turn whose text carries a NUL byte instead of failing the whole insert', async () => {
+    const user = await registerUser();
+    await createAccountWithId(user.token, '1000000');
+
+    // Postgres text/jsonb reject U+0000 (seen in real LLM replies); the turn must still persist.
+    const events = await streamChat(user.token, 'cà phê\u0000 30k');
+    expect(events.find((frame) => frame.event === 'error')).toBeUndefined();
+    expect(events.filter((frame) => frame.event === 'proposal')).toHaveLength(1);
+    const conversationId = events.find((frame) => frame.event === 'done')!.data
+      .conversationId as string;
+
+    const res = await request(server())
+      .get(`${API}/ai/conversations/${conversationId}`)
+      .set(auth(user.token))
+      .expect(200);
+    const detail = res.body as { messages: Array<{ role: string }>; proposals: unknown[] };
+    expect(detail.messages.map((message) => message.role)).toEqual(['user', 'assistant']);
+    expect(detail.proposals).toHaveLength(1);
+    expect(JSON.stringify(detail)).not.toContain('\\u0000');
+  });
+
   it('returns uiPayloads safely for legacy metadata or malformed stored payloads', async () => {
     const user = await registerUser();
     const prisma = app.get(PrismaService);
@@ -614,9 +683,9 @@ describe('Milo AI agent (e2e)', () => {
       .set(auth(user.token))
       .expect(200);
     const messages = res.body.messages as Array<{ content: string; uiPayloads: unknown }>;
-    expect(messages.find((message) => message.content.startsWith('Tin nhắn cũ'))?.uiPayloads).toEqual([
-      legacyPayload,
-    ]);
+    expect(
+      messages.find((message) => message.content.startsWith('Tin nhắn cũ'))?.uiPayloads,
+    ).toEqual([legacyPayload]);
     expect(messages.find((message) => message.content.startsWith('Dữ liệu'))?.uiPayloads).toEqual(
       [],
     );
@@ -682,5 +751,59 @@ describe('Milo AI agent (e2e)', () => {
       .set(auth(owner.token))
       .expect(201);
     expect(approveRes.body.transaction.amount).toBe('30000.00');
+  });
+
+  it('answers recurring and shopping questions from the owner data only, read-only', async () => {
+    const owner = await registerUser();
+    const account = await createAccountWithId(owner.token, '5000000');
+    const categoryId = await firstExpenseCategoryId(owner.token);
+    const today = todayInTimeZone('Asia/Ho_Chi_Minh');
+    await request(server())
+      .post(`${API}/recurring-transactions`)
+      .set(auth(owner.token))
+      .send({
+        type: 'EXPENSE',
+        amount: '260000',
+        categoryId,
+        accountId: account.id,
+        description: 'Netflix',
+        frequency: 'MONTHLY',
+        startDate: addDaysToDateOnly(today, 2),
+      })
+      .expect(201);
+    await request(server())
+      .post(`${API}/shopping-items`)
+      .set(auth(owner.token))
+      .send({
+        name: 'Nồi chiên không dầu',
+        estimatedPrice: '1500000',
+        plannedPurchaseDate: addDaysToDateOnly(today, 3),
+        priority: 'HIGH',
+      })
+      .expect(201);
+    const textOf = (events: SseFrame[]): string =>
+      String(events.find((frame) => frame.event === 'text_delta')?.data.delta ?? '');
+    const ask = async (token: string, message: string): Promise<string> => {
+      const events = await streamChat(token, message);
+      expect(events.find((frame) => frame.event === 'proposal')).toBeUndefined();
+      return textOf(events);
+    };
+
+    const ownerRules = await ask(owner.token, 'Tôi có những khoản định kỳ nào?');
+    expect(ownerRules).toContain('Netflix');
+    expect(ownerRules).toContain('260.000đ');
+    expect(ownerRules).toContain('/settings?tab=recurring');
+    expect(await ask(owner.token, 'Khoản nào sắp đến hạn?')).toContain('Netflix');
+    const ownerShopping = await ask(owner.token, 'Tổng quan mua sắm');
+    expect(ownerShopping).toContain('Nồi chiên không dầu');
+    expect(ownerShopping).toContain('1.500.000đ');
+
+    const intruder = await registerUser();
+    const intruderRules = await ask(intruder.token, 'Tôi có những khoản định kỳ nào?');
+    expect(intruderRules).toContain('chưa có khoản định kỳ nào');
+    expect(intruderRules).not.toContain('Netflix');
+    const intruderShopping = await ask(intruder.token, 'Tổng quan mua sắm');
+    expect(intruderShopping).toContain('đang trống');
+    expect(intruderShopping).not.toContain('Nồi chiên');
   });
 });

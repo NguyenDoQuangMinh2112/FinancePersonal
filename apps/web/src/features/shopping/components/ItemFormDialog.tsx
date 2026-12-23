@@ -2,18 +2,18 @@ import { useState, type FormEvent } from 'react';
 import { Save } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
-import { FieldError } from '@/features/goals/components/FieldError';
+import { formatVnd } from '@/features/dashboard/format';
 import { Modal } from '@/features/goals/components/Modal';
 import type { CalendarEvent } from '@/features/calendar/types';
-import type { SavingsGoal } from '@/features/goals/types';
 import { createPreviewId } from '@/lib/preview-id';
 import { isValidDateKey } from '@/features/calendar/date-utils';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
+import { plannedTotalAfterSave } from '../shopping-calculations';
 import {
   SHOPPING_PRIORITY_OPTIONS,
   type ShoppingItem,
@@ -24,8 +24,10 @@ import {
 export interface ItemFormDialogProps {
   item: ShoppingItem | null;
   events: CalendarEvent[];
-  savingsGoals: SavingsGoal[];
+  savingsGoals: ReadonlyArray<{ id: string; name: string }>;
   defaultEventId?: string | null;
+  /** Current "Tổng dự kiến" (estimates of all PLANNED items), for the after-save preview. */
+  plannedTotal: number;
   onClose: () => void;
   onSubmit: (item: ShoppingItem) => void | Promise<void>;
 }
@@ -48,6 +50,7 @@ export function ItemFormDialog({
   events,
   savingsGoals,
   defaultEventId,
+  plannedTotal,
   onClose,
   onSubmit,
 }: ItemFormDialogProps) {
@@ -120,6 +123,13 @@ export function ItemFormDialog({
     }
   };
 
+  const price = Number(digits);
+  const priceValid =
+    digits !== '' && Number.isSafeInteger(price) && price > 0 && price <= MAX_MONEY;
+  const totalAfter = priceValid
+    ? plannedTotalAfterSave(plannedTotal, item, purchased ? 'PURCHASED' : status, price)
+    : null;
+
   return (
     <Modal
       title={item ? 'Sửa món đồ' : 'Thêm món đồ'}
@@ -128,182 +138,221 @@ export function ItemFormDialog({
       size="lg"
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="item-name">
-            Tên món đồ{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Input
-            id="item-name"
-            value={name}
-            onChange={(changeEvent) => {
-              setName(changeEvent.target.value);
-            }}
-            placeholder="Ví dụ: Máy lọc không khí"
-            autoFocus
-            aria-required="true"
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? 'item-name-error' : undefined}
-          />
-          <FieldError id="item-name-error" message={errors.name} />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="item-price">
-              Giá dự kiến{' '}
-              <span aria-hidden="true" className="text-danger">
-                *
-              </span>
-            </Label>
-            <MoneyInput
-              id="item-price"
-              value={digits}
-              onValueChange={setDigits}
-              placeholder="8.000.000"
-              aria-required="true"
-              aria-invalid={errors.price ? true : undefined}
-              aria-describedby={errors.price ? 'item-price-error' : undefined}
-            />
-            <FieldError id="item-price-error" message={errors.price} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="item-date">Ngày dự kiến mua</Label>
+        <FormField
+          id="item-name"
+          label="Tên món đồ"
+          required
+          hint="Tên dễ nhận ra; khi bạn đánh dấu đã mua, tên này cũng là mô tả của khoản chi."
+          error={errors.name}
+        >
+          {(field) => (
             <Input
-              id="item-date"
-              type="date"
-              value={plannedDate}
-              disabled={apiMode && purchased}
+              {...field}
+              value={name}
               onChange={(changeEvent) => {
-                setPlannedDate(changeEvent.target.value);
+                setName(changeEvent.target.value);
               }}
-              aria-invalid={errors.date ? true : undefined}
-              aria-describedby={errors.date ? 'item-date-error' : undefined}
+              placeholder="Ví dụ: Máy lọc không khí"
+              autoFocus
             />
-            <FieldError id="item-date-error" message={errors.date} />
-          </div>
+          )}
+        </FormField>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="item-price"
+            label="Giá dự kiến"
+            required
+            hint="Số tiền bạn dự tính chi, dùng để tính “Tổng dự kiến”."
+            error={errors.price}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={digits}
+                onValueChange={setDigits}
+                placeholder="8.000.000"
+              />
+            )}
+          </FormField>
+          <FormField
+            id="item-date"
+            label="Ngày dự kiến mua"
+            hint={
+              apiMode && purchased
+                ? 'Đã mua nên không đổi được ngày dự kiến.'
+                : 'Không bắt buộc. Đến ngày này bạn sẽ được nhắc; quá ngày mà chưa mua, món hiện “Quá hạn”.'
+            }
+            error={errors.date}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={plannedDate}
+                disabled={apiMode && purchased}
+                onChange={(changeEvent) => {
+                  setPlannedDate(changeEvent.target.value);
+                }}
+              />
+            )}
+          </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="item-priority">Ưu tiên</Label>
-            <Select
-              id="item-priority"
-              value={priority}
-              disabled={apiMode && purchased}
-              onChange={(changeEvent) => {
-                setPriority(changeEvent.target.value as ShoppingPriority);
-              }}
-            >
-              {SHOPPING_PRIORITY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {purchased ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="item-status">Trạng thái</Label>
-              <Input id="item-status" value="Đã mua — hoàn tác để đổi" disabled readOnly />
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="item-status">Trạng thái</Label>
+          <FormField
+            id="item-priority"
+            label="Ưu tiên"
+            hint="Giúp bạn sắp xếp, lọc và thấy món nào cần mua trước."
+          >
+            {(field) => (
               <Select
-                id="item-status"
-                value={status}
+                {...field}
+                value={priority}
+                disabled={apiMode && purchased}
                 onChange={(changeEvent) => {
-                  setStatus(changeEvent.target.value as ShoppingStatus);
+                  setPriority(changeEvent.target.value as ShoppingPriority);
                 }}
               >
-                <option value="PLANNED">Đang lên kế hoạch</option>
-                <option value="CANCELLED">Đã huỷ</option>
+                {SHOPPING_PRIORITY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </Select>
-            </div>
+            )}
+          </FormField>
+          {purchased ? (
+            <FormField
+              id="item-status"
+              label="Trạng thái"
+              hint="Dùng “Hoàn tác mua” trong danh sách để đổi trạng thái."
+            >
+              {(field) => <Input {...field} value="Đã mua — hoàn tác để đổi" disabled readOnly />}
+            </FormField>
+          ) : (
+            <FormField
+              id="item-status"
+              label="Trạng thái"
+              hint="Món “Đã huỷ” không tính vào “Tổng dự kiến”; bạn có thể khôi phục sau."
+            >
+              {(field) => (
+                <Select
+                  {...field}
+                  value={status}
+                  onChange={(changeEvent) => {
+                    setStatus(changeEvent.target.value as ShoppingStatus);
+                  }}
+                >
+                  <option value="PLANNED">Đang lên kế hoạch</option>
+                  <option value="CANCELLED">Đã huỷ</option>
+                </Select>
+              )}
+            </FormField>
           )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="item-event">Gắn với sự kiện</Label>
-            <Select
-              id="item-event"
-              value={eventId}
-              disabled={purchased}
-              onChange={(changeEvent) => {
-                setEventId(changeEvent.target.value);
-              }}
-            >
-              <option value="">Không gắn sự kiện</option>
-              {events.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.title}
-                </option>
-              ))}
-            </Select>
-            {purchased ? (
-              <p className="text-[11px] leading-4 text-text-tertiary">
-                Hoàn tác mua để đổi sự kiện liên kết.
-              </p>
-            ) : null}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="item-goal">Gắn với quỹ tiết kiệm</Label>
-            <Select
-              id="item-goal"
-              value={apiMode ? '' : savingsGoalId}
-              disabled={apiMode}
-              onChange={(changeEvent) => {
-                setSavingsGoalId(changeEvent.target.value);
-              }}
-            >
-              <option value="">Không gắn quỹ</option>
-              {savingsGoals.map((goal) => (
-                <option key={goal.id} value={goal.id}>
-                  {goal.name}
-                </option>
-              ))}
-            </Select>
-            {apiMode ? (
-              <p className="text-[11px] leading-4 text-text-tertiary">
-                Liên kết quỹ tiết kiệm sẽ khả dụng khi mô-đun quỹ tiết kiệm hoàn tất.
-              </p>
-            ) : null}
-          </div>
+          <FormField
+            id="item-event"
+            label="Gắn với sự kiện"
+            hint={
+              purchased
+                ? 'Hoàn tác mua để đổi sự kiện liên kết.'
+                : 'Món hiện trong trang sự kiện; khi đã mua, khoản chi được cộng vào chi phí thực tế của sự kiện.'
+            }
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={eventId}
+                disabled={purchased}
+                onChange={(changeEvent) => {
+                  setEventId(changeEvent.target.value);
+                }}
+              >
+                <option value="">Không gắn sự kiện</option>
+                {events.map((event) => (
+                  <option key={event.id} value={event.id}>
+                    {event.title}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField
+            id="item-goal"
+            label="Gắn với quỹ tiết kiệm"
+            hint={apiMode ? 'Gắn món đồ với quỹ tiết kiệm sẽ sớm khả dụng.' : undefined}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={apiMode ? '' : savingsGoalId}
+                disabled={apiMode}
+                onChange={(changeEvent) => {
+                  setSavingsGoalId(changeEvent.target.value);
+                }}
+              >
+                <option value="">Không gắn quỹ</option>
+                {savingsGoals.map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="item-url">Đường dẫn sản phẩm</Label>
-          <Input
-            id="item-url"
-            type="url"
-            value={url}
-            onChange={(changeEvent) => {
-              setUrl(changeEvent.target.value);
-            }}
-            placeholder="https://…"
-            aria-invalid={errors.url ? true : undefined}
-            aria-describedby={errors.url ? 'item-url-error' : undefined}
-          />
-          <FieldError id="item-url-error" message={errors.url} />
-        </div>
+        <FormField
+          id="item-url"
+          label="Đường dẫn sản phẩm"
+          hint="Không bắt buộc. Bắt đầu bằng http:// hoặc https://; mở nhanh bằng nút “Xem sản phẩm”."
+          error={errors.url}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="url"
+              value={url}
+              onChange={(changeEvent) => {
+                setUrl(changeEvent.target.value);
+              }}
+              placeholder="Ví dụ: https://cuahang.vn/may-loc-khong-khi"
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="item-notes">Ghi chú</Label>
-          <textarea
-            id="item-notes"
-            rows={2}
-            value={notes}
-            onChange={(changeEvent) => {
-              setNotes(changeEvent.target.value);
-            }}
-            placeholder="Nơi mua, mẫu mã hoặc lưu ý trước khi chốt"
-            className={TEXTAREA_CLASS}
-          />
-        </div>
+        <FormField
+          id="item-notes"
+          label="Ghi chú"
+          hint="Không bắt buộc. Hiện dưới món đồ trong danh sách và tìm kiếm được."
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              rows={2}
+              value={notes}
+              onChange={(changeEvent) => {
+                setNotes(changeEvent.target.value);
+              }}
+              placeholder="Ví dụ: Chờ đợt giảm giá cuối năm, chọn màu trắng"
+              className={TEXTAREA_CLASS}
+            />
+          )}
+        </FormField>
+
+        {purchased ? (
+          <AlertBanner tone="info" title="Sau khi lưu">
+            Chỉ thông tin món đồ được cập nhật; khoản chi đã ghi khi mua giữ nguyên.
+          </AlertBanner>
+        ) : totalAfter !== null ? (
+          <AlertBanner tone="info" title="Sau khi lưu">
+            “Tổng dự kiến” của danh sách: {formatVnd(plannedTotal)} →{' '}
+            <span className="font-semibold">{formatVnd(totalAfter)}</span>.
+          </AlertBanner>
+        ) : null}
 
         {submitError ? (
           <AlertBanner tone="danger" role="alert">

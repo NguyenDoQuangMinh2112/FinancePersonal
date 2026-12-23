@@ -86,6 +86,9 @@ function setupBackend(
       };
       return jsonResponse(config);
     }
+    if (url.includes('/budgets?')) {
+      return jsonResponse({ data: [], summary: null });
+    }
     if (url.includes('/transactions')) {
       return jsonResponse({
         data: transactions,
@@ -116,7 +119,7 @@ afterEach(() => {
 describe('Daily budget feature visibility', () => {
   it('is disabled by default on /budgets and shows only the explanation plus enable control', async () => {
     setupBackend({ config: null });
-    renderApp('/budgets');
+    renderApp('/budgets?tab=daily');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ngân sách' })).toBeInTheDocument();
     expect(
@@ -160,7 +163,7 @@ describe('Daily budget enable and configuration flow', () => {
   it('enables the feature with defaults and persists it through the API', async () => {
     const backend = setupBackend({ config: null });
     const user = userEvent.setup();
-    renderApp('/budgets');
+    renderApp('/budgets?tab=daily');
 
     await user.click(await screen.findByRole('button', { name: 'Bật hạn mức chi tiêu' }));
 
@@ -193,12 +196,18 @@ describe('Daily budget enable and configuration flow', () => {
           type: 'EXPENSE',
           amount: '50000.00',
           transactionDate: today,
-          category: { id: FOOD_CATEGORY_ID, name: 'Ăn uống', kind: 'EXPENSE', icon: null, color: null },
+          category: {
+            id: FOOD_CATEGORY_ID,
+            name: 'Ăn uống',
+            kind: 'EXPENSE',
+            icon: null,
+            color: null,
+          },
         },
       ],
     });
     const user = userEvent.setup();
-    renderApp('/budgets');
+    renderApp('/budgets?tab=daily');
 
     await user.click(await screen.findByRole('button', { name: 'Bật hạn mức chi tiêu' }));
     await screen.findByRole('heading', { name: 'Thiết lập hạn mức chi tiêu' });
@@ -216,16 +225,12 @@ describe('Daily budget enable and configuration flow', () => {
     const summary = await screen.findByRole('region', { name: 'Tóm tắt hạn mức ngày' });
     await waitFor(() => {
       expect(
-        within(within(summary).getByRole('group', { name: 'Đã chi hôm nay' })).getByText(
-          '50.000đ',
-        ),
+        within(within(summary).getByRole('group', { name: 'Đã chi hôm nay' })).getByText('50.000đ'),
       ).toBeInTheDocument();
     });
 
     expect(
-      within(within(summary).getByRole('group', { name: 'Hạn mức hôm nay' })).getByText(
-        '30.000đ',
-      ),
+      within(within(summary).getByRole('group', { name: 'Hạn mức hôm nay' })).getByText('30.000đ'),
     ).toBeInTheDocument();
     const tomorrowCard = within(summary).getByRole('group', { name: 'Ngày mai' });
     expect(within(tomorrowCard).getByText('10.000đ')).toBeInTheDocument();
@@ -255,7 +260,7 @@ describe('Daily budget enable and configuration flow', () => {
   it('turns the feature back off and hides the calendar and overview', async () => {
     const backend = setupBackend({ config: enabledConfig() });
     const user = userEvent.setup();
-    renderApp('/budgets');
+    renderApp('/budgets?tab=daily');
 
     expect(
       await screen.findByRole('region', { name: 'Lịch hạn mức chi tiêu' }),
@@ -284,7 +289,7 @@ describe('Dashboard daily-budget widget', () => {
     expect(within(widget).getByText('Đã chi hôm nay')).toBeInTheDocument();
     expect(widget).toHaveTextContent('30.000đ');
     const link = within(widget).getByRole('link', { name: /Xem lịch ngân sách/ });
-    expect(link).toHaveAttribute('href', '/budgets');
+    expect(link).toHaveAttribute('href', '/budgets?tab=daily');
   });
 
   it('shows the overspend warning when real spending exceeds today’s allowance', async () => {
@@ -296,7 +301,13 @@ describe('Dashboard daily-budget widget', () => {
           type: 'EXPENSE',
           amount: '50000.00',
           transactionDate: today,
-          category: { id: FOOD_CATEGORY_ID, name: 'Ăn uống', kind: 'EXPENSE', icon: null, color: null },
+          category: {
+            id: FOOD_CATEGORY_ID,
+            name: 'Ăn uống',
+            kind: 'EXPENSE',
+            icon: null,
+            color: null,
+          },
         },
       ],
     });

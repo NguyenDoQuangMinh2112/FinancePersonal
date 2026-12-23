@@ -14,5 +14,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // Full-app render + user-event flows exceed the 5s default when every worker is busy.
+    testTimeout: 15_000,
   },
 });

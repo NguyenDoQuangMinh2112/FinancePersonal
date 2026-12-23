@@ -1,19 +1,24 @@
 import { useState, type FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
-import { FieldError } from '@/features/goals/components/FieldError';
+import { formatPercentDisplay } from '@/features/budget/monthly-budget-format';
+import { fetchMonthlyBudget } from '@/features/budget/useMonthlyBudget';
 import { Modal } from '@/features/goals/components/Modal';
-import { isValidDateKey, todayDateKey } from '@/features/calendar/date-utils';
+import { formatDateVi, isValidDateKey, todayDateKey } from '@/features/calendar/date-utils';
+import { formatVndMoney } from '@/features/transactions/format';
 import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
+import { balanceAfterExpense, budgetLineAfterPurchase } from '../purchase-preview';
 import type { ShoppingItem } from '../types';
 import { usePurchaseOptions } from '../usePurchaseOptions';
+
+const MAX_PRICE = 1_000_000_000_000;
 
 export interface PurchaseDetails {
   actualPrice: number;
@@ -68,6 +73,30 @@ export function MarkPurchasedDialog({
   const account = accountChoice || accounts[0]?.value || '';
   const category = categoryChoice || categories[0]?.value || '';
 
+  // "Xem trước" inputs: the expense lands in the budget month of the purchase date.
+  const amount = Number(digits);
+  const amountValid = digits !== '' && Number.isSafeInteger(amount) && amount > 0;
+  const dateValid = isValidDateKey(purchasedAt);
+  const [budgetYear, budgetMonth] = purchasedAt.split('-').map(Number);
+  const budgetQuery = useQuery({
+    queryKey: ['budgets', budgetYear, budgetMonth],
+    queryFn: () => fetchMonthlyBudget(budgetYear ?? 0, budgetMonth ?? 0),
+    enabled: !USE_PREVIEW_STORES && dateValid,
+    staleTime: 30_000,
+  });
+  const selectedAccount = accounts.find((option) => option.value === account);
+  const selectedCategory = categories.find((option) => option.value === category);
+  const balanceAfter =
+    selectedAccount?.balance !== undefined
+      ? balanceAfterExpense(selectedAccount.balance, amount)
+      : null;
+  const budgetItem = budgetQuery.data?.data[0]?.items.find(
+    (entry) => entry.category.id === category,
+  );
+  const budgetAfter = budgetItem ? budgetLineAfterPurchase(budgetItem, amount) : null;
+  // Preview stores never write a ledger expense, so there is nothing to preview there.
+  const showPreview = !USE_PREVIEW_STORES && amountValid && amount <= MAX_PRICE && dateValid;
+
   const handleQuickCreateAccount = async () => {
     setCreatingAccount(true);
     setSubmitError(null);
@@ -89,10 +118,9 @@ export function MarkPurchasedDialog({
   const handleSubmit = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
     const nextErrors: typeof errors = {};
-    const amount = Number(digits);
     if (!digits || !Number.isFinite(amount) || amount <= 0) {
       nextErrors.price = 'Nhập giá thực tế lớn hơn 0đ.';
-    } else if (amount > 1_000_000_000_000) {
+    } else if (amount > MAX_PRICE) {
       nextErrors.price = 'Giá tối đa là 1.000.000.000.000đ.';
     }
     if (!isValidDateKey(purchasedAt)) {
@@ -113,9 +141,7 @@ export function MarkPurchasedDialog({
         expenseCategory: category,
       });
     } catch (error) {
-      setSubmitError(
-        getApiErrorMessage(error, 'Không thể đánh dấu đã mua. Vui lòng thử lại.'),
-      );
+      setSubmitError(getApiErrorMessage(error, 'Không thể đánh dấu đã mua. Vui lòng thử lại.'));
     } finally {
       setSubmitting(false);
     }
@@ -168,7 +194,7 @@ export function MarkPurchasedDialog({
           <AlertBanner tone="warning" title="Chưa có tài khoản chi">
             <p>
               Bạn cần một tài khoản hoạt động để ghi khoản chi. Tạo nhanh tài khoản “Tiền mặt” rồi
-              tiếp tục, hoặc thêm tài khoản ở phần cài đặt tài khoản khi có sẵn.
+              tiếp tục, hoặc thêm tài khoản khác ở trang Tài khoản.
             </p>
             <Button
               type="button"
@@ -186,85 +212,129 @@ export function MarkPurchasedDialog({
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="purchase-price">
-              Giá thực tế{' '}
-              <span aria-hidden="true" className="text-danger">
-                *
-              </span>
-            </Label>
-            <MoneyInput
-              id="purchase-price"
-              value={digits}
-              onValueChange={setDigits}
-              placeholder="7.900.000"
-              autoFocus
-              aria-required="true"
-              aria-invalid={errors.price ? true : undefined}
-              aria-describedby={errors.price ? 'purchase-price-error' : undefined}
-            />
-            <FieldError id="purchase-price-error" message={errors.price} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="purchase-date">Ngày mua</Label>
-            <Input
-              id="purchase-date"
-              type="date"
-              value={purchasedAt}
-              onChange={(changeEvent) => {
-                setPurchasedAt(changeEvent.target.value);
-              }}
-              aria-invalid={errors.date ? true : undefined}
-              aria-describedby={errors.date ? 'purchase-date-error' : undefined}
-            />
-            <FieldError id="purchase-date-error" message={errors.date} />
-          </div>
+          <FormField
+            id="purchase-price"
+            label="Giá thực tế"
+            required
+            hint="Số tiền bạn đã thực trả, kể cả khi khác giá dự kiến."
+            error={errors.price}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={digits}
+                onValueChange={setDigits}
+                placeholder="7.900.000"
+                autoFocus
+              />
+            )}
+          </FormField>
+          <FormField
+            id="purchase-date"
+            label="Ngày mua"
+            hint="Khoản chi được tính vào ngân sách và báo cáo của tháng có ngày này."
+            error={errors.date}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={purchasedAt}
+                onChange={(changeEvent) => {
+                  setPurchasedAt(changeEvent.target.value);
+                }}
+              />
+            )}
+          </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="purchase-account">Tài khoản chi</Label>
-            <Select
-              id="purchase-account"
-              value={account}
-              disabled={optionsLoading || accounts.length === 0}
-              onChange={(changeEvent) => {
-                setAccountChoice(changeEvent.target.value);
-              }}
-              aria-invalid={errors.account ? true : undefined}
-              aria-describedby={errors.account ? 'purchase-account-error' : undefined}
-            >
-              {accounts.length === 0 ? <option value="">Đang tải…</option> : null}
-              {accounts.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            <FieldError id="purchase-account-error" message={errors.account} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="purchase-category">Danh mục chi</Label>
-            <Select
-              id="purchase-category"
-              value={category}
-              disabled={optionsLoading || categories.length === 0}
-              onChange={(changeEvent) => {
-                setCategoryChoice(changeEvent.target.value);
-              }}
-              aria-invalid={errors.category ? true : undefined}
-              aria-describedby={errors.category ? 'purchase-category-error' : undefined}
-            >
-              {categories.length === 0 ? <option value="">Đang tải…</option> : null}
-              {categories.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            <FieldError id="purchase-category-error" message={errors.category} />
-          </div>
+          <FormField
+            id="purchase-account"
+            label="Tài khoản chi"
+            hint="Tài khoản bạn đã dùng để trả tiền cho món này."
+            error={errors.account}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={account}
+                disabled={optionsLoading || accounts.length === 0}
+                onChange={(changeEvent) => {
+                  setAccountChoice(changeEvent.target.value);
+                }}
+              >
+                {accounts.length === 0 ? <option value="">Đang tải…</option> : null}
+                {accounts.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField
+            id="purchase-category"
+            label="Danh mục chi"
+            hint="Nhóm chi tiêu dùng cho ngân sách và báo cáo theo danh mục."
+            error={errors.category}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={category}
+                disabled={optionsLoading || categories.length === 0}
+                onChange={(changeEvent) => {
+                  setCategoryChoice(changeEvent.target.value);
+                }}
+              >
+                {categories.length === 0 ? <option value="">Đang tải…</option> : null}
+                {categories.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
         </div>
+
+        {showPreview && selectedAccount && selectedCategory ? (
+          <AlertBanner tone="info" title="Xem trước">
+            <ul className="space-y-0.5">
+              <li>
+                Ghi 1 khoản chi {formatVndMoney(String(amount))} từ “{selectedAccount.label}”, danh
+                mục “{selectedCategory.label}”, ngày {formatDateVi(purchasedAt)}.
+              </li>
+              {selectedAccount.balance !== undefined && balanceAfter !== null ? (
+                <li>
+                  Số dư “{selectedAccount.label}”: {formatVndMoney(selectedAccount.balance)} →{' '}
+                  <span className="font-semibold">{formatVndMoney(balanceAfter)}</span>
+                  {balanceAfter.startsWith('-') ? ' (số dư sẽ âm)' : ''}.
+                </li>
+              ) : null}
+              {budgetQuery.isSuccess ? (
+                budgetAfter ? (
+                  <li>
+                    Ngân sách “{selectedCategory.label}” tháng {budgetMonth}/{budgetYear}: đã chi{' '}
+                    {formatVndMoney(budgetAfter.actual)} / {formatVndMoney(budgetAfter.planned)}
+                    {budgetAfter.utilizationPercent !== null
+                      ? ` (${formatPercentDisplay(budgetAfter.utilizationPercent)})`
+                      : ''}
+                    {budgetAfter.remaining.startsWith('-')
+                      ? ` — vượt ${formatVndMoney(budgetAfter.remaining.slice(1))}.`
+                      : ` — còn ${formatVndMoney(budgetAfter.remaining)}.`}
+                  </li>
+                ) : (
+                  <li>
+                    Tháng {budgetMonth}/{budgetYear} chưa có ngân sách cho danh mục “
+                    {selectedCategory.label}”.
+                  </li>
+                )
+              ) : null}
+            </ul>
+          </AlertBanner>
+        ) : null}
 
         {submitError ? (
           <AlertBanner tone="danger" role="alert">

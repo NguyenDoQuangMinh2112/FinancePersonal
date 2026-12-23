@@ -29,9 +29,7 @@ interface PdfFonts {
 
 function resolveFonts(): PdfFonts {
   const candidates = [
-    ...(typeof __dirname !== 'undefined'
-      ? [path.resolve(__dirname, '../../assets/fonts')]
-      : []),
+    ...(typeof __dirname !== 'undefined' ? [path.resolve(__dirname, '../../assets/fonts')] : []),
     path.resolve(process.cwd(), 'src/assets/fonts'),
     path.resolve(process.cwd(), 'dist/assets/fonts'),
     path.resolve(process.cwd(), 'apps/api/src/assets/fonts'),
@@ -88,10 +86,7 @@ class ReportPdfBuilder {
   private readonly contentBottom: number;
   private y: number;
 
-  constructor(
-    fonts: PdfFonts,
-    options: PDFKit.PDFDocumentOptions,
-  ) {
+  constructor(fonts: PdfFonts, options: PDFKit.PDFDocumentOptions) {
     this.doc = new PDFDocument({
       ...options,
       size: 'A4',
@@ -190,9 +185,7 @@ class ReportPdfBuilder {
       rowTiles.forEach((tile, columnIndex) => {
         const x = PAGE_MARGIN_LEFT + columnIndex * (tileWidth + gap);
         const y = this.y;
-        this.doc
-          .roundedRect(x, y, tileWidth, tileHeight, 5)
-          .fillAndStroke(LIGHT_BG, BORDER);
+        this.doc.roundedRect(x, y, tileWidth, tileHeight, 5).fillAndStroke(LIGHT_BG, BORDER);
         this.doc
           .font('NotoSans-Regular')
           .fontSize(8)
@@ -218,9 +211,7 @@ class ReportPdfBuilder {
   }
 
   private drawTableHeader(columns: Column[]): void {
-    this.doc
-      .rect(PAGE_MARGIN_LEFT, this.y, this.contentWidth, HEADER_HEIGHT)
-      .fill(BLUE);
+    this.doc.rect(PAGE_MARGIN_LEFT, this.y, this.contentWidth, HEADER_HEIGHT).fill(BLUE);
     let x = PAGE_MARGIN_LEFT;
     for (const column of columns) {
       this.doc
@@ -249,9 +240,7 @@ class ReportPdfBuilder {
       }
       const y = this.y;
       if (rowIndex % 2 === 1) {
-        this.doc
-          .rect(PAGE_MARGIN_LEFT, y, this.contentWidth, ROW_HEIGHT)
-          .fill(ROW_ALT);
+        this.doc.rect(PAGE_MARGIN_LEFT, y, this.contentWidth, ROW_HEIGHT).fill(ROW_ALT);
       }
       let x = PAGE_MARGIN_LEFT;
       columns.forEach((column, columnIndex) => {
@@ -377,12 +366,7 @@ function addMonthlySections(
   report: MonthlyReportDto,
   generatedAt: Date,
 ): void {
-  builder.writeHeader(
-    'Monthly Report',
-    report.period.from,
-    report.period.to,
-    generatedAt,
-  );
+  builder.writeHeader('Monthly Report', report.period.from, report.period.to, generatedAt);
   builder.sectionTitle('Summary');
   const tiles = baseKpiTiles(report);
   if (report.budgetTotals) {
@@ -604,10 +588,7 @@ export async function buildMonthlyPdf(
   return builder.finish(generatedAt);
 }
 
-export async function buildAnnualPdf(
-  report: AnnualReportDto,
-  generatedAt: Date,
-): Promise<Buffer> {
+export async function buildAnnualPdf(report: AnnualReportDto, generatedAt: Date): Promise<Buffer> {
   const fonts = resolveFonts();
   const builder = new ReportPdfBuilder(fonts, {
     info: { Title: 'FinMate Annual Report' },

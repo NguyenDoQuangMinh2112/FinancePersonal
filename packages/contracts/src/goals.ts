@@ -216,7 +216,10 @@ export interface AnnualGoalListResponse {
 // ---------------------------------------------------------------------------
 
 export const savingsGoalListQuerySchema = z.object({
-  status: z.preprocess((value) => (value === '' ? undefined : value), savingsGoalStatusSchema.optional()),
+  status: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    savingsGoalStatusSchema.optional(),
+  ),
   annualGoalId: z.preprocess((value) => (value === '' ? undefined : value), z.uuid().optional()),
 });
 export type SavingsGoalListQuery = z.infer<typeof savingsGoalListQuerySchema>;

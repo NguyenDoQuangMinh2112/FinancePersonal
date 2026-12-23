@@ -22,6 +22,6 @@ import { ReportsService } from './reports.service';
     ReportsService,
     ReportExportService,
   ],
-  exports: [ForecastService],
+  exports: [ForecastService, ReportsService],
 })
 export class ReportingModule {}

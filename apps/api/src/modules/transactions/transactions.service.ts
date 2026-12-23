@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   API_ERROR_CODES,
@@ -20,6 +20,7 @@ import { conflict, notFound, unprocessable, validationError } from '../../common
 import { dateOnlyToUtc, formatDateOnly, isWithinOneYearFuture } from '../../common/date';
 import { centsToMoney, toCents } from '../../common/money';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { NotificationEngineService } from '../notifications/notification-engine.service';
 
 type DbClient = Prisma.TransactionClient;
 
@@ -29,27 +30,20 @@ export class TransactionsService {
     private readonly prisma: PrismaService,
     private readonly balances: AccountBalanceService,
     private readonly activity: ActivityService,
+    @Optional() private readonly notifications?: NotificationEngineService,
   ) {}
 
   // ---------------------------------------------------------------------------
   // Validation helpers shared with shopping/events
   // ---------------------------------------------------------------------------
 
-  async requireActiveAccount(
-    db: DbClient,
-    userId: string,
-    accountId: string,
-    path = 'accountId',
-  ) {
+  async requireActiveAccount(db: DbClient, userId: string, accountId: string, path = 'accountId') {
     const account = await db.account.findFirst({ where: { id: accountId, userId } });
     if (!account) {
       throw validationError(path, 'Account does not exist.');
     }
     if (account.isArchived) {
-      throw unprocessable(
-        API_ERROR_CODES.ACCOUNT_ARCHIVED,
-        'The selected account is archived.',
-      );
+      throw unprocessable(API_ERROR_CODES.ACCOUNT_ARCHIVED, 'The selected account is archived.');
     }
     return account;
   }
@@ -90,7 +84,10 @@ export class TransactionsService {
   // Queries
   // ---------------------------------------------------------------------------
 
-  async list(userId: string, query: TransactionListQuery): Promise<{
+  async list(
+    userId: string,
+    query: TransactionListQuery,
+  ): Promise<{
     data: TransactionListItemDto[];
     meta: { page: number; pageSize: number; total: number; totalPages: number };
   }> {
@@ -158,9 +155,7 @@ export class TransactionsService {
     const expenseIds = rows.filter((row) => row.type === 'EXPENSE').map((row) => row.id);
     const refundMap = await this.refundedByOriginal(userId, expenseIds);
 
-    const data = rows.map((row) =>
-      this.toListItem(row, displayName, refundMap.get(row.id) ?? 0n),
-    );
+    const data = rows.map((row) => this.toListItem(row, displayName, refundMap.get(row.id) ?? 0n));
     return {
       data,
       meta: {
@@ -267,7 +262,10 @@ export class TransactionsService {
         account: true,
         category: true,
         originalTransaction: true,
-        refunds: { where: { deletedAt: null }, orderBy: [{ transactionDate: 'asc' }, { createdAt: 'asc' }] },
+        refunds: {
+          where: { deletedAt: null },
+          orderBy: [{ transactionDate: 'asc' }, { createdAt: 'asc' }],
+        },
         eventExpense: { include: { event: true } },
         shoppingItem: true,
         user: { select: { displayName: true } },
@@ -327,9 +325,10 @@ export class TransactionsService {
               }
             : null,
         recurring: null,
-        event: activeEvent && row.eventExpense
-          ? { id: activeEvent.id, title: activeEvent.title, expenseLineId: row.eventExpense.id }
-          : null,
+        event:
+          activeEvent && row.eventExpense
+            ? { id: activeEvent.id, title: activeEvent.title, expenseLineId: row.eventExpense.id }
+            : null,
         shoppingItem: activeShopping ? { id: activeShopping.id, name: activeShopping.name } : null,
         assistantCapture: null,
       },
@@ -356,7 +355,7 @@ export class TransactionsService {
     const categoryKind: CategoryKind = input.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
     const amountCents = toCents(input.amount);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const account = await this.requireActiveAccount(tx, userId, input.accountId);
       await this.requireActiveCategory(tx, userId, input.categoryId, categoryKind);
 
@@ -405,6 +404,13 @@ export class TransactionsService {
       const detail = await this.buildDetail(userId, id, tx);
       return warnings.length > 0 ? { ...detail, warnings } : detail;
     });
+    if (!dryRun) {
+      await this.notifications?.evaluateBudgetsForTransactionDate(
+        userId,
+        dateOnlyToUtc(input.transactionDate),
+      );
+    }
+    return result;
   }
 
   // ---------------------------------------------------------------------------
@@ -421,7 +427,8 @@ export class TransactionsService {
       throw validationError('transactionDate', 'Date cannot be more than one year in the future.');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const state: { previousDate?: Date } = {};
+    const result = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.transaction.findFirst({
         where: { id, userId, deletedAt: null },
         include: {
@@ -431,6 +438,7 @@ export class TransactionsService {
         },
       });
       if (!existing) throw notFound();
+      state.previousDate = existing.transactionDate;
 
       const refundedCents = existing.refunds.reduce(
         (sum, refund) => sum + toCents(refund.amount),
@@ -442,7 +450,11 @@ export class TransactionsService {
         if (existing.type === 'REFUND') {
           throw validationError('categoryId', 'Refund category cannot be changed.');
         }
-        if (existing.type === 'EXPENSE' && hasActiveRefunds && input.categoryId !== existing.categoryId) {
+        if (
+          existing.type === 'EXPENSE' &&
+          hasActiveRefunds &&
+          input.categoryId !== existing.categoryId
+        ) {
           throw conflict(
             API_ERROR_CODES.EXPENSE_HAS_REFUNDS,
             'Cannot change the category while refunds exist.',
@@ -495,7 +507,8 @@ export class TransactionsService {
       const data: Prisma.TransactionUpdateInput = {};
       if (input.amount !== undefined) data.amount = input.amount;
       if (input.categoryId !== undefined) data.category = { connect: { id: input.categoryId } };
-      if (input.transactionDate !== undefined) data.transactionDate = dateOnlyToUtc(input.transactionDate);
+      if (input.transactionDate !== undefined)
+        data.transactionDate = dateOnlyToUtc(input.transactionDate);
       if (input.description !== undefined) data.description = input.description;
       if (input.notes !== undefined) data.notes = input.notes;
 
@@ -528,9 +541,20 @@ export class TransactionsService {
       }
       return detail;
     });
+    const dates = new Map<string, Date>();
+    const currentDate = input.transactionDate
+      ? dateOnlyToUtc(input.transactionDate)
+      : state.previousDate;
+    if (state.previousDate) dates.set(state.previousDate.toISOString(), state.previousDate);
+    if (currentDate) dates.set(currentDate.toISOString(), currentDate);
+    for (const date of dates.values()) {
+      await this.notifications?.evaluateBudgetsForTransactionDate(userId, date);
+    }
+    return result;
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    const state: { date?: Date } = {};
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.transaction.findFirst({
         where: { id, userId, deletedAt: null },
@@ -541,6 +565,7 @@ export class TransactionsService {
         },
       });
       if (!existing) throw notFound();
+      state.date = existing.transactionDate;
 
       if (existing.type === 'EXPENSE' && existing.refunds.length > 0) {
         throw conflict(
@@ -548,7 +573,11 @@ export class TransactionsService {
           'Expense still has active refunds. Delete the refunds first.',
         );
       }
-      if (existing.eventExpense && existing.eventExpense.event && !existing.eventExpense.event.deletedAt) {
+      if (
+        existing.eventExpense &&
+        existing.eventExpense.event &&
+        !existing.eventExpense.event.deletedAt
+      ) {
         throw conflict(
           API_ERROR_CODES.TRANSACTION_LINKED,
           'Transaction is linked to an active event cost line. Unlink it first.',
@@ -570,6 +599,9 @@ export class TransactionsService {
         summary: 'Deleted transaction',
       });
     });
+    if (state.date) {
+      await this.notifications?.evaluateBudgetsForTransactionDate(userId, state.date);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -581,7 +613,7 @@ export class TransactionsService {
     originalId: string,
     input: CreateRefundInput,
   ): Promise<RefundCreateResponse> {
-    return this.prisma.$transaction(async (tx) => {
+    const result: RefundCreateResponse = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM transactions
         WHERE id = ${originalId}::uuid AND user_id = ${userId}::uuid AND deleted_at IS NULL
@@ -685,5 +717,10 @@ export class TransactionsService {
         },
       };
     });
+    await this.notifications?.evaluateBudgetsForTransactionDate(
+      userId,
+      dateOnlyToUtc(input.transactionDate),
+    );
+    return result;
   }
 }

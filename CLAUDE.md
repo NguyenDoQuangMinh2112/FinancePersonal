@@ -101,11 +101,13 @@ revokes its entire token family). Registration seeds 15 default categories in th
 as user creation.
 
 Modules currently wired in `app.module.ts`: `auth`, `categories`, `accounts`, `transactions`,
-`transfers`, `budgets`, `events`, `shopping`, `annual-goals`, `savings-goals`,
-`recurring-transactions`, `activity`, `reporting`, `health`. **`docs/BACKEND.md` lists several of
-these (budgets, annual/savings goals, recurring transactions, reporting/dashboard/forecast) as
-"deferred" — that doc is stale; trust `apps/api/src/modules/*` and `apps/api/prisma/schema.prisma`
-over the prose docs for what is actually implemented.**
+`transfers`, `budgets`, `daily-budget`, `events`, `event-drafts`, `shopping`, `annual-goals`,
+`savings-goals`, `recurring-transactions`, `notifications` (D14 in-app + D21 Web Push/Email/Zalo
+fan-out, 5-min scheduler), `email-digest` (Milo Email Digest, generic copy + deep link only —
+BR-39), `attachments`, `activity`, `reporting`, `ai` (Milo chat/tools/proposals), `health`.
+**`docs/BACKEND.md` lists several of these as "deferred" — that doc is stale; trust
+`apps/api/src/modules/*` and `apps/api/prisma/schema.prisma` over the prose docs for what is
+actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout status.**
 
 ### Web (`apps/web/src`)
 
@@ -141,7 +143,11 @@ caller; `pnpm --filter @finmate/contracts build` must succeed before API/web typ
 columns `DECIMAL(18,2)`; `pg_trgm` extension enabled for search indexes. Workflow: edit
 `schema.prisma`, run `pnpm --filter @finmate/api exec prisma migrate dev --name <name>` against a
 local dev database, commit the generated migration folder, apply elsewhere with
-`pnpm db:migrate:deploy`.
+`pnpm db:migrate:deploy`. Migrations also carry hand-written SQL that Prisma 6 can't express in the
+schema — composite `(id, user_id)` ownership FKs and partial indexes (e.g.
+`events_user_holiday_key_active_uq`) — so `prisma migrate diff` always lists them as drift and a
+generated migration will try to drop them: review every generated migration and delete those
+DROP statements.
 
 ## Documentation map
 
@@ -163,13 +169,18 @@ status_ (see the stale-docs note above):
 
 See `.env.example`. Required at API boot (fails fast if missing/invalid): `DATABASE_URL`,
 `JWT_ACCESS_SECRET` (≥32 chars), `WEB_ORIGIN`. `COOKIE_SECURE=true` is required in production
-(HTTPS). `GROQ_CLOUD_API_KEY`/`GEMINI_API_KEY` are optional and consumed by the Milo AI agent's
-`LlmGatewayService` (`apps/api/src/modules/ai/llm/`) — absent, it falls straight to the
-deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-oss-120b`) and `GROQ_FAST_MODEL`
-(default `openai/gpt-oss-20b`, tried as a second Groq attempt before Gemini/rules) pin the Groq
-model names, since Groq's free/developer tier lineup changes over time. `MILO_LLM_PROVIDER`
-(`auto|groq|gemini|rules`, default `auto`) forces a single step of that cascade instead of the
-normal Groq → Gemini → Groq (fast) → rules fallback; `MILO_LLM_TIMEOUT_MS` (default `12000`) bounds
-each provider call. `AGENT_PROVIDER`/`AGENT_TIMEOUT_MS` and the
-transcription settings in `.env` are for the not-yet-built capture/draft assistant module, not
-Milo — never expose any of these as `VITE_*` or ship them to the browser.
+(HTTPS). `GROQ_CLOUD_API_KEY`/`GEMINI_API_KEY`/`OPENROUTER_API_KEY` are optional and consumed by
+the Milo AI agent's `LlmGatewayService` (`apps/api/src/modules/ai/llm/`) — absent, it falls
+straight to the deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-oss-120b`) and
+`OPENROUTER_MODEL` (default `openai/gpt-oss-120b:free`) pin model names, since free-tier lineups
+change over time. `MILO_LLM_PROVIDER` (`auto|groq|gemini|openrouter|rules`, default `auto`) forces a
+single step instead of the normal Groq → Gemini → OpenRouter → rules cascade (e2e tests force
+`rules`: deleting the API keys from `process.env` is not enough, `ConfigModule` reloads them from
+`.env`); `MILO_LLM_TIMEOUT_MS` (default `12000`) bounds each provider call. Notification channels
+are off unless enabled server-side: `NOTIFY_WEB_PUSH_ENABLED` + `VAPID_*`, `NOTIFY_EMAIL_ENABLED` +
+`EMAIL_PROVIDER` (`resend` works; `smtp` reports the provider as unavailable) + `EMAIL_FROM` +
+`RESEND_API_KEY`, `NOTIFY_ZALO_ENABLED` + `ZALO_*` (not functional yet: the link step calls the OA
+token endpoint, which returns no Zalo user id, and ZNS sending is unimplemented — both fail as
+provider-unavailable); when a channel is off the UI shows "Chưa khả dụng". `AGENT_PROVIDER`/
+`AGENT_TIMEOUT_MS` and the transcription settings in `.env` are for the not-yet-built capture/draft
+assistant module, not Milo — never expose any of these as `VITE_*` or ship them to the browser.

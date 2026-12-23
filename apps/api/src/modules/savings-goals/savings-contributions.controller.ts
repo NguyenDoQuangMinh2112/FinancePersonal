@@ -1,16 +1,5 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-} from '@nestjs/common';
-import {
-  updateContributionSchema,
-  type ContributionMutationResponse,
-} from '@finmate/contracts';
+import { Body, Controller, Delete, HttpCode, HttpStatus, Param, Patch } from '@nestjs/common';
+import { updateContributionSchema, type ContributionMutationResponse } from '@finmate/contracts';
 import { parseInput, parseUuid } from '../../common/zod';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
 import { SavingsGoalsService } from './savings-goals.service';

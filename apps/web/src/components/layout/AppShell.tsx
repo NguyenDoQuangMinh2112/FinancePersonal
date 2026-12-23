@@ -35,7 +35,7 @@ export function AppShell({
       </a>
 
       <div className="flex min-h-screen w-full">
-        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} notify={notify} />
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         <div className="flex min-w-0 flex-1 flex-col">
           {heroMode === 'full' ? (

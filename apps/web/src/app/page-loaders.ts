@@ -47,6 +47,42 @@ export const pageLoaders = {
     })),
   settings: (): Promise<{ default: ComponentType }> =>
     import('@/features/auth/SettingsPage').then((module) => ({ default: module.SettingsPage })),
+  transactions: (): Promise<{ default: ComponentType }> =>
+    import('@/features/transactions/TransactionsPage').then((module) => ({
+      default: module.TransactionsPage,
+    })),
+  transactionDetail: (): Promise<{ default: ComponentType }> =>
+    import('@/features/transactions/TransactionDetailPage').then((module) => ({
+      default: module.TransactionDetailPage,
+    })),
+  accounts: (): Promise<{ default: ComponentType }> =>
+    import('@/features/accounts/AccountsPage').then((module) => ({
+      default: module.AccountsPage,
+    })),
+  accountDetail: (): Promise<{ default: ComponentType }> =>
+    import('@/features/accounts/AccountDetailPage').then((module) => ({
+      default: module.AccountDetailPage,
+    })),
+  reports: (): Promise<{ default: ComponentType }> =>
+    import('@/features/reports/ReportsPage').then((module) => ({
+      default: module.ReportsPage,
+    })),
+  financial: (): Promise<{ default: ComponentType }> =>
+    import('@/features/financial/FinancialPage').then((module) => ({
+      default: module.FinancialPage,
+    })),
+  forecast: (): Promise<{ default: ComponentType }> =>
+    import('@/features/forecast/ForecastPage').then((module) => ({
+      default: module.ForecastPage,
+    })),
+  activity: (): Promise<{ default: ComponentType }> =>
+    import('@/features/activity/ActivityPage').then((module) => ({
+      default: module.ActivityPage,
+    })),
+  emailDigestUnsubscribe: (): Promise<{ default: ComponentType }> =>
+    import('@/features/notifications/EmailDigestUnsubscribePage').then((module) => ({
+      default: module.EmailDigestUnsubscribePage,
+    })),
 } satisfies Record<string, PageLoader>;
 
 const ROUTE_LOADERS: ReadonlyArray<{ pattern: RegExp; loader: PageLoader }> = [
@@ -64,6 +100,14 @@ const ROUTE_LOADERS: ReadonlyArray<{ pattern: RegExp; loader: PageLoader }> = [
   { pattern: /^\/events\/[^/]+$/, loader: pageLoaders.eventDetail },
   { pattern: /^\/shopping$/, loader: pageLoaders.shopping },
   { pattern: /^\/settings$/, loader: pageLoaders.settings },
+  { pattern: /^\/transactions\/[^/]+$/, loader: pageLoaders.transactionDetail },
+  { pattern: /^\/transactions$/, loader: pageLoaders.transactions },
+  { pattern: /^\/accounts\/[^/]+$/, loader: pageLoaders.accountDetail },
+  { pattern: /^\/accounts$/, loader: pageLoaders.accounts },
+  { pattern: /^\/reports$/, loader: pageLoaders.reports },
+  { pattern: /^\/financial$/, loader: pageLoaders.financial },
+  { pattern: /^\/forecast$/, loader: pageLoaders.forecast },
+  { pattern: /^\/activity$/, loader: pageLoaders.activity },
 ];
 
 /** Resolve a router pathname (with optional query/hash/trailing slash) to its chunk loader. */

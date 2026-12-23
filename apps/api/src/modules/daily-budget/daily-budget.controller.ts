@@ -14,10 +14,7 @@ export class DailyBudgetController {
   }
 
   @Patch()
-  upsert(
-    @CurrentUser() user: AuthUser,
-    @Body() body: unknown,
-  ): Promise<DailyBudgetConfigDto> {
+  upsert(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<DailyBudgetConfigDto> {
     return this.dailyBudget.upsert(user.userId, parseInput(upsertDailyBudgetConfigSchema, body));
   }
 }

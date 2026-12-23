@@ -1,3 +1,5 @@
+import type { ActivityItemDto } from '@finmate/contracts';
+
 /**
  * View-model types for the Dashboard preview (D16 reference).
  *
@@ -81,6 +83,8 @@ export interface ShoppingPlanItem {
 export interface SpendingAlert {
   title: string;
   body: string;
+  /** In-app route for "Xem chi tiết" (budget, goal, event, shopping or account). */
+  linkPath: string;
 }
 
 export interface DemoNotification {
@@ -89,6 +93,8 @@ export interface DemoNotification {
   body: string;
   timeLabel: string;
   tone: 'warning' | 'info' | 'success';
+  /** In-app route the bell opens on click. */
+  linkPath?: string;
 }
 
 export interface DashboardData {
@@ -102,4 +108,6 @@ export interface DashboardData {
   shoppingPlan: ShoppingPlanItem[];
   alert: SpendingAlert | null;
   notifications: DemoNotification[];
+  /** Newest first; the card shows at most `RECENT_ACTIVITY_LIMIT` rows. */
+  recentActivity: ActivityItemDto[];
 }

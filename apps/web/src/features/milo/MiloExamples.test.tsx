@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
 import { toLocalDateKey } from '@/features/budget/daily-budget';
+import { createGoalsFakeApi } from '@/features/goals/goals-fake-api';
 import { BudgetOverrunBanner } from './BudgetOverrunBanner';
 import { SavingsGoalCelebrationModal } from './SavingsGoalCelebrationModal';
 import { TransactionsEmptyState } from './TransactionsEmptyState';
@@ -42,7 +43,9 @@ function stubDailyBudgetBackend(todaySpend: number) {
       const url = String(input);
       const method = (init?.method ?? 'GET').toUpperCase();
       if (url.includes('/categories')) {
-        return jsonResponse({ data: [{ id: FOOD_CATEGORY_ID, name: 'Ăn uống', isArchived: false }] });
+        return jsonResponse({
+          data: [{ id: FOOD_CATEGORY_ID, name: 'Ăn uống', isArchived: false }],
+        });
       }
       if (url.includes('/daily-budget-config') && method === 'GET') {
         return jsonResponse({
@@ -61,7 +64,13 @@ function stubDailyBudgetBackend(todaySpend: number) {
               type: 'EXPENSE',
               amount: `${todaySpend}.00`,
               transactionDate: today,
-              category: { id: FOOD_CATEGORY_ID, name: 'Ăn uống', kind: 'EXPENSE', icon: null, color: null },
+              category: {
+                id: FOOD_CATEGORY_ID,
+                name: 'Ăn uống',
+                kind: 'EXPENSE',
+                icon: null,
+                color: null,
+              },
             },
           ],
           meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
@@ -128,6 +137,7 @@ describe('Milo integration examples', () => {
 describe('Milo real screen integrations', () => {
   it('shows the sleeping empty state on a savings fund with no transactions', async () => {
     const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(createGoalsFakeApi().fetch));
     renderApp('/savings');
 
     await user.click(screen.getByRole('button', { name: 'Tạo quỹ tiết kiệm' }));
@@ -136,7 +146,7 @@ describe('Milo real screen integrations', () => {
     await user.type(within(formDialog).getByLabelText(/Số tiền mục tiêu/), '8000000');
     await user.click(within(formDialog).getByRole('button', { name: 'Lưu quỹ' }));
 
-    const fundCard = screen.getByRole('article', { name: 'Mua xe đạp' });
+    const fundCard = await screen.findByRole('article', { name: 'Mua xe đạp' });
     await user.click(within(fundCard).getByRole('link', { name: 'Xem chi tiết' }));
 
     expect(await screen.findByText('Chưa có giao dịch nào')).toBeInTheDocument();
@@ -150,7 +160,7 @@ describe('Milo real screen integrations', () => {
   it('shows the warning Milo banner on /budgets when today exceeds the daily allowance', async () => {
     stubDailyBudgetBackend(50_000);
 
-    renderApp('/budgets');
+    renderApp('/budgets?tab=daily');
 
     const reminder = await screen.findByRole('region', { name: 'Nhắc nhở hạn mức ngày' });
     expect(within(reminder).getByRole('img', { name: 'Milo cảnh báo' })).toHaveAttribute(
@@ -162,17 +172,20 @@ describe('Milo real screen integrations', () => {
 
   it('opens the celebration modal when a savings contribution reaches the goal', async () => {
     const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(createGoalsFakeApi().fetch));
     renderApp('/savings');
 
-    const emergency = screen.getByRole('article', { name: 'Quỹ khẩn cấp' });
+    const emergency = await screen.findByRole('article', { name: 'Quỹ khẩn cấp' });
     await user.click(within(emergency).getByRole('link', { name: 'Xem chi tiết' }));
 
-    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+    await user.click(await screen.findByRole('button', { name: 'Nạp tiền' }));
     const entryDialog = screen.getByRole('dialog', { name: 'Nạp tiền vào quỹ' });
+    await within(entryDialog).findByRole('option', { name: /Vietcombank/ });
     await user.type(within(entryDialog).getByLabelText(/Số tiền/), '30000000');
+    await user.selectOptions(within(entryDialog).getByLabelText(/Từ tài khoản/), 'acc-bank');
     await user.click(within(entryDialog).getByRole('button', { name: 'Xác nhận nạp' }));
 
-    const celebration = screen.getByRole('dialog', {
+    const celebration = await screen.findByRole('dialog', {
       name: 'Chúc mừng! Mục tiêu tiết kiệm đã hoàn thành',
     });
     expect(within(celebration).getByRole('img', { name: 'Milo đang ăn mừng' })).toHaveAttribute(

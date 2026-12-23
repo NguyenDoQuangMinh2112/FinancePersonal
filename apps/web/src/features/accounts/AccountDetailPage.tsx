@@ -1,0 +1,528 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Pencil,
+  ReceiptText,
+} from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router';
+import type { AccountActivityItemDto } from '@finmate/contracts';
+import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
+import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useAuth } from '@/features/auth/auth-context';
+import { shellData } from '@/features/dashboard/shell-data';
+import { Toast } from '@/features/goals/components/Toast';
+import {
+  ACCOUNT_TYPE_LABELS,
+  TRANSACTION_TYPE_LABELS,
+  formatDateDisplay,
+  formatVndMoney,
+  isValidDateKey,
+} from '@/features/transactions/format';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+import { AccountFormDialog } from './AccountFormDialog';
+import { TRANSFER_PURPOSE_LABELS } from './account-meta';
+import { AccountTypeIcon } from './AccountTypeIcon';
+import {
+  accountKeys,
+  fetchAccount,
+  fetchAccountActivity,
+  invalidateAccountQueries,
+  isMissingAccountError,
+  retryUnlessClientError,
+  updateAccount,
+} from './accounts-api';
+import { TransferDialog, type TransferDraft } from './TransferDialog';
+
+interface ToastState {
+  id: number;
+  message: string;
+}
+
+function activityTypeLabel(item: AccountActivityItemDto): string {
+  if (item.kind === 'TRANSFER') return TRANSFER_PURPOSE_LABELS[item.subtype] ?? 'Chuyển khoản';
+  return (
+    TRANSACTION_TYPE_LABELS[item.subtype as keyof typeof TRANSACTION_TYPE_LABELS] ?? 'Giao dịch'
+  );
+}
+
+/**
+ * `/accounts/:id` — balance composition and the unified activity feed with
+ * running balances (DESIGN_SYSTEM §9.5). Date range and page live in the URL.
+ */
+export function AccountDetailPage() {
+  const { id = '' } = useParams();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawFrom = searchParams.get('from') ?? '';
+  const rawTo = searchParams.get('to') ?? '';
+  const from = isValidDateKey(rawFrom) ? rawFrom : undefined;
+  const to = isValidDateKey(rawTo) ? rawTo : undefined;
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const activityParams = { from, to, page };
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [transferDialog, setTransferDialog] = useState<{ transfer?: TransferDraft } | null>(null);
+
+  useEffect(() => {
+    document.title = 'Chi tiết tài khoản · FinMate';
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const notify = (message: string) => {
+    setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
+  };
+
+  const detailQuery = useQuery({
+    queryKey: accountKeys.detail(id),
+    queryFn: () => fetchAccount(id),
+    enabled: Boolean(user && id),
+    retry: retryUnlessClientError,
+  });
+
+  const activityQuery = useQuery({
+    queryKey: accountKeys.activity(id, activityParams),
+    queryFn: () => fetchAccountActivity(id, activityParams),
+    enabled: detailQuery.isSuccess,
+    placeholderData: keepPreviousData,
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: (isArchived: boolean) => updateAccount(id, { isArchived }),
+    onSuccess: (_data, isArchived) => {
+      invalidateAccountQueries(queryClient);
+      notify(isArchived ? 'Đã lưu trữ tài khoản.' : 'Đã bỏ lưu trữ tài khoản.');
+    },
+    onError: (error) => {
+      notify(getApiErrorMessage(error, 'Không thể cập nhật tài khoản. Vui lòng thử lại.'));
+    },
+  });
+
+  const updateParams = (patch: Record<string, string | undefined>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const account = detailQuery.data;
+  const activity = activityQuery.data;
+  const hasFilters = Boolean(from || to);
+
+  const editTransfer = (item: AccountActivityItemDto) => {
+    const counterpartyId = item.counterpartyAccount?.id ?? '';
+    setTransferDialog({
+      transfer: {
+        id: item.id,
+        fromAccountId: item.direction === 'OUT' ? id : counterpartyId,
+        toAccountId: item.direction === 'IN' ? id : counterpartyId,
+        amount: item.amount,
+        transferDate: item.businessDate,
+        description: item.description,
+      },
+    });
+  };
+
+  const backLink = (
+    <Link
+      to="/accounts"
+      className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary hover:text-primary"
+    >
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      Tài khoản
+    </Link>
+  );
+
+  let content: ReactNode;
+  if (detailQuery.isError && isMissingAccountError(detailQuery.error)) {
+    content = (
+      <section className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card">
+        <h1 className="font-display text-[20px] font-bold text-navy-950">
+          Không tìm thấy tài khoản
+        </h1>
+        <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
+          Tài khoản này không tồn tại hoặc đã bị xoá.
+        </p>
+        <Button asChild variant="secondary" className="mt-4">
+          <Link to="/accounts">Quay lại danh sách tài khoản</Link>
+        </Button>
+      </section>
+    );
+  } else if (!account) {
+    content = (
+      <DataLoadState
+        loading={detailQuery.isLoading}
+        error={
+          detailQuery.isError
+            ? getApiErrorMessage(detailQuery.error, 'Không thể tải tài khoản.')
+            : null
+        }
+        onRetry={() => void detailQuery.refetch()}
+        label="Đang tải tài khoản…"
+      />
+    );
+  } else {
+    const { composition } = account;
+    const compositionRows = [
+      { label: 'Số dư đầu kỳ', value: composition.openingBalance },
+      { label: 'Thu nhập', value: composition.income },
+      { label: 'Hoàn tiền', value: composition.refunds },
+      { label: 'Chi tiêu', value: composition.expenses },
+      { label: 'Chuyển vào', value: composition.transfersIn },
+      { label: 'Chuyển ra', value: composition.transfersOut },
+    ];
+    const rangeStart = activity ? (activity.meta.page - 1) * activity.meta.pageSize + 1 : 0;
+    const rangeEnd = activity ? rangeStart + activity.data.length - 1 : 0;
+
+    content = (
+      <>
+        <section
+          aria-labelledby="account-detail-heading"
+          className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AccountTypeIcon
+                type={account.type}
+                color={account.color}
+                className="size-12 [&_svg]:size-6"
+              />
+              <div className="min-w-0">
+                <h1
+                  id="account-detail-heading"
+                  className="font-display text-[24px] font-bold leading-8 tracking-[-0.02em] text-navy-950"
+                >
+                  {account.name}
+                </h1>
+                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-text-secondary">
+                  {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                  {account.isArchived ? (
+                    <span className="rounded-pill bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning-text">
+                      Đã lưu trữ
+                    </span>
+                  ) : null}
+                </p>
+                <div className="mt-3 flex items-center gap-0.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                    Số dư hiện tại
+                  </p>
+                  <InfoTooltip label="Giải thích: Số dư hiện tại">
+                    Số dư đầu kỳ (số dư ban đầu bạn nhập khi tạo tài khoản) + Thu nhập + Hoàn tiền −
+                    Chi tiêu + Chuyển vào − Chuyển ra, như các ô bên dưới.
+                  </InfoTooltip>
+                </div>
+                <p className="font-display text-[30px] font-extrabold leading-10 tracking-[-0.02em] text-navy-950 tabular-nums">
+                  {formatVndMoney(account.balance)}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Pencil className="size-4" aria-hidden="true" />
+                Sửa
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={archiveMutation.isPending}
+                onClick={() => archiveMutation.mutate(!account.isArchived)}
+              >
+                {account.isArchived ? (
+                  <ArchiveRestore className="size-4" aria-hidden="true" />
+                ) : (
+                  <Archive className="size-4" aria-hidden="true" />
+                )}
+                {account.isArchived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={account.isArchived}
+                onClick={() => setTransferDialog({})}
+              >
+                <ArrowLeftRight className="size-4" aria-hidden="true" />
+                Chuyển khoản
+              </Button>
+            </div>
+          </div>
+
+          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {compositionRows.map((row) => (
+              <div
+                key={row.label}
+                className="rounded-inner border border-border bg-surface-subtle px-3 py-2.5"
+              >
+                <dt className="text-[11.5px] font-medium text-text-secondary">{row.label}</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-navy-950 tabular-nums">
+                  {formatVndMoney(row.value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Link
+            to={`/transactions?accountId=${account.id}&period=all`}
+            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-primary hover:underline"
+          >
+            <ReceiptText className="size-4" aria-hidden="true" />
+            Xem giao dịch của tài khoản
+          </Link>
+        </section>
+
+        <section
+          aria-labelledby="account-activity-heading"
+          className="rounded-card border border-border bg-card shadow-card"
+        >
+          <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+            <h2
+              id="account-activity-heading"
+              className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+            >
+              Hoạt động
+            </h2>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="activity-from" className="text-xs text-text-secondary">
+                  Từ ngày
+                </Label>
+                <Input
+                  id="activity-from"
+                  type="date"
+                  value={from ?? ''}
+                  onChange={(event) => updateParams({ from: event.target.value, page: undefined })}
+                  className="w-[150px]"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="activity-to" className="text-xs text-text-secondary">
+                  Đến ngày
+                </Label>
+                <Input
+                  id="activity-to"
+                  type="date"
+                  value={to ?? ''}
+                  onChange={(event) => updateParams({ to: event.target.value, page: undefined })}
+                  className="w-[150px]"
+                />
+              </div>
+              {hasFilters ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => updateParams({ from: undefined, to: undefined, page: undefined })}
+                >
+                  Xóa bộ lọc
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {!activity ? (
+            <DataLoadState
+              loading={activityQuery.isLoading}
+              error={
+                activityQuery.isError
+                  ? getApiErrorMessage(activityQuery.error, 'Không thể tải hoạt động.')
+                  : null
+              }
+              onRetry={() => void activityQuery.refetch()}
+              label="Đang tải hoạt động…"
+            />
+          ) : activity.data.length === 0 ? (
+            <div className="px-5 py-10 text-center">
+              <p className="text-sm font-semibold text-navy-950">
+                {activity.meta.total > 0
+                  ? 'Trang này không còn dữ liệu'
+                  : hasFilters
+                    ? 'Không có hoạt động trong khoảng ngày này'
+                    : 'Chưa có giao dịch'}
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {activity.meta.total > 0 ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => updateParams({ page: undefined })}
+                  >
+                    Về trang đầu
+                  </Button>
+                ) : hasFilters ? null : (
+                  <>
+                    <Button asChild variant="secondary">
+                      <Link to="/transactions?new=1">Thêm giao dịch</Link>
+                    </Button>
+                    {account.isArchived ? null : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setTransferDialog({})}
+                      >
+                        Chuyển khoản
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <ul aria-label="Hoạt động của tài khoản" className="divide-y divide-border">
+                {activity.data.map((item) => {
+                  const isGeneralTransfer = item.kind === 'TRANSFER' && item.subtype === 'GENERAL';
+                  return (
+                    <li
+                      key={`${item.kind}-${item.id}`}
+                      className="flex items-start justify-between gap-3 px-4 py-3 sm:px-6"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11.5px] text-text-tertiary">
+                          {formatDateDisplay(item.businessDate)} · {activityTypeLabel(item)}
+                          {item.category ? ` · ${item.category.name}` : ''}
+                        </p>
+                        {item.kind === 'TRANSACTION' ? (
+                          <Link
+                            to={`/transactions/${item.id}`}
+                            className="mt-0.5 block truncate text-sm font-semibold text-navy-950 hover:text-primary hover:underline"
+                          >
+                            {item.description}
+                          </Link>
+                        ) : (
+                          <p className="mt-0.5 truncate text-sm font-semibold text-navy-950">
+                            {item.description}
+                          </p>
+                        )}
+                        {isGeneralTransfer ? (
+                          <button
+                            type="button"
+                            onClick={() => editTransfer(item)}
+                            aria-label={`Sửa chuyển khoản ${item.description}`}
+                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline"
+                          >
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                            Sửa chuyển khoản
+                          </button>
+                        ) : item.kind === 'TRANSFER' ? (
+                          <Link
+                            to="/savings"
+                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-text-secondary hover:text-primary hover:underline"
+                          >
+                            <Lock className="size-3.5" aria-hidden="true" />
+                            Quản lý trong Tiết kiệm
+                          </Link>
+                        ) : null}
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p
+                          className={cn(
+                            'text-sm font-bold',
+                            item.direction === 'IN' ? 'text-success-text' : 'text-navy-950',
+                          )}
+                        >
+                          {item.direction === 'IN' ? '+' : '-'}
+                          {formatVndMoney(item.amount)}
+                        </p>
+                        <p className="text-[11.5px] text-text-tertiary">
+                          Số dư: {formatVndMoney(item.runningBalance)}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-col gap-2 border-t border-border px-4 py-3 text-[12.5px] text-text-secondary sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <p>
+                  Hiển thị {rangeStart}–{rangeEnd} trên {activity.meta.total}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => updateParams({ page: page > 2 ? String(page - 1) : undefined })}
+                  >
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                    Trang trước
+                  </Button>
+                  <span className="tabular-nums">
+                    Trang {activity.meta.page}/{Math.max(1, activity.meta.totalPages)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= activity.meta.totalPages}
+                    onClick={() => updateParams({ page: String(page + 1) })}
+                  >
+                    Trang sau
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <AppShell
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
+      notify={notify}
+    >
+      <div className="mx-auto max-w-5xl space-y-5">
+        {backLink}
+        {content}
+      </div>
+
+      {editing && account ? (
+        <AccountFormDialog
+          account={account}
+          onClose={() => setEditing(false)}
+          onSaved={(message) => {
+            setEditing(false);
+            notify(message);
+          }}
+        />
+      ) : null}
+
+      {transferDialog ? (
+        <TransferDialog
+          transfer={transferDialog.transfer}
+          defaultFromAccountId={id}
+          onClose={() => setTransferDialog(null)}
+          onDone={(message) => {
+            setTransferDialog(null);
+            notify(message);
+          }}
+        />
+      ) : null}
+
+      <Toast message={toast?.message ?? null} />
+    </AppShell>
+  );
+}

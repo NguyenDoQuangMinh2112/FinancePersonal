@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { SseEvent } from '@finmate/contracts';
 import { todayInTimeZone } from '../../common/date';
+import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
@@ -13,6 +14,21 @@ import { ProposalService, type ProposalDto } from './proposal.service';
 import { RulesAssistantService } from './rules-assistant.service';
 import { ToolRegistryService } from './tool-registry.service';
 import type { ToolContext } from './tools/types';
+
+/**
+ * Postgres text/jsonb reject U+0000, which LLM replies occasionally contain: one stray
+ * NUL would otherwise fail the whole turn's insert. Only walks plain objects/arrays.
+ */
+export function stripNul<T>(value: T): T {
+  if (typeof value === 'string') return value.replaceAll('\u0000', '') as T;
+  if (Array.isArray(value)) return value.map((item: unknown) => stripNul(item)) as T;
+  if (value !== null && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, stripNul(item)]),
+    ) as T;
+  }
+  return value;
+}
 
 /**
  * Per-message flow: conversation guard -> deterministic tool-calling agent
@@ -91,30 +107,40 @@ export class AiOrchestratorService {
       }
     }
 
-    const finalOutcome: AssistantOutcome = outcome ?? {
-      text: 'Milo chưa thể xử lý yêu cầu này lúc này. Bạn thử diễn đạt lại giúp Milo nhé!',
-      mood: 'thinking',
-      provider: 'rules',
-      model: null,
-      toolsUsed: [],
-      iterations: 0,
-    };
+    const finalOutcome: AssistantOutcome = stripNul(
+      outcome ?? {
+        text: 'Milo chưa thể xử lý yêu cầu này lúc này. Bạn thử diễn đạt lại giúp Milo nhé!',
+        mood: 'thinking',
+        provider: 'rules',
+        model: null,
+        toolsUsed: [],
+        iterations: 0,
+      },
+    );
     const uiPayloads = finalOutcome.uiPayloads ?? [];
 
-    const { proposalDto } = await this.prisma.$transaction(async (tx) => {
+    const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
+    const { proposalDtos } = await this.prisma.$transaction(async (tx) => {
       await tx.aiMessage.create({
-        data: { id: randomUUID(), conversationId: conv.id, role: 'user', content: message },
+        data: {
+          id: randomUUID(),
+          conversationId: conv.id,
+          role: 'user',
+          content: stripNul(message),
+        },
       });
 
-      let createdProposal: ProposalDto | null = null;
-      if (finalOutcome.proposal) {
-        createdProposal = await this.proposals.create(tx, {
-          userId,
-          conversationId: conv.id,
-          actionType: 'create_transaction',
-          summaryVi: finalOutcome.proposal.summaryVi,
-          payload: finalOutcome.proposal.payload,
-        });
+      const createdProposals: ProposalDto[] = [];
+      for (const draft of drafts) {
+        createdProposals.push(
+          await this.proposals.create(tx, {
+            userId,
+            conversationId: conv.id,
+            actionType: 'create_transaction',
+            summaryVi: draft.summaryVi,
+            payload: draft.payload,
+          }),
+        );
       }
 
       const metadata: Record<string, unknown> = {
@@ -122,8 +148,13 @@ export class AiOrchestratorService {
         model: finalOutcome.model,
         toolsUsed: finalOutcome.toolsUsed,
         iterations: finalOutcome.iterations,
+        // Routed domain names only (never the raw message or amounts).
+        domains: routeVnIntent(message).domains,
       };
-      if (createdProposal) metadata.proposalId = createdProposal.proposalId;
+      if (createdProposals[0]) metadata.proposalId = createdProposals[0].proposalId;
+      if (createdProposals.length > 1) {
+        metadata.proposalIds = createdProposals.map((proposal) => proposal.proposalId);
+      }
 
       await tx.aiMessage.create({
         data: {
@@ -137,7 +168,7 @@ export class AiOrchestratorService {
         },
       });
       await tx.aiConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
-      return { proposalDto: createdProposal };
+      return { proposalDtos: createdProposals };
     });
 
     yield { event: 'milo_mood', data: { mood: finalOutcome.mood } };
@@ -145,7 +176,7 @@ export class AiOrchestratorService {
     for (const uiPayload of uiPayloads) {
       yield { event: 'ui_payload', data: uiPayload };
     }
-    if (proposalDto) {
+    for (const proposalDto of proposalDtos) {
       yield { event: 'proposal', data: proposalDto };
     }
     yield { event: 'done', data: { conversationId: conv.id } };

@@ -1,4 +1,5 @@
 import { CheckCircle2, CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router';
 import { formatVnd } from '@/features/dashboard/format';
 import { BudgetOverrunBanner } from '@/features/milo/BudgetOverrunBanner';
 import { cn } from '@/lib/utils';
@@ -298,9 +299,16 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
         </section>
       )}
 
-      <p className="text-[11px] leading-4 text-text-tertiary">
-        Ghi khoản chi bằng nút “Chat AI” hoặc “Báo cáo bằng giọng nói” ở góc dưới bên phải; lịch và
-        hạn mức sẽ tự cập nhật sau khi bạn xác nhận.
+      <p className="text-[11.5px] leading-[18px] text-text-secondary">
+        Ghi khoản chi ở{' '}
+        <Link to="/transactions?new=1" className="font-semibold text-primary hover:underline">
+          trang Giao dịch
+        </Link>{' '}
+        hoặc kể cho{' '}
+        <Link to="/assistant" className="font-semibold text-primary hover:underline">
+          Milo
+        </Link>
+        ; lịch và hạn mức tự cập nhật sau khi khoản chi được lưu.
       </p>
     </div>
   );

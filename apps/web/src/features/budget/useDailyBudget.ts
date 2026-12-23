@@ -88,7 +88,8 @@ export function useDailyBudget(): DailyBudgetState {
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', 'EXPENSE'],
-    queryFn: () => apiRequest<{ data: CategoryDto[] }>('/categories', { query: { kind: 'EXPENSE' } }),
+    queryFn: () =>
+      apiRequest<{ data: CategoryDto[] }>('/categories', { query: { kind: 'EXPENSE' } }),
     enabled,
     staleTime: 30_000,
   });
@@ -147,7 +148,8 @@ export function useDailyBudget(): DailyBudgetState {
     [queryClient],
   );
 
-  const isLoading = categoriesQuery.isLoading || configQuery.isLoading || transactionsQuery.isLoading;
+  const isLoading =
+    categoriesQuery.isLoading || configQuery.isLoading || transactionsQuery.isLoading;
   const loadError = configQuery.isError
     ? getApiErrorMessage(configQuery.error, 'Không thể tải thiết lập hạn mức chi tiêu.')
     : categoriesQuery.isError

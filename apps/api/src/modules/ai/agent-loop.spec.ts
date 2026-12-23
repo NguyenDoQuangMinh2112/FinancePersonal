@@ -174,6 +174,26 @@ describe('runAgentLoop (tool calling)', () => {
     expect(system).toContain('suggestedReply');
     expect(system).toContain('tối đa 5 dòng hoặc 5 gạch đầu dòng');
     expect(system).toContain('không dùng markdown');
+    expect(system).not.toContain('Phạm vi câu hỏi:');
+
+    const budgetSystem = buildAgentSystemPrompt({
+      todayLocal: TODAY,
+      categoryNames: [],
+      hints: [],
+      domains: ['budget', 'meta'],
+    });
+    expect(budgetSystem).toContain('Phạm vi câu hỏi:');
+    expect(budgetSystem).toContain('get_daily_budget_status');
+    expect(budgetSystem).not.toContain('get_goal_contributions');
+
+    const forecastSystem = buildAgentSystemPrompt({
+      todayLocal: TODAY,
+      categoryNames: [],
+      hints: [],
+      domains: ['forecast'],
+    });
+    expect(forecastSystem).toContain('simulate_forecast');
+    expect(forecastSystem).toContain('ước tính');
   });
 
   it('runs an L0 tool for Groq, wraps tool data in <user_data>, and answers with the tool mood', async () => {
@@ -220,7 +240,7 @@ describe('runAgentLoop (tool calling)', () => {
     expect(requests).toHaveLength(2);
     const first = requests[0]!;
     expect(first.system).toContain('Hôm nay là Thứ Hai, ngày 2026-12-21');
-    expect(first.system).toContain('Danh mục đang hoạt động: Food, Other.');
+    expect(first.system).toContain('Danh mục đang hoạt động: <user_data>Food, Other</user_data>.');
     expect(first.system).toContain(`fromDate=${TODAY}, toDate=${TODAY}`);
     expect(first.tools.map((tool) => tool.name)).toEqual([
       'get_spending_summary',
@@ -635,6 +655,47 @@ describe('resolveMessageHints / applyDeterministicOverrides', () => {
     expect(
       applyDeterministicOverrides('get_budget_status', { month: '1999-01' }, monthHints),
     ).toEqual({ month: '2026-11' });
+    expect(
+      applyDeterministicOverrides('get_monthly_report', { month: '1999-01' }, monthHints),
+    ).toEqual({ month: '2026-11' });
+    // Several months (or a comparison) leave each call's month to the model.
+    for (const message of [
+      'Báo cáo tháng 11 và tháng 12',
+      'So sánh báo cáo tháng này với tháng trước',
+    ]) {
+      const hints = resolveMessageHints(message, TODAY, CTX.now);
+      expect(
+        applyDeterministicOverrides('get_monthly_report', { month: '2026-12' }, hints),
+      ).toEqual({ month: '2026-12' });
+    }
+    // A whole calendar-year range pins the annual report's year; a named year is left to the model.
+    expect(
+      applyDeterministicOverrides(
+        'get_annual_report',
+        { year: 1999 },
+        resolveMessageHints('Báo cáo năm trước', TODAY, CTX.now),
+      ),
+    ).toEqual({ year: 2025 });
+    expect(
+      applyDeterministicOverrides(
+        'get_annual_report',
+        { year: 2024 },
+        resolveMessageHints('Báo cáo năm 2024', TODAY, CTX.now),
+      ),
+    ).toEqual({ year: 2024 });
+    expect(
+      applyDeterministicOverrides('get_account_activity', { accountName: 'Tiền mặt' }, dateHints),
+    ).toEqual({ accountName: 'Tiền mặt', fromDate: '2026-12-18', toDate: '2026-12-18' });
+
+    // Event drafts are parsed from the user's own words, not the model's paraphrase.
+    const draftMessage = 'nhắc sinh nhật mẹ 12/3 trước 1 tuần';
+    expect(
+      applyDeterministicOverrides(
+        'propose_event_draft',
+        { text: 'Sinh nhật mẹ 13/3' },
+        resolveMessageHints(draftMessage, TODAY, CTX.now),
+      ),
+    ).toEqual({ text: draftMessage });
 
     const txHints = resolveMessageHints('cà phê 30 nghìn hôm qua', TODAY, CTX.now);
     expect(
@@ -644,5 +705,32 @@ describe('resolveMessageHints / applyDeterministicOverrides', () => {
         txHints,
       ),
     ).toEqual({ type: 'EXPENSE', amount: 30000, transactionDate: '2026-12-20' });
+  });
+
+  it('pins every item amount/date of a multi-item capture, keeping aligned model wording', () => {
+    const hints = resolveMessageHints('hôm qua ăn trưa 30k, mua rau hết 23k', TODAY, CTX.now);
+    expect(hints.preAmount).toBeNull();
+    const args = applyDeterministicOverrides(
+      'propose_transactions',
+      {
+        items: [
+          { type: 'EXPENSE', amount: 3, transactionDate: '1999-01-01', description: 'Cơm trưa' },
+          { type: 'EXPENSE', amount: 2, transactionDate: '1999-01-01', categoryName: 'Food' },
+        ],
+      },
+      hints,
+    );
+    expect(args.items).toEqual([
+      expect.objectContaining({
+        amount: 30000,
+        transactionDate: '2026-12-20',
+        description: 'Cơm trưa',
+      }),
+      expect.objectContaining({
+        amount: 23000,
+        transactionDate: '2026-12-20',
+        categoryName: 'Food',
+      }),
+    ]);
   });
 });

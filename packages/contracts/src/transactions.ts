@@ -23,11 +23,20 @@ const notesSchema = z.string().max(2000);
 export const transactionListQuerySchema = z.object({
   from: z.preprocess((value) => (value === '' ? undefined : value), dateOnlySchema.optional()),
   to: z.preprocess((value) => (value === '' ? undefined : value), dateOnlySchema.optional()),
-  type: z.preprocess((value) => (value === '' ? undefined : value), transactionTypeSchema.optional()),
+  type: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    transactionTypeSchema.optional(),
+  ),
   categoryId: z.preprocess((value) => (value === '' ? undefined : value), z.uuid().optional()),
   accountId: z.preprocess((value) => (value === '' ? undefined : value), z.uuid().optional()),
-  minAmount: z.preprocess((value) => (value === '' ? undefined : value), moneyInputSchema.optional()),
-  maxAmount: z.preprocess((value) => (value === '' ? undefined : value), moneyInputSchema.optional()),
+  minAmount: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    moneyInputSchema.optional(),
+  ),
+  maxAmount: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    moneyInputSchema.optional(),
+  ),
   search: z.preprocess(
     (value) => (value === '' ? undefined : value),
     z.string().trim().min(2).max(200).optional(),
@@ -52,14 +61,13 @@ export const createTransactionSchema = z.object({
 });
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 
-export const updateTransactionSchema = z
-  .strictObject({
-    amount: positiveMoneyInputSchema.optional(),
-    categoryId: z.uuid().optional(),
-    transactionDate: dateOnlySchema.optional(),
-    description: descriptionSchema.optional(),
-    notes: notesSchema.nullable().optional(),
-  });
+export const updateTransactionSchema = z.strictObject({
+  amount: positiveMoneyInputSchema.optional(),
+  categoryId: z.uuid().optional(),
+  transactionDate: dateOnlySchema.optional(),
+  description: descriptionSchema.optional(),
+  notes: notesSchema.nullable().optional(),
+});
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
 
 export const createRefundSchema = z.object({
@@ -130,7 +138,12 @@ export interface TransactionDetailDto {
     createdAt: string;
   }>;
   links: {
-    originalTransaction: { id: string; description: string; amount: string; transactionDate: string } | null;
+    originalTransaction: {
+      id: string;
+      description: string;
+      amount: string;
+      transactionDate: string;
+    } | null;
     recurring: null;
     event: { id: string; title: string; expenseLineId: string } | null;
     shoppingItem: { id: string; name: string } | null;

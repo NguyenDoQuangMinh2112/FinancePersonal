@@ -1,0 +1,394 @@
+import { matchCatalogAlias } from '../events/holiday-catalog';
+import { normalizeVnText } from './vn-date-range';
+import { extractAmountAndDate, parseVnExpenseItems } from './vn-expense-parser';
+import { hasVnAmountLookupIntent, hasVnLookupIntent } from './vn-query-intent';
+
+/**
+ * Deterministic Milo "supervisor": routes a Vietnamese message to finance
+ * domains and the small tool pack each domain needs, so only relevant tool
+ * schemas are sent to the LLM. No LLM round trip; pure and unit tested.
+ */
+export type AssistantDomain =
+  | 'ledger'
+  | 'budget'
+  | 'goals_savings'
+  | 'events_holidays'
+  | 'shopping'
+  /** Recurring rules / subscriptions: read-only (managed at /settings?tab=recurring). */
+  | 'recurring'
+  | 'reports'
+  /** Projections and what-if questions (estimates only, never writes). */
+  | 'forecast'
+  /** Greeting / small talk about Milo itself: no tools. */
+  | 'meta'
+  /** Unrecognized non-greeting message: small safe default pack. */
+  | 'general';
+
+export interface VnIntentRoute {
+  domains: AssistantDomain[];
+  toolNames: string[];
+}
+
+/** Hard cap of tool schemas advertised per turn (Free Tier token budget). */
+export const MAX_TOOLS_PER_TURN = 8;
+
+export const DOMAIN_TOOL_PACKS: Record<AssistantDomain, readonly string[]> = {
+  ledger: [
+    'get_spending_summary',
+    'get_transactions',
+    'get_account_balances',
+    'get_account_activity',
+  ],
+  budget: ['get_budget_status', 'get_daily_budget_status'],
+  goals_savings: ['get_savings_goals', 'get_annual_goals', 'get_goal_contributions'],
+  events_holidays: [
+    'get_upcoming_events',
+    'get_event_detail',
+    'get_upcoming_holidays',
+    'get_holiday_catalog',
+  ],
+  shopping: ['get_shopping_list', 'get_shopping_summary', 'estimate_purchase_impact'],
+  recurring: ['get_recurring_rules', 'get_upcoming_recurring_occurrences', 'get_recurring_burden'],
+  reports: ['get_monthly_report', 'get_annual_report', 'compare_periods', 'get_spending_summary'],
+  forecast: ['simulate_forecast'],
+  meta: [],
+  general: [
+    'get_spending_summary',
+    'get_transactions',
+    'get_account_balances',
+    'get_budget_status',
+    'get_savings_goals',
+    'get_upcoming_events',
+  ],
+};
+
+type PhraseDomain = Exclude<AssistantDomain, 'meta' | 'general'>;
+
+// Order = priority when the tool cap cuts: ledger last because its phrases
+// ("bao nhiêu tiền", "tiêu") often ride along with a more specific domain.
+const DOMAIN_PHRASES: ReadonlyArray<readonly [PhraseDomain, readonly string[]]> = [
+  [
+    'forecast',
+    ['du bao', 'mo phong', 'gia su', 'what if', 'cuoi nam con', 'so du thap nhat', 'thieu tien'],
+  ],
+  [
+    'budget',
+    ['ngan sach', 'han muc', 'ke hoach chi', 'vuot chi', 'tran chi tieu', 'duoc tieu', 'duoc chi'],
+  ],
+  [
+    'goals_savings',
+    [
+      'tiet kiem',
+      'muc tieu',
+      'ke hoach nam',
+      'quy du phong',
+      'quy khan cap',
+      'quy du lich',
+      'nap quy',
+      'rut quy',
+      'nap tien vao quy',
+      'dong gop',
+      'con thieu',
+    ],
+  ],
+  [
+    'events_holidays',
+    [
+      'su kien',
+      'sinh nhat',
+      'ky niem',
+      'sap toi',
+      'sap den',
+      'lich hen',
+      'xem lich',
+      'lich trinh',
+      'hoa don sap',
+      'bill sap',
+      'nhac no',
+      'deadline',
+      'ngay le',
+      'le hoi',
+      'dip le',
+      'le gi',
+      'nghi le',
+      'co le nao',
+      'den le',
+      'lich gi',
+      'lich tuan',
+      'lich thang',
+      'tet',
+      'noel',
+      'giang sinh',
+      'trung thu',
+      'valentine',
+      'hung vuong',
+      'vu lan',
+      'doan ngo',
+      'ong tao',
+      'phu nu',
+      'quoc khanh',
+      'giao thua',
+      'nha giao',
+      'dam cuoi',
+      'tiec cuoi',
+      'du lich',
+      'chuyen di',
+    ],
+  ],
+  [
+    'recurring',
+    [
+      'dinh ky',
+      'dinh ki',
+      'hang thang',
+      'dang ky',
+      'dang ki',
+      'thue bao',
+      'tra gop',
+      'subscription',
+      'subscriptions',
+      'tu dong tru',
+      'tru tu dong',
+      'tu dong gia han',
+      'gia han',
+      'khoan co dinh',
+      'chi phi co dinh',
+      'co dinh',
+      'sap den han',
+      'den han',
+      'toi han',
+      'tam dung',
+      'lap lai',
+    ],
+  ],
+  [
+    'shopping',
+    [
+      'mua sam',
+      'danh sach mua',
+      'can mua',
+      'nen mua gi',
+      'chua mua',
+      'du dinh mua',
+      'shopping',
+      'uu tien mua',
+      'uu tien cao',
+    ],
+  ],
+  [
+    'reports',
+    [
+      'bao cao',
+      'thong ke',
+      'tong ket',
+      'so sanh',
+      'so voi',
+      'nhieu hon',
+      'it hon',
+      'cao hon',
+      'thap hon',
+      'tang hay giam',
+      'tang bao nhieu',
+      'giam bao nhieu',
+      'chenh lech',
+      'dong tien',
+      'ngoai ngan sach',
+      'ca nam',
+      'thang nao',
+    ],
+  ],
+  [
+    'ledger',
+    [
+      'chi tieu',
+      'tieu',
+      'chi bao nhieu',
+      'chi gi',
+      'tieu gi',
+      'thu nhap',
+      'thu bao nhieu',
+      'tong chi',
+      'tong thu',
+      'so du',
+      'tai khoan',
+      'giao dich',
+      'chuyen khoan',
+      'chuyen tien',
+      'ngan hang',
+      'vi dien tu',
+      'tien mat',
+      'bao nhieu tien',
+      'con bao nhieu',
+      'het bao nhieu',
+      'hoan tien',
+    ],
+  ],
+];
+
+/** Generic time/quantity words: route to the ledger only when nothing more specific matched. */
+const WEAK_LEDGER_PHRASES = [
+  'bao nhieu',
+  'gan day',
+  'hom nay',
+  'hom qua',
+  'hom kia',
+  'tuan',
+  'thang',
+  'ngay truoc',
+  'ngay qua',
+];
+
+const ESTIMATE_PHRASES = ['neu mua', 'anh huong', 'uoc tinh', 'co nen mua', 'mua duoc khong'];
+
+/** "Nếu … thì …" what-if questions. */
+const WHAT_IF_PATTERN = /(?:^|[^a-z0-9])neu(?![a-z0-9]).*[^a-z0-9]thi(?![a-z0-9])/;
+
+/** "chuyến" (trip) and "chuyển" (transfer) strip to the same word; only the accented form is a trip. */
+const TRIP_PATTERN = /(?:^|[^\p{L}\p{N}])chuyến(?![\p{L}\p{N}])/iu;
+
+/** Likewise "quỹ" (a savings fund, "quỹ đám cưới") vs "quý" (quarter). */
+const FUND_PATTERN = /(?:^|[^\p{L}\p{N}])quỹ(?![\p{L}\p{N}])/iu;
+
+/**
+ * Asking Milo to put something new on the calendar ("nhắc sinh nhật mẹ 12/3 trước 1 tuần",
+ * "thêm Tết 2027 vào lịch", "đặt lịch khám răng"): a PENDING event draft (D20), never an expense.
+ */
+// Matched on accented text: stripped, "nhạc tối" = "nhắc tôi" and "lịch sử" = "lịch". Each
+// vowel also accepts its bare form so unaccented typing ("nhac toi") still drafts.
+const EVENT_DRAFT_PATTERN = new RegExp(
+  '(?:^|[^\\p{L}\\p{N}])(?:' +
+    [
+      'nh[ắa]c (?:t[ôo]i|m[ìi]nh|sinh nh[ậa]t|ng[àa]y|l[ịi]ch)',
+      'nh[ắa]c .*tr[ưu][ớo]c \\d',
+      '(?:t[ạa]o|th[êe]m) (?:s[ựu] ki[ệe]n|l[ịi]ch(?! s[ửu]))',
+      'th[êe]m (?:.* )?v[àa]o l[ịi]ch',
+      '(?:[đd][ặa]t|l[êe]n) l[ịi]ch(?! s[ửu])',
+    ].join('|') +
+    ')(?![\\p{L}\\p{N}])',
+  'u',
+);
+
+/** "thêm Trung thu 2027" / "nhắc Giỗ Tổ": a catalog holiday right after the verb, with no money in it. */
+function hasHolidayDraftIntent(normalized: string, message: string): boolean {
+  const verb = /(?:^|[^a-z0-9])(?:them|tao|nhac) (?:le |ngay )?(.*)$/.exec(normalized);
+  if (matchCatalogAlias(verb?.[1] ?? '')?.index !== 0) return false;
+  // "chi thêm Tết 2 triệu" is spending; the year after a holiday name is not an amount.
+  return (
+    extractAmountAndDate(message.replace(/(?<![\p{L}\p{N}])\d{4}(?![\p{L}\p{N}])/gu, '')) === null
+  );
+}
+
+export function hasVnEventDraftIntent(message: string): boolean {
+  const accented = message.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+  return (
+    EVENT_DRAFT_PATTERN.test(accented) || hasHolidayDraftIntent(normalizeVnText(message), message)
+  );
+}
+
+const META_PHRASES = [
+  'xin chao',
+  'chao milo',
+  'chao ban',
+  'chao',
+  'hello',
+  'hi',
+  'hey',
+  'alo',
+  'milo oi',
+  'cam on',
+  'ban la ai',
+  'milo la ai',
+  'ban ten gi',
+  'ban lam duoc gi',
+  'milo lam duoc gi',
+];
+
+function hasPhrase(normalized: string, phrase: string): boolean {
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?![a-z0-9])`).test(normalized);
+}
+
+function hasAnyPhrase(normalized: string, phrases: readonly string[]): boolean {
+  return phrases.some((phrase) => hasPhrase(normalized, phrase));
+}
+
+/**
+ * Multi-intent messages get the union of their domain packs (capped at
+ * MAX_TOOLS_PER_TURN). Keeps the amount rules: a single parsable amount without
+ * lookup/estimate intent adds `propose_transaction`; "1 triệu dùng cho việc gì"
+ * narrows the ledger to `get_transactions`. Greetings get no tools.
+ */
+export function routeVnIntent(message: string): VnIntentRoute {
+  const normalized = normalizeVnText(message);
+  const hasAmount = extractAmountAndDate(message) !== null;
+  // "ăn trưa 30k, uống nước 35k": several items, one proposal each.
+  const isMultiItem = !hasAmount && parseVnExpenseItems(message) !== null;
+  const isEstimate = hasAnyPhrase(normalized, ESTIMATE_PHRASES);
+  const isAmountLookup = hasAmount && hasVnAmountLookupIntent(normalized);
+  // "mục tiêu" (goal) contains the standalone word "tiêu" (spend).
+  const ledgerText = normalized.replace(/muc tieu/g, 'muctieu');
+  // "dư bao nhiêu" (how much is left) strips to the same text as "dự báo" (forecast).
+  const forecastText = normalized.replace(/du bao nhieu/g, '');
+
+  const matched = DOMAIN_PHRASES.filter(([domain, phrases]) =>
+    hasAnyPhrase(
+      domain === 'ledger' ? ledgerText : domain === 'forecast' ? forecastText : normalized,
+      phrases,
+    ),
+  ).map(([domain]) => domain);
+  if (!matched.includes('forecast') && WHAT_IF_PATTERN.test(forecastText)) {
+    matched.unshift('forecast');
+  }
+  if (!matched.includes('events_holidays') && TRIP_PATTERN.test(message.normalize('NFC'))) {
+    matched.unshift('events_holidays');
+  }
+  if (!matched.includes('goals_savings') && FUND_PATTERN.test(message.normalize('NFC'))) {
+    matched.unshift('goals_savings');
+  }
+  if (isEstimate && !matched.includes('budget')) matched.unshift('budget');
+  const isEventDraft = hasVnEventDraftIntent(message);
+  if (isEventDraft && !matched.includes('events_holidays')) matched.unshift('events_holidays');
+  // A what-if amount ("nếu tăng thu nhập 2 triệu…") or a reminder amount is not a transaction.
+  const isCapture =
+    (hasAmount || isMultiItem) &&
+    !isEstimate &&
+    !isEventDraft &&
+    !matched.includes('forecast') &&
+    !hasVnLookupIntent(normalized);
+  if (matched.length === 0 && hasAnyPhrase(ledgerText, WEAK_LEDGER_PHRASES)) {
+    matched.push('ledger');
+  }
+
+  const domains = new Set<AssistantDomain>();
+  const tools: string[] = [];
+  if (isEventDraft) tools.push('propose_event_draft');
+  if (isCapture) {
+    domains.add('ledger');
+    tools.push(isMultiItem ? 'propose_transactions' : 'propose_transaction');
+  }
+  if (isAmountLookup) {
+    domains.add('ledger');
+    tools.push('get_transactions');
+  }
+  if (isEstimate) tools.push('estimate_purchase_impact');
+  const packs: Array<readonly string[]> = [];
+  for (const domain of matched) {
+    domains.add(domain);
+    if (domain === 'ledger' && isAmountLookup) continue;
+    packs.push(DOMAIN_TOOL_PACKS[domain]);
+  }
+  // Each domain's primary tool first, so the cap only ever drops secondary tools.
+  for (let i = 0; packs.some((pack) => i < pack.length); i += 1) {
+    for (const pack of packs) {
+      const tool = pack[i];
+      if (tool) tools.push(tool);
+    }
+  }
+
+  if (domains.size === 0) {
+    return hasAnyPhrase(normalized, META_PHRASES)
+      ? { domains: ['meta'], toolNames: [] }
+      : { domains: ['general'], toolNames: [...DOMAIN_TOOL_PACKS.general] };
+  }
+  return { domains: [...domains], toolNames: [...new Set(tools)].slice(0, MAX_TOOLS_PER_TURN) };
+}

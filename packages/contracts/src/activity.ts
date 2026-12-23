@@ -25,7 +25,10 @@ export const ACTIVITY_ENTITY_TYPES = [
 export type ActivityEntityType = (typeof ACTIVITY_ENTITY_TYPES)[number];
 
 export const activityQuerySchema = z.object({
-  cursor: z.preprocess((value) => (value === '' ? undefined : value), z.string().regex(/^\d+$/).optional()),
+  cursor: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().regex(/^\d+$/).optional(),
+  ),
   limit: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : value),
     z.coerce.number().int().min(1).max(100).default(30),

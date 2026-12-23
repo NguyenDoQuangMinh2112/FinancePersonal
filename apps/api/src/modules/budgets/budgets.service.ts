@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import {
@@ -18,6 +18,7 @@ import { conflict, notFound, unprocessable, validationError } from '../../common
 import { monthDateBounds } from '../../common/date';
 import { centsToMoney, percentOneDecimal, toCents } from '../../common/money';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { NotificationEngineService } from '../notifications/notification-engine.service';
 
 export function budgetStatus(planned: bigint, actual: bigint): BudgetStatus {
   if (planned <= 0n) return 'OK';
@@ -51,6 +52,7 @@ export class BudgetsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly activity: ActivityService,
+    @Optional() private readonly notifications?: NotificationEngineService,
   ) {}
 
   /** Net expense per EXPENSE category (gross EXPENSE minus REFUND) in a month. */
@@ -132,7 +134,11 @@ export class BudgetsService {
     };
   }
 
-  async getMonthSummary(userId: string, year: number, month: number): Promise<BudgetMonthSummaryDto | null> {
+  async getMonthSummary(
+    userId: string,
+    year: number,
+    month: number,
+  ): Promise<BudgetMonthSummaryDto | null> {
     const budget = await this.prisma.budget.findFirst({
       where: { userId, year, month, deletedAt: null },
       include: { items: true },
@@ -166,10 +172,7 @@ export class BudgetsService {
     return { data: [dto], summary };
   }
 
-  private async validateItems(
-    userId: string,
-    items: BudgetItemInput[],
-  ): Promise<void> {
+  private async validateItems(userId: string, items: BudgetItemInput[]): Promise<void> {
     const ids = items.map((item) => item.categoryId);
     const categories = await this.prisma.category.findMany({
       where: { userId, id: { in: ids } },
@@ -240,6 +243,7 @@ export class BudgetsService {
     }
     const dto = await this.buildDto(id, userId);
     if (!dto) throw notFound();
+    await this.notifications?.evaluateBudgetsForUserMonth(userId, input.year, input.month);
     return dto;
   }
 
@@ -284,6 +288,7 @@ export class BudgetsService {
     });
     const dto = await this.buildDto(id, userId);
     if (!dto) throw notFound();
+    await this.notifications?.evaluateBudgetsForUserMonth(userId, existing.year, existing.month);
     return dto;
   }
 

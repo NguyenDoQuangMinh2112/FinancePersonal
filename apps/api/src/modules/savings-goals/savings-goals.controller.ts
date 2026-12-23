@@ -31,10 +31,7 @@ export class SavingsGoalsController {
   constructor(private readonly savings: SavingsGoalsService) {}
 
   @Get()
-  list(
-    @CurrentUser() user: AuthUser,
-    @Query() query: unknown,
-  ): Promise<SavingsGoalListResponse> {
+  list(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<SavingsGoalListResponse> {
     return this.savings.list(user.userId, parseInput(savingsGoalListQuerySchema, query));
   }
 
@@ -45,10 +42,7 @@ export class SavingsGoalsController {
   }
 
   @Get(':id')
-  get(
-    @CurrentUser() user: AuthUser,
-    @Param('id') id: string,
-  ): Promise<SavingsGoalDetailDto> {
+  get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<SavingsGoalDetailDto> {
     return this.savings.get(user.userId, parseUuid(id, 'id'));
   }
 

@@ -11,6 +11,14 @@ describe('resolveRouteLoader', () => {
     expect(resolveRouteLoader('/savings/sg-iphone/')).toBe(pageLoaders.savingsDetail);
     expect(resolveRouteLoader('/shopping')).toBe(pageLoaders.shopping);
     expect(resolveRouteLoader('/settings')).toBe(pageLoaders.settings);
+    expect(resolveRouteLoader('/transactions?page=2')).toBe(pageLoaders.transactions);
+    expect(resolveRouteLoader('/transactions/tx-1')).toBe(pageLoaders.transactionDetail);
+    expect(resolveRouteLoader('/accounts')).toBe(pageLoaders.accounts);
+    expect(resolveRouteLoader('/accounts/acc-1/')).toBe(pageLoaders.accountDetail);
+    expect(resolveRouteLoader('/reports?tab=annual&year=2026')).toBe(pageLoaders.reports);
+    expect(resolveRouteLoader('/financial')).toBe(pageLoaders.financial);
+    expect(resolveRouteLoader('/forecast')).toBe(pageLoaders.forecast);
+    expect(resolveRouteLoader('/activity')).toBe(pageLoaders.activity);
   });
 
   it('returns null for unknown paths', () => {

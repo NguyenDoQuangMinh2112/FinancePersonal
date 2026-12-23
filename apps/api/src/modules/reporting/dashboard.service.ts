@@ -29,12 +29,12 @@ import { LedgerMetricsService } from '../../common/ledger-metrics.service';
 import { centsToMoney, decimalToMoney, percentOneDecimal, toCents } from '../../common/money';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { ActivityFeedService } from '../activity/activity.service';
+import { formatDateVi, formatTimestampVi, formatVndMoney } from '../ai/tools/format';
 import { AnnualGoalsService } from '../annual-goals/annual-goals.service';
 import { BudgetsService } from '../budgets/budgets.service';
 import { ForecastService } from './forecast.service';
 import {
   dayOfYear,
-  formatVndDisplay,
   monthBoundsDateOnly,
   monthKey,
   sortBudgetRows,
@@ -120,13 +120,7 @@ export class DashboardService {
     if (isCurrentMonth) {
       const [liquidBalances, plannedOutflows] = await Promise.all([
         this.ledger.liquidBalancesCents(userId),
-        this.plannedOutflowsRemainingThisMonth(
-          userId,
-          timeZone,
-          today,
-          currentYear,
-          currentMonth,
-        ),
+        this.plannedOutflowsRemainingThisMonth(userId, timeZone, today, currentYear, currentMonth),
       ]);
       const remainingBudget = budgetKpi ? toCents(budgetKpi.remaining) : null;
       const cashAvailable = liquidBalances - plannedOutflows;
@@ -173,6 +167,7 @@ export class DashboardService {
       this.activityFeed.list(userId, { limit: 10 }),
       this.buildAlerts(
         userId,
+        timeZone,
         today,
         currentYear,
         currentMonth,
@@ -252,19 +247,13 @@ export class DashboardService {
 
     if (year < currentYear) {
       projectedYearEndSavings = centsToMoney(actualSavings);
-      projectedAttainmentPercent =
-        target > 0n ? percentOneDecimal(actualSavings, target) : null;
+      projectedAttainmentPercent = target > 0n ? percentOneDecimal(actualSavings, target) : null;
     } else if (year === currentYear || year === currentYear + 1) {
       const forecast = await this.forecast.simulate(userId, DEFAULT_FORECAST_INPUT, now);
       const firstMonthKey = forecast.horizon.startMonth;
-      const lastMonthKey = addMonthsToMonthKey(
-        firstMonthKey,
-        forecast.horizon.horizonMonths - 1,
-      );
+      const lastMonthKey = addMonthsToMonthKey(firstMonthKey, forecast.horizon.horizonMonths - 1);
       const yearPrefix = `${year}-`;
-      const yearMonths = forecast.months.filter((month) =>
-        month.month.startsWith(yearPrefix),
-      );
+      const yearMonths = forecast.months.filter((month) => month.month.startsWith(yearPrefix));
       let projected: bigint | null = null;
       if (year === currentYear) {
         if (lastMonthKey >= `${year}-12`) {
@@ -283,8 +272,7 @@ export class DashboardService {
       }
       if (projected !== null) {
         projectedYearEndSavings = centsToMoney(projected);
-        projectedAttainmentPercent =
-          target > 0n ? percentOneDecimal(projected, target) : null;
+        projectedAttainmentPercent = target > 0n ? percentOneDecimal(projected, target) : null;
       }
     }
 
@@ -382,9 +370,7 @@ export class DashboardService {
     }));
   }
 
-  private async loadUpcomingShopping(
-    userId: string,
-  ): Promise<DashboardUpcomingShoppingDto[]> {
+  private async loadUpcomingShopping(userId: string): Promise<DashboardUpcomingShoppingDto[]> {
     const items = await this.prisma.shoppingItem.findMany({
       where: { userId, deletedAt: null, status: 'PLANNED' },
       orderBy: [
@@ -415,6 +401,7 @@ export class DashboardService {
 
   private async buildAlerts(
     userId: string,
+    timeZone: string,
     today: string,
     currentYear: number,
     currentMonth: number,
@@ -437,11 +424,11 @@ export class DashboardService {
           type: isOver ? 'BUDGET_OVER' : 'BUDGET_NEAR_LIMIT',
           severity: isOver ? 'DANGER' : 'WARNING',
           title: isOver
-            ? `${item.category.name} over budget`
-            : `${item.category.name} at 80%`,
-          message: `${formatVndDisplay(toCents(item.actualAmount))} of ${formatVndDisplay(
-            toCents(item.plannedAmount),
-          )} used.`,
+            ? `${item.category.name} đã vượt ngân sách`
+            : `${item.category.name} sắp chạm giới hạn ngân sách`,
+          message: `Đã chi ${formatVndMoney(item.actualAmount)} trên ${formatVndMoney(
+            item.plannedAmount,
+          )} kế hoạch.`,
           linkPath: `/budgets?year=${currentYear}&month=${currentMonth}`,
         });
       }
@@ -459,10 +446,10 @@ export class DashboardService {
           id: `savings_pace:${currentYear}`,
           type: 'SAVINGS_BEHIND_PACE',
           severity: 'WARNING',
-          title: 'Annual savings behind pace',
-          message: `Saved ${formatVndDisplay(
-            currentYearActualSavings,
-          )} of ${formatVndDisplay(currentTarget)} so far this year.`,
+          title: 'Tiết kiệm năm đang chậm hơn kế hoạch',
+          message: `Từ đầu năm bạn đã tiết kiệm ${formatVndMoney(
+            centsToMoney(currentYearActualSavings),
+          )} trên mục tiêu ${formatVndMoney(centsToMoney(currentTarget))}.`,
           linkPath: '/goals',
         });
       }
@@ -515,8 +502,10 @@ export class DashboardService {
         id: `goal:${goal.id}`,
         type: 'GOAL_DEADLINE_NEAR',
         severity: 'WARNING',
-        title: `Goal deadline approaching: ${goal.title}`,
-        message: `${goal.progressPercent ?? '0.0'}% complete; deadline ${goal.deadline}.`,
+        title: `Mục tiêu sắp đến hạn: ${goal.title}`,
+        message: `Đã đạt ${(goal.progressPercent ?? '0.0').replace('.', ',')}%, hạn chót ${formatDateVi(
+          goal.deadline,
+        )}.`,
         linkPath: '/goals',
       });
     }
@@ -526,8 +515,8 @@ export class DashboardService {
         id: `event:${event.id}`,
         type: 'EVENT_SOON',
         severity: 'INFO',
-        title: `Upcoming event: ${event.title}`,
-        message: `Starts ${event.startAt.toISOString()}.`,
+        title: `Sự kiện sắp diễn ra: ${event.title}`,
+        message: `Bắt đầu lúc ${formatTimestampVi(event.startAt.toISOString(), timeZone)}.`,
         linkPath: `/events/${event.id}`,
       });
     }
@@ -537,10 +526,10 @@ export class DashboardService {
         id: `shopping:${item.id}`,
         type: 'SHOPPING_OVERDUE',
         severity: 'WARNING',
-        title: 'Overdue shopping item',
-        message: `${item.name} was planned for ${
-          formatDateOnly(item.plannedPurchaseDate) ?? ''
-        }.`,
+        title: 'Món mua sắm đã quá ngày dự kiến',
+        message: `${item.name} dự kiến mua ngày ${formatDateVi(
+          formatDateOnly(item.plannedPurchaseDate) ?? '',
+        )}.`,
         linkPath: '/shopping',
       });
     }
@@ -560,8 +549,8 @@ export class DashboardService {
           id: `account:${account.id}`,
           type: 'NEGATIVE_ACCOUNT_BALANCE',
           severity: 'WARNING',
-          title: `${account.name} has a negative balance`,
-          message: `Current balance: ${formatVndDisplay(balance)}.`,
+          title: `Tài khoản ${account.name} đang âm`,
+          message: `Số dư hiện tại: ${formatVndMoney(centsToMoney(balance))}.`,
           linkPath: `/accounts/${account.id}`,
         });
       }

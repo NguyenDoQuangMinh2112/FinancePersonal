@@ -73,8 +73,7 @@ describe('holidayPlanAiResponseSchema', () => {
   it('accepts 4–6 checklist items and coerces numeric budget strings', () => {
     expect(holidayPlanAiResponseSchema.parse(valid).suggestedBudget).toBe(2_000_000);
     expect(
-      holidayPlanAiResponseSchema.parse({ ...valid, suggestedBudget: '1500000.5' })
-        .suggestedBudget,
+      holidayPlanAiResponseSchema.parse({ ...valid, suggestedBudget: '1500000.5' }).suggestedBudget,
     ).toBe(1_500_000.5);
   });
 
@@ -91,9 +90,9 @@ describe('holidayPlanAiResponseSchema', () => {
     expect(holidayPlanAiResponseSchema.safeParse({ ...valid, miloMood: 'party' }).success).toBe(
       false,
     );
-    expect(
-      holidayPlanAiResponseSchema.safeParse({ ...valid, suggestedBudget: -1 }).success,
-    ).toBe(false);
+    expect(holidayPlanAiResponseSchema.safeParse({ ...valid, suggestedBudget: -1 }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -126,8 +125,8 @@ describe('holidayPlanResponseSchema', () => {
       miloMood: 'celebration',
     };
     expect(holidayPlanResponseSchema.safeParse(base).success).toBe(false);
-    expect(
-      holidayPlanResponseSchema.safeParse({ ...base, suggestedBudget: '-1.00' }).success,
-    ).toBe(false);
+    expect(holidayPlanResponseSchema.safeParse({ ...base, suggestedBudget: '-1.00' }).success).toBe(
+      false,
+    );
   });
 });

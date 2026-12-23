@@ -15,11 +15,7 @@ import {
 } from '@finmate/contracts';
 import { ActivityService } from '../../common/activity.service';
 import { conflict, notFound, unprocessable, validationError } from '../../common/api-error';
-import {
-  dateOnlyToUtc,
-  formatDateOnly,
-  todayInTimeZone,
-} from '../../common/date';
+import { dateOnlyToUtc, formatDateOnly, todayInTimeZone } from '../../common/date';
 import { monthsInclusive, roundHalfUpDiv } from '../../common/finance';
 import { centsToMoney, percentOneDecimal, toCents } from '../../common/money';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -132,7 +128,10 @@ export class AnnualGoalsService {
     for (const linked of goal.savingsGoals) {
       for (const contribution of ctx.contributionsByGoal.get(linked.id) ?? []) {
         if (contribution.date < start || contribution.date > deadline) continue;
-        total += contribution.direction === 'WITHDRAW' ? -contribution.amountCents : contribution.amountCents;
+        total +=
+          contribution.direction === 'WITHDRAW'
+            ? -contribution.amountCents
+            : contribution.amountCents;
       }
     }
     return total;
@@ -171,9 +170,7 @@ export class AnnualGoalsService {
           const periodStart = ctx.today > startDate ? ctx.today : startDate;
           const monthsLeft = monthsInclusive(periodStart, deadline);
           requiredMonthlyAmount =
-            monthsLeft > 0
-              ? centsToMoney(roundHalfUpDiv(remaining, BigInt(monthsLeft)))
-              : null;
+            monthsLeft > 0 ? centsToMoney(roundHalfUpDiv(remaining, BigInt(monthsLeft))) : null;
         }
       }
     } else if (goal.metric === 'COUNT' && goal.targetCount !== null && goal.targetCount > 0) {
@@ -290,9 +287,7 @@ export class AnnualGoalsService {
           goalName: goalNames.get(contribution.goalId) ?? '',
           direction: contribution.direction,
           amount: centsToMoney(contribution.amountCents),
-          runningBalance: centsToMoney(
-            ctx.runningBalanceByContribution.get(contribution.id) ?? 0n,
-          ),
+          runningBalance: centsToMoney(ctx.runningBalanceByContribution.get(contribution.id) ?? 0n),
           createdAt: contribution.createdAt,
         });
       }
@@ -347,7 +342,9 @@ export class AnnualGoalsService {
       if (!goal) {
         throw validationError('savingsGoalIds', 'Savings goal does not exist.');
       }
-      if (goal.status !== 'ACTIVE') {
+      // A fund already linked to this goal may since have been paused/completed; keep it linked.
+      const linkedHere = currentAnnualGoalId !== null && goal.annualGoalId === currentAnnualGoalId;
+      if (goal.status !== 'ACTIVE' && !linkedHere) {
         throw validationError('savingsGoalIds', 'Only active savings goals can be linked.');
       }
       if (goal.annualGoalId && goal.annualGoalId !== currentAnnualGoalId) {

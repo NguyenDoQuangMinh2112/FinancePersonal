@@ -29,10 +29,7 @@ export class AccountsController {
   constructor(private readonly accounts: AccountsService) {}
 
   @Get()
-  async list(
-    @CurrentUser() user: AuthUser,
-    @Query() query: unknown,
-  ): Promise<AccountListResponse> {
+  async list(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<AccountListResponse> {
     const parsed = parseInput(accountListQuerySchema, query);
     return this.accounts.list(user.userId, parsed);
   }

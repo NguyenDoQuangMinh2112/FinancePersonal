@@ -1,0 +1,443 @@
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, RefreshCw, Wallet } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router';
+import type { MonthlyReportDto } from '@finmate/contracts';
+import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
+import { AlertBanner } from '@/components/ui/alert-banner';
+import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
+import { AccountTypeIcon } from '@/features/accounts/AccountTypeIcon';
+import { accountKeys, fetchAccounts } from '@/features/accounts/accounts-api';
+import { useAuth } from '@/features/auth/auth-context';
+import {
+  clampPercent,
+  formatPercentDisplay,
+  parseBudgetPeriodFromParams,
+  previousBudgetPeriod,
+} from '@/features/budget/monthly-budget-format';
+import { shellData } from '@/features/dashboard/shell-data';
+import { SummaryTile } from '@/features/goals/components/SummaryTile';
+import { Toast } from '@/features/goals/components/Toast';
+import {
+  CategoryTable,
+  NetCashFlowBars,
+  PeriodControls,
+  ReportCard,
+} from '@/features/reports/report-components';
+import { formatSignedMoney } from '@/features/reports/report-format';
+import {
+  CATEGORY_TABLE_INFO,
+  KPI_INFO,
+  NET_CASH_FLOW_BARS_INFO,
+} from '@/features/reports/report-info';
+import { fetchAnnualReport, fetchMonthlyReport, reportKeys } from '@/features/reports/reports-api';
+import { ACCOUNT_TYPE_LABELS, formatVndMoney } from '@/features/transactions/format';
+import { getApiErrorMessage } from '@/lib/api-client';
+
+function InlineRetry({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-[12.5px]">
+      <span className="text-danger-text">{message}</span>
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+        <RefreshCw className="size-4" aria-hidden="true" />
+        Thử lại
+      </Button>
+    </div>
+  );
+}
+
+/** Rows of the previous-vs-selected table: selected month's order first, then previous-only categories. */
+function comparisonRows(current: MonthlyReportDto, previous: MonthlyReportDto) {
+  const previousById = new Map(previous.categories.map((row) => [row.category.id, row]));
+  const currentIds = new Set(current.categories.map((row) => row.category.id));
+  return [
+    ...current.categories.map((row) => ({
+      category: row.category,
+      current: row.netExpenses,
+      previous: previousById.get(row.category.id)?.netExpenses ?? null,
+    })),
+    ...previous.categories
+      .filter((row) => !currentIds.has(row.category.id))
+      .map((row) => ({ category: row.category, current: null, previous: row.netExpenses })),
+  ];
+}
+
+/**
+ * `/financial` — monthly lens between Dashboard and Reports (DESIGN_SYSTEM §9.2).
+ * Built only from `GET /reports/monthly` (selected + previous month),
+ * `GET /reports/annual` and `GET /accounts`; the period lives in `?year=&month=`.
+ */
+export function FinancialPage() {
+  const { user } = useAuth();
+  const enabled = Boolean(user);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { year, month } = parseBudgetPeriodFromParams(searchParams);
+  const previous = previousBudgetPeriod({ year, month });
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.title = 'Tổng quan tài chính · FinMate';
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const changePeriod = (nextYear: number, nextMonth: number) => {
+    setSearchParams({ year: String(nextYear), month: String(nextMonth) }, { replace: true });
+  };
+
+  const monthlyQuery = useQuery({
+    queryKey: reportKeys.monthly(year, month),
+    queryFn: () => fetchMonthlyReport(year, month),
+    enabled,
+  });
+  const previousQuery = useQuery({
+    queryKey: reportKeys.monthly(previous?.year ?? 0, previous?.month ?? 0),
+    queryFn: () => fetchMonthlyReport(previous?.year ?? year, previous?.month ?? month),
+    enabled: enabled && previous !== null,
+  });
+  const annualQuery = useQuery({
+    queryKey: reportKeys.annual(year),
+    queryFn: () => fetchAnnualReport(year),
+    enabled,
+  });
+  const accountsQuery = useQuery({ queryKey: accountKeys.list, queryFn: fetchAccounts, enabled });
+
+  const report = monthlyQuery.data;
+  const reportsLink = `/reports?tab=monthly&year=${year}&month=${month}`;
+  const budgetsLink = `/budgets?tab=monthly&year=${year}&month=${month}`;
+  const activeAccounts = (accountsQuery.data?.data ?? []).filter((account) => !account.isArchived);
+
+  return (
+    <AppShell
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
+      notify={setToast}
+    >
+      <div className="mx-auto max-w-6xl space-y-5">
+        <section
+          aria-labelledby="financial-page-heading"
+          className="flex flex-col gap-4 rounded-card border border-border bg-card p-5 shadow-card sm:p-6 lg:flex-row lg:items-end lg:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-12 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
+            >
+              <Wallet className="size-6" strokeWidth={2} />
+            </span>
+            <div>
+              <h1
+                id="financial-page-heading"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+              >
+                Tổng quan tài chính
+              </h1>
+              <p className="mt-0.5 text-sm leading-5 text-text-secondary">
+                Tháng {month}/{year}
+              </p>
+            </div>
+          </div>
+          <PeriodControls
+            mode="monthly"
+            year={year}
+            month={month}
+            idPrefix="financial-period"
+            onChange={changePeriod}
+          />
+        </section>
+
+        <PageGuide
+          id="financial"
+          summary="Bức tranh tài chính của bạn trong một tháng: tiền vào, tiền ra, phần để dành được và số dư các tài khoản — tính tự động từ các giao dịch bạn ghi."
+          steps={[
+            'Chọn tháng bằng nút mũi tên hoặc ô Tháng/Năm; bấm một cột trong biểu đồ để chuyển nhanh sang tháng đó.',
+            'Thu nhập là tổng các khoản thu; Chi tiêu ròng là tổng khoản chi trừ tiền được hoàn lại. Chuyển khoản giữa các tài khoản và tiền nạp quỹ tiết kiệm không tính là thu hay chi.',
+            'Dòng tiền ròng = Thu nhập − Chi tiêu ròng: số dương là phần bạn thực sự để dành được, số âm là bạn đã chi nhiều hơn thu.',
+            'Tỷ lệ sử dụng ngân sách = chi tiêu ròng của các danh mục có hạn mức ÷ tổng hạn mức của tháng.',
+            <>
+              Muốn lên kế hoạch? Đặt hạn mức chi ở{' '}
+              <Link to={budgetsLink} className="font-semibold underline">
+                Ngân sách
+              </Link>
+              , đặt số tiền muốn để dành ở{' '}
+              <Link to="/goals" className="font-semibold underline">
+                Mục tiêu năm
+              </Link>
+              , rồi mở{' '}
+              <Link to="/forecast" className="font-semibold underline">
+                Dự báo tài chính
+              </Link>{' '}
+              để xem các khoản chi dự kiến ảnh hưởng thế nào đến số tiền bạn để dành được.
+            </>,
+          ]}
+        />
+
+        {monthlyQuery.isLoading || monthlyQuery.isError || !report ? (
+          <DataLoadState
+            loading={monthlyQuery.isLoading}
+            error={
+              monthlyQuery.isError
+                ? getApiErrorMessage(monthlyQuery.error, 'Không thể tải báo cáo tháng.')
+                : null
+            }
+            onRetry={() => void monthlyQuery.refetch()}
+            label="Đang tải tổng quan tháng…"
+          />
+        ) : (
+          <>
+            {report.summary.transactionCount === 0 ? (
+              <AlertBanner tone="info">
+                Chưa có hoạt động trong tháng này.{' '}
+                <Link to="/transactions?new=1" className="font-semibold underline">
+                  Thêm giao dịch
+                </Link>
+              </AlertBanner>
+            ) : null}
+
+            <section
+              aria-label={`Chỉ số tháng ${month}/${year}`}
+              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            >
+              <SummaryTile
+                label="Thu nhập"
+                value={formatVndMoney(report.summary.income)}
+                info={KPI_INFO.income}
+              />
+              <SummaryTile
+                label="Chi tiêu ròng"
+                value={formatVndMoney(report.summary.netExpenses)}
+                hint={`Chi ${formatVndMoney(report.summary.grossExpenses)} · Hoàn ${formatVndMoney(report.summary.refunds)}`}
+                info={KPI_INFO.netExpenses}
+              />
+              <SummaryTile
+                label="Dòng tiền ròng"
+                value={formatSignedMoney(report.summary.netCashFlow)}
+                hint="Tiết kiệm thực tế"
+                info={KPI_INFO.netCashFlow}
+              />
+              {report.budgetTotals ? (
+                <SummaryTile
+                  label="Tỷ lệ sử dụng ngân sách"
+                  value={formatPercentDisplay(report.budgetTotals.utilizationPercent)}
+                  hint={`${formatVndMoney(report.budgetTotals.actual)} / ${formatVndMoney(report.budgetTotals.planned)}`}
+                  info={KPI_INFO.budgetUtilization}
+                  progress={{
+                    pct: clampPercent(report.budgetTotals.utilizationPercent),
+                    label: 'Tỷ lệ sử dụng ngân sách tháng',
+                  }}
+                />
+              ) : (
+                <Link
+                  to={budgetsLink}
+                  className="rounded-card border border-dashed border-border bg-card p-4 shadow-card transition-colors hover:bg-surface-hover"
+                >
+                  <span className="block text-[11px] font-semibold uppercase leading-4 tracking-[0.05em] text-text-secondary">
+                    Ngân sách
+                  </span>
+                  <span className="mt-1 block text-[15px] font-bold text-primary">
+                    Chưa có ngân sách
+                  </span>
+                  <span className="mt-1.5 block text-[11.5px] text-text-secondary">
+                    Lập ngân sách tháng này để đặt hạn mức chi cho từng danh mục
+                  </span>
+                </Link>
+              )}
+            </section>
+          </>
+        )}
+
+        <div className="grid gap-5 lg:grid-cols-12">
+          <ReportCard
+            title="Xu hướng dòng tiền ròng"
+            titleId="financial-trend-heading"
+            info={NET_CASH_FLOW_BARS_INFO}
+            className="lg:col-span-8"
+          >
+            {annualQuery.isError ? (
+              <InlineRetry
+                message="Không thể tải xu hướng 12 tháng."
+                onRetry={() => void annualQuery.refetch()}
+              />
+            ) : annualQuery.data ? (
+              <NetCashFlowBars
+                months={annualQuery.data.monthly}
+                year={year}
+                selectedMonth={month}
+                onSelect={(nextMonth) => changePeriod(year, nextMonth)}
+              />
+            ) : (
+              <p className="py-2 text-[12.5px] text-text-secondary">Đang tải…</p>
+            )}
+          </ReportCard>
+
+          <ReportCard
+            title="Tổng quan tài khoản"
+            titleId="financial-accounts-heading"
+            info="Tổng tài sản ròng là tổng số dư mọi tài khoản đang dùng, kể cả tài khoản tiết kiệm. Tiền khả dụng là phần có thể chi ngay: không tính tài khoản tiết kiệm. Tài khoản đã lưu trữ không được tính."
+            className="lg:col-span-4"
+            action={
+              <Link
+                to="/accounts"
+                className="text-[12.5px] font-semibold text-primary hover:underline"
+              >
+                Quản lý tài khoản
+              </Link>
+            }
+          >
+            {accountsQuery.isError ? (
+              <InlineRetry
+                message="Không thể tải tài khoản."
+                onRetry={() => void accountsQuery.refetch()}
+              />
+            ) : accountsQuery.data ? (
+              <>
+                <dl className="grid grid-cols-2 gap-3">
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+                      Tổng tài sản ròng
+                    </dt>
+                    <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-navy-950">
+                      {formatVndMoney(accountsQuery.data.summary.totalBalance)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+                      Tiền khả dụng
+                    </dt>
+                    <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-navy-950">
+                      {formatVndMoney(accountsQuery.data.summary.liquidBalance)}
+                    </dd>
+                  </div>
+                </dl>
+                {activeAccounts.length === 0 ? (
+                  <p className="mt-3 text-[12.5px] leading-5 text-text-secondary">
+                    Chưa có tài khoản. Thêm tài khoản tiền mặt, ngân hàng hoặc ví điện tử để ghi
+                    giao dịch và theo dõi số dư.{' '}
+                    <Link to="/accounts" className="font-semibold text-primary underline">
+                      Thêm tài khoản
+                    </Link>
+                  </p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-border">
+                    {activeAccounts.map((account) => (
+                      <li key={account.id} className="flex items-center gap-3 py-2.5">
+                        <AccountTypeIcon type={account.type} color={account.color} />
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            to={`/accounts/${account.id}`}
+                            className="block truncate text-sm font-semibold text-navy-950 hover:text-primary hover:underline"
+                          >
+                            {account.name}
+                          </Link>
+                          <p className="text-[12px] text-text-secondary">
+                            {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+                          </p>
+                        </div>
+                        <span className="text-sm font-semibold tabular-nums text-navy-950">
+                          {formatVndMoney(account.balance)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="py-2 text-[12.5px] text-text-secondary">Đang tải…</p>
+            )}
+          </ReportCard>
+        </div>
+
+        {report ? (
+          <div className="grid gap-5 lg:grid-cols-12">
+            <ReportCard
+              title="Chi tiêu theo danh mục"
+              titleId="financial-categories-heading"
+              info={CATEGORY_TABLE_INFO}
+              className="lg:col-span-7"
+            >
+              <CategoryTable
+                categories={report.categories}
+                caption={`Chi tiêu theo danh mục tháng ${month}/${year}`}
+              />
+            </ReportCard>
+
+            <ReportCard
+              title="So sánh tháng trước"
+              titleId="financial-compare-heading"
+              info="Chi tiêu ròng của từng danh mục trong tháng trước và tháng đang xem, để bạn thấy danh mục nào tăng hay giảm. “—” nghĩa là tháng đó không chi gì cho danh mục này."
+              className="lg:col-span-5"
+            >
+              {previousQuery.isError ? (
+                <InlineRetry
+                  message="Không thể tải tháng trước."
+                  onRetry={() => void previousQuery.refetch()}
+                />
+              ) : !previous || previousQuery.data?.summary.transactionCount === 0 ? (
+                <p className="py-2 text-[12.5px] text-text-secondary">
+                  Chưa có hoạt động trong tháng trước.
+                </p>
+              ) : previousQuery.data ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[320px] border-collapse text-left text-[12.5px]">
+                    <caption className="sr-only">
+                      Chi tiêu ròng theo danh mục: tháng {previous.month}/{previous.year} và tháng{' '}
+                      {month}/{year}
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-border text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
+                        <th scope="col" className="py-2 pr-3">
+                          Danh mục
+                        </th>
+                        <th scope="col" className="py-2 pr-3 text-right">
+                          T{previous.month}/{previous.year}
+                        </th>
+                        <th scope="col" className="py-2 text-right">
+                          T{month}/{year}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {comparisonRows(report, previousQuery.data).map((row) => (
+                        <tr key={row.category.id} className="border-b border-border last:border-0">
+                          <th scope="row" className="py-2 pr-3 font-semibold text-navy-950">
+                            {row.category.name}
+                          </th>
+                          <td className="py-2 pr-3 text-right tabular-nums text-text-secondary">
+                            {row.previous === null ? '—' : formatVndMoney(row.previous)}
+                          </td>
+                          <td className="py-2 text-right font-semibold tabular-nums text-navy-950">
+                            {row.current === null ? '—' : formatVndMoney(row.current)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="py-2 text-[12.5px] text-text-secondary">Đang tải…</p>
+              )}
+            </ReportCard>
+          </div>
+        ) : null}
+
+        <div className="flex justify-end">
+          <Link
+            to={reportsLink}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+          >
+            Mở báo cáo đầy đủ
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+      <Toast message={toast} />
+    </AppShell>
+  );
+}
