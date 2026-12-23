@@ -25,8 +25,19 @@ interface Expectation {
 }
 type Case = string | readonly [string, Expectation];
 
-const PROPOSE_TOOLS = ['propose_transaction', 'propose_transactions', 'propose_event_draft'];
-const KNOWN_TOOLS = new Set([...Object.values(DOMAIN_TOOL_PACKS).flat(), ...PROPOSE_TOOLS]);
+const PROPOSE_TOOLS = [
+  'propose_transaction',
+  'propose_transactions',
+  'propose_event_draft',
+  'propose_event',
+];
+/** L0 tools routed outside a domain pack (the whole-picture financial overview). */
+const EXTRA_READ_TOOLS = ['get_financial_overview'];
+const KNOWN_TOOLS = new Set([
+  ...Object.values(DOMAIN_TOOL_PACKS).flat(),
+  ...PROPOSE_TOOLS,
+  ...EXTRA_READ_TOOLS,
+]);
 
 function stripDiacritics(text: string): string {
   return text

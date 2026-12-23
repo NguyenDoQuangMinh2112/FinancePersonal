@@ -72,6 +72,9 @@ export const envSchema = z.object({
   // for cost control, demos, or when a provider's quota is temporarily exhausted.
   MILO_LLM_PROVIDER: z.enum(['auto', 'groq', 'gemini', 'openrouter', 'rules']).default('auto'),
   MILO_LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(12_000),
+  // Free-tier protection for AI endpoints (chat stream + AI holiday planner), per user.
+  AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(30),
+  AI_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1_440).default(15),
 
   // --- D21 external notifications (all disabled by default; in-app is always on) ---
   NOTIFY_WEB_PUSH_ENABLED: booleanString(false),

@@ -205,6 +205,141 @@ function createGetMonthlyReportTool(deps: InsightToolDeps): AnyToolDefinition {
 }
 
 // ---------------------------------------------------------------------------
+// get_financial_overview
+// ---------------------------------------------------------------------------
+
+/**
+ * One-shot financial picture for a month: income, expense, net savings and
+ * savings rate, total account balance, top 3 expense categories and the
+ * month's budget status. Everything is computed from the same deterministic
+ * services the reports page uses; the model never does the math.
+ */
+function createGetFinancialOverviewTool(deps: InsightToolDeps): AnyToolDefinition {
+  return defineTool({
+    name: 'get_financial_overview',
+    description:
+      'Tổng quan tình hình tài chính của một tháng (mặc định tháng hiện tại) trong một lần gọi: tổng thu, tổng chi, tiết kiệm ròng, tỷ lệ tiết kiệm (%), tổng số dư tài khoản, top 3 danh mục chi nhiều nhất và tình trạng ngân sách tháng nếu có. Dùng khi người dùng hỏi "báo cáo tài chính", "tình hình tài chính", "tổng quan thu chi" — KHÔNG dùng get_transactions hay propose_transaction cho các câu này.',
+    inputSchema: z.object({
+      month: monthSchema.optional().describe('Tháng dạng YYYY-MM; bỏ trống để lấy tháng hiện tại.'),
+    }),
+    level: 'L0',
+    statusMessage: 'Milo đang tổng hợp tình hình tài chính...',
+    async execute(args, ctx) {
+      const monthKey = args.month ?? ctx.todayLocal.slice(0, 7);
+      const year = Number(monthKey.slice(0, 4));
+      const month = Number(monthKey.slice(5, 7));
+      const label = monthLabel(monthKey);
+      const [report, accountList] = await Promise.all([
+        deps.reports.monthly(ctx.userId, { year, month }),
+        deps.accounts.list(ctx.userId, { includeArchived: false }),
+      ]);
+      const { summary, budgetTotals } = report;
+      const incomeCents = toCents(summary.income);
+      const netCents = toCents(summary.netCashFlow);
+      const savingsRate = incomeCents > 0n ? percentOneDecimal(netCents, incomeCents) : null;
+      const topCategories = report.categories
+        .filter((row) => toCents(row.netExpenses) > 0n)
+        .slice(0, 3);
+      const totalBalance = accountList.summary.totalBalance;
+
+      const content = JSON.stringify({
+        month: monthKey,
+        totalIncome: summary.income,
+        totalExpense: summary.netExpenses,
+        netSavings: summary.netCashFlow,
+        savingsRatePercent: savingsRate,
+        totalBalance,
+        transactionCount: summary.transactionCount,
+        topCategories: topCategories.map((row) => ({
+          categoryName: row.category.name,
+          netExpenses: row.netExpenses,
+          sharePercent: row.sharePercent,
+        })),
+        budgetStatus: budgetTotals
+          ? {
+              planned: budgetTotals.planned,
+              actual: budgetTotals.actual,
+              remaining: budgetTotals.remaining,
+              utilizationPercent: budgetTotals.utilizationPercent,
+              status: budgetTotals.status,
+            }
+          : null,
+      });
+
+      if (summary.transactionCount === 0) {
+        return {
+          content,
+          fallbackText: `Tháng ${label} bạn chưa có giao dịch nào nên chưa có báo cáo tài chính để tổng hợp. Tổng số dư hiện tại: ${formatVndMoney(totalBalance)}. Hãy ghi lại thu chi để Milo báo cáo giúp bạn nhé!`,
+          suggestedMood: 'encouragement',
+        };
+      }
+
+      const lines = [
+        `Tổng quan tài chính tháng ${label}: thu ${formatVndMoney(summary.income)}, chi ${formatVndMoney(summary.netExpenses)}, tiết kiệm ròng ${formatSignedVndMoney(summary.netCashFlow)}${savingsRate !== null ? ` (tỷ lệ tiết kiệm ${savingsRate}%)` : ''}.`,
+        `Tổng số dư tài khoản hiện tại: ${formatVndMoney(totalBalance)}.`,
+      ];
+      if (topCategories.length > 0) {
+        lines.push(
+          `Chi nhiều nhất: ${topCategories
+            .map(
+              (row) =>
+                `${row.category.name} ${formatVndMoney(row.netExpenses)}${row.sharePercent ? ` (${row.sharePercent}%)` : ''}`,
+            )
+            .join(', ')}.`,
+        );
+      }
+      if (budgetTotals) {
+        lines.push(
+          `Ngân sách tháng: đã dùng ${formatVndMoney(budgetTotals.actual)} / ${formatVndMoney(budgetTotals.planned)} (${formatPercentValue(budgetTotals.utilizationPercent)}) — ${BUDGET_STATUS_LABEL[budgetTotals.status] ?? budgetTotals.status}.`,
+        );
+      }
+
+      const status = budgetTotals?.status;
+      const budgetProgress: BudgetProgress | undefined =
+        budgetTotals && (status === 'OK' || status === 'WARNING' || status === 'OVER')
+          ? { ...budgetTotals, status }
+          : undefined;
+      const chartPoints = topCategories.map((row) => ({
+        label: row.category.name,
+        value: toWholeVndNumber(row.netExpenses),
+      }));
+
+      return {
+        content,
+        fallbackText: lines.join('\n'),
+        suggestedMood:
+          status === 'OVER'
+            ? 'sad'
+            : status === 'WARNING' || netCents < 0n
+              ? 'warning'
+              : 'happy',
+        uiPayload: {
+          summary_card: {
+            title: `Tổng quan tài chính tháng ${label}`,
+            fromDate: report.period.from,
+            toDate: report.period.to,
+            totalExpense: summary.netExpenses,
+            totalIncome: summary.income,
+            net: summary.netCashFlow,
+            transactionCount: summary.transactionCount,
+            ...(budgetProgress ? { budgetProgress } : {}),
+          },
+          ...(chartPoints.length > 0
+            ? {
+                chart_data: {
+                  type: 'pie' as const,
+                  title: 'Chi tiêu theo danh mục',
+                  data: chartPoints,
+                },
+              }
+            : {}),
+        },
+      };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // get_daily_budget_status
 // ---------------------------------------------------------------------------
 
@@ -1061,6 +1196,7 @@ function createSimulateForecastTool(deps: InsightToolDeps): AnyToolDefinition {
 
 export function createInsightTools(deps: InsightToolDeps): AnyToolDefinition[] {
   return [
+    createGetFinancialOverviewTool(deps),
     createGetMonthlyReportTool(deps),
     createGetDailyBudgetStatusTool(deps),
     createGetAccountActivityTool(deps),

@@ -8,6 +8,7 @@ import { createFinanceTools } from './tools/finance-tools';
 import { createHolidayEventTools } from './tools/holiday-event-tools';
 import { createInsightTools } from './tools/insight-tools';
 import { createPlanningTools } from './tools/planning-tools';
+import { createProposeEventTool } from './tools/propose-event';
 import { createRecurringTools } from './tools/recurring-tools';
 import {
   createProposeTransactionTool,
@@ -97,6 +98,7 @@ export class ToolRegistryService {
       ...createRecurringTools({ recurring }),
       createProposeTransactionTool({ accounts, categories }),
       createProposeTransactionsTool({ accounts, categories }),
+      createProposeEventTool({ events }),
     ];
     this.tools = new Map(all.map((tool) => [tool.name, tool]));
   }

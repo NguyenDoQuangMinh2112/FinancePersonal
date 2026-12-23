@@ -951,4 +951,90 @@ describe('MiloChatWorkspace', () => {
     expect(screen.getAllByText('Chi 30.000đ — Cà phê')).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
   });
+
+  it('renders an event proposal card and approves it into a calendar event', async () => {
+    const EVENT_PROPOSAL_ID = '55555555-5555-4555-8555-555555555555';
+    const eventProposal = {
+      proposalId: EVENT_PROPOSAL_ID,
+      actionType: 'create_event',
+      summaryVi: 'Thêm sự kiện “Sinh nhật người yêu” vào ngày 18/06/2027',
+      payload: {
+        title: 'Sinh nhật người yêu',
+        date: '2027-06-18',
+        category: 'BIRTHDAY',
+        estimatedCost: '0.00',
+      },
+      expiresAt: FUTURE,
+    };
+    const sseBody = [
+      'event: milo_mood\ndata: {"mood":"love"}\n\n',
+      'event: text_delta\ndata: {"delta":"Mình kiểm tra chưa thấy Sinh nhật người yêu (18/06/2027) trong lịch của bạn. Bạn có muốn mình thêm vào Lịch & Sự kiện không?"}\n\n',
+      `event: proposal\ndata: ${JSON.stringify(eventProposal)}\n\n`,
+      `event: done\ndata: {"conversationId":"${CONVERSATION_ID}"}\n\n`,
+    ].join('');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/ai/chat/stream')) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(sseBody));
+            controller.close();
+          },
+        });
+        return new Response(stream, { status: 200 });
+      }
+      if (url.includes(`/ai/proposals/${EVENT_PROPOSAL_ID}/approve`)) {
+        return Response.json({ event: { id: 'evt-1' } }, { status: 201 });
+      }
+      return lookupResponse(url) ?? Response.json({ data: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('jwt-1');
+
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    await user.type(
+      screen.getByLabelText('Nhắn với Milo'),
+      'sinh nhật người yêu vào ngày 18 tháng 6 2027',
+    );
+    await user.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    expect(await screen.findByText('Sinh nhật người yêu')).toBeInTheDocument();
+    expect(screen.getByText(/Sinh nhật · 18\/06\/2027/)).toBeInTheDocument();
+    expect(screen.getByText(/Chưa thêm vào lịch · Hết hạn/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([url]) =>
+          String(url).includes(`/ai/proposals/${EVENT_PROPOSAL_ID}/approve`),
+        ),
+      ).toBe(true);
+    });
+    expect(await screen.findByText('Đã thêm sự kiện vào Lịch & Sự kiện!')).toBeInTheDocument();
+  });
+
+  it('lists saved conversations in the history panel and starts a new conversation', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/ai/conversations')) {
+        return Response.json([
+          { id: CONVERSATION_ID, title: 'Báo cáo tháng 12', updatedAt: '2026-12-22T03:00:00.000Z' },
+        ]);
+      }
+      return lookupResponse(url) ?? Response.json({ data: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('jwt-1');
+
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: /Lịch sử/ }));
+    expect(await screen.findByText('Báo cáo tháng 12')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' }));
+    expect(screen.getByText(/Chào Minh! Mình là Milo/)).toBeInTheDocument();
+  });
 });

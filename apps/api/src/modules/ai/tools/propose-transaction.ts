@@ -4,7 +4,12 @@ import type { AccountsService } from '../../accounts/accounts.service';
 import type { CategoriesService } from '../../categories/categories.service';
 import { resolveCategoryId, resolveDefaultAccountId } from '../category-account-resolver';
 import { formatDateVi } from './format';
-import { defineTool, ToolError, type AnyToolDefinition, type ToolProposalDraft } from './types';
+import {
+  defineTool,
+  ToolError,
+  type AnyToolDefinition,
+  type TransactionProposalDraft,
+} from './types';
 
 export interface ProposeTransactionToolDeps {
   accounts: Pick<AccountsService, 'list'>;
@@ -41,7 +46,7 @@ async function buildProposalDrafts(
   deps: ProposeTransactionToolDeps,
   userId: string,
   items: ProposalItem[],
-): Promise<ToolProposalDraft[]> {
+): Promise<TransactionProposalDraft[]> {
   const { data: accounts } = await deps.accounts.list(userId, { includeArchived: false });
   const accountId = resolveDefaultAccountId(accounts);
   if (!accountId) {
@@ -71,7 +76,7 @@ async function buildProposalDrafts(
     const summaryVi = `${item.type === 'EXPENSE' ? 'Chi' : 'Thu'} ${new Intl.NumberFormat(
       'vi-VN',
     ).format(amount)}đ — ${payload.description} (${formatDateVi(item.transactionDate)})`;
-    return { summaryVi, payload };
+    return { actionType: 'create_transaction' as const, summaryVi, payload };
   });
 }
 
@@ -101,7 +106,7 @@ export function createProposeTransactionTool(deps: ProposeTransactionToolDeps): 
         }),
         fallbackText: `Mình đã chuẩn bị đề xuất: ${summaryVi}. Bạn kiểm tra rồi bấm Lưu nhé!`,
         suggestedMood: 'saving',
-        proposal: { summaryVi, payload },
+        proposal: { actionType: 'create_transaction', summaryVi, payload },
       };
     },
   });

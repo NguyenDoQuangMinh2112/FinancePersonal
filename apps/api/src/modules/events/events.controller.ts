@@ -35,9 +35,13 @@ import {
   type TransactionDetailDto,
   type UpcomingHolidaysResponse,
 } from '@finmate/contracts';
+import { ConfigService } from '@nestjs/config';
+import type { AppEnv } from '../../config/env';
 import { requestIdFor } from '../../common/error.filter';
 import { parseInput, parseUuid } from '../../common/zod';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
+import { aiRateLimitRules } from '../auth/ai-rate-limit';
+import { RateLimitService } from '../auth/rate-limit.service';
 import { EventsHolidayService } from './events-holiday.service';
 import { EventsService } from './events.service';
 
@@ -46,6 +50,8 @@ export class EventsController {
   constructor(
     private readonly events: EventsService,
     private readonly holidays: EventsHolidayService,
+    private readonly rateLimits: RateLimitService,
+    private readonly config: ConfigService<AppEnv, true>,
   ) {}
 
   @Get()
@@ -75,6 +81,7 @@ export class EventsController {
     @Body() body: unknown,
     @Req() req: Request,
   ): Promise<HolidayPlanResponse> {
+    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config, 'ai:plan-holiday'));
     return this.holidays.planHoliday(
       user.userId,
       parseInput(holidayPlanRequestSchema, body),

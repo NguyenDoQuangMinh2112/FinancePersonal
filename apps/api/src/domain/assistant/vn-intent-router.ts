@@ -285,6 +285,63 @@ export function hasVnEventDraftIntent(message: string): boolean {
   );
 }
 
+/**
+ * "báo cáo tài chính", "tình hình tài chính tháng này", "tổng quan thu chi":
+ * a whole-picture financial overview (L0 `get_financial_overview`), never a
+ * transaction capture. Matched on the diacritic-free text.
+ */
+const FINANCIAL_OVERVIEW_PHRASES = [
+  'bao cao tai chinh',
+  'tinh hinh tai chinh',
+  'tong quan tai chinh',
+  'tong quan thu chi',
+  'tinh hinh thu chi',
+  'bao cao thu chi',
+  'tai chinh thang nay',
+  'tai chinh cua toi',
+];
+
+export function hasVnFinancialOverviewIntent(message: string): boolean {
+  const normalized = normalizeVnText(message);
+  return FINANCIAL_OVERVIEW_PHRASES.some((phrase) => hasPhrase(normalized, phrase));
+}
+
+/** Event nouns that, paired with a concrete date, mean "add this to my calendar". */
+const EVENT_DECLARATION_NOUNS = [
+  'sinh nhat',
+  'ky niem',
+  'chuyen di',
+  'du lich',
+  'su kien',
+  'dam cuoi',
+  'tiec cuoi',
+  'thoi noi',
+  'gio',
+  'lich hen',
+];
+
+/** A concrete calendar date: "ngày 18 tháng 6 [năm 2027]", "18/6/2027", "14/2". */
+const EXPLICIT_DATE_PATTERN =
+  /(?:^|[^a-z0-9])ngay\s+\d{1,2}\s+thang\s+\d{1,2}(?:\s*,?\s*nam\s+\d{4})?(?![a-z0-9])|(?<![\d/-])\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?(?![\d/-])/;
+
+/**
+ * "sinh nhật người yêu vào ngày 18 tháng 6 2027", "kỷ niệm 14/2",
+ * "thêm chuyến đi Đà Lạt 30/4/2027": a NEW event the user is declaring with a
+ * concrete date → L2 `propose_event`, never a "what's coming up" lookup.
+ */
+/** Question forms that ask ABOUT an existing event rather than declaring a new one. */
+const QUESTION_PATTERN =
+  /(?:^|[^a-z0-9])(bao nhieu|bao gio|khi nao|the nao|nao|gi khong|chua|may gio|den dau)(?![a-z0-9])/;
+
+export function hasVnEventDeclarationIntent(message: string): boolean {
+  const normalized = normalizeVnText(message);
+  if (!EXPLICIT_DATE_PATTERN.test(normalized)) return false;
+  // A question about an existing event ("Lễ 30/4 đi du lịch cần bao nhiêu tiền?")
+  // is a lookup, not a declaration of a new one.
+  if (message.includes('?') || QUESTION_PATTERN.test(normalized)) return false;
+  return EVENT_DECLARATION_NOUNS.some((noun) => hasPhrase(normalized, noun));
+}
+
 const META_PHRASES = [
   'xin chao',
   'chao milo',
@@ -348,11 +405,21 @@ export function routeVnIntent(message: string): VnIntentRoute {
   if (isEstimate && !matched.includes('budget')) matched.unshift('budget');
   const isEventDraft = hasVnEventDraftIntent(message);
   if (isEventDraft && !matched.includes('events_holidays')) matched.unshift('events_holidays');
+  // A dated event declaration ("sinh nhật người yêu vào ngày 18 tháng 6 2027") is a
+  // NEW event to propose, not a "what's coming up" lookup. The D20 draft flow keeps
+  // priority for explicit reminder/command phrasing ("nhắc …", "thêm … vào lịch").
+  const isEventDeclaration = !isEventDraft && hasVnEventDeclarationIntent(message);
+  if (isEventDeclaration) {
+    return { domains: ['events_holidays'], toolNames: ['propose_event'] };
+  }
+  const isFinancialOverview = hasVnFinancialOverviewIntent(message);
+  if (isFinancialOverview && !matched.includes('reports')) matched.unshift('reports');
   // A what-if amount ("nếu tăng thu nhập 2 triệu…") or a reminder amount is not a transaction.
   const isCapture =
     (hasAmount || isMultiItem) &&
     !isEstimate &&
     !isEventDraft &&
+    !isFinancialOverview &&
     !matched.includes('forecast') &&
     !hasVnLookupIntent(normalized);
   if (matched.length === 0 && hasAnyPhrase(ledgerText, WEAK_LEDGER_PHRASES)) {
@@ -362,6 +429,9 @@ export function routeVnIntent(message: string): VnIntentRoute {
   const domains = new Set<AssistantDomain>();
   const tools: string[] = [];
   if (isEventDraft) tools.push('propose_event_draft');
+  // The whole-picture overview is the primary tool for these messages; the rest of
+  // the reports pack stays available so the model can drill down if asked.
+  if (isFinancialOverview) tools.push('get_financial_overview');
   if (isCapture) {
     domains.add('ledger');
     tools.push(isMultiItem ? 'propose_transactions' : 'propose_transaction');

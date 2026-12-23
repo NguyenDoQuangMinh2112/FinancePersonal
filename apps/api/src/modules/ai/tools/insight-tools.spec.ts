@@ -689,3 +689,92 @@ describe('simulate_forecast', () => {
     expect(forecast.simulate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('get_financial_overview', () => {
+  const report = {
+    period: { year: 2026, month: 12, from: '2026-12-01', to: '2026-12-31' },
+    currency: 'VND',
+    summary: {
+      income: '20000000.00',
+      grossExpenses: '8000000.00',
+      refunds: '0.00',
+      netExpenses: '8000000.00',
+      netCashFlow: '12000000.00',
+      actualSavings: '12000000.00',
+      plannedSavings: '10000000.00',
+      savingsVariance: '2000000.00',
+      transactionCount: 30,
+    },
+    unbudgetedNetExpenses: '0.00',
+    budgetTotals: {
+      planned: '10000000.00',
+      actual: '8000000.00',
+      remaining: '2000000.00',
+      utilizationPercent: '80.0',
+      status: 'OK',
+    },
+    budgets: [],
+    categories: [
+      {
+        category: { id: 'c1', name: 'Ăn uống', icon: null, color: null },
+        grossExpenses: '5000000.00',
+        refunds: '0.00',
+        netExpenses: '5000000.00',
+        sharePercent: '62.5',
+      },
+      {
+        category: { id: 'c2', name: 'Di chuyển', icon: null, color: null },
+        grossExpenses: '3000000.00',
+        refunds: '0.00',
+        netExpenses: '3000000.00',
+        sharePercent: '37.5',
+      },
+    ],
+  };
+
+  it('returns income, expense, net savings rate, balances, top 3 categories and budget status', async () => {
+    const reports = { monthly: vi.fn(async () => report) };
+    const accounts = { list: vi.fn(async () => ACCOUNTS) };
+    const result = await toolOf({ reports, accounts } as never, 'get_financial_overview').execute(
+      { month: '2026-12' },
+      CTX,
+    );
+
+    expect(reports.monthly).toHaveBeenCalledWith('user-1', { year: 2026, month: 12 });
+    expect(accounts.list).toHaveBeenCalledWith('user-1', { includeArchived: false });
+    expect(result.fallbackText).toContain('Tổng quan tài chính tháng 12/2026');
+    expect(result.fallbackText).toContain('tiết kiệm ròng +12.000.000đ');
+    expect(result.fallbackText).toContain('tỷ lệ tiết kiệm 60.0%');
+    expect(result.fallbackText).toContain('Tổng số dư tài khoản hiện tại: 9.150.000đ');
+    expect(result.fallbackText).toContain('Ăn uống 5.000.000đ (62.5%)');
+    expect(result.fallbackText).toContain('Ngân sách tháng: đã dùng 8.000.000đ / 10.000.000đ (80.0%)');
+    expect(result.uiPayload?.summary_card?.title).toBe('Tổng quan tài chính tháng 12/2026');
+    expect(result.uiPayload?.summary_card?.net).toBe('12000000.00');
+    expect(result.uiPayload?.chart_data?.type).toBe('pie');
+    expect(result.uiPayload?.chart_data?.data.map((point) => point.label)).toEqual([
+      'Ăn uống',
+      'Di chuyển',
+    ]);
+    expect(result.suggestedMood).toBe('happy');
+  });
+
+  it('defaults to the current month and handles an empty month without numbers', async () => {
+    const empty = {
+      ...report,
+      summary: { ...report.summary, transactionCount: 0, income: '0.00', netExpenses: '0.00', netCashFlow: '0.00' },
+      budgetTotals: null,
+      categories: [],
+    };
+    const reports = { monthly: vi.fn(async () => empty) };
+    const accounts = { list: vi.fn(async () => ACCOUNTS) };
+    const result = await toolOf({ reports, accounts } as never, 'get_financial_overview').execute(
+      {},
+      CTX,
+    );
+    expect(reports.monthly).toHaveBeenCalledWith('user-1', { year: 2026, month: 12 });
+    expect(result.fallbackText).toContain('chưa có giao dịch nào');
+    expect(result.fallbackText).toContain('Tổng số dư hiện tại: 9.150.000đ');
+    expect(result.uiPayload).toBeUndefined();
+    expect(result.suggestedMood).toBe('encouragement');
+  });
+});

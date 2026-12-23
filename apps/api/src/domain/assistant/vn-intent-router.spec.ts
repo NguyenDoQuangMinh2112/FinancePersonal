@@ -202,3 +202,46 @@ describe('routeVnIntent', () => {
     }
   });
 });
+
+describe('routeVnIntent — financial overview and dated event declarations', () => {
+  it('routes whole-picture financial reports to get_financial_overview, never a capture', () => {
+    for (const message of [
+      'báo cáo tài chính',
+      'Báo cáo tài chính tháng này',
+      'tình hình tài chính tháng này',
+      'tổng quan thu chi',
+      'bao cao tai chinh',
+      'Tổng quan thu chi tháng 12',
+    ]) {
+      const route = routeVnIntent(message);
+      expect(route.domains, message).toContain('reports');
+      expect(route.toolNames, message).toContain('get_financial_overview');
+      expect(route.toolNames, message).not.toContain('propose_transaction');
+      expect(route.toolNames, message).not.toContain('get_transactions');
+    }
+  });
+
+  it('routes a dated event declaration to propose_event, not get_upcoming_events', () => {
+    for (const message of [
+      'sinh nhật người yêu vào ngày 18 tháng 6 2027',
+      'kỷ niệm 14/2',
+      'thêm chuyến đi Đà Lạt 30/4/2027',
+      'sinh nhat nguoi yeu vao ngay 18 thang 6 2027',
+    ]) {
+      const route = routeVnIntent(message);
+      expect(route.toolNames, message).toEqual(['propose_event']);
+      expect(route.domains, message).toEqual(['events_holidays']);
+    }
+  });
+
+  it('keeps "what is coming up" questions and the D20 draft flow on their own tools', () => {
+    expect(routeVnIntent('sắp tới có sự kiện gì').toolNames).not.toContain('propose_event');
+    expect(routeVnIntent('nhắc sinh nhật mẹ 12/3 trước 1 tuần').toolNames[0]).toBe(
+      'propose_event_draft',
+    );
+    // A question about an existing dated event is a lookup, not a declaration.
+    expect(routeVnIntent('Lễ 30/4 đi du lịch cần bao nhiêu tiền?').toolNames).not.toContain(
+      'propose_event',
+    );
+  });
+});

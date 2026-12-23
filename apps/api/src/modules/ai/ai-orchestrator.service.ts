@@ -133,13 +133,24 @@ export class AiOrchestratorService {
       const createdProposals: ProposalDto[] = [];
       for (const draft of drafts) {
         createdProposals.push(
-          await this.proposals.create(tx, {
-            userId,
-            conversationId: conv.id,
-            actionType: 'create_transaction',
-            summaryVi: draft.summaryVi,
-            payload: draft.payload,
-          }),
+          await this.proposals.create(
+            tx,
+            draft.actionType === 'create_event'
+              ? {
+                  userId,
+                  conversationId: conv.id,
+                  actionType: 'create_event',
+                  summaryVi: draft.summaryVi,
+                  payload: draft.payload,
+                }
+              : {
+                  userId,
+                  conversationId: conv.id,
+                  actionType: 'create_transaction',
+                  summaryVi: draft.summaryVi,
+                  payload: draft.payload,
+                },
+          ),
         );
       }
 

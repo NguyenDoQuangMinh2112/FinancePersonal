@@ -3,30 +3,47 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   API_ERROR_CODES,
+  createEventProposalPayloadSchema,
   createTransactionSchema,
   type ActionProposalDto,
+  type CreateEventProposalPayload,
   type CreateTransactionInput,
+  type EventDetailDto,
   type TransactionDetailDto,
 } from '@finmate/contracts';
 import { ActivityService } from '../../common/activity.service';
+import { zonedToUtc } from '../../common/date';
 import { conflict, notFound, unprocessable } from '../../common/api-error';
 import { parseInput } from '../../common/zod';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { EventsService } from '../events/events.service';
 import { TransactionsService } from '../transactions/transactions.service';
 
 const PROPOSAL_TTL_MS = 15 * 60 * 1000;
 
 type ProposalClient = Pick<Prisma.TransactionClient, 'aiActionProposal'>;
 
-export interface CreateProposalInput {
-  userId: string;
-  conversationId: string;
-  actionType: 'create_transaction';
-  summaryVi: string;
-  payload: CreateTransactionInput;
-}
+export type CreateProposalInput =
+  | {
+      userId: string;
+      conversationId: string;
+      actionType: 'create_transaction';
+      summaryVi: string;
+      payload: CreateTransactionInput;
+    }
+  | {
+      userId: string;
+      conversationId: string;
+      actionType: 'create_event';
+      summaryVi: string;
+      payload: CreateEventProposalPayload;
+    };
 
 export type ProposalDto = ActionProposalDto;
+
+export type ApproveProposalResult =
+  | { transaction: TransactionDetailDto }
+  | { event: EventDetailDto };
 
 /**
  * L2-approval proposals (docs: finmate_ai_agent_architecture_v2_0.md §6.1).
@@ -40,9 +57,10 @@ export class ProposalService {
     private readonly prisma: PrismaService,
     private readonly activity: ActivityService,
     private readonly transactions: TransactionsService,
+    private readonly events: EventsService,
   ) {}
 
-  private hashPayload(payload: CreateTransactionInput): string {
+  private hashPayload(payload: unknown): string {
     return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
   }
 
@@ -80,11 +98,11 @@ export class ProposalService {
   async approve(
     userId: string,
     id: string,
-    payloadEdits?: Partial<CreateTransactionInput>,
-  ): Promise<{ transaction: TransactionDetailDto }> {
+    payloadEdits?: Record<string, unknown>,
+  ): Promise<ApproveProposalResult> {
     const proposal = await this.prisma.aiActionProposal.findFirst({ where: { id, userId } });
     if (!proposal) throw notFound('AI proposal not found.');
-    if (proposal.actionType !== 'create_transaction') {
+    if (proposal.actionType !== 'create_transaction' && proposal.actionType !== 'create_event') {
       throw unprocessable(API_ERROR_CODES.VALIDATION_ERROR, 'Unsupported proposal action type.');
     }
     if (proposal.status !== 'PENDING') {
@@ -103,10 +121,15 @@ export class ProposalService {
 
     // Edits from the proposal card are never trusted as-is: merge over the stored
     // payload and re-validate the whole thing with the same schema the normal
-    // POST /transactions endpoint uses, so an edited amount/date/account/category
-    // gets exactly the same checks (ownership included, inside transactions.create).
-    const storedPayload = proposal.payload as unknown as CreateTransactionInput;
-    const payload = parseInput(createTransactionSchema, { ...storedPayload, ...payloadEdits });
+    // POST /transactions or POST /events endpoint uses, so an edited amount/date/
+    // account/category or event title/date gets exactly the same checks (ownership
+    // included, inside transactions.create / events.create).
+    const storedPayload = proposal.payload as unknown as Record<string, unknown>;
+    const merged = { ...storedPayload, ...(payloadEdits ?? {}) };
+    const payload =
+      proposal.actionType === 'create_event'
+        ? parseInput(createEventProposalPayloadSchema, merged)
+        : parseInput(createTransactionSchema, merged);
     const payloadHash = this.hashPayload(payload);
     const wasEdited = payloadHash !== proposal.payloadHash;
 
@@ -126,11 +149,24 @@ export class ProposalService {
     }
 
     try {
-      const transaction = (await this.transactions.create(
-        userId,
-        payload,
-        false,
-      )) as TransactionDetailDto;
+      const executed: ApproveProposalResult =
+        proposal.actionType === 'create_event'
+          ? {
+              event: await this.events.create(
+                userId,
+                eventInputFrom(
+                  payload as CreateEventProposalPayload,
+                  await this.transactions.requireUserTimezone(userId),
+                ),
+              ),
+            }
+          : {
+              transaction: (await this.transactions.create(
+                userId,
+                payload as CreateTransactionInput,
+                false,
+              )) as TransactionDetailDto,
+            };
       await this.prisma.$transaction(async (tx) => {
         await tx.aiActionProposal.update({ where: { id }, data: { executedAt: new Date() } });
         await this.activity.log(tx, {
@@ -141,7 +177,7 @@ export class ProposalService {
           summary: `Milo: ${proposal.summaryVi}${wasEdited ? ' (đã chỉnh sửa trước khi lưu)' : ''}`,
         });
       });
-      return { transaction };
+      return executed;
     } catch (error) {
       await this.prisma.aiActionProposal.update({ where: { id }, data: { status: 'FAILED' } });
       throw error;
@@ -159,4 +195,35 @@ export class ProposalService {
       throw conflict(API_ERROR_CODES.PROPOSAL_REJECTED, 'This proposal was already resolved.');
     }
   }
+}
+
+/**
+ * Maps an approved `create_event` proposal payload onto the `POST /events` input:
+ * a single all-day event spanning the local day `date` (start 00:00, end next-day
+ * 00:00 in the user's timezone) with the planned budget as its estimated budget.
+ */
+function eventInputFrom(payload: CreateEventProposalPayload, timeZone: string) {
+  const start = zonedToUtc(
+    {
+      year: Number(payload.date.slice(0, 4)),
+      month: Number(payload.date.slice(5, 7)),
+      day: Number(payload.date.slice(8, 10)),
+      hour: 0,
+      minute: 0,
+    },
+    timeZone,
+  );
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return {
+    title: payload.title,
+    category: payload.category,
+    startAt: start.toISOString(),
+    endAt: end.toISOString(),
+    allDay: true,
+    status: 'PLANNED' as const,
+    ...(payload.notes ? { notes: payload.notes } : {}),
+    ...(payload.estimatedCost && payload.estimatedCost !== '0.00'
+      ? { estimatedBudget: payload.estimatedCost }
+      : {}),
+  };
 }

@@ -101,12 +101,12 @@ export function AssistantPage() {
                 id="assistant-page-heading"
                 className="mt-0.5 font-display text-[20px] font-bold leading-7 tracking-[-0.02em] text-white sm:text-[23px]"
               >
-                {eventMode ? 'Soạn sự kiện với Milo' : 'Báo cáo chi tiêu bằng chat với Milo'}
+                {eventMode ? 'Soạn sự kiện với Milo' : 'Trò chuyện với Milo về tài chính'}
               </h2>
               <p className="mt-1 max-w-[720px] text-[12.5px] leading-5 text-white/78">
                 {eventMode
                   ? 'Mô tả sự kiện — Milo soạn bản nháp để bạn kiểm tra và bấm xác nhận trước khi thêm vào lịch.'
-                  : 'Nhắn tự nhiên — Milo sẽ đề xuất khoản thu/chi để bạn xem lại và bấm Lưu trước khi ghi vào sổ thật.'}
+                  : 'Nhắn tự nhiên — Milo ghi khoản thu/chi, lập báo cáo tài chính và thêm sự kiện vào lịch. Mọi thay đổi đều chờ bạn bấm Lưu trước khi ghi thật.'}
               </p>
             </div>
           </div>

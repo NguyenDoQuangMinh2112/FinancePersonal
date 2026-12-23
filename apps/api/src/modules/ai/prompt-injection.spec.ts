@@ -209,7 +209,7 @@ describe('prompt injection hardening', () => {
 
   it('L2 tools only ever persist PENDING proposals with a TTL', async () => {
     const create = vi.fn(async () => ({}));
-    const service = new ProposalService({} as never, {} as never, {} as never);
+    const service = new ProposalService({} as never, {} as never, {} as never, {} as never);
     await service.create({ aiActionProposal: { create } } as never, {
       userId: 'user-1',
       conversationId: '00000000-0000-4000-8000-000000000001',

@@ -433,6 +433,7 @@ describe('runAgentLoop (tool calling)', () => {
 
   it('stops immediately on L2 propose_transaction and returns a proposal draft with mood saving', async () => {
     const proposal = {
+      actionType: 'create_transaction' as const,
       summaryVi: 'Chi 450.000đ — Ăn lẩu (2026-12-20)',
       payload: {
         type: 'EXPENSE' as const,

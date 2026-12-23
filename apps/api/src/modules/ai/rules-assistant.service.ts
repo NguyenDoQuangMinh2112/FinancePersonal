@@ -7,7 +7,13 @@ import {
   resolveVnDateRange,
   resolveVnMonth,
 } from '../../domain/assistant/vn-date-range';
-import { hasVnEventDraftIntent, routeVnIntent } from '../../domain/assistant/vn-intent-router';
+import {
+  hasVnEventDeclarationIntent,
+  hasVnEventDraftIntent,
+  hasVnFinancialOverviewIntent,
+  routeVnIntent,
+} from '../../domain/assistant/vn-intent-router';
+import { parseVnEventRequest } from '../../domain/assistant/vn-event-date';
 import { hasVnAmountLookupIntent, hasVnLookupIntent } from '../../domain/assistant/vn-query-intent';
 import { resolveMessageHints, resolvePreItems } from './agent-loop';
 import type { AssistantLoopEvent, AssistantOutcome } from './assistant-types';
@@ -313,6 +319,61 @@ export class RulesAssistantService {
           })
         : makeAnswer({
             text: 'Milo chưa soạn được bản nháp sự kiện lúc này. Bạn thử lại ở chế độ “Sự kiện” của Trợ lý nhé!',
+            mood: 'thinking',
+            toolsUsed: [],
+          });
+      return;
+    }
+
+    // 0a) Dated event declaration ("sinh nhật người yêu vào ngày 18 tháng 6 2027",
+    // "kỷ niệm 14/2", "thêm chuyến đi Đà Lạt 30/4/2027"): a NEW event to propose,
+    // never a "what's coming up" lookup. Runs after the D20 draft branch above.
+    if (hasVnEventDeclarationIntent(message)) {
+      const parsedEvent = parseVnEventRequest(message, ctx.todayLocal);
+      if (parsedEvent) {
+        yield { type: 'status', message: statusOf('propose_event') };
+        const result = await call('propose_event', {
+          title: parsedEvent.title,
+          date: parsedEvent.date,
+          category: parsedEvent.category,
+          estimatedCost: parsedEvent.estimatedCost,
+        });
+        if (result?.proposal) {
+          yield makeAnswer({
+            text: result.fallbackText,
+            mood: parsedEvent.mood,
+            toolsUsed: ['propose_event'],
+            proposal: result.proposal,
+          });
+          return;
+        }
+        yield makeAnswer({
+          text:
+            result?.fallbackText ??
+            'Milo chưa thể soạn đề xuất sự kiện này lúc này. Bạn thử lại sau nhé!',
+          mood: result?.suggestedMood ?? 'thinking',
+          toolsUsed: result ? ['propose_event'] : [],
+        });
+        return;
+      }
+    }
+
+    // 0b) Whole-picture financial report ("báo cáo tài chính", "tình hình tài chính
+    // tháng này", "tổng quan thu chi"): one L0 tool, never a capture.
+    if (hasVnFinancialOverviewIntent(message)) {
+      const month = resolveVnMonth(message, ctx.todayLocal);
+      const monthArg = month ? { month: `${month.year}-${pad2(month.month)}` } : {};
+      yield { type: 'status', message: statusOf('get_financial_overview') };
+      const result = await call('get_financial_overview', monthArg);
+      yield result
+        ? makeAnswer({
+            text: result.fallbackText,
+            mood: result.suggestedMood ?? 'happy',
+            toolsUsed: ['get_financial_overview'],
+            uiPayloads: uiPayloadsOf(result),
+          })
+        : makeAnswer({
+            text: 'Milo chưa thể tổng hợp tình hình tài chính lúc này. Bạn thử lại sau nhé!',
             mood: 'thinking',
             toolsUsed: [],
           });
