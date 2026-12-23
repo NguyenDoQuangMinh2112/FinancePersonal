@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { isoTimestampSchema } from '../events';
-import { createTransactionSchema } from '../transactions';
+import { eventCategorySchema, isoTimestampSchema } from '../events';
+import { nonNegativeMoneyInputSchema } from '../money';
 
 /** L2-approval action proposals the Milo AI agent can create (docs: finmate_ai_agent_architecture_v2_0.md). */
 
-export const ACTION_TYPES = ['create_transaction'] as const;
+export const ACTION_TYPES = ['create_transaction', 'create_event'] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 export const actionTypeSchema = z.enum(ACTION_TYPES);
 
@@ -22,8 +22,28 @@ export const ActionProposalSchema = z.object({
 });
 export type ActionProposalDto = z.infer<typeof ActionProposalSchema>;
 
-/** Optional edits the user made on the proposal card before clicking "Lưu". */
+/**
+ * Payload of an L2 `create_event` proposal: a single all-day calendar event.
+ * `date` is a local `YYYY-MM-DD` day; `estimatedCost` is the planned budget
+ * (canonical 2-decimal money string, default "0.00").
+ */
+export const createEventProposalPayloadSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format'),
+  category: eventCategorySchema.default('OTHER'),
+  estimatedCost: nonNegativeMoneyInputSchema.default('0'),
+  notes: z.string().max(2000).nullable().optional(),
+  checklist: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
+});
+export type CreateEventProposalPayload = z.infer<typeof createEventProposalPayloadSchema>;
+
+/**
+ * Optional edits the user made on the proposal card before clicking "Lưu".
+ * The payload shape depends on the proposal's `actionType` (a transaction or
+ * an event), so it is accepted as a loose record here and re-validated on the
+ * server with that action's own schema before anything is written.
+ */
 export const approveProposalSchema = z.object({
-  payload: createTransactionSchema.partial().optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
 });
 export type ApproveProposalInput = z.infer<typeof approveProposalSchema>;

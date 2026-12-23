@@ -341,7 +341,7 @@ finmate/
 
 ---
 
-## 11. Tình trạng triển khai thực tế (cập nhật 2026-12-22)
+## 11. Tình trạng triển khai thực tế (cập nhật 2026-12-23)
 
 > Phần này đối chiếu bản thiết kế ở trên với code thật trong repo (`apps/api/src/modules/ai/`,
 > `apps/api/src/domain/assistant/`, `apps/api/src/domain/events/`, `apps/api/src/modules/events/`,
@@ -561,19 +561,64 @@ checklist..." />`, rồi preview lời khuyên/ngân sách/tuần/ngày/checklis
   đề xuất; hydrate `message.uiPayloads` vào state chat để render lại summary card/chart sau
   reload; ẩn dòng ngày trùng tiêu đề và không cắt tên category ở legend pie.
 
+**Gói A — hoàn thiện lõi trợ lý AI `/assistant` (2026-12-23)**
+
+- **L0 `get_financial_overview({ month? })`** (`tools/insight-tools.ts`): một lần gọi trả tổng thu,
+  tổng chi, tiết kiệm ròng, tỷ lệ tiết kiệm `%`, tổng số dư tài khoản, top 3 danh mục chi nhiều
+  nhất và tình trạng ngân sách tháng (nếu có), kèm `ui_payload` (`summary_card` + `chart_data` pie).
+  Router (`vn-intent-router.ts`, `hasVnFinancialOverviewIntent`) bắt "báo cáo tài chính", "tình hình
+  tài chính", "tổng quan thu chi" → domain `reports` + `get_financial_overview`, **không bao giờ**
+  rơi vào `propose_transaction`/`get_transactions`; `rules-assistant.service.ts` có nhánh 0b gọi
+  đúng tool này.
+- **L2 `propose_event`** (`tools/propose-event.ts`) + parser ngày tiếng Việt thuần
+  (`domain/assistant/vn-event-date.ts`): hỗ trợ "ngày 18 tháng 6 2027", "18/6/2027", "14/2" (năm
+  tương lai gần nhất nếu ngày đã qua), nhận diện loại sự kiện (BIRTHDAY/ANNIVERSARY/TRAVEL/…) và
+  `milo_mood` (`love`/`travel`/`reminder`). Tách ý định **khai báo sự kiện có ngày**
+  (`hasVnEventDeclarationIntent` → `propose_event`) khỏi **hỏi lịch** (`get_upcoming_events`) và
+  khỏi luồng D20 `propose_event_draft` (giữ ưu tiên cho câu lệnh "nhắc…/thêm… vào lịch").
+  Trước khi đề xuất, tool quét **toàn bộ** bảng `events` của `userId` trong cửa sổ ±2 ngày quanh
+  ngày đích (không giới hạn 30 ngày): trùng ngày + tên tương tự → báo lại sự kiện đang có, không
+  tạo proposal. `ToolProposalDraft` giờ là union `create_transaction | create_event`; orchestrator
+  lưu đúng `actionType`; `ProposalService.approve` rẽ nhánh theo `actionType`, validate lại bằng
+  `createEventProposalPayloadSchema` (contracts) rồi `EventsService.create()` (all-day, 00:00–24:00
+  giờ người dùng), update nguyên tử `WHERE status = 'PENDING'` + `ActivityService` log.
+- **Contracts**: `ACTION_TYPES` thêm `'create_event'`; `createEventProposalPayloadSchema`
+  (`title`, `date`, `category`, `estimatedCost` mặc định `'0'`, `notes?`, `checklist?`);
+  `approveProposalSchema.payload` nhận record lỏng (server re-validate theo `actionType`).
+- **UI `/assistant`**: thẻ đề xuất sự kiện (`EventApprovalCard`, sửa tiêu đề/ngày/loại/chi phí dự
+  kiến trước khi Lưu), `ApprovalCard` tách dispatcher theo `actionType`; nút **"Cuộc trò chuyện
+  mới"** + popover **"Lịch sử"** nối `GET /ai/conversations` / `DELETE /ai/conversations/:id`;
+  nút micro (Web Speech API `vi-VN`, ẩn nếu trình duyệt không hỗ trợ) cạnh ô nhập; banner đổi thành
+  "Trò chuyện với Milo về tài chính" (Milo hỗ trợ chung thu chi, báo cáo, sự kiện); invalidate thêm
+  `events`, `upcoming-holidays`, `reporting` sau khi duyệt.
+- **Rate limit AI** (`modules/auth/ai-rate-limit.ts`): `AI_RATE_LIMIT_MAX` (mặc định 30) /
+  `AI_RATE_LIMIT_WINDOW_MINUTES` (mặc định 15) theo `userId` cho `POST /ai/chat/stream` và
+  `POST /events/ai-plan-holiday`; HTTP 429 `RATE_LIMITED` với thông điệp tiếng Việt thân thiện
+  (`AI_RATE_LIMIT_MESSAGE`) — áp cho cả bucket phút/ngày của chat để UI luôn hiển thị gọn.
+
 ### 11.2 Kết quả kiểm thử thật (lần chạy cuối)
 
 - `pnpm --filter @finmate/contracts typecheck` / `@finmate/api typecheck` / `@finmate/web typecheck`
   — sạch cả 3.
 - `pnpm --filter @finmate/contracts test` — **95/95 pass** (5 file, gồm `test/ai.spec.ts` và
   `test/events.spec.ts` mới; có test `uiPayloads` default `[]` + parse array payload).
-- `pnpm --filter @finmate/api test` — **145/145 pass** (13 file; gồm parser tiếng Việt, date-range,
+- `pnpm --filter @finmate/api test` — **446/446 pass** (44 file; gồm `get_financial_overview`,
+  `vn-event-date` (5 test), `propose-event` (3 test), router (overview + dated event declaration),
+  rules fallback (overview + propose_event), registry (23 L0 + 4 L2), cùng toàn bộ bộ cũ).
+- (Lần chạy 2026-12-22, giữ lại để đối chiếu) `pnpm --filter @finmate/api test` — **145/145 pass** (13 file; gồm parser tiếng Việt, date-range,
   `lunar-calendar`/`vn-holidays`, `events-holiday.service.spec.ts`, tool-schema, tool-registry
   (có test holiday tool gọn + focus), agent-loop (có test gom nhiều `uiPayloads` theo thứ tự +
   dedupe + prompt trả lời ngắn không markdown), rules-assistant (có test multi-tool payload order
   - focus Tết/Noel), llm-gateway 13 test với Groq/Gemini/OpenRouter/`MAX_TOOL_ITERATIONS`/
     fallback 429/404, finance-tools date/budget).
-- `pnpm --filter @finmate/api test:e2e` — **32/32 pass** (5 file; `ai.e2e-spec.ts` gồm L2 cũ, tra
+- `pnpm --filter @finmate/api test:e2e` — **56/56 pass** (10 file; `ai.e2e-spec.ts` thêm 3 test:
+  "báo cáo tài chính" trả overview card + pie chart không tạo proposal; `propose_event` → approve
+  thành sự kiện thật → hỏi lại không tạo trùng (chỉ 1 sự kiện trong lịch); rate limit 429 với
+  thông điệp tiếng Việt + `Retry-After`).
+- `pnpm --filter @finmate/web test` — **427/427 pass** (65 file; `MiloChatWorkspace.test.tsx` 18
+  test, thêm test thẻ đề xuất sự kiện approve → "Đã thêm sự kiện vào Lịch & Sự kiện!" và test
+  popover lịch sử + "Cuộc trò chuyện mới").
+- (Lần chạy 2026-12-22) `pnpm --filter @finmate/api test:e2e` — **32/32 pass** (5 file; `ai.e2e-spec.ts` gồm L2 cũ, tra
   cứu tiếng Việt với dữ liệu thật + `ui_payload`, IDOR cách ly tra cứu/hội thoại/proposal giữa
   2 user, 2 test mới: stream "Tổng chi tiêu tuần này" lưu/đọc lại history có `summary_card` +
   `chart_data`; legacy `metadata.uiPayload` khôi phục và `uiPayloads` hỏng trả `[]`;
@@ -638,8 +683,9 @@ nest build` compile thành công. Dừng dev server API rồi chạy lại sẽ 
 
 - **UI `savings-goals`/`annual-goals`**: backend service + tool đọc đã có, nhưng frontend vẫn
   dùng `localStorage` cho 2 tính năng này.
-- **L2 mở rộng**: chỉ có `propose_transaction`; chưa có `update_budget`, `create_savings_goal`,
-  `create_event`, `create_shopping_item`, `update_transaction`.
+- **L2 mở rộng**: đã có `propose_transaction`, `propose_transactions`, `propose_event_draft` (D20)
+  và `propose_event` (`create_event`, 2026-12-23); chưa có `update_budget`, `create_savings_goal`,
+  `create_shopping_item`, `update_transaction`.
 - **Phase 4 — chưa bắt đầu:** chưa có `apps/api/src/modules/ai/evals/` hay bộ 100 câu tiếng Việt
   (hiện có 145 unit + 32 e2e); chưa có test prompt injection tự động quy mô lớn; chưa tích hợp
   Langfuse/structured-log dashboard ngoài log JSON theo request; chưa auto-backup PostgreSQL lên

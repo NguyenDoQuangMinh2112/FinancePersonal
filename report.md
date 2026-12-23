@@ -732,3 +732,79 @@ Tết Nguyên Đán, không kèm Halloween hay dịp khác.
   / `RegisterPage.test.tsx`; chạy riêng đều pass, có thể tăng timeout hoặc tối ưu setup).
 - Chạy lại `pnpm --filter @finmate/api build` khi đã dừng `pnpm dev:api` để
   `prisma generate` không bị khóa file DLL trên Windows (phần `nest build` đã pass).
+
+---
+
+## Gói A — Hoàn thiện lõi trợ lý AI `/assistant` (2026-12-23)
+
+Phạm vi: vá định tuyến "báo cáo tài chính", thêm L2 `propose_event` + parser ngày tiếng Việt, rate
+limit AI theo env, và đánh bóng UI `/assistant`. Các phần đã có từ trước (cột `ui_payloads`,
+multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ nguyên và bổ sung test.
+
+### 1. L0 `get_financial_overview`
+- `apps/api/src/modules/ai/tools/insight-tools.ts`: tool mới `get_financial_overview({ month? })` —
+  tổng thu, tổng chi, tiết kiệm ròng, tỷ lệ tiết kiệm %, tổng số dư tài khoản, top 3 danh mục chi,
+  tình trạng ngân sách; trả `ui_payload` (`summary_card` + `chart_data` pie).
+- `apps/api/src/domain/assistant/vn-intent-router.ts`: `hasVnFinancialOverviewIntent` +
+  `FINANCIAL_OVERVIEW_PHRASES`; route "báo cáo tài chính"/"tình hình tài chính"/"tổng quan thu chi"
+  → `reports` + `get_financial_overview`, loại khỏi nhánh capture.
+- `apps/api/src/modules/ai/rules-assistant.service.ts`: nhánh 0b gọi `get_financial_overview`.
+- `apps/api/src/modules/ai/tool-registry.service.ts`: đăng ký tool.
+
+### 2. L2 `propose_event` + parser ngày tiếng Việt
+- `apps/api/src/domain/assistant/vn-event-date.ts` (mới): `parseVnEventRequest`, `hasVnEventDate` —
+  "ngày 18 tháng 6 2027", "18/6/2027", "14/2" (năm tương lai gần nhất), loại sự kiện + mood.
+- `apps/api/src/modules/ai/tools/propose-event.ts` (mới): L2, quét toàn bộ `events` của `userId`
+  trong ±2 ngày quanh ngày đích; trùng ngày + tên tương tự → báo sự kiện đang có, không tạo
+  proposal; chưa có → proposal `create_event` (TTL 15', hash).
+- `packages/contracts/src/ai/proposal.ts`: `ACTION_TYPES` thêm `'create_event'`;
+  `createEventProposalPayloadSchema`; `approveProposalSchema.payload` nhận record lỏng.
+- `apps/api/src/modules/ai/tools/types.ts`: `ToolProposalDraft` là union
+  `TransactionProposalDraft | EventProposalDraft`; `propose-transaction.ts` gắn `actionType`.
+- `apps/api/src/modules/ai/ai-orchestrator.service.ts`: lưu proposal đúng `actionType`.
+- `apps/api/src/modules/ai/proposal.service.ts`: `approve` rẽ nhánh theo `actionType`, validate lại
+  bằng `createEventProposalPayloadSchema`, `EventsService.create()` (all-day), update nguyên tử
+  `WHERE status = 'PENDING'` + Activity log; trả `{ transaction }` hoặc `{ event }`.
+- `apps/api/src/modules/ai/ai.controller.ts`: kiểu trả `ApproveProposalResult`.
+- `apps/api/src/domain/assistant/vn-intent-router.ts`: `hasVnEventDeclarationIntent` (khai báo sự
+  kiện có ngày → `propose_event`), tách khỏi hỏi lịch và luồng D20 `propose_event_draft`.
+
+### 3. Rate limit AI theo env
+- `apps/api/src/config/env.ts`: `AI_RATE_LIMIT_MAX` (mặc định 30), `AI_RATE_LIMIT_WINDOW_MINUTES`
+  (mặc định 15); `.env.example` cập nhật.
+- `apps/api/src/modules/auth/ai-rate-limit.ts` (mới): `aiRateLimitRules`, `AI_RATE_LIMIT_MESSAGE`.
+- `apps/api/src/modules/ai/ai.controller.ts`: áp cho `POST /ai/chat/stream` (cùng bucket phút/ngày
+  đều dùng thông điệp tiếng Việt thân thiện).
+- `apps/api/src/modules/events/events.controller.ts` + `events.module.ts`: áp cho
+  `POST /events/ai-plan-holiday` (import `AuthModule`).
+
+### 4. UI `/assistant`
+- `apps/web/src/features/milo-chat/MiloChatWorkspace.tsx`: `EventApprovalCard` + dispatcher
+  `ApprovalCard`; nút "Cuộc trò chuyện mới" + popover "Lịch sử" (`GET/DELETE /ai/conversations`);
+  nút micro Web Speech `vi-VN`; invalidate thêm `events`, `upcoming-holidays`, `reporting`; nhãn
+  "Lưu tất cả" tính cả sự kiện.
+- `apps/web/src/features/assistant/AssistantPage.tsx`: banner "Trò chuyện với Milo về tài chính",
+  mô tả Milo hỗ trợ thu chi/báo cáo/sự kiện.
+
+### 5. Kiểm thử
+- `apps/api/src/modules/ai/tools/insight-tools.spec.ts`: 2 test `get_financial_overview`.
+- `apps/api/src/domain/assistant/vn-event-date.spec.ts` (mới): 5 test parser ngày.
+- `apps/api/src/modules/ai/tools/propose-event.spec.ts` (mới): 3 test (tạo proposal, chống trùng,
+  khác ngày/khác tên không tính trùng).
+- `apps/api/src/domain/assistant/vn-intent-router.spec.ts`: 3 test routing mới.
+- `apps/api/src/modules/ai/rules-assistant.service.spec.ts`: 2 test fallback mới; cập nhật fake
+  `propose_event` + `actionType`.
+- `apps/api/src/modules/ai/tool-registry.service.spec.ts`: cập nhật danh sách (23 L0, 4 L2).
+- `apps/api/src/domain/assistant/vn-intent-router.eval.spec.ts`: thêm `propose_event` và
+  `get_financial_overview` vào `KNOWN_TOOLS`.
+- `apps/api/test/ai.e2e-spec.ts`: 3 test e2e mới (overview; propose_event → approve → chống trùng;
+  rate limit 429).
+- `apps/web/src/features/milo-chat/MiloChatWorkspace.test.tsx`: 2 test mới (thẻ sự kiện; lịch sử +
+  cuộc trò chuyện mới).
+
+### 6. Kết quả chạy
+- `pnpm --filter @finmate/contracts build` — thành công.
+- `pnpm --filter @finmate/api typecheck` / `@finmate/web typecheck` — sạch.
+- `pnpm --filter @finmate/api test` — **446/446 pass**.
+- `pnpm --filter @finmate/api test:e2e` — **56/56 pass** (cần `DATABASE_URL`).
+- `pnpm --filter @finmate/web test` — **427/427 pass**.

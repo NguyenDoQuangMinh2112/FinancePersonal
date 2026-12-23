@@ -806,4 +806,89 @@ describe('Milo AI agent (e2e)', () => {
     expect(intruderShopping).toContain('đang trống');
     expect(intruderShopping).not.toContain('Nồi chiên');
   });
+
+  it('answers "báo cáo tài chính" with a financial overview card and chart, never a capture', async () => {
+    const user = await registerUser();
+    const account = await createAccountWithId(user.token, '5000000');
+    await createExpense(user.token, {
+      accountId: account.id,
+      categoryId: await firstExpenseCategoryId(user.token),
+      amount: '120000',
+      transactionDate: todayInTimeZone('Asia/Ho_Chi_Minh'),
+      description: 'Bữa trưa',
+    });
+
+    const events = await streamChat(user.token, 'báo cáo tài chính');
+    const text = String(events.find((frame) => frame.event === 'text_delta')?.data.delta ?? '');
+    expect(text).toContain('Tổng quan tài chính tháng');
+    expect(text).not.toContain('chưa có giao dịch nào được ghi nhận');
+    expect(events.find((frame) => frame.event === 'proposal')).toBeUndefined();
+    const uiPayload = events.find((frame) => frame.event === 'ui_payload')?.data as
+      | { summary_card?: { title?: string }; chart_data?: { type?: string } }
+      | undefined;
+    expect(uiPayload?.summary_card?.title).toContain('Tổng quan tài chính tháng');
+    expect(uiPayload?.chart_data?.type).toBe('pie');
+  });
+
+  it('proposes a dated event, approves it into a real event, and never duplicates on a repeat ask', async () => {
+    const user = await registerUser();
+    const events = await streamChat(user.token, 'sinh nhật người yêu vào ngày 18 tháng 6 2027');
+    const proposalFrame = events.find((frame) => frame.event === 'proposal');
+    expect(proposalFrame).toBeDefined();
+    expect(proposalFrame!.data.actionType).toBe('create_event');
+    expect(proposalFrame!.data.payload).toMatchObject({
+      title: 'Sinh nhật người yêu',
+      date: '2027-06-18',
+      category: 'BIRTHDAY',
+    });
+    expect(events.find((frame) => frame.event === 'milo_mood')?.data.mood).toBe('love');
+
+    const proposalId = proposalFrame!.data.proposalId as string;
+    const approveRes = await request(server())
+      .post(`${API}/ai/proposals/${proposalId}/approve`)
+      .set(auth(user.token))
+      .expect(201);
+    expect(approveRes.body.event.title).toBe('Sinh nhật người yêu');
+    expect(approveRes.body.event.category).toBe('BIRTHDAY');
+    expect(approveRes.body.event.allDay).toBe(true);
+
+    // Re-approving the same proposal is rejected, never duplicated.
+    await request(server())
+      .post(`${API}/ai/proposals/${proposalId}/approve`)
+      .set(auth(user.token))
+      .expect(409);
+
+    // Asking again finds the existing event and creates no second proposal.
+    const repeat = await streamChat(user.token, 'sinh nhật người yêu vào ngày 18 tháng 6 2027');
+    expect(repeat.find((frame) => frame.event === 'proposal')).toBeUndefined();
+    expect(String(repeat.find((frame) => frame.event === 'text_delta')?.data.delta ?? '')).toContain(
+      'đã có',
+    );
+
+    const list = await request(server())
+      .get(`${API}/events?from=2027-06-01T00:00:00.000Z&to=2027-07-01T00:00:00.000Z`)
+      .set(auth(user.token))
+      .expect(200);
+    expect((list.body.data as Array<{ title: string }>).filter((e) => e.title === 'Sinh nhật người yêu')).toHaveLength(1);
+  });
+
+  it('returns 429 with a friendly Vietnamese message once the AI rate limit is exceeded', async () => {
+    const user = await registerUser();
+    // The default limit is 30 requests / 15 minutes per user; exhaust it.
+    let limited: { status: number; body: { error: { code: string; message: string } }; headers: Record<string, string> } | null = null;
+    for (let i = 0; i < 40; i += 1) {
+      const res = await request(server())
+        .post(`${API}/ai/chat/stream`)
+        .set(auth(user.token))
+        .send({ message: 'xin chào' });
+      if (res.status === 429) {
+        limited = res;
+        break;
+      }
+    }
+    expect(limited).not.toBeNull();
+    expect(limited!.body.error.code).toBe('RATE_LIMITED');
+    expect(limited!.body.error.message).toContain('Milo');
+    expect(limited!.headers['retry-after']).toBeTruthy();
+  });
 });

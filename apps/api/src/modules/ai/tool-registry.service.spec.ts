@@ -23,6 +23,7 @@ const TOOL_NAMES = [
   'get_shopping_list',
   'get_shopping_summary',
   'estimate_purchase_impact',
+  'get_financial_overview',
   'get_monthly_report',
   'get_daily_budget_status',
   'get_account_activity',
@@ -37,6 +38,7 @@ const TOOL_NAMES = [
   'get_recurring_burden',
   'propose_transaction',
   'propose_transactions',
+  'propose_event',
 ];
 
 function makeRegistry() {
@@ -136,7 +138,7 @@ function selectedNames(registry: ToolRegistryService, message: string): string[]
 }
 
 describe('ToolRegistryService', () => {
-  it('registers 22 L0 read-only tools, one L1 simulator and three L2 propose-only tools', () => {
+  it('registers 23 L0 read-only tools, one L1 simulator and four L2 propose-only tools', () => {
     const { registry } = makeRegistry();
     expect(registry.list().map((tool) => tool.name)).toEqual(TOOL_NAMES);
     const l2 = registry.list().filter((tool) => tool.level === 'L2');
@@ -144,10 +146,11 @@ describe('ToolRegistryService', () => {
       'propose_event_draft',
       'propose_transaction',
       'propose_transactions',
+      'propose_event',
     ]);
     const l1 = registry.list().filter((tool) => tool.level === 'L1');
     expect(l1.map((tool) => tool.name)).toEqual(['simulate_forecast']);
-    expect(registry.list().filter((tool) => tool.level === 'L0')).toHaveLength(22);
+    expect(registry.list().filter((tool) => tool.level === 'L0')).toHaveLength(23);
     for (const tool of registry.list()) {
       expect(tool.description.length).toBeGreaterThan(10);
       expect(tool.statusMessage.length).toBeGreaterThan(0);

@@ -34,9 +34,10 @@ function makeFakeRegistry(options: FakeOptions = {}) {
           fallbackText: `batch fallback ${items.length}`,
           suggestedMood: 'saving',
           proposals: items.map((item) => ({
+            actionType: 'create_transaction' as const,
             summaryVi: `Chi ${item.amount}`,
             payload: {
-              type: 'EXPENSE',
+              type: 'EXPENSE' as const,
               amount: String(item.amount),
               categoryId: 'cat-1',
               accountId: 'acc-1',
@@ -44,6 +45,29 @@ function makeFakeRegistry(options: FakeOptions = {}) {
               description: 'Khoản chi',
             },
           })),
+        };
+      }
+      if (name === 'propose_event') {
+        const { title, date, category, estimatedCost } = args as {
+          title: string;
+          date: string;
+          category?: 'BIRTHDAY' | 'ANNIVERSARY' | 'TRAVEL' | 'APPOINTMENT' | 'DEADLINE' | 'HOLIDAY' | 'PERSONAL' | 'OTHER';
+          estimatedCost?: string;
+        };
+        return {
+          content: '{}',
+          fallbackText: `Mình kiểm tra chưa thấy ${title}. Bạn có muốn mình thêm vào Lịch & Sự kiện không?`,
+          suggestedMood: 'love',
+          proposal: {
+            actionType: 'create_event' as const,
+            summaryVi: `Thêm sự kiện “${title}”`,
+            payload: {
+              title,
+              date,
+              category: category ?? 'OTHER',
+              estimatedCost: estimatedCost ?? '0.00',
+            },
+          },
         };
       }
       if (name === 'propose_transaction') {
@@ -57,9 +81,10 @@ function makeFakeRegistry(options: FakeOptions = {}) {
           fallbackText: 'proposal fallback',
           suggestedMood: 'saving',
           proposal: {
+            actionType: 'create_transaction' as const,
             summaryVi: `Chi ${amount} — ${description ?? 'Khoản chi'} (${transactionDate})`,
             payload: {
-              type: 'EXPENSE',
+              type: 'EXPENSE' as const,
               amount: String(amount),
               categoryId: 'cat-1',
               accountId: 'acc-1',
@@ -388,7 +413,7 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
       },
     ]);
     expect(yesterday.outcome.mood).toBe('saving');
-    expect(yesterday.outcome.proposal?.payload.amount).toBe('450000');
+    expect(yesterday.outcome.proposal?.payload).toMatchObject({ amount: '450000' });
   });
 
   it('fails gracefully when propose_transaction cannot resolve an account/category', async () => {
@@ -491,5 +516,37 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
       text: 'fallback:propose_event_draft',
     });
     expect(run.outcome.proposal).toBeUndefined();
+  });
+
+  it('answers "báo cáo tài chính" with get_financial_overview, never a capture', async () => {
+    const run = await runRules('báo cáo tài chính');
+    expect(run.calls).toEqual([{ name: 'get_financial_overview', args: {} }]);
+    expect(run.outcome).toMatchObject({
+      toolsUsed: ['get_financial_overview'],
+      text: 'fallback:get_financial_overview',
+    });
+    expect(run.outcome.proposal).toBeUndefined();
+
+    const monthly = await runRules('tình hình tài chính tháng 11');
+    expect(monthly.calls).toEqual([
+      { name: 'get_financial_overview', args: { month: '2026-11' } },
+    ]);
+  });
+
+  it('proposes a dated event declaration through L2 propose_event', async () => {
+    const run = await runRules('sinh nhật người yêu vào ngày 18 tháng 6 2027');
+    expect(run.calls).toEqual([
+      {
+        name: 'propose_event',
+        args: {
+          title: 'Sinh nhật người yêu',
+          date: '2027-06-18',
+          category: 'BIRTHDAY',
+          estimatedCost: '0.00',
+        },
+      },
+    ]);
+    expect(run.outcome.mood).toBe('love');
+    expect(run.outcome.toolsUsed).toEqual(['propose_event']);
   });
 });

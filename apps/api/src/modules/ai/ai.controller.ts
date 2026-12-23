@@ -18,9 +18,10 @@ import {
   UiPayloadSchema,
   type ConversationDetailDto,
   type ConversationSummaryDto,
-  type TransactionDetailDto,
   type UiPayload,
 } from '@finmate/contracts';
+import { ConfigService } from '@nestjs/config';
+import type { AppEnv } from '../../config/env';
 import { notFound } from '../../common/api-error';
 import { requestIdFor } from '../../common/error.filter';
 import { parseInput, parseUuid } from '../../common/zod';
@@ -28,8 +29,9 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
 import { RateLimitService } from '../auth/rate-limit.service';
+import { AI_RATE_LIMIT_MESSAGE, aiRateLimitRules } from '../auth/ai-rate-limit';
 import { AiOrchestratorService } from './ai-orchestrator.service';
-import { ProposalService } from './proposal.service';
+import { ProposalService, type ApproveProposalResult } from './proposal.service';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -95,6 +97,7 @@ export class AiController {
     private readonly proposals: ProposalService,
     private readonly prisma: PrismaService,
     private readonly rateLimits: RateLimitService,
+    private readonly config: ConfigService<AppEnv, true>,
   ) {}
 
   @Post('chat/stream')
@@ -106,8 +109,9 @@ export class AiController {
     @Res() res: Response,
   ): Promise<void> {
     this.rateLimits.consumeRules(user.userId, [
-      { bucket: 'ai:chat:minute', limit: 20, windowMs: MINUTE_MS },
-      { bucket: 'ai:chat:day', limit: 200, windowMs: DAY_MS },
+      ...aiRateLimitRules(this.config, 'ai:chat:ai'),
+      { bucket: 'ai:chat:minute', limit: 20, windowMs: MINUTE_MS, message: AI_RATE_LIMIT_MESSAGE },
+      { bucket: 'ai:chat:day', limit: 200, windowMs: DAY_MS, message: AI_RATE_LIMIT_MESSAGE },
     ]);
     const parsed = parseInput(sendChatMessageSchema, body);
     const requestId = requestIdFor(req);
@@ -200,7 +204,7 @@ export class AiController {
       })),
       proposals: conversation.proposals.map((proposal) => ({
         proposalId: proposal.id,
-        actionType: proposal.actionType as 'create_transaction',
+        actionType: proposal.actionType as 'create_transaction' | 'create_event',
         summaryVi: proposal.summaryVi,
         payload: proposal.payload as Record<string, unknown>,
         expiresAt: proposal.expiresAt.toISOString(),
@@ -218,7 +222,7 @@ export class AiController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<{ transaction: TransactionDetailDto }> {
+  ): Promise<ApproveProposalResult> {
     const parsed = parseInput(approveProposalSchema, body ?? {});
     return this.proposals.approve(user.userId, parseUuid(id), parsed.payload);
   }
