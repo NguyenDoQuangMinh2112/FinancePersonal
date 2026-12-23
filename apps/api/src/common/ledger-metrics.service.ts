@@ -201,7 +201,10 @@ export class LedgerMetricsService {
     );
     let total = 0n;
     for (const account of accounts) {
-      total += balanceOfAccount(account.openingBalance, movements.get(account.id) ?? emptyMovements());
+      total += balanceOfAccount(
+        account.openingBalance,
+        movements.get(account.id) ?? emptyMovements(),
+      );
     }
     return total;
   }

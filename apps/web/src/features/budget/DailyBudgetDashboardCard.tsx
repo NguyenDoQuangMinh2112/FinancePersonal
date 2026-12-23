@@ -120,7 +120,7 @@ export function DailyBudgetDashboardCard() {
             {summaryValue}
           </dd>
           {summaryHint ? (
-            <p className="text-[10.5px] leading-4 text-text-tertiary">{summaryHint}</p>
+            <p className="text-[10.5px] leading-4 text-text-secondary">{summaryHint}</p>
           ) : null}
         </div>
       </dl>

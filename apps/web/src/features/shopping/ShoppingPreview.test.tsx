@@ -295,4 +295,43 @@ describe('Shopping page', () => {
       priority: 'MEDIUM',
     });
   });
+
+  it('explains the page, each item field and the planned total after saving', async () => {
+    const user = userEvent.setup();
+    renderApp('/shopping');
+
+    const guide = screen.getByRole('region', { name: 'Hướng dẫn nhanh' });
+    expect(guide).toHaveTextContent('Chỉ khi bạn bấm “Đã mua”, FinMate mới ghi một khoản chi thật');
+    await user.click(within(guide).getByRole('button', { name: 'Xem cách dùng' }));
+    expect(within(guide).getByText(/“Tổng dự kiến” cộng giá dự kiến/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Thêm món đồ' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm món đồ' });
+    const price = within(dialog).getByLabelText(/Giá dự kiến/);
+    expect(price).toHaveAccessibleDescription(
+      'Số tiền bạn dự tính chi, dùng để tính “Tổng dự kiến”.',
+    );
+    expect(within(dialog).queryByText('Sau khi lưu')).not.toBeInTheDocument();
+
+    await user.type(price, '3500000');
+    const afterSave = within(dialog).getByText('Sau khi lưu').closest('[data-slot="alert-banner"]');
+    expect(afterSave).toHaveTextContent('“Tổng dự kiến” của danh sách: 36.500.000đ → 40.000.000đ.');
+
+    await user.selectOptions(within(dialog).getByLabelText('Trạng thái'), 'CANCELLED');
+    expect(afterSave).toHaveTextContent('36.500.000đ → 36.500.000đ.');
+  });
+
+  it('shows Milo with a first step when the shopping list is empty', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(shoppingStorageKey(MINH_SESSION.id), JSON.stringify({ items: [] }));
+    renderApp('/shopping');
+
+    const list = screen.getByRole('region', { name: 'Danh sách mua sắm' });
+    expect(within(list).getByRole('img', { name: 'Milo tiết kiệm' })).toBeInTheDocument();
+    expect(within(list).getByText('Lên kế hoạch cho món đồ tiếp theo')).toBeInTheDocument();
+    expect(within(list).queryByText('Không có món đồ nào khớp bộ lọc')).not.toBeInTheDocument();
+
+    await user.click(within(list).getByRole('button', { name: 'Thêm món đầu tiên' }));
+    expect(screen.getByRole('dialog', { name: 'Thêm món đồ' })).toBeInTheDocument();
+  });
 });

@@ -131,6 +131,7 @@ export const dashboardDemoData: DashboardData = {
       body: 'Còn 1.120.000đ cho đến hết tháng 12.',
       timeLabel: '2 giờ trước',
       tone: 'warning',
+      linkPath: '/budgets',
     },
     {
       id: 'n2',
@@ -138,6 +139,7 @@ export const dashboardDemoData: DashboardData = {
       body: 'Còn 95 ngày — xem lại kế hoạch chi phí cho chuyến đi nhé.',
       timeLabel: 'Hôm qua',
       tone: 'info',
+      linkPath: '/calendar',
     },
     {
       id: 'n3',
@@ -145,6 +147,7 @@ export const dashboardDemoData: DashboardData = {
       body: 'Tiết kiệm thêm 3.0tr mỗi tháng để đúng hẹn.',
       timeLabel: '3 ngày trước',
       tone: 'success',
+      linkPath: '/goals',
     },
   ],
   recentActivity: [

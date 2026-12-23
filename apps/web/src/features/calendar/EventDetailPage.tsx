@@ -28,11 +28,15 @@ import { DEFAULT_TIMEZONE, type CategoryDto } from '@finmate/contracts';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
+import { AttachmentsSection } from '@/features/attachments/AttachmentsSection';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
@@ -50,6 +54,7 @@ import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { CostLineTransactionActions } from './components/CostLineTransactionActions';
 import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
+import { eventCostsAfterAdding } from './cost-preview';
 import {
   formatDateVi,
   formatDaysUntil,
@@ -247,6 +252,13 @@ export function EventDetailPage() {
   const actualTotal = event.costLines.reduce((sum, line) => sum + line.actualAmount, 0);
   const variance = estimatedTotal - actualTotal;
   const utilizationPct = estimatedTotal > 0 ? Math.round((actualTotal / estimatedTotal) * 100) : 0;
+  const costAmount = Number(costDigits);
+  const costPreview =
+    Number.isSafeInteger(costAmount) && costAmount > 0 && costAmount <= 1_000_000_000_000
+      ? eventCostsAfterAdding(event.costLines, costAmount)
+      : null;
+  // One message covers the whole schedule form, so every input points at it.
+  const scheduleDescribedBy = scheduleError ? 'schedule-error' : undefined;
   const checklistDone = event.checklist.filter((item) => item.done).length;
   const checklistTotal = event.checklist.length;
   const checklistPct = checklistTotal > 0 ? Math.round((checklistDone / checklistTotal) * 100) : 0;
@@ -715,6 +727,12 @@ export function EventDetailPage() {
                   Dự kiến {formatVnd(estimatedTotal)} · Thực tế {formatVnd(actualTotal)}
                 </p>
               </div>
+              {/* Outside the h2: the region takes its name from the heading text. */}
+              <InfoTooltip label="Giải thích: Dự kiến và Thực tế" className="self-start">
+                Dự kiến là số tiền bạn lên kế hoạch cho từng khoản, không trừ vào số dư. Thực tế là
+                số tiền của giao dịch chi đã tạo hoặc liên kết với khoản đó (trừ phần được hoàn), kể
+                cả món mua sắm gắn sự kiện khi bạn đánh dấu đã mua.
+              </InfoTooltip>
             </div>
 
             {event.costLines.length === 0 ? (
@@ -798,59 +816,76 @@ export function EventDetailPage() {
               className="mt-4 rounded-inner border border-border bg-surface-subtle p-3.5"
             >
               <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(160px,0.9fr)_auto] md:items-start">
-                <div className="space-y-1">
-                  <Label htmlFor="cost-title">Khoản chi</Label>
-                  <Input
-                    id="cost-title"
-                    value={costTitle}
-                    onChange={(changeEvent) => {
-                      setCostTitle(changeEvent.target.value);
-                    }}
-                    placeholder="Ví dụ: Vé xe khứ hồi"
-                    aria-invalid={costErrors.title ? true : undefined}
-                  />
-                  <FieldError id="cost-title-error" message={costErrors.title} />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="cost-category">Nhóm (tuỳ chọn)</Label>
-                  {USE_PREVIEW_STORES ? (
+                <FormField
+                  id="cost-title"
+                  label="Khoản chi"
+                  hint="Mỗi khoản là một dòng chi phí dự kiến của sự kiện."
+                  error={costErrors.title}
+                >
+                  {(field) => (
                     <Input
-                      id="cost-category"
-                      value={costCategory}
+                      {...field}
+                      value={costTitle}
                       onChange={(changeEvent) => {
-                        setCostCategory(changeEvent.target.value);
+                        setCostTitle(changeEvent.target.value);
                       }}
-                      placeholder="Di chuyển, Ăn uống…"
+                      placeholder="Ví dụ: Vé xe khứ hồi"
                     />
-                  ) : (
-                    <Select
-                      id="cost-category"
-                      value={costCategoryId}
-                      disabled={expenseCategoriesQuery.isLoading}
-                      onChange={(changeEvent) => {
-                        setCostCategoryId(changeEvent.target.value);
-                      }}
-                    >
-                      <option value="">Không chọn nhóm</option>
-                      {expenseCategories.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
                   )}
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="cost-amount">Dự kiến</Label>
-                  <MoneyInput
-                    id="cost-amount"
-                    value={costDigits}
-                    onValueChange={setCostDigits}
-                    placeholder="1.500.000"
-                    aria-invalid={costErrors.amount ? true : undefined}
-                  />
-                  <FieldError id="cost-amount-error" message={costErrors.amount} />
-                </div>
+                </FormField>
+                <FormField
+                  id="cost-category"
+                  label="Nhóm (tuỳ chọn)"
+                  hint={
+                    USE_PREVIEW_STORES
+                      ? 'Giúp bạn nhóm các khoản chi giống nhau.'
+                      : 'Danh mục chi tiêu, được điền sẵn khi bạn tạo giao dịch cho khoản này.'
+                  }
+                >
+                  {(field) =>
+                    USE_PREVIEW_STORES ? (
+                      <Input
+                        {...field}
+                        value={costCategory}
+                        onChange={(changeEvent) => {
+                          setCostCategory(changeEvent.target.value);
+                        }}
+                        placeholder="Ví dụ: Di chuyển"
+                      />
+                    ) : (
+                      <Select
+                        {...field}
+                        value={costCategoryId}
+                        disabled={expenseCategoriesQuery.isLoading}
+                        onChange={(changeEvent) => {
+                          setCostCategoryId(changeEvent.target.value);
+                        }}
+                      >
+                        <option value="">Không chọn nhóm</option>
+                        {expenseCategories.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </Select>
+                    )
+                  }
+                </FormField>
+                <FormField
+                  id="cost-amount"
+                  label="Số tiền dự kiến"
+                  hint="Chỉ là kế hoạch, chưa trừ vào số dư."
+                  error={costErrors.amount}
+                >
+                  {(field) => (
+                    <MoneyInput
+                      {...field}
+                      value={costDigits}
+                      onValueChange={setCostDigits}
+                      placeholder="1.500.000"
+                    />
+                  )}
+                </FormField>
                 <div className="md:pt-[26px]">
                   <Button type="submit" variant="secondary" className="w-full md:w-auto">
                     <Plus className="size-4" aria-hidden="true" />
@@ -858,6 +893,16 @@ export function EventDetailPage() {
                   </Button>
                 </div>
               </div>
+              {costPreview ? (
+                <AlertBanner tone="info" title="Xem trước" className="mt-3">
+                  Tổng dự kiến của sự kiện: {formatVnd(estimatedTotal)} →{' '}
+                  <span className="font-semibold">{formatVnd(costPreview.estimated)}</span>. Thực tế
+                  đã chi {formatVnd(costPreview.actual)}
+                  {costPreview.remaining >= 0
+                    ? `, còn ${formatVnd(costPreview.remaining)} trong dự kiến.`
+                    : `, đã vượt dự kiến ${formatVnd(-costPreview.remaining)}.`}
+                </AlertBanner>
+              ) : null}
             </form>
           </section>
 
@@ -901,7 +946,8 @@ export function EventDetailPage() {
 
             {event.checklist.length === 0 ? (
               <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
-                Chưa có việc nào cần chuẩn bị.
+                Chưa có việc nào cần chuẩn bị. Gõ việc vào ô bên dưới rồi bấm “Thêm”; đánh dấu khi
+                làm xong để theo dõi tiến độ.
               </p>
             ) : (
               <ul className="mt-3 space-y-1">
@@ -959,8 +1005,9 @@ export function EventDetailPage() {
                   onChange={(changeEvent) => {
                     setCheckTitle(changeEvent.target.value);
                   }}
-                  placeholder="Thêm việc cần làm…"
+                  placeholder="Ví dụ: Đặt phòng homestay"
                   aria-invalid={checkError ? true : undefined}
+                  aria-describedby={checkError ? 'event-check-error' : undefined}
                 />
                 <FieldError id="event-check-error" message={checkError} />
               </div>
@@ -990,14 +1037,15 @@ export function EventDetailPage() {
                   Lịch trình
                 </h2>
                 <p className="text-[11.5px] leading-4 text-text-secondary">
-                  {event.schedule.length} hoạt động theo thứ tự thời gian
+                  {event.schedule.length} hoạt động
                 </p>
               </div>
             </div>
 
             {event.schedule.length === 0 ? (
               <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
-                Chưa có hoạt động nào trong lịch trình.
+                Chưa có hoạt động nào trong lịch trình. Nhập tên hoạt động, ngày và giờ bên dưới rồi
+                bấm “Thêm hoạt động”.
               </p>
             ) : (
               <ol className="mt-3 space-y-2">
@@ -1057,6 +1105,7 @@ export function EventDetailPage() {
                       setScheduleTitle(changeEvent.target.value);
                     }}
                     placeholder="Ví dụ: Ăn sáng ở chợ đêm"
+                    aria-describedby={scheduleDescribedBy}
                   />
                 </div>
                 <div className="space-y-1">
@@ -1068,6 +1117,7 @@ export function EventDetailPage() {
                     onChange={(changeEvent) => {
                       setScheduleDate(changeEvent.target.value);
                     }}
+                    aria-describedby={scheduleDescribedBy}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -1080,6 +1130,7 @@ export function EventDetailPage() {
                       onChange={(changeEvent) => {
                         setScheduleTime(changeEvent.target.value);
                       }}
+                      aria-describedby={scheduleDescribedBy}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1091,6 +1142,7 @@ export function EventDetailPage() {
                       onChange={(changeEvent) => {
                         setScheduleEndTime(changeEvent.target.value);
                       }}
+                      aria-describedby={scheduleDescribedBy}
                     />
                   </div>
                 </div>
@@ -1128,12 +1180,18 @@ export function EventDetailPage() {
                 >
                   <ShoppingBag className="size-[18px]" strokeWidth={2} />
                 </span>
-                <h2
-                  id="event-shopping-heading"
-                  className="font-display text-[16px] font-bold text-navy-950"
-                >
-                  Mua sắm cho sự kiện
-                </h2>
+                <div>
+                  <h2
+                    id="event-shopping-heading"
+                    className="font-display text-[16px] font-bold text-navy-950"
+                  >
+                    Mua sắm cho sự kiện
+                  </h2>
+                  {/* DESIGN_SYSTEM §9.8 caption. */}
+                  <p className="text-[11.5px] leading-4 text-text-secondary">
+                    Mục đã mua được tự động thêm vào Chi phí.
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {linkedShoppingItems.length > 0 ? (
@@ -1184,8 +1242,8 @@ export function EventDetailPage() {
 
             {linkedShoppingItems.length === 0 ? (
               <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
-                Chưa có món đồ nào gắn với sự kiện này. Món đã mua sẽ tự tạo chi phí thực tế khi nối
-                với API.
+                Chưa có món đồ nào gắn với sự kiện này. Bấm “Thêm món đồ” để lên kế hoạch mua sắm
+                cho sự kiện.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-border">
@@ -1261,6 +1319,10 @@ export function EventDetailPage() {
               ) : null}
             </div>
           </section>
+
+          {USE_PREVIEW_STORES ? null : (
+            <AttachmentsSection ownerType="EVENT" ownerId={event.id} onNotify={notify} />
+          )}
         </div>
       </div>
 

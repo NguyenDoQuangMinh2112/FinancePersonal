@@ -339,7 +339,7 @@ describe('Sidebar', () => {
 });
 
 describe('Header controls', () => {
-  it('opens the demo notifications popover and closes on Escape or action', async () => {
+  it('opens the demo notifications popover, marks all read and follows a notification link', async () => {
     const user = userEvent.setup();
     renderApp();
 
@@ -351,24 +351,30 @@ describe('Header controls', () => {
     expect(within(dialog).getByText('Ngân sách Ăn uống đã dùng 82%')).toBeInTheDocument();
     expect(within(dialog).getByText('Sự kiện “Du lịch Đà Lạt” sắp tới')).toBeInTheDocument();
     expect(within(dialog).getByText('Mục tiêu năm đã đạt 25%')).toBeInTheDocument();
+    expect(screen.queryByText(/Increment 14/)).not.toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: /Ngân sách Ăn uống/ }));
-    expect(screen.queryByRole('dialog', { name: 'Thông báo' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Chi tiết thông báo sẽ ra mắt cùng module tương ứng.',
-    );
+    await user.click(within(dialog).getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Đã đánh dấu tất cả thông báo là đã đọc.');
+    expect(bell).toHaveAccessibleName('Thông báo, 0 chưa đọc');
+    expect(within(dialog).getByRole('button', { name: 'Đánh dấu tất cả đã đọc' })).toBeDisabled();
 
-    await user.click(bell);
-    await user.click(screen.getByRole('button', { name: 'Xem tất cả thông báo' }));
-    expect(screen.queryByRole('dialog', { name: 'Thông báo' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Trung tâm thông báo đầy đủ sẽ ra mắt ở Increment 14.',
-    );
-
-    await user.click(bell);
-    expect(screen.getByRole('dialog', { name: 'Thông báo' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Thông báo' })).not.toBeInTheDocument();
+
+    await user.click(bell);
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Thông báo' })).getByRole('button', {
+        name: /Ngân sách Ăn uống/,
+      }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Thông báo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ngân sách' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Thông báo, \d+ chưa đọc$/ }));
+    await user.click(screen.getByRole('button', { name: 'Xem tất cả hoạt động' }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Hoạt động gần đây' }),
+    ).toBeInTheDocument();
   });
 
   it('opens the account menu for the signed-in user and links to Settings', async () => {
@@ -378,6 +384,7 @@ describe('Header controls', () => {
     await user.click(screen.getByRole('button', { name: 'Tài khoản của Minh' }));
     const menu = screen.getByRole('menu', { name: 'Tài khoản' });
     expect(within(menu).getByText('Minh')).toBeInTheDocument();
+    expect(within(menu).getByText('minh@example.com')).toBeInTheDocument();
     expect(within(menu).getByText('Tài khoản cá nhân · Bản xem trước')).toBeInTheDocument();
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(3);
 
@@ -387,14 +394,17 @@ describe('Header controls', () => {
     expect(screen.getByRole('tab', { name: 'Hồ sơ' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('notifies from the search control', async () => {
+  it('opens the global search dialog from the search control', async () => {
     const user = userEvent.setup();
     renderApp();
 
     await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tìm kiếm sẽ hoạt động khi có dữ liệu giao dịch.',
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Tìm kiếm' });
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Tìm giao dịch hoặc trang' }),
+    ).toHaveFocus();
+    expect(within(dialog).getByRole('option', { name: 'Ngân sách' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
 
@@ -461,9 +471,9 @@ describe('Dashboard card actions', () => {
     try {
       renderApp();
       fireEvent.click(screen.getByRole('button', { name: 'Thông báo, 3 chưa đọc' }));
-      fireEvent.click(screen.getByRole('button', { name: /Ngân sách Ăn uống/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }));
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Chi tiết thông báo sẽ ra mắt cùng module tương ứng.',
+        'Đã đánh dấu tất cả thông báo là đã đọc.',
       );
 
       act(() => {

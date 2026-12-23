@@ -20,15 +20,26 @@ import {
 } from '@finmate/contracts';
 import { parseInput, parseUuid } from '../../common/zod';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
+import { RateLimitService } from '../auth/rate-limit.service';
 import { EventDraftsService } from './event-drafts.service';
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 @Controller('assistant/event-drafts')
 export class EventDraftsController {
-  constructor(private readonly drafts: EventDraftsService) {}
+  constructor(
+    private readonly drafts: EventDraftsService,
+    private readonly rateLimits: RateLimitService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<AgentEventDraftDto> {
+    this.rateLimits.consumeRules(user.userId, [
+      { bucket: 'event-drafts:create:minute', limit: 20, windowMs: MINUTE_MS },
+      { bucket: 'event-drafts:create:day', limit: 200, windowMs: DAY_MS },
+    ]);
     return this.drafts.create(user.userId, parseInput(createEventDraftSchema, body));
   }
 
@@ -60,6 +71,7 @@ export class EventDraftsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ): Promise<ConfirmEventDraftResponse> {
+    this.rateLimits.consumeBucket('event-drafts:confirm', user.userId, 30, MINUTE_MS);
     return this.drafts.confirm(user.userId, parseUuid(id));
   }
 

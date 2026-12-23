@@ -12,6 +12,9 @@ import { pageLoaders } from './page-loaders';
 
 export const LoginPage = lazyPage(pageLoaders.login, { fallback: <AuthPageSkeleton /> });
 export const RegisterPage = lazyPage(pageLoaders.register, { fallback: <AuthPageSkeleton /> });
+export const EmailDigestUnsubscribePage = lazyPage(pageLoaders.emailDigestUnsubscribe, {
+  fallback: <AuthPageSkeleton />,
+});
 export const OnboardingPage = lazyPage(pageLoaders.onboarding, { fallback: <AuthPageSkeleton /> });
 export const DashboardPage = lazyPage(pageLoaders.dashboard, {
   fallback: <DashboardPageSkeleton />,

@@ -79,4 +79,45 @@ describe('SavingsEntryDialog', () => {
       note: 'Điều chỉnh',
     });
   });
+
+  it('previews the fund balance and progress once an amount is typed', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          data: [{ id: 'acc-bank', name: 'Vietcombank', balance: '9000000.00', isArchived: false }],
+        }),
+      ),
+    );
+    setAccessToken('jwt-1');
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SavingsEntryDialog
+          goal={{ ...GOAL, targetAmount: '60000000.00' } as never}
+          direction="CONTRIBUTE"
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole('option', { name: /Vietcombank/ });
+    const account = screen.getByLabelText(/Từ tài khoản/);
+    expect(account).toHaveAccessibleDescription(/Tài khoản bị trừ tiền/);
+    expect(screen.queryByText('Xem trước')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Số tiền/), '5000000');
+    await user.selectOptions(account, 'acc-bank');
+
+    const preview = screen.getByText('Xem trước').parentElement as HTMLElement;
+    // 30.000.000đ + 5.000.000đ of a 60.000.000đ target.
+    expect(preview).toHaveTextContent(
+      'Sau khi nạp, quỹ có 35.000.000đ / 60.000.000đ (58,3%), còn thiếu 25.000.000đ.',
+    );
+    expect(preview).toHaveTextContent(
+      'Tiền chuyển từ Vietcombank sang tài khoản tiết kiệm “Tiết kiệm - Quỹ khẩn cấp”',
+    );
+  });
 });

@@ -352,8 +352,8 @@ export function DailyBudgetCalendar({ plan }: { plan: DailyBudgetPlan }) {
       <p className="mt-3 flex items-start gap-1.5 rounded-inner bg-surface-subtle px-3 py-2 text-[11px] leading-4 text-text-secondary">
         <House className="mt-px size-3.5 shrink-0 text-primary" aria-hidden="true" />
         <span>
-          Chỉ tính khoản chi thuộc các danh mục bạn chọn. Tiền trọ / nhà ở và thu nhập được tách
-          riêng, không trừ vào hạn mức ngày.
+          Chỉ tính khoản chi thuộc các danh mục bạn tích trong thiết lập; thu nhập không bị trừ. Bỏ
+          tích tiền nhà nếu muốn tách riêng khỏi hạn mức ngày.
         </span>
       </p>
     </section>

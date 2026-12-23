@@ -134,6 +134,8 @@ describe('Activity page', () => {
     await user.selectOptions(filter, 'transaction');
 
     expect(await screen.findByText('Không có hoạt động nào thuộc loại này')).toBeInTheDocument();
+    // An empty filter is not a first run: no Milo, just the way back.
+    expect(screen.queryByRole('img', { name: 'Milo đang ngủ' })).not.toBeInTheDocument();
     expect(queries).toContain('?entityType=transaction');
 
     await user.click(screen.getByRole('button', { name: 'Xem tất cả hoạt động' }));
@@ -161,7 +163,16 @@ describe('Activity page', () => {
 
     await user.click(retry);
 
+    // First run: Milo explains the log and offers the first step.
     expect(await screen.findByText('Chưa có hoạt động nào')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Milo đang ngủ' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Thêm giao dịch đầu tiên' })).toHaveAttribute(
+      'href',
+      '/transactions?new=1',
+    );
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Nhật ký giúp bạn kiểm tra lại',
+    );
     await waitFor(() => expect(queries).toHaveLength(3));
   });
 });

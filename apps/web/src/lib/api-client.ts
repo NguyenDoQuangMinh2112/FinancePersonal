@@ -75,6 +75,8 @@ export interface ApiRequestOptions {
   auth?: boolean;
   /** Retry once after refreshing the session on 401 (default true). */
   retryOnAuthFailure?: boolean;
+  /** `blob` reads a successful body as a file (authenticated downloads). */
+  responseType?: 'json' | 'blob';
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -174,6 +176,13 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   PROPOSAL_EXPIRED: 'Đề xuất này đã hết hạn. Hãy nhờ Milo tạo đề xuất mới.',
   PROPOSAL_REJECTED: 'Đề xuất này đã bị từ chối.',
   REFRESH_TOKEN_INVALID: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  NOTIFICATION_CHANNEL_UNAVAILABLE: 'Kênh này hiện chưa khả dụng. Vui lòng thử lại sau.',
+  NOTIFICATION_PROVIDER_UNAVAILABLE:
+    'Nhà cung cấp thông báo tạm thời không khả dụng. Vui lòng thử lại sau.',
+  ATTACHMENT_TOO_LARGE: 'Tệp vượt quá giới hạn 5 MB.',
+  ATTACHMENT_TYPE_NOT_ALLOWED: 'Chỉ hỗ trợ tệp JPEG, PNG, WebP hoặc PDF.',
+  ATTACHMENT_LIMIT_REACHED: 'Mỗi mục chỉ có tối đa 5 tệp đính kèm.',
+  UNSUPPORTED_MEDIA_TYPE: 'Nội dung tệp không khớp với định dạng cho phép.',
   INTERNAL_ERROR: 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.',
 };
 
@@ -243,18 +252,27 @@ export async function refreshAccessToken(): Promise<string | null> {
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, auth = true, retryOnAuthFailure = true } = options;
+  const {
+    method = 'GET',
+    body,
+    query,
+    auth = true,
+    retryOnAuthFailure = true,
+    responseType = 'json',
+  } = options;
+  // FormData goes as-is so fetch sets the multipart boundary itself.
+  const isForm = body instanceof FormData;
 
   const perform = (token: string | null) => {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (auth && token) headers.Authorization = `Bearer ${token}`;
 
     return fetch(buildUrl(path, query), {
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   };
 
@@ -272,6 +290,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
+  if (responseType === 'blob') return (await response.blob()) as T;
 
   const text = await response.text();
   if (!text) return undefined as T;

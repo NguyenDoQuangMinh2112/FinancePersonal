@@ -29,10 +29,7 @@ export class RecurringTransactionsController {
   constructor(private readonly recurring: RecurringTransactionsService) {}
 
   @Get()
-  list(
-    @CurrentUser() user: AuthUser,
-    @Query() query: unknown,
-  ): Promise<RecurringRuleListResponse> {
+  list(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<RecurringRuleListResponse> {
     return this.recurring.list(user.userId, parseInput(recurringListQuerySchema, query));
   }
 
@@ -43,10 +40,7 @@ export class RecurringTransactionsController {
   }
 
   @Get(':id')
-  get(
-    @CurrentUser() user: AuthUser,
-    @Param('id') id: string,
-  ): Promise<RecurringRuleDetailDto> {
+  get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<RecurringRuleDetailDto> {
     return this.recurring.get(user.userId, parseUuid(id, 'id'));
   }
 

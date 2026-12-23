@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { MonthlyReportDto } from '@finmate/contracts';
 import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import {
@@ -24,12 +25,15 @@ const YEARS = Array.from(
 export function ReportCard({
   title,
   titleId,
+  info,
   action,
   children,
   className,
 }: {
   title: string;
   titleId: string;
+  /** How the card's figures are computed, behind an (i) button next to the title. */
+  info?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -40,12 +44,15 @@ export function ReportCard({
       className={cn('rounded-card border border-border bg-card p-4 shadow-card sm:p-5', className)}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2
-          id={titleId}
-          className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-        >
-          {title}
-        </h2>
+        <div className="flex items-center gap-1">
+          <h2
+            id={titleId}
+            className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+          >
+            {title}
+          </h2>
+          {info ? <InfoTooltip label={`Giải thích: ${title}`}>{info}</InfoTooltip> : null}
+        </div>
         {action}
       </div>
       <div className="mt-3">{children}</div>

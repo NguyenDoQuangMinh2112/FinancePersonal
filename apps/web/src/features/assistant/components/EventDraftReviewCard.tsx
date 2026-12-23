@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,8 +9,8 @@ import {
 } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { formatDateRangeVi } from '@/features/calendar/date-utils';
@@ -178,34 +178,6 @@ export function EventDraftReviewCard({
     }
   };
 
-  const field = (
-    name: keyof DraftFormValues,
-    label: string,
-    control: (props: {
-      id: string;
-      'aria-invalid'?: true;
-      'aria-describedby'?: string;
-    }) => ReactNode,
-  ) => {
-    const controlId = `${id}-${name}`;
-    const error = errors[name];
-    return (
-      <div className="space-y-1.5">
-        <Label htmlFor={controlId}>{label}</Label>
-        {control({
-          id: controlId,
-          'aria-invalid': error ? true : undefined,
-          'aria-describedby': error ? `${controlId}-error` : undefined,
-        })}
-        {error ? (
-          <p id={`${controlId}-error`} className="text-[11.5px] font-medium text-danger-text">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  };
-
   return (
     <section
       aria-label="Bản nháp sự kiện"
@@ -253,42 +225,61 @@ export function EventDraftReviewCard({
       ))}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          {field('title', 'Tiêu đề', (props) => (
+        <FormField
+          id={`${id}-title`}
+          label="Tiêu đề"
+          hint="Tên hiện trên Lịch và trong thông báo nhắc."
+          error={errors.title}
+          className="sm:col-span-2"
+        >
+          {(props) => (
             <Input
               {...props}
               value={values.title}
               maxLength={120}
+              placeholder="Ví dụ: Sinh nhật mẹ"
               onChange={(event) => set('title', event.target.value)}
             />
-          ))}
-        </div>
-        {field('category', 'Danh mục', (props) => (
-          <Select
-            {...props}
-            value={values.category}
-            onChange={(event) => set('category', event.target.value as EventCategory)}
-          >
-            {EVENT_CATEGORY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        ))}
-        {field('reminder', 'Nhắc trước', (props) => (
-          <Select
-            {...props}
-            value={values.reminder}
-            onChange={(event) => set('reminder', event.target.value)}
-          >
-            {REMINDER_MINUTE_OPTIONS.map((option) => (
-              <option key={option.label} value={option.value === null ? '' : option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        ))}
+          )}
+        </FormField>
+        <FormField
+          id={`${id}-category`}
+          label="Danh mục"
+          hint="Dùng để tô màu và lọc sự kiện trên Lịch."
+        >
+          {(props) => (
+            <Select
+              {...props}
+              value={values.category}
+              onChange={(event) => set('category', event.target.value as EventCategory)}
+            >
+              {EVENT_CATEGORY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
+        <FormField
+          id={`${id}-reminder`}
+          label="Nhắc trước"
+          hint="FinMate gửi thông báo nhắc trước giờ bắt đầu đúng khoảng này."
+        >
+          {(props) => (
+            <Select
+              {...props}
+              value={values.reminder}
+              onChange={(event) => set('reminder', event.target.value)}
+            >
+              {REMINDER_MINUTE_OPTIONS.map((option) => (
+                <option key={option.label} value={option.value === null ? '' : option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
         <label className="flex items-center gap-2 text-[13px] font-medium text-navy-950 sm:col-span-2">
           <input
             type="checkbox"
@@ -306,71 +297,96 @@ export function EventDraftReviewCard({
           />
           Cả ngày
         </label>
-        {field('startDate', 'Ngày bắt đầu', (props) => (
-          <Input
-            {...props}
-            type="date"
-            value={values.startDate}
-            disabled={isHoliday}
-            onChange={(event) => set('startDate', event.target.value)}
-          />
-        ))}
-        {field('endDate', 'Ngày kết thúc', (props) => (
-          <Input
-            {...props}
-            type="date"
-            value={values.endDate}
-            disabled={isHoliday}
-            onChange={(event) => set('endDate', event.target.value)}
-          />
-        ))}
+        <FormField
+          id={`${id}-startDate`}
+          label="Ngày bắt đầu"
+          // Exact helper from docs/DESIGN_SYSTEM.md §9.14; also says why the dates are locked.
+          hint={
+            isHoliday
+              ? 'Ngày lễ được lấy từ danh mục ngày lễ Việt Nam, không do AI tính.'
+              : undefined
+          }
+          error={errors.startDate}
+        >
+          {(props) => (
+            <Input
+              {...props}
+              type="date"
+              value={values.startDate}
+              disabled={isHoliday}
+              onChange={(event) => set('startDate', event.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField id={`${id}-endDate`} label="Ngày kết thúc" error={errors.endDate}>
+          {(props) => (
+            <Input
+              {...props}
+              type="date"
+              value={values.endDate}
+              disabled={isHoliday}
+              onChange={(event) => set('endDate', event.target.value)}
+            />
+          )}
+        </FormField>
         {values.allDay ? null : (
           <>
-            {field('startTime', 'Giờ bắt đầu', (props) => (
-              <Input
-                {...props}
-                type="time"
-                value={values.startTime}
-                onChange={(event) => set('startTime', event.target.value)}
-              />
-            ))}
-            {field('endTime', 'Giờ kết thúc', (props) => (
-              <Input
-                {...props}
-                type="time"
-                value={values.endTime}
-                onChange={(event) => set('endTime', event.target.value)}
-              />
-            ))}
+            <FormField id={`${id}-startTime`} label="Giờ bắt đầu" error={errors.startTime}>
+              {(props) => (
+                <Input
+                  {...props}
+                  type="time"
+                  value={values.startTime}
+                  onChange={(event) => set('startTime', event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField id={`${id}-endTime`} label="Giờ kết thúc" error={errors.endTime}>
+              {(props) => (
+                <Input
+                  {...props}
+                  type="time"
+                  value={values.endTime}
+                  onChange={(event) => set('endTime', event.target.value)}
+                />
+              )}
+            </FormField>
           </>
         )}
-        {isHoliday ? (
-          <p className="text-[11.5px] leading-4 text-text-secondary sm:col-span-2">
-            Ngày lễ được lấy từ danh mục ngày lễ Việt Nam, không do AI tính.
-          </p>
-        ) : null}
-        <div className="sm:col-span-2">
-          {field('location', 'Địa điểm', (props) => (
+        <FormField
+          id={`${id}-location`}
+          label="Địa điểm"
+          hint="Không bắt buộc."
+          className="sm:col-span-2"
+        >
+          {(props) => (
             <Input
               {...props}
               value={values.location}
               maxLength={120}
+              placeholder="Ví dụ: Nhà hàng Sen, Hà Nội"
               onChange={(event) => set('location', event.target.value)}
             />
-          ))}
-        </div>
-        <div className="sm:col-span-2">
-          {field('notes', 'Ghi chú', (props) => (
+          )}
+        </FormField>
+        <FormField
+          id={`${id}-notes`}
+          label="Ghi chú"
+          hint="Không bắt buộc; hiện ở trang chi tiết sự kiện."
+          className="sm:col-span-2"
+        >
+          {(props) => (
             <textarea
               {...props}
               rows={2}
               maxLength={2000}
               value={values.notes}
+              placeholder="Ví dụ: Đặt bánh kem trước 2 ngày"
               onChange={(event) => set('notes', event.target.value)}
               className={DRAFT_TEXTAREA_CLASS}
             />
-          ))}
-        </div>
+          )}
+        </FormField>
       </div>
 
       {bannerView}

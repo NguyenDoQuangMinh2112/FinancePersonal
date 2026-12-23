@@ -417,6 +417,70 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
     expect(vague.outcome.mood).toBe('thinking');
   });
 
+  it('answers shopping questions with the read-only shopping tools', async () => {
+    expect((await runRules('Tổng quan mua sắm')).calls).toEqual([
+      { name: 'get_shopping_summary', args: {} },
+    ]);
+    expect((await runRules('Món nào quá hạn chưa mua?')).calls).toEqual([
+      { name: 'get_shopping_list', args: { overdue: true } },
+    ]);
+    expect((await runRules('Cần mua gì trong 7 ngày tới?')).calls).toEqual([
+      { name: 'get_shopping_list', args: { dueWithinDays: 7 } },
+    ]);
+    // "đã mua gì" asks about past spending, not the shopping list.
+    expect((await runRules('Hôm qua tôi đã mua gì?')).calls.map((call) => call.name)).toEqual([
+      'get_spending_summary',
+      'get_transactions',
+    ]);
+  });
+
+  it('answers recurring questions with L0 tools only, using the tool text verbatim', async () => {
+    const due = await runRules('Khoản nào sắp đến hạn?');
+    expect(due.calls).toEqual([
+      { name: 'get_upcoming_recurring_occurrences', args: { days: 30 } },
+      { name: 'get_upcoming_events', args: { days: 30 } },
+    ]);
+    expect(due.outcome).toMatchObject({
+      toolsUsed: ['get_upcoming_recurring_occurrences', 'get_upcoming_events'],
+      text: 'fallback:get_upcoming_recurring_occurrences\n\nfallback:get_upcoming_events',
+    });
+    expect(due.outcome.proposal).toBeUndefined();
+
+    expect((await runRules('Định kỳ tuần này có gì?')).calls).toEqual([
+      { name: 'get_upcoming_recurring_occurrences', args: { days: 7 } },
+    ]);
+    expect((await runRules('Có quy tắc nào đang tạm dừng?')).calls).toEqual([
+      { name: 'get_recurring_rules', args: { status: 'PAUSED' } },
+    ]);
+    // "mỗi tháng tôi" normalizes like "tháng tới" but asks for the monthly burden.
+    expect((await runRules('Mỗi tháng tôi có bao nhiêu khoản cố định?')).calls).toEqual([
+      { name: 'get_recurring_burden', args: {} },
+    ]);
+    expect((await runRules('Tôi có những khoản định kỳ nào?')).calls).toEqual([
+      { name: 'get_recurring_rules', args: {} },
+    ]);
+    // "hàng tháng" alone stays a budget question.
+    expect((await runRules('Ngân sách hàng tháng')).calls.map((call) => call.name)).toEqual([
+      'get_budget_status',
+    ]);
+  });
+
+  it('falls through without numbers of its own when a recurring tool fails', async () => {
+    const failed = await runRules('Tôi có những khoản định kỳ nào?', {
+      failTools: ['get_recurring_rules'],
+    });
+    expect(failed.calls.map((call) => call.name)).toEqual(['get_recurring_rules']);
+    expect(failed.outcome.toolsUsed).toEqual([]);
+    expect(failed.outcome.text).not.toContain('fallback:');
+  });
+
+  it('never claims to have recorded an amount from a question it did not capture', async () => {
+    const quiz = await runRules('Đội nào vô địch World Cup 2022?');
+    expect(quiz.calls).toEqual([]);
+    expect(quiz.outcome.proposal).toBeUndefined();
+    expect(quiz.outcome.text).not.toContain('ghi nhận');
+  });
+
   it('turns calendar requests into an event draft, never an expense proposal', async () => {
     const run = await runRules('nhắc mình đóng tiền điện 500k ngày 5');
     expect(run.calls).toEqual([

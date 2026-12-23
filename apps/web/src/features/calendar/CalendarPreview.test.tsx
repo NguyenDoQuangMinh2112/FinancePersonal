@@ -188,10 +188,45 @@ describe('Calendar page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Thêm sự kiện' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm sự kiện' });
+    fireEvent.change(within(dialog).getByLabelText('Ngày kết thúc'), {
+      target: { value: '2020-01-01' },
+    });
     await user.click(within(dialog).getByRole('button', { name: 'Lưu sự kiện' }));
 
     expect(within(dialog).getByText('Nhập tên sự kiện.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveAccessibleDescription(
+      'Tên hiện trên lịch, trong “Sự kiện sắp tới” và trong lời nhắc. Nhập tên sự kiện.',
+    );
+    // The shared date error describes both date inputs, after each field's own hint.
+    expect(within(dialog).getByLabelText('Ngày kết thúc')).toHaveAccessibleDescription(
+      'Sự kiện nhiều ngày hiện trên mọi ngày trong khoảng này. Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.',
+    );
+    expect(within(dialog).getByLabelText('Ngày bắt đầu')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('dialog', { name: 'Thêm sự kiện' })).toBeInTheDocument();
+  });
+
+  it('explains the page and points an empty calendar to the next step', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      calendarStorageKey(MINH_SESSION.id),
+      JSON.stringify({ events: [] }),
+    );
+    renderApp('/calendar');
+
+    const guide = screen.getByRole('region', { name: 'Hướng dẫn nhanh' });
+    expect(guide).toHaveTextContent('Chi phí dự kiến chỉ là kế hoạch, không trừ vào số dư.');
+    expect(
+      screen.getByText('Chưa có sự kiện trong tháng 3 — chạm vào một ngày để lên kế hoạch'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/khớp bộ lọc/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agenda' }));
+    await user.click(screen.getByRole('button', { name: 'Tạo sự kiện đầu tiên' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm sự kiện' });
+    expect(within(dialog).getByText('Sau khi lưu')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Giải thích: Nhắc trước' }),
+    ).toHaveAccessibleDescription(/không được nhắc/);
   });
 
   it('shows Milo upcoming holiday suggestions with dates, countdown, lunar labels and actions', () => {
@@ -223,9 +258,7 @@ describe('Calendar page', () => {
     await user.click(within(card).getByRole('button', { name: 'Thêm nhanh' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Thêm sự kiện' });
-    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue(
-      'Đêm Giáng sinh (Noel) 2026',
-    );
+    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue('Đêm Giáng sinh (Noel) 2026');
     expect(within(dialog).getByLabelText('Ngày bắt đầu')).toHaveValue('2026-12-24');
     expect(within(dialog).getByLabelText('Ngày kết thúc')).toHaveValue('2026-12-24');
     expect(within(dialog).getByLabelText('Danh mục')).toHaveValue('HOLIDAY');
@@ -236,9 +269,7 @@ describe('Calendar page', () => {
     const stored = JSON.parse(
       window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ?? 'null',
     ) as CalendarData | null;
-    const created = stored?.events.find(
-      (event) => event.title === 'Đêm Giáng sinh (Noel) 2026',
-    );
+    const created = stored?.events.find((event) => event.title === 'Đêm Giáng sinh (Noel) 2026');
     expect(created).toMatchObject({
       category: 'HOLIDAY',
       startDate: '2026-12-24',
@@ -284,21 +315,17 @@ describe('Calendar page', () => {
       window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ??
         JSON.stringify(createSeedCalendarData()),
     ) as CalendarData;
-    expect(
-      beforeSave.events.some((event) => event.title === 'Tết Nguyên Đán 2027'),
-    ).toBe(false);
+    expect(beforeSave.events.some((event) => event.title === 'Tết Nguyên Đán 2027')).toBe(false);
 
-    await user.click(
-      within(planRegion).getByRole('button', { name: 'Áp dụng & Tạo sự kiện' }),
-    );
+    await user.click(within(planRegion).getByRole('button', { name: 'Áp dụng & Tạo sự kiện' }));
     const dialog = await screen.findByRole('dialog', { name: 'Thêm sự kiện' });
     expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue('Tết Nguyên Đán 2027');
     expect(within(dialog).getByLabelText('Ngày bắt đầu')).toHaveValue('2027-02-06');
     expect(within(dialog).getByLabelText('Ngày kết thúc')).toHaveValue('2027-02-06');
     expect(within(dialog).getByLabelText('Danh mục')).toHaveValue('HOLIDAY');
-    expect(
-      (within(dialog).getByLabelText('Mô tả') as HTMLTextAreaElement).value,
-    ).toContain('Còn 46 ngày tới Tết Nguyên Đán 2027');
+    expect((within(dialog).getByLabelText('Mô tả') as HTMLTextAreaElement).value).toContain(
+      'Còn 46 ngày tới Tết Nguyên Đán 2027',
+    );
     expect(
       screen.queryByRole('region', { name: 'Kế hoạch Milo cho Tết Nguyên Đán 2027' }),
     ).not.toBeInTheDocument();
@@ -346,9 +373,7 @@ describe('Calendar page', () => {
     });
     await user.click(quick);
     const dialog = await screen.findByRole('dialog', { name: 'Thêm sự kiện' });
-    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue(
-      'Đêm Giáng sinh (Noel) 2026',
-    );
+    expect(within(dialog).getByLabelText(/Tên sự kiện/)).toHaveValue('Đêm Giáng sinh (Noel) 2026');
   });
 });
 
@@ -400,10 +425,19 @@ describe('Event detail page', () => {
 
     const costs = screen.getByRole('region', { name: 'Chi phí sự kiện' });
     await user.type(within(costs).getByLabelText('Khoản chi'), 'Thuê xe máy');
-    await user.type(within(costs).getByLabelText('Dự kiến'), '550000');
+    const amount = within(costs).getByLabelText('Số tiền dự kiến');
+    expect(amount).toHaveAccessibleDescription('Chỉ là kế hoạch, chưa trừ vào số dư.');
+    await user.type(amount, '550000');
+    // Seeded lines: 5.000.000đ planned, 3.450.000đ actually spent.
+    expect(
+      within(costs).getByText('Xem trước').closest('[data-slot="alert-banner"]'),
+    ).toHaveTextContent(
+      'Tổng dự kiến của sự kiện: 5.000.000đ → 5.550.000đ. Thực tế đã chi 3.450.000đ, còn 2.100.000đ trong dự kiến.',
+    );
     await user.click(within(costs).getByRole('button', { name: 'Thêm khoản' }));
     expect(within(costs).getByText('Thuê xe máy')).toBeInTheDocument();
     expect(within(costs).getByText('550.000đ')).toBeInTheDocument();
+    expect(within(costs).queryByText('Xem trước')).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Thêm việc cần làm'), 'Mua áo ấm');
     await user.click(screen.getByRole('button', { name: 'Thêm' }));

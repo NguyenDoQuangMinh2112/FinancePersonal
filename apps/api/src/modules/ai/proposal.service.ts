@@ -61,6 +61,8 @@ export class ProposalService {
         summaryVi: input.summaryVi,
         payload: input.payload as Prisma.InputJsonValue,
         payloadHash,
+        // Explicit, not just the schema default: Milo never creates a pre-approved write.
+        status: 'PENDING',
         idempotencyKey: randomUUID(),
         expiresAt,
       },

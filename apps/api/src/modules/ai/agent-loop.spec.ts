@@ -240,7 +240,7 @@ describe('runAgentLoop (tool calling)', () => {
     expect(requests).toHaveLength(2);
     const first = requests[0]!;
     expect(first.system).toContain('Hôm nay là Thứ Hai, ngày 2026-12-21');
-    expect(first.system).toContain('Danh mục đang hoạt động: Food, Other.');
+    expect(first.system).toContain('Danh mục đang hoạt động: <user_data>Food, Other</user_data>.');
     expect(first.system).toContain(`fromDate=${TODAY}, toDate=${TODAY}`);
     expect(first.tools.map((tool) => tool.name)).toEqual([
       'get_spending_summary',

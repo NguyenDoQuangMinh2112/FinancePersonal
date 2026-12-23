@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,9 +12,12 @@ const MINH_SESSION = {
   displayName: 'Minh',
 };
 
+type FakeApi = ReturnType<typeof createGoalsFakeApi>;
+
 /** Renders the app against the in-memory goals/savings API and returns it for assertions. */
-function renderApp(initialPath: string) {
+function renderApp(initialPath: string, seed?: (api: FakeApi) => void) {
   const api = createGoalsFakeApi();
+  seed?.(api);
   vi.stubGlobal('fetch', vi.fn(api.fetch));
   window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MINH_SESSION));
   render(
@@ -118,9 +121,36 @@ describe('Annual goals page', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: `Chưa có mục tiêu nào cho năm ${emptyYear}` }),
+      await screen.findByRole('region', { name: `Chưa có mục tiêu nào cho năm ${emptyYear}` }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Thêm mục tiêu đầu tiên' })).toBeInTheDocument();
+  });
+
+  it('shows Milo on an empty year and previews the monthly amount of a new goal', async () => {
+    const user = userEvent.setup();
+    renderApp('/goals?year=2099');
+
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Đặt đích đến cho cả năm',
+    );
+    const empty = await screen.findByRole('region', { name: 'Chưa có mục tiêu nào cho năm 2099' });
+    expect(within(empty).getByRole('img', { name: 'Milo đang suy nghĩ' })).toBeInTheDocument();
+
+    await user.click(within(empty).getByRole('button', { name: 'Thêm mục tiêu đầu tiên' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm mục tiêu năm 2099' });
+    expect(within(dialog).queryByText('Xem trước')).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(/Số tiền mục tiêu/), '120000000');
+
+    // Default period 01/2099 – 12/2099: 120.000.000đ ÷ 12 months, as the API computes it.
+    const preview = within(dialog).getByText('Xem trước').parentElement as HTMLElement;
+    expect(preview).toHaveTextContent(
+      'Để đạt mục tiêu 120.000.000đ trước tháng 12/2099, bạn cần tiết kiệm trung bình khoảng 10.000.000đ mỗi tháng.',
+    );
+    expect(preview).toHaveTextContent(
+      'Cách tính: 120.000.000đ còn thiếu ÷ 12 tháng (tháng 01/2099 – 12/2099).',
+    );
+    expect(preview).toHaveTextContent('Phân bổ hằng tháng: 10.000.000đ (mục tiêu ÷ 12 tháng).');
+    expect(preview).toHaveTextContent('Chưa chọn quỹ liên kết nên tiến độ sẽ ở 0%');
   });
 });
 
@@ -142,6 +172,9 @@ describe('Savings pages', () => {
     expect(
       within(emergency).getByRole('progressbar', { name: 'Tiến độ quỹ Quỹ khẩn cấp' }),
     ).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Mỗi quỹ là một khoản bạn để dành cho một mục tiêu',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Tạo quỹ tiết kiệm' }));
     const dialog = screen.getByRole('dialog', { name: 'Tạo quỹ tiết kiệm' });
@@ -159,6 +192,64 @@ describe('Savings pages', () => {
       targetAmount: '8000000.00',
       newAccountName: 'Tiết kiệm - Mua xe đạp',
     });
+  });
+
+  it('explains the fund fields and previews the monthly amount from the deadline', async () => {
+    const user = userEvent.setup();
+    renderApp('/savings');
+    await screen.findByRole('article', { name: 'Quỹ khẩn cấp' });
+
+    await user.click(screen.getByRole('button', { name: 'Tạo quỹ tiết kiệm' }));
+    const dialog = screen.getByRole('dialog', { name: 'Tạo quỹ tiết kiệm' });
+    const name = within(dialog).getByLabelText(/Tên quỹ/);
+    expect(name).toHaveAttribute('placeholder', 'Ví dụ: Du lịch Nhật Bản 2027');
+    expect(name).toHaveAccessibleDescription(/Đặt tên cho mục tiêu bạn muốn tiết kiệm/);
+
+    await user.type(within(dialog).getByLabelText(/Số tiền mục tiêu/), '60000000');
+    expect(within(dialog).getByText('Xem trước').parentElement).toHaveTextContent(
+      'Không có hạn chót nên FinMate không tính số tiền cần mỗi tháng.',
+    );
+
+    // A deadline 11 months after this month spans 12 months, counted from this month.
+    const now = new Date();
+    const due = new Date(now.getFullYear(), now.getMonth() + 11, 1);
+    const month = String(due.getMonth() + 1).padStart(2, '0');
+    const deadline = within(dialog).getByLabelText(/Hạn chót/);
+    expect(deadline).toHaveAccessibleDescription(/FinMate tính số tiền cần để dành mỗi tháng/);
+    fireEvent.change(deadline, { target: { value: `${due.getFullYear()}-${month}-01` } });
+
+    const preview = within(dialog).getByText('Xem trước').parentElement as HTMLElement;
+    expect(preview).toHaveTextContent(
+      `Để đạt mục tiêu 60.000.000đ trước tháng ${month}/${due.getFullYear()}, bạn cần tiết kiệm trung bình khoảng 5.000.000đ mỗi tháng.`,
+    );
+    expect(preview).toHaveTextContent('Cách tính: 60.000.000đ còn thiếu ÷ 12 tháng');
+    expect(preview).toHaveTextContent(
+      'Sau khi lưu, quỹ xuất hiện trong danh sách Tiết kiệm cùng một tài khoản tiết kiệm mới',
+    );
+  });
+
+  it('shows Milo before the first fund', async () => {
+    const user = userEvent.setup();
+    renderApp('/savings', (api) => {
+      api.savingsGoals.splice(0);
+    });
+
+    const empty = await screen.findByRole('region', { name: 'Chưa có quỹ tiết kiệm nào' });
+    expect(within(empty).getByRole('img', { name: 'Milo tiết kiệm' })).toBeInTheDocument();
+    await user.click(within(empty).getByRole('button', { name: 'Tạo quỹ đầu tiên' }));
+    expect(screen.getByRole('dialog', { name: 'Tạo quỹ tiết kiệm' })).toBeInTheDocument();
+  });
+
+  it('offers to clear a status filter that matches no fund', async () => {
+    const user = userEvent.setup();
+    renderApp('/savings?status=PAUSED');
+
+    expect(await screen.findByText(/Không có quỹ nào ở trạng thái/)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Milo tiết kiệm' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
+
+    expect(await screen.findByRole('article', { name: 'Quỹ khẩn cấp' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Lọc trạng thái quỹ' })).toHaveValue('ACTIVE');
   });
 
   it('contributes to a fund from another account on the detail page', async () => {

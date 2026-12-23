@@ -4,15 +4,17 @@ import { ArrowRight, LoaderCircle, Save, Trash2 } from 'lucide-react';
 import type { UpdateTransferInput } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
-import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
+import { balanceAfter } from '@/features/transactions/balance-preview';
 import {
   ACCOUNT_TYPE_LABELS,
   digitsToMoneyInput,
+  formatVndMoney,
+  isPositiveMoney,
   isValidDateKey,
   moneyToWholeDigits,
   todayDateKey,
@@ -45,18 +47,23 @@ interface TransferDialogProps {
   onDone: (message: string) => void;
 }
 
-interface FormErrors {
-  from?: string;
-  to?: string;
-  amount?: string;
-  date?: string;
-  description?: string;
-}
+type FieldName = 'from' | 'to' | 'amount' | 'date' | 'description';
+type FormErrors = Partial<Record<FieldName, string>>;
+
+/** Control ids in on-screen order; the first invalid one takes focus on submit. */
+const FIELD_IDS: Record<FieldName, string> = {
+  from: 'transfer-from',
+  to: 'transfer-to',
+  amount: 'transfer-amount',
+  date: 'transfer-date',
+  description: 'transfer-description',
+};
 
 /**
- * Transfer dialog (DESIGN_SYSTEM §9.5): direct submit, no client-side balance
- * maths. Edits send only changed fields, so a description the activity feed
- * filled in for display is never written back.
+ * Transfer dialog (DESIGN_SYSTEM §9.5): direct submit and no client-side balance
+ * warnings; a new transfer only shows an informational balance preview. Edits send
+ * only changed fields, so a description the activity feed filled in for display is
+ * never written back.
  */
 export function TransferDialog({
   transfer,
@@ -86,6 +93,18 @@ export function TransferDialog({
   );
   const activeCount = accounts.filter((account) => !account.isArchived).length;
   const notEnoughAccounts = accountsQuery.isSuccess && !transfer && activeCount < 2;
+
+  // New transfers only: an edit can also move money back into the previously chosen accounts.
+  const fromAccount = accounts.find((account) => account.id === fromId);
+  const toAccount = accounts.find((account) => account.id === toId);
+  const amountMoney = digitsToMoneyInput(amountDigits);
+  const preview =
+    !transfer && fromAccount && toAccount && fromId !== toId && isPositiveMoney(amountMoney)
+      ? [
+          { account: fromAccount, after: balanceAfter(fromAccount.balance, -1, amountMoney) },
+          { account: toAccount, after: balanceAfter(toAccount.balance, 1, amountMoney) },
+        ]
+      : null;
 
   const finish = (message: string) => {
     invalidateAccountQueries(queryClient);
@@ -142,7 +161,9 @@ export function TransferDialog({
     if (description.trim().length > 200) nextErrors.description = 'Mô tả tối đa 200 ký tự.';
     setErrors(nextErrors);
     setServerError(null);
-    if (Object.keys(nextErrors).length === 0) save.mutate();
+    const firstInvalid = (Object.keys(FIELD_IDS) as FieldName[]).find((field) => nextErrors[field]);
+    if (firstInvalid) document.getElementById(FIELD_IDS[firstInvalid])?.focus();
+    else save.mutate();
   };
 
   const accountOptions = accounts.map((account) => (
@@ -176,86 +197,117 @@ export function TransferDialog({
         ) : null}
 
         <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          <div className="space-y-1.5">
-            <Label htmlFor="transfer-from">Từ tài khoản</Label>
-            <Select
-              id="transfer-from"
-              value={fromId}
-              onChange={(event) => setFromId(event.target.value)}
-              disabled={busy}
-              aria-invalid={errors.from ? true : undefined}
-              aria-describedby={errors.from ? 'transfer-from-error' : undefined}
-            >
-              <option value="">Chọn tài khoản</option>
-              {accountOptions}
-            </Select>
-            <FieldError id="transfer-from-error" message={errors.from} />
-          </div>
+          <FormField
+            id={FIELD_IDS.from}
+            label="Từ tài khoản"
+            required
+            hint="Tài khoản bị trừ tiền."
+            error={errors.from}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={fromId}
+                onChange={(event) => setFromId(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Chọn tài khoản</option>
+                {accountOptions}
+              </Select>
+            )}
+          </FormField>
           <ArrowRight
             className="mx-auto hidden size-5 text-text-tertiary sm:mt-9 sm:block"
             aria-hidden="true"
           />
-          <div className="space-y-1.5">
-            <Label htmlFor="transfer-to">Đến tài khoản</Label>
-            <Select
-              id="transfer-to"
-              value={toId}
-              onChange={(event) => setToId(event.target.value)}
-              disabled={busy}
-              aria-invalid={errors.to ? true : undefined}
-              aria-describedby={errors.to ? 'transfer-to-error' : undefined}
-            >
-              <option value="">Chọn tài khoản</option>
-              {accountOptions}
-            </Select>
-            <FieldError id="transfer-to-error" message={errors.to} />
-          </div>
+          <FormField
+            id={FIELD_IDS.to}
+            label="Đến tài khoản"
+            required
+            hint="Tài khoản được cộng tiền."
+            error={errors.to}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={toId}
+                onChange={(event) => setToId(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Chọn tài khoản</option>
+                {accountOptions}
+              </Select>
+            )}
+          </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="transfer-amount">Số tiền</Label>
-            <MoneyInput
-              id="transfer-amount"
-              value={amountDigits}
-              onValueChange={setAmountDigits}
-              placeholder="0"
-              disabled={busy}
-              aria-required="true"
-              aria-invalid={errors.amount ? true : undefined}
-              aria-describedby={errors.amount ? 'transfer-amount-error' : undefined}
-            />
-            <FieldError id="transfer-amount-error" message={errors.amount} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="transfer-date">Ngày chuyển</Label>
-            <Input
-              id="transfer-date"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              disabled={busy}
-              aria-invalid={errors.date ? true : undefined}
-              aria-describedby={errors.date ? 'transfer-date-error' : undefined}
-            />
-            <FieldError id="transfer-date-error" message={errors.date} />
-          </div>
+          <FormField
+            id={FIELD_IDS.amount}
+            label="Số tiền"
+            required
+            hint="Phí chuyển (nếu có) hãy ghi thành một khoản chi riêng."
+            error={errors.amount}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={amountDigits}
+                onValueChange={setAmountDigits}
+                placeholder="1.000.000"
+                disabled={busy}
+              />
+            )}
+          </FormField>
+          <FormField
+            id={FIELD_IDS.date}
+            label="Ngày chuyển"
+            required
+            hint="Dùng để xếp khoản chuyển trong lịch sử của hai tài khoản."
+            error={errors.date}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                disabled={busy}
+              />
+            )}
+          </FormField>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="transfer-description">Mô tả</Label>
-          <Input
-            id="transfer-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Ví dụ: Rút tiền mặt"
-            maxLength={200}
-            disabled={busy}
-            aria-invalid={errors.description ? true : undefined}
-            aria-describedby={errors.description ? 'transfer-description-error' : undefined}
-          />
-          <FieldError id="transfer-description-error" message={errors.description} />
-        </div>
+        <FormField
+          id={FIELD_IDS.description}
+          label="Mô tả (tuỳ chọn)"
+          hint="Giúp bạn nhận ra khoản chuyển trong lịch sử tài khoản."
+          error={errors.description}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Ví dụ: Rút tiền mặt"
+              maxLength={200}
+              disabled={busy}
+            />
+          )}
+        </FormField>
+
+        {preview ? (
+          <AlertBanner tone="info" title="Sau khi lưu">
+            {preview.map(({ account, after }) => (
+              <p key={account.id}>
+                Số dư {account.name} sẽ là{' '}
+                <span className="font-semibold">{formatVndMoney(after)}</span> (hiện có{' '}
+                {formatVndMoney(account.balance)}).
+              </p>
+            ))}
+            <p>Tổng tài sản ròng giữ nguyên; báo cáo thu nhập và chi tiêu không thay đổi.</p>
+          </AlertBanner>
+        ) : null}
 
         {confirmingDelete && transfer ? (
           <div

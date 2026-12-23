@@ -14,6 +14,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { SavingsGoalCelebrationModal } from '@/features/milo/SavingsGoalCelebrationModal';
@@ -429,7 +430,7 @@ export function SavingsDetailPage() {
 
             <div className="grid grid-cols-2 gap-2 text-[12px]">
               <div className="col-span-2 rounded-inner border border-white/75 bg-white/70 p-3">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
                   Tài khoản tiết kiệm
                 </p>
                 <Link
@@ -443,9 +444,15 @@ export function SavingsDetailPage() {
                 </p>
               </div>
               <div className="col-span-2 rounded-inner border border-white/75 bg-white/70 p-3">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
-                  Cần mỗi tháng
-                </p>
+                <div className="flex items-center gap-1">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
+                    Cần mỗi tháng
+                  </p>
+                  <InfoTooltip label="Giải thích: Cần mỗi tháng" className="-my-1">
+                    Số tiền còn thiếu chia đều cho số tháng từ tháng này đến tháng hạn chót (tính cả
+                    hai tháng), làm tròn lên. Quỹ không có hạn chót thì không tính.
+                  </InfoTooltip>
+                </div>
                 <p className="mt-1 font-display text-[14px] font-bold text-navy-950 tabular-nums">
                   {goal.monthlyNeeded === null
                     ? goal.deadline

@@ -36,8 +36,6 @@ const HOUR_MS = 3_600_000;
  * user reviews, edits and confirms into exactly one new PLANNED event. Drafts
  * never touch existing events.
  */
-// shortcut: no 20/min+200/day (create) or 30/min (confirm) rate limits yet — RateLimitService only exposes auth buckets; add them when it grows a generic consume().
-// shortcut: terminal drafts are not purged after 30 days yet; add the purge to the daily retention job when one exists.
 @Injectable()
 export class EventDraftsService {
   private readonly ttlHours: number;

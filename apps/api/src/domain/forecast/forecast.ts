@@ -98,8 +98,7 @@ export function simulateForecast(
   for (const adjustment of input.adjustments) {
     const amount = toCents(adjustment.amount);
     const start = adjustment.startMonth;
-    const end =
-      adjustment.endMonth && adjustment.endMonth > start ? adjustment.endMonth : start;
+    const end = adjustment.endMonth && adjustment.endMonth > start ? adjustment.endMonth : start;
     const bucket = adjustment.direction === 'INCOME' ? adjustmentIncome : adjustmentExpenses;
     let key = start;
     while (key <= end) {
@@ -139,10 +138,7 @@ export function simulateForecast(
 
     const income = baselineIncome + adjustmentIncomeForMonth;
     const expenses =
-      baselineExpenses +
-      plannedShopping +
-      plannedEvents +
-      adjustmentExpensesForMonth;
+      baselineExpenses + plannedShopping + plannedEvents + adjustmentExpensesForMonth;
     const netCashFlow = income - expenses;
     const opening = runningBalance;
     const closing = opening + netCashFlow;
@@ -202,9 +198,7 @@ export function simulateForecast(
   }
 
   const currentYear = Number(context.todayMonthKey.slice(0, 4));
-  const years = [...new Set(monthKeys.map((key) => Number(key.slice(0, 4))))].sort(
-    (a, b) => a - b,
-  );
+  const years = [...new Set(monthKeys.map((key) => Number(key.slice(0, 4))))].sort((a, b) => a - b);
   const annualAssessment: ForecastResponseDto['annualAssessment'] = years.map((year) => {
     const target = context.annualSavingsTargetsByYear.get(year) ?? 0n;
     const yearMonths = monthKeys.filter((key) => key.startsWith(`${year}-`));

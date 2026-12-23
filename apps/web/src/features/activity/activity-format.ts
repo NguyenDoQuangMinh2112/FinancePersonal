@@ -37,6 +37,8 @@ const ACTION_LABELS: Record<string, string> = {
   'event.expense.created': 'Thêm chi phí sự kiện',
   'event.expense.deleted': 'Xoá chi phí sự kiện',
   'calendar.holidays_imported': 'Thêm ngày lễ vào lịch',
+  'attachment.uploaded': 'Đính kèm tệp',
+  'attachment.deleted': 'Xoá tệp đính kèm',
   'shopping.created': 'Thêm món cần mua',
   'shopping.updated': 'Cập nhật món cần mua',
   'shopping.deleted': 'Xoá món cần mua',
@@ -50,6 +52,13 @@ const ACTION_LABELS: Record<string, string> = {
   'ai_proposal.approve': 'Lưu giao dịch Milo đề xuất',
   'assistant.event_draft.confirmed': 'Xác nhận sự kiện từ trợ lý',
   'assistant.event_draft.discarded': 'Huỷ bản nháp sự kiện',
+  'notification.preferences_updated': 'Cập nhật cài đặt thông báo',
+  'notification.web_push_subscribed': 'Bật thông báo trên trình duyệt',
+  'notification.web_push_unsubscribed': 'Tắt thông báo trên trình duyệt',
+  'notification.zalo_linked': 'Liên kết Zalo',
+  'notification.zalo_unlinked': 'Huỷ liên kết Zalo',
+  'notification.email_digest_updated': 'Cập nhật báo cáo qua email',
+  'notification.email_digest_unsubscribed': 'Huỷ nhận báo cáo qua email',
 };
 
 /** Entity types the feed can be filtered by (the ones the API currently records). */
@@ -72,6 +81,9 @@ export const ACTIVITY_FILTERS: ReadonlyArray<{ value: ActivityEntityType; label:
 const ENTITY_LABELS: Record<string, string> = {
   ...Object.fromEntries(ACTIVITY_FILTERS.map((filter) => [filter.value, filter.label])),
   ai_action_proposal: 'Trợ lý Milo',
+  notification_preference: 'Thông báo',
+  web_push_subscription: 'Thông báo',
+  zalo_link: 'Thông báo',
 };
 
 export function parseActivityFilter(value: string | null): ActivityEntityType | null {
@@ -125,6 +137,10 @@ export function activityHref(item: ActivityItemDto): string | null {
       return '/assistant';
     case 'assistant_event_draft':
       return '/assistant?mode=event';
+    case 'notification_preference':
+    case 'web_push_subscription':
+    case 'zalo_link':
+      return '/settings?tab=notifications';
     default:
       return null;
   }

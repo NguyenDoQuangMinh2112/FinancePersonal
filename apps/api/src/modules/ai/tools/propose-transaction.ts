@@ -3,6 +3,7 @@ import { dateOnlySchema } from '@finmate/contracts';
 import type { AccountsService } from '../../accounts/accounts.service';
 import type { CategoriesService } from '../../categories/categories.service';
 import { resolveCategoryId, resolveDefaultAccountId } from '../category-account-resolver';
+import { formatDateVi } from './format';
 import { defineTool, ToolError, type AnyToolDefinition, type ToolProposalDraft } from './types';
 
 export interface ProposeTransactionToolDeps {
@@ -69,7 +70,7 @@ async function buildProposalDrafts(
     };
     const summaryVi = `${item.type === 'EXPENSE' ? 'Chi' : 'Thu'} ${new Intl.NumberFormat(
       'vi-VN',
-    ).format(amount)}đ — ${payload.description} (${item.transactionDate})`;
+    ).format(amount)}đ — ${payload.description} (${formatDateVi(item.transactionDate)})`;
     return { summaryVi, payload };
   });
 }
@@ -140,7 +141,7 @@ export function createProposeTransactionsTool(deps: ProposeTransactionToolDeps):
         }),
         fallbackText: `Mình đã tách thành ${proposals.length} khoản (${totalLine}):\n${proposals
           .map((proposal) => `• ${proposal.summaryVi}`)
-          .join('\n')}\nBạn kiểm tra rồi bấm Lưu từng khoản nhé!`,
+          .join('\n')}\nBạn kiểm tra rồi bấm Lưu từng khoản, hoặc Lưu tất cả nhé!`,
         suggestedMood: 'saving',
         proposals,
       };

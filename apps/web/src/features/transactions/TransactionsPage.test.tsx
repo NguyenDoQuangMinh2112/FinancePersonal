@@ -226,13 +226,13 @@ describe('TransactionsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Thêm giao dịch' }));
     const dialog = await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
-    await user.type(within(dialog).getByLabelText('Số tiền'), '250000');
+    await user.type(within(dialog).getByLabelText(/^Số tiền/), '250000');
     await waitFor(() =>
       expect(within(dialog).getByRole('option', { name: 'Ví Momo' })).toBeInTheDocument(),
     );
-    await user.selectOptions(within(dialog).getByLabelText('Danh mục'), CATEGORY_ID);
-    await user.selectOptions(within(dialog).getByLabelText('Tài khoản'), ACCOUNT_ID);
-    await user.type(within(dialog).getByLabelText('Mô tả'), 'Mua sách');
+    await user.selectOptions(within(dialog).getByLabelText(/^Danh mục/), CATEGORY_ID);
+    await user.selectOptions(within(dialog).getByLabelText(/^Tài khoản/), ACCOUNT_ID);
+    await user.type(within(dialog).getByLabelText(/^Mô tả/), 'Mua sách');
     await user.click(within(dialog).getByRole('button', { name: 'Lưu giao dịch' }));
 
     expect(await within(dialog).findByText('Số dư tài khoản sẽ bị âm')).toBeInTheDocument();
@@ -254,6 +254,40 @@ describe('TransactionsPage', () => {
       notes: null,
     });
     expect(await screen.findByText('Đã thêm giao dịch.')).toBeInTheDocument();
+  });
+
+  it('explains the page and each field, and previews the account balance after saving', async () => {
+    stubApi((call) => (isList(call) ? json({ data: [listItem], meta: ONE_PAGE }) : undefined));
+    const user = userEvent.setup();
+    renderAt('/transactions');
+    await screen.findByRole('link', { name: /Ăn lẩu cuối tuần/ });
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Nơi ghi mọi khoản tiền vào (thu nhập) và tiền ra (chi tiêu).',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Thêm giao dịch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
+    const amount = within(dialog).getByLabelText(/^Số tiền/);
+    expect(amount).toHaveAccessibleDescription(
+      'Luôn nhập số dương; loại giao dịch quyết định tiền vào hay ra.',
+    );
+    expect(
+      within(dialog).getByRole('group', { name: 'Loại giao dịch' }),
+    ).toHaveAccessibleDescription(/Thu nhập là tiền vào/);
+    await waitFor(() =>
+      expect(within(dialog).getByRole('option', { name: 'Ví Momo' })).toBeInTheDocument(),
+    );
+    expect(within(dialog).queryByText('Sau khi lưu')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Thu nhập' }));
+    await user.type(amount, '250000');
+    await user.selectOptions(within(dialog).getByLabelText(/^Tài khoản/), ACCOUNT_ID);
+
+    const preview = within(dialog).getByText('Sau khi lưu').parentElement;
+    expect(preview).toHaveTextContent('Số dư Ví Momo sẽ là 350.000đ (hiện có 100.000đ).');
+    expect(preview).toHaveTextContent(
+      /Khoản thu được cộng vào thu nhập tháng \d{2}\/\d{4} trong Báo cáo và Dashboard\./,
+    );
   });
 });
 
@@ -308,6 +342,33 @@ describe('TransactionDetailPage', () => {
       description: 'Hoàn tiền: Ăn lẩu cuối tuần',
     });
     expect(await screen.findByText('Đã thêm khoản hoàn tiền.')).toBeInTheDocument();
+  });
+
+  it('keeps type and account fixed when editing and previews only the amount difference', async () => {
+    stubApi((call) =>
+      call.method === 'GET' && call.url.pathname.endsWith(`/transactions/${TXN_ID}`)
+        ? json(detail)
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderAt(`/transactions/${TXN_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa giao dịch' });
+    expect(within(dialog).getByRole('button', { name: 'Chi tiêu' })).toBeDisabled();
+    const account = within(dialog).getByLabelText(/^Tài khoản/);
+    expect(account).toBeDisabled();
+    expect(account).toHaveAccessibleDescription('Tạo lại để đổi tài khoản hoặc loại giao dịch.');
+    expect(within(dialog).getByLabelText(/^Danh mục/)).toHaveAccessibleDescription(
+      'Đã hoàn 50.000đ nên không thể đổi danh mục.',
+    );
+
+    const amount = within(dialog).getByLabelText(/^Số tiền/);
+    await user.clear(amount);
+    await user.type(amount, '500000');
+    expect(await within(dialog).findByText(/Số dư Ví Momo sẽ là/)).toHaveTextContent(
+      'Số dư Ví Momo sẽ là 50.000đ (hiện có 100.000đ).',
+    );
   });
 
   it('blocks deleting an expense that already has refunds', async () => {

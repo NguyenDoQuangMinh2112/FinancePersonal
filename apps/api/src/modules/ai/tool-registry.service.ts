@@ -8,6 +8,7 @@ import { createFinanceTools } from './tools/finance-tools';
 import { createHolidayEventTools } from './tools/holiday-event-tools';
 import { createInsightTools } from './tools/insight-tools';
 import { createPlanningTools } from './tools/planning-tools';
+import { createRecurringTools } from './tools/recurring-tools';
 import {
   createProposeTransactionTool,
   createProposeTransactionsTool,
@@ -27,6 +28,7 @@ import { EventDraftsService } from '../event-drafts/event-drafts.service';
 import { EventsHolidayService } from '../events/events-holiday.service';
 import { EventsService } from '../events/events.service';
 import { HolidayCatalogService } from '../events/holiday-catalog.service';
+import { RecurringTransactionsService } from '../recurring-transactions/recurring-transactions.service';
 import { ForecastService } from '../reporting/forecast.service';
 import { ReportsService } from '../reporting/reports.service';
 import { SavingsGoalsService } from '../savings-goals/savings-goals.service';
@@ -68,6 +70,7 @@ export class ToolRegistryService {
     forecast: ForecastService,
     holidayCatalog: HolidayCatalogService,
     eventDrafts: EventDraftsService,
+    recurring: RecurringTransactionsService,
   ) {
     const all: AnyToolDefinition[] = [
       ...createFinanceTools({ ledger, transactions, accounts, categories, budgets }),
@@ -91,6 +94,7 @@ export class ToolRegistryService {
         savingsGoals,
       }),
       ...createHolidayEventTools({ holidayCatalog, eventDrafts }),
+      ...createRecurringTools({ recurring }),
       createProposeTransactionTool({ accounts, categories }),
       createProposeTransactionsTool({ accounts, categories }),
     ];

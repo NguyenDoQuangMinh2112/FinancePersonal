@@ -38,9 +38,7 @@ export function toBudgetRow(budget: BudgetDto): DashboardDto['budgets'][number] 
   };
 }
 
-export function sortBudgetRows(
-  rows: DashboardDto['budgets'],
-): DashboardDto['budgets'] {
+export function sortBudgetRows(rows: DashboardDto['budgets']): DashboardDto['budgets'] {
   return [...rows].sort((a, b) => {
     const aPct = a.utilizationPercent === null ? -1 : Number(a.utilizationPercent);
     const bPct = b.utilizationPercent === null ? -1 : Number(b.utilizationPercent);
@@ -49,9 +47,7 @@ export function sortBudgetRows(
   });
 }
 
-export function budgetRowTotals(
-  row: DashboardDto['budgets'][number],
-): {
+export function budgetRowTotals(row: DashboardDto['budgets'][number]): {
   planned: string;
   actual: string;
   remaining: string;

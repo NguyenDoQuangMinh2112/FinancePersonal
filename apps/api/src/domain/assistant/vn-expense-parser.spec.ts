@@ -95,6 +95,18 @@ describe('parseVnExpense', () => {
     expect(result.amount).toBe(expectedAmount);
   });
 
+  it.each([
+    ['do xang 15 trieu', 15_000_000],
+    ['do xang 2 cu', 2_000_000],
+    ['do xang 2 cu ruoi', 2_500_000],
+    ['do xang 1 chai ruoi', 1_500_000],
+    ['do xang 50 canh', 50_000],
+    ['do xang 30 nghin', 30_000],
+    ['do xang 1 ty', 1_000_000_000],
+  ])('parses the unaccented amount in %j as %d VND', (text, expectedAmount) => {
+    expect(parseVnExpense(text, { now: NOW }).amount).toBe(expectedAmount);
+  });
+
   it('asks back instead of guessing when more than one amount appears in the message', () => {
     const result = parseVnExpense('tôi có 30 nghìn tiền mặt và 15 triệu trong ngân hàng', {
       now: NOW,

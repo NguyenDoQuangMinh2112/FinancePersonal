@@ -169,7 +169,10 @@ describe('api-auth', () => {
 
   it('surfaces server validation failures as UNKNOWN AuthError', async () => {
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({ error: { code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect.' } }, 401),
+      jsonResponse(
+        { error: { code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect.' } },
+        401,
+      ),
     );
 
     await expect(

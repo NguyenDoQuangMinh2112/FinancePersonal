@@ -36,7 +36,7 @@ export function occurrenceDateAt(
       const anchor = parseDateParts(startDate);
       const totalMonths = anchor.year * 12 + (anchor.month - 1) + step * index;
       const year = Math.floor(totalMonths / 12);
-      const month = ((totalMonths % 12) + 12) % 12 + 1;
+      const month = (((totalMonths % 12) + 12) % 12) + 1;
       const day = Math.min(anchor.day, daysInMonth(year, month));
       return formatDateParts({ year, month, day });
     }

@@ -237,20 +237,25 @@ describe('Accounts page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Chuyển khoản từ Vietcombank' }));
     const dialog = screen.getByRole('dialog', { name: 'Chuyển khoản' });
-    const to = within(dialog).getByLabelText('Đến tài khoản');
-    expect(within(dialog).getByLabelText('Từ tài khoản')).toHaveValue(BANK_ID);
+    const to = within(dialog).getByLabelText(/^Đến tài khoản/);
+    expect(within(dialog).getByLabelText(/^Từ tài khoản/)).toHaveValue(BANK_ID);
     expect(within(to).queryByRole('option', { name: /Ví cũ/ })).not.toBeInTheDocument();
 
     await user.selectOptions(to, BANK_ID);
-    await user.type(within(dialog).getByLabelText('Số tiền'), '1000000');
+    await user.type(within(dialog).getByLabelText(/^Số tiền/), '1000000');
+    expect(within(dialog).queryByText('Sau khi lưu')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Chuyển tiền' }));
     expect(
       within(dialog).getByText('Tài khoản nguồn và tài khoản đích phải khác nhau.'),
     ).toBeInTheDocument();
+    expect(to).toHaveFocus();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
 
     await user.selectOptions(to, CASH_ID);
-    await user.type(within(dialog).getByLabelText('Mô tả'), 'Rút tiền mặt');
+    const preview = within(dialog).getByText('Sau khi lưu').parentElement;
+    expect(preview).toHaveTextContent('Số dư Vietcombank sẽ là 14.000.000đ (hiện có 15.000.000đ).');
+    expect(preview).toHaveTextContent('Số dư Ví tiền mặt sẽ là 2.250.000đ (hiện có 1.250.000đ).');
+    await user.type(within(dialog).getByLabelText(/^Mô tả/), 'Rút tiền mặt');
     await user.click(within(dialog).getByRole('button', { name: 'Chuyển tiền' }));
 
     expect(await screen.findByText('Đã chuyển khoản.')).toBeInTheDocument();
@@ -261,6 +266,50 @@ describe('Accounts page', () => {
       transferDate: todayDateKey(),
       description: 'Rút tiền mặt',
     });
+  });
+
+  it('welcomes a first-time user with Milo and explains the page and the opening balance', async () => {
+    stubApi((method, url) =>
+      method === 'GET' && url.pathname === '/api/v1/accounts'
+        ? json({ data: [], summary: { totalBalance: '0.00', liquidBalance: '0.00' } })
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/accounts');
+
+    const emptyTitle = await screen.findByText('Thêm tài khoản đầu tiên');
+    const emptyState = emptyTitle.parentElement?.parentElement as HTMLElement;
+    expect(within(emptyState).getByRole('img', { name: 'Milo chào mừng' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Mỗi tài khoản là một nơi giữ tiền của bạn',
+    );
+
+    await user.click(within(emptyState).getByRole('button', { name: 'Thêm tài khoản' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm tài khoản' });
+    expect(within(dialog).getByLabelText('Số dư ban đầu')).toHaveAccessibleDescription(
+      'Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.',
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Giải thích: Số dư ban đầu' }),
+    ).toHaveAccessibleDescription(/số tiền đang có trong tài khoản khi bạn bắt đầu theo dõi/);
+  });
+
+  it('previews the current balance when the opening balance of an account changes', async () => {
+    stubApi(listOnly);
+    const user = userEvent.setup();
+    renderApp('/accounts');
+
+    await user.click(await screen.findByRole('button', { name: 'Sửa tài khoản Vietcombank' }));
+    const dialog = screen.getByRole('dialog', { name: 'Sửa tài khoản' });
+    const type = within(dialog).getByLabelText('Loại tài khoản');
+    expect(type).toBeDisabled();
+    expect(type).toHaveAccessibleDescription('Không thể đổi loại tài khoản sau khi tạo.');
+    expect(within(dialog).queryByText('Sau khi lưu')).not.toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText('Số dư ban đầu'), '1000000');
+    expect(within(dialog).getByText('Sau khi lưu').parentElement).toHaveTextContent(
+      'Số dư hiện tại của Vietcombank sẽ là 16.000.000đ (hiện có 15.000.000đ)',
+    );
   });
 
   it('suggests archiving when the API refuses to delete a used account', async () => {
@@ -319,9 +368,11 @@ describe('Account detail page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sửa chuyển khoản Rút tiền mặt' }));
     const dialog = screen.getByRole('dialog', { name: 'Sửa chuyển khoản' });
-    await waitFor(() => expect(within(dialog).getByLabelText('Từ tài khoản')).toHaveValue(BANK_ID));
-    expect(within(dialog).getByLabelText('Đến tài khoản')).toHaveValue(CASH_ID);
-    const amount = within(dialog).getByLabelText('Số tiền');
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText(/^Từ tài khoản/)).toHaveValue(BANK_ID),
+    );
+    expect(within(dialog).getByLabelText(/^Đến tài khoản/)).toHaveValue(CASH_ID);
+    const amount = within(dialog).getByLabelText(/^Số tiền/);
     await user.clear(amount);
     await user.type(amount, '1200000');
     await user.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));

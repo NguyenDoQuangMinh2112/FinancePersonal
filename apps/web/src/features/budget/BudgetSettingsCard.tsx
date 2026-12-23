@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { CalendarRange, CircleAlert, Power, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CalendarRange, Power, RotateCcw, Save } from 'lucide-react';
+import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FieldMessage, FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { formatVnd } from '@/features/dashboard/format';
 import { cn } from '@/lib/utils';
-import { isValidDateKey } from './daily-budget';
+import { calculateDailyBudget, isValidDateKey } from './daily-budget';
+import { formatDateViShort } from './daily-budget-format';
 import { MAX_BUDGET_DAYS, type BudgetCategoryOption, type DailyBudgetConfig } from './types';
 
 const DAY_PRESETS = [7, 14, 30, 60] as const;
@@ -26,20 +28,10 @@ interface FormErrors {
   categories?: string;
 }
 
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="flex items-start gap-1.5 text-xs leading-4 text-danger-text">
-      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-      <span>{message}</span>
-    </p>
-  );
-}
-
 /**
  * Enabled-state settings card for the optional daily budget. Lets the user
- * configure total amount, start date, period length and which variable
- * categories count toward the daily allowance; rent/housing stays separate.
+ * configure total amount, start date, period length and which categories
+ * count toward the daily allowance (unticked ones, e.g. rent, stay separate).
  */
 export function BudgetSettingsCard({
   config,
@@ -53,12 +45,24 @@ export function BudgetSettingsCard({
   const [daysInput, setDaysInput] = useState(() => String(config.days));
   const [includedIds, setIncludedIds] = useState<string[]>(() => [...config.includedCategoryIds]);
   const [errors, setErrors] = useState<FormErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const [failedSubmits, setFailedSubmits] = useState(0);
+
+  // After a rejected submit, move focus to the first field with an error (DESIGN_SYSTEM §6.2).
+  useEffect(() => {
+    if (failedSubmits > 0) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [failedSubmits]);
 
   const amountValue = Number(amountDigits);
   const daysValue = Number(daysInput);
-  const validAmount = Number.isFinite(amountValue) && amountValue > 0;
   const validDays = Number.isInteger(daysValue) && daysValue >= 1 && daysValue <= MAX_BUDGET_DAYS;
-  const estimate = validAmount && validDays ? Math.floor(amountValue / daysValue) : null;
+  // Same calculation the overview and calendar use; DISABLED means the inputs are not valid yet.
+  const preview = calculateDailyBudget(
+    { ...config, enabled: true, totalAmount: amountValue, startDate, days: daysValue },
+    [],
+  );
 
   const toggleCategory = (id: string) => {
     setIncludedIds((current) =>
@@ -100,7 +104,10 @@ export function BudgetSettingsCard({
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      setFailedSubmits((count) => count + 1);
+      return;
+    }
 
     onSave(
       {
@@ -155,53 +162,33 @@ export function BudgetSettingsCard({
         </button>
       </div>
 
-      <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-5">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="mt-5 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,0.7fr)]">
-          <div className="space-y-1.5">
-            <Label htmlFor="budget-total-amount">Tổng ngân sách</Label>
-            <MoneyInput
-              id="budget-total-amount"
-              value={amountDigits}
-              onValueChange={(value) => {
-                setAmountDigits(value);
-              }}
-              placeholder="2.000.000"
-              aria-required="true"
-              aria-invalid={errors.amount ? true : undefined}
-              aria-describedby={
-                errors.amount ? 'budget-total-amount-error' : 'budget-total-amount-helper'
-              }
-            />
-            {errors.amount ? (
-              <FieldError id="budget-total-amount-error" message={errors.amount} />
-            ) : (
-              <p id="budget-total-amount-helper" className="text-xs leading-4 text-text-tertiary">
-                {estimate !== null
-                  ? `Trung bình khoảng ${formatVnd(estimate)}/ngày.`
-                  : 'Tổng tiền dành cho cả kỳ ngân sách.'}
-              </p>
+          {/* No `required` asterisk: every field here is required, so aria-required is set directly. */}
+          <FormField
+            id="budget-total-amount"
+            label="Tổng ngân sách"
+            hint="Số tiền bạn cho phép chi trong cả kỳ, ở các danh mục được tích bên dưới."
+            error={errors.amount}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                aria-required="true"
+                value={amountDigits}
+                onValueChange={(value) => {
+                  setAmountDigits(value);
+                }}
+                placeholder="2.000.000"
+              />
             )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="budget-start-date">Ngày bắt đầu</Label>
-            <Input
-              id="budget-start-date"
-              type="date"
-              value={startDate}
-              onChange={(event) => {
-                setStartDate(event.target.value);
-              }}
-              aria-required="true"
-              aria-invalid={errors.startDate ? true : undefined}
-              aria-describedby={
-                errors.startDate ? 'budget-start-date-error' : 'budget-start-date-helper'
-              }
-            />
-            {errors.startDate ? (
-              <FieldError id="budget-start-date-error" message={errors.startDate} />
-            ) : (
-              <p id="budget-start-date-helper" className="text-xs leading-4 text-text-tertiary">
+          <FormField
+            id="budget-start-date"
+            label="Ngày bắt đầu"
+            hint={
+              <>
                 Ngày đầu tiên của kỳ hạn mức.
                 {defaultStartDate && startDate !== defaultStartDate ? (
                   <button
@@ -214,33 +201,45 @@ export function BudgetSettingsCard({
                     Về hôm nay
                   </button>
                 ) : null}
-              </p>
+              </>
+            }
+            error={errors.startDate}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                aria-required="true"
+                type="date"
+                value={startDate}
+                onChange={(event) => {
+                  setStartDate(event.target.value);
+                }}
+              />
             )}
-          </div>
+          </FormField>
 
           <div className="space-y-1.5">
-            <Label htmlFor="budget-days">Số ngày</Label>
-            <Input
+            <FormField
               id="budget-days"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_BUDGET_DAYS}
-              value={daysInput}
-              onChange={(event) => {
-                setDaysInput(event.target.value);
-              }}
-              aria-required="true"
-              aria-invalid={errors.days ? true : undefined}
-              aria-describedby={errors.days ? 'budget-days-error' : 'budget-days-helper'}
-            />
-            {errors.days ? (
-              <FieldError id="budget-days-error" message={errors.days} />
-            ) : (
-              <p id="budget-days-helper" className="text-xs leading-4 text-text-tertiary">
-                Mặc định 30 ngày.
-              </p>
-            )}
+              label="Số ngày"
+              hint={`Độ dài kỳ, từ 1 đến ${MAX_BUDGET_DAYS} ngày (mặc định 30).`}
+              error={errors.days}
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  aria-required="true"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_BUDGET_DAYS}
+                  value={daysInput}
+                  onChange={(event) => {
+                    setDaysInput(event.target.value);
+                  }}
+                />
+              )}
+            </FormField>
             <div role="group" aria-label="Chọn nhanh số ngày" className="flex flex-wrap gap-1.5">
               {DAY_PRESETS.map((preset) => {
                 const selected = daysInput === String(preset);
@@ -269,7 +268,9 @@ export function BudgetSettingsCard({
 
         <fieldset
           aria-describedby={
-            errors.categories ? 'budget-categories-error' : 'budget-categories-helper'
+            errors.categories
+              ? 'budget-categories-helper budget-categories-error'
+              : 'budget-categories-helper'
           }
         >
           <legend className="text-sm font-medium leading-5 text-navy-950">
@@ -296,6 +297,7 @@ export function BudgetSettingsCard({
                     onChange={() => {
                       toggleCategory(category.id);
                     }}
+                    aria-invalid={errors.categories ? true : undefined}
                     className="size-4 shrink-0 accent-[var(--blue-500)]"
                   />
                   <span>{category.name}</span>
@@ -303,25 +305,43 @@ export function BudgetSettingsCard({
               );
             })}
           </div>
-          {errors.categories ? (
-            <FieldError id="budget-categories-error" message={errors.categories} />
-          ) : (
-            <p id="budget-categories-helper" className="mt-2 text-xs leading-4 text-text-tertiary">
-              Chỉ các khoản chi đã xác nhận thuộc danh mục được chọn mới trừ vào hạn mức ngày. Tiền
-              trọ / nhà ở luôn tách riêng.
-            </p>
-          )}
+          <p
+            id="budget-categories-helper"
+            className="mt-2 text-xs leading-[18px] text-text-secondary"
+          >
+            Chỉ khoản chi thuộc danh mục được tích mới trừ vào hạn mức ngày. Bỏ tích các khoản cố
+            định như tiền nhà để tách riêng.
+          </p>
+          <div className="mt-1">
+            <FieldMessage id="budget-categories-error" message={errors.categories} />
+          </div>
         </fieldset>
 
-        <div className="rounded-inner border border-[#d9d3ff] bg-[#f7f5ff] p-3 text-[12px] leading-5 text-navy-800">
-          <p className="flex items-start gap-2">
-            <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span>
-              Khi một ngày chi vượt hạn mức, phần còn lại sẽ được chia lại cho các ngày sau. Ví dụ:
-              60.000đ cho 2 ngày, ngày 1 chi 50.000đ → ngày 2 còn 10.000đ.
-            </span>
+        <AlertBanner
+          tone="info"
+          title={preview.status === 'DISABLED' ? 'Sau khi lưu' : 'Xem trước'}
+        >
+          {preview.status !== 'DISABLED' && preview.periodStart && preview.periodEnd ? (
+            <p>
+              Kỳ {formatDateViShort(preview.periodStart)} – {formatDateViShort(preview.periodEnd)} (
+              {daysValue} ngày): trung bình mỗi ngày được chi{' '}
+              <span className="font-semibold tabular-nums">
+                {formatVnd(preview.baseDailyAllowance)}
+              </span>
+              .
+            </p>
+          ) : null}
+          <p className={preview.status === 'DISABLED' ? undefined : 'mt-1'}>
+            Khi một ngày chi vượt hạn mức, phần còn lại sẽ được chia lại cho các ngày sau. Ví dụ:
+            60.000đ cho 2 ngày, ngày 1 chi 50.000đ → ngày 2 còn 10.000đ.
           </p>
-        </div>
+          <p className="mt-1">
+            {preview.status === 'DISABLED' ? null : (
+              <span className="font-semibold">Sau khi lưu: </span>
+            )}
+            Lịch bên dưới và thẻ “Hạn mức chi tiêu hôm nay” trên Dashboard dùng thiết lập này.
+          </p>
+        </AlertBanner>
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button type="button" variant="ghost" onClick={handleReset} className="sm:w-auto">

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AGENT_MAX_INPUT_CHARS, type AgentEventDraftDto } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { DRAFT_TEXTAREA_CLASS } from '../event-draft-form';
 import { createEventDraft, EVENT_DRAFTS_KEY } from '../event-drafts-api';
@@ -46,20 +46,25 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor={textId}>Mô tả sự kiện bạn muốn lên lịch</Label>
-        <textarea
-          id={textId}
-          value={text}
-          onChange={(changeEvent) => setText(changeEvent.target.value)}
-          rows={3}
-          maxLength={AGENT_MAX_INPUT_CHARS}
-          disabled={submitting}
-          placeholder="Ví dụ: nhắc sinh nhật mẹ 12/3 trước 1 tuần"
-          className={DRAFT_TEXTAREA_CLASS}
-        />
-      </div>
-      <div className="flex flex-wrap gap-1.5" aria-label="Câu mẫu">
+      <FormField
+        id={textId}
+        label="Mô tả sự kiện bạn muốn lên lịch"
+        hint="Ghi rõ việc gì, ngày nào (giờ nếu có) và muốn được nhắc trước bao lâu."
+      >
+        {(field) => (
+          <textarea
+            {...field}
+            value={text}
+            onChange={(changeEvent) => setText(changeEvent.target.value)}
+            rows={3}
+            maxLength={AGENT_MAX_INPUT_CHARS}
+            disabled={submitting}
+            placeholder="Ví dụ: nhắc sinh nhật mẹ 12/3 trước 1 tuần"
+            className={DRAFT_TEXTAREA_CLASS}
+          />
+        )}
+      </FormField>
+      <div role="group" aria-label="Câu mẫu" className="flex flex-wrap gap-1.5">
         {EXAMPLES.map((example) => (
           <button
             key={example}

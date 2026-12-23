@@ -79,6 +79,10 @@ export const pageLoaders = {
     import('@/features/activity/ActivityPage').then((module) => ({
       default: module.ActivityPage,
     })),
+  emailDigestUnsubscribe: (): Promise<{ default: ComponentType }> =>
+    import('@/features/notifications/EmailDigestUnsubscribePage').then((module) => ({
+      default: module.EmailDigestUnsubscribePage,
+    })),
 } satisfies Record<string, PageLoader>;
 
 const ROUTE_LOADERS: ReadonlyArray<{ pattern: RegExp; loader: PageLoader }> = [

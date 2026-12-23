@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { matchesShoppingSearch } from './shopping-calculations';
+import {
+  matchesShoppingSearch,
+  plannedTotalAfterSave,
+  summarizeShopping,
+} from './shopping-calculations';
 import type { ShoppingItem } from './types';
 
 const ITEM: ShoppingItem = {
@@ -30,5 +34,34 @@ describe('matchesShoppingSearch', () => {
     expect(matchesShoppingSearch(ITEM, 'sang som')).toBe(true);
     expect(matchesShoppingSearch(ITEM, 'GOOGLE.COM/TRAVEL')).toBe(true);
     expect(matchesShoppingSearch(ITEM, 'apple')).toBe(false);
+  });
+});
+
+describe('plannedTotalAfterSave', () => {
+  const OTHER: ShoppingItem = { ...ITEM, id: 'shop-other', estimatedPrice: 3_000_000 };
+
+  it('adds a new planned item and ignores a new cancelled one', () => {
+    expect(plannedTotalAfterSave(3_000_000, null, 'PLANNED', 500_000)).toBe(3_500_000);
+    expect(plannedTotalAfterSave(3_000_000, null, 'CANCELLED', 500_000)).toBe(3_000_000);
+  });
+
+  it('swaps the old estimate of a planned item for the new one', () => {
+    expect(plannedTotalAfterSave(4_200_000, ITEM, 'PLANNED', 1_500_000)).toBe(4_500_000);
+    expect(plannedTotalAfterSave(4_200_000, ITEM, 'CANCELLED', 1_500_000)).toBe(3_000_000);
+  });
+
+  it('counts a cancelled item again only when it is reopened', () => {
+    const cancelled: ShoppingItem = { ...ITEM, status: 'CANCELLED' };
+    expect(plannedTotalAfterSave(3_000_000, cancelled, 'PLANNED', 1_200_000)).toBe(4_200_000);
+    expect(plannedTotalAfterSave(3_000_000, cancelled, 'CANCELLED', 1_200_000)).toBe(3_000_000);
+  });
+
+  it('matches summarizeShopping after the save', () => {
+    const today = '2027-02-01';
+    const before = summarizeShopping([ITEM, OTHER], today).plannedTotal;
+    const saved = { ...ITEM, estimatedPrice: 900_000 };
+    expect(plannedTotalAfterSave(before, ITEM, 'PLANNED', 900_000)).toBe(
+      summarizeShopping([saved, OTHER], today).plannedTotal,
+    );
   });
 });

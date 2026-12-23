@@ -65,8 +65,13 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+const NO_ACCOUNTS = { data: [], summary: { totalBalance: '0.00', liquidBalance: '0.00' } };
+
 /** `monthFor` decides the monthly report per requested month. */
-function stubApi(monthFor: (year: number, month: number) => MonthlyReportDto) {
+function stubApi(
+  monthFor: (year: number, month: number) => MonthlyReportDto,
+  accounts: unknown = ACCOUNTS,
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -76,7 +81,7 @@ function stubApi(monthFor: (year: number, month: number) => MonthlyReportDto) {
         return json(monthFor(year, Number(url.searchParams.get('month'))));
       }
       if (url.pathname === '/api/v1/reports/annual') return json(ANNUAL_REPORT);
-      if (url.pathname === '/api/v1/accounts') return json(ACCOUNTS);
+      if (url.pathname === '/api/v1/accounts') return json(accounts);
       return json(
         { error: { code: 'NOT_FOUND', message: 'x', details: null, requestId: 'r' } },
         404,
@@ -138,6 +143,17 @@ describe('Financial overview page', () => {
     const kpis = await screen.findByRole('region', { name: 'Chỉ số tháng 12/2026' });
     expect(within(kpis).getByText('20.000.000đ')).toBeInTheDocument();
     expect(within(kpis).getByText('70%')).toBeInTheDocument();
+    // Guidance: page intro, the gross/refund split behind "ròng", and how each figure is computed.
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Bức tranh tài chính của bạn trong một tháng',
+    );
+    expect(within(kpis).getByText('Chi 3.500.000đ · Hoàn 200.000đ')).toBeInTheDocument();
+    expect(
+      within(kpis).getByRole('button', { name: 'Giải thích: Dòng tiền ròng' }),
+    ).toHaveAccessibleDescription(/^Thu nhập − Chi tiêu ròng\./);
+    expect(
+      screen.getByRole('button', { name: 'Giải thích: Tổng quan tài khoản' }),
+    ).toHaveAccessibleDescription(/Tiền khả dụng là phần có thể chi ngay/);
 
     expect(await screen.findByRole('link', { name: 'Vietcombank' })).toHaveAttribute(
       'href',
@@ -171,21 +187,27 @@ describe('Financial overview page', () => {
     expect(await screen.findByRole('region', { name: 'Chỉ số tháng 11/2026' })).toBeVisible();
   });
 
-  it('shows the empty-month and no-budget states', async () => {
-    stubApi((year, month) =>
-      monthlyReport(year, month, {
-        summary: EMPTY_SUMMARY,
-        budgetTotals: null,
-        unbudgetedNetExpenses: '0.00',
-        categories: [],
-      }),
+  it('shows the empty-month, no-budget and no-account states with their next step', async () => {
+    stubApi(
+      (year, month) =>
+        monthlyReport(year, month, {
+          summary: EMPTY_SUMMARY,
+          budgetTotals: null,
+          unbudgetedNetExpenses: '0.00',
+          categories: [],
+        }),
+      NO_ACCOUNTS,
     );
     renderApp('/financial?year=2026&month=12');
 
     expect(await screen.findByText(/Chưa có hoạt động trong tháng này/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Thêm giao dịch' })).toHaveAttribute(
       'href',
-      '/transactions',
+      '/transactions?new=1',
+    );
+    expect(await screen.findByRole('link', { name: 'Thêm tài khoản' })).toHaveAttribute(
+      'href',
+      '/accounts',
     );
     expect(screen.getByRole('link', { name: /Chưa có ngân sách/ })).toHaveAttribute(
       'href',

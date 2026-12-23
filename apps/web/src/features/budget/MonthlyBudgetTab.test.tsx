@@ -223,6 +223,29 @@ describe('Monthly budget tab', () => {
     ).toHaveAttribute('aria-valuenow', '100');
   });
 
+  it('explains the page and how the summary numbers are computed', async () => {
+    setupBackend([MARCH_BUDGET]);
+    const user = userEvent.setup();
+    renderApp('/budgets?year=2027&month=3');
+
+    const guide = screen.getByRole('region', { name: 'Hướng dẫn nhanh' });
+    expect(guide).toHaveTextContent('Ngân sách không làm thay đổi số dư tài khoản.');
+    await user.click(within(guide).getByRole('button', { name: 'Xem cách dùng' }));
+    expect(within(guide).getByText(/% đã dùng = Thực tế ÷ Số tiền kế hoạch × 100/)).toBeVisible();
+
+    const overview = await screen.findByRole('region', {
+      name: 'Tổng quan ngân sách tháng 3/2027',
+    });
+    expect(
+      within(overview).getByRole('button', { name: 'Giải thích: Tỷ lệ sử dụng' }),
+    ).toHaveAccessibleDescription(/Thực tế ÷ Đã lên kế hoạch × 100/);
+    expect(
+      within(overview).getByRole('button', {
+        name: 'Giải thích: Chi tiêu chưa có trong ngân sách',
+      }),
+    ).toHaveAccessibleDescription(/chưa có trong ngân sách này/);
+  });
+
   it('creates a budget for an empty month with the entered category lines', async () => {
     const backend = setupBackend();
     const user = userEvent.setup();

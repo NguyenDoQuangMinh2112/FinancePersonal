@@ -24,6 +24,8 @@ function hasAnyPhrase(normalized: string, phrases: readonly string[]): boolean {
 const LOOKUP_INTENT_PHRASES = [
   'bao nhieu',
   'bao gio',
+  // "đội nào vô địch World Cup 2022", "khoản nào": a which-question, not a capture.
+  'nao',
   'tieu gi',
   'chi gi',
   'tieu nhung gi',

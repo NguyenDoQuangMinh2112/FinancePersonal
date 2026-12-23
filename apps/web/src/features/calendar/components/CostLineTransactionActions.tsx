@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Link2, Link2Off, Plus } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Modal } from '@/features/goals/components/Modal';
 import { invalidateTransactionQueries } from '@/features/transactions/api';
 import { formatDateDisplay, formatVndMoney } from '@/features/transactions/format';
@@ -108,6 +109,14 @@ export function CostLineTransactionActions({
             <Link2 className="size-4" aria-hidden="true" />
             Liên kết giao dịch có sẵn
           </Button>
+          <InfoTooltip
+            label={`Giải thích: ghi chi thực tế cho ${line.title}`}
+            className="self-center"
+          >
+            “Tạo giao dịch” ghi một khoản chi mới và trừ vào số dư tài khoản. “Liên kết giao dịch có
+            sẵn” dùng khoản chi bạn đã ghi trước đó nên số dư không đổi. Cách nào cũng được tính vào
+            chi phí thực tế của khoản này.
+          </InfoTooltip>
         </div>
       )}
 

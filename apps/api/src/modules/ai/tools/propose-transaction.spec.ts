@@ -48,5 +48,11 @@ describe('propose_transactions', () => {
       expect.objectContaining({ amount: '23000', categoryId: 'cat-other', description: 'Mua rau' }),
     ]);
     expect(result.fallbackText).toContain('tổng chi 53.000đ');
+    // Vietnamese DD/MM/YYYY in the card title and in Milo's reply, never ISO.
+    expect(result.proposals?.map((proposal) => proposal.summaryVi)).toEqual([
+      'Chi 30.000đ — Ăn trưa (22/12/2026)',
+      'Chi 23.000đ — Mua rau (22/12/2026)',
+    ]);
+    expect(result.fallbackText).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });

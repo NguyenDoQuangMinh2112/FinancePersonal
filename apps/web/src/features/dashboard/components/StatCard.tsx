@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { cn } from '@/lib/utils';
 import type { KpiTone } from '../types';
 
@@ -27,6 +29,8 @@ export interface StatCardProps {
   budgetProgress?: { pct: number };
   /** Module the figure comes from; the whole card becomes a link to it. */
   to?: string;
+  /** How the figure is computed, behind an (i) button in the card's corner. */
+  info?: ReactNode;
 }
 
 export function StatCard({
@@ -37,9 +41,10 @@ export function StatCard({
   deltaPct,
   budgetProgress,
   to,
+  info,
 }: StatCardProps) {
   const className = cn(
-    'relative flex min-h-[126px] flex-col justify-center overflow-hidden rounded-card px-4 py-4 shadow-card sm:px-5',
+    'relative flex h-full min-h-[126px] flex-col justify-center overflow-hidden rounded-card px-4 py-4 shadow-card sm:px-5',
     CARD_TONE[tone],
     to &&
       'transition-shadow hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]',
@@ -57,7 +62,14 @@ export function StatCard({
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="text-[12.5px] font-semibold leading-[18px] text-navy-900/85">{label}</p>
+        <p
+          className={cn(
+            'text-[12.5px] font-semibold leading-[18px] text-navy-900/85',
+            info && 'pr-6',
+          )}
+        >
+          {label}
+        </p>
         <p className="mt-0.5 whitespace-nowrap font-display text-[20px] font-extrabold leading-7 tracking-[-0.015em] text-navy-950 tabular-nums 3xl:text-[23px]">
           {value}
         </p>
@@ -94,11 +106,22 @@ export function StatCard({
     </div>
   );
 
-  return to ? (
+  const card = to ? (
     <Link to={to} className={className}>
       {content}
     </Link>
   ) : (
     <article className={className}>{content}</article>
+  );
+  if (!info) return card;
+
+  // The (i) sits beside the card, not inside it: a button cannot live in a link, and the card clips.
+  return (
+    <div className="relative">
+      {card}
+      <InfoTooltip label={`Giải thích: ${label}`} className="absolute right-2 top-2 z-10">
+        {info}
+      </InfoTooltip>
+    </div>
   );
 }

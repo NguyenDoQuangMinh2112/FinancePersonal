@@ -16,6 +16,21 @@ import { ToolRegistryService } from './tool-registry.service';
 import type { ToolContext } from './tools/types';
 
 /**
+ * Postgres text/jsonb reject U+0000, which LLM replies occasionally contain: one stray
+ * NUL would otherwise fail the whole turn's insert. Only walks plain objects/arrays.
+ */
+export function stripNul<T>(value: T): T {
+  if (typeof value === 'string') return value.replaceAll('\u0000', '') as T;
+  if (Array.isArray(value)) return value.map((item: unknown) => stripNul(item)) as T;
+  if (value !== null && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, stripNul(item)]),
+    ) as T;
+  }
+  return value;
+}
+
+/**
  * Per-message flow: conversation guard -> deterministic tool-calling agent
  * loop (Groq -> Gemini -> OpenRouter) -> zero-cost rules fallback -> persist
  * messages (+ a PENDING proposal when L2 `propose_transaction` produced a
@@ -92,20 +107,27 @@ export class AiOrchestratorService {
       }
     }
 
-    const finalOutcome: AssistantOutcome = outcome ?? {
-      text: 'Milo chưa thể xử lý yêu cầu này lúc này. Bạn thử diễn đạt lại giúp Milo nhé!',
-      mood: 'thinking',
-      provider: 'rules',
-      model: null,
-      toolsUsed: [],
-      iterations: 0,
-    };
+    const finalOutcome: AssistantOutcome = stripNul(
+      outcome ?? {
+        text: 'Milo chưa thể xử lý yêu cầu này lúc này. Bạn thử diễn đạt lại giúp Milo nhé!',
+        mood: 'thinking',
+        provider: 'rules',
+        model: null,
+        toolsUsed: [],
+        iterations: 0,
+      },
+    );
     const uiPayloads = finalOutcome.uiPayloads ?? [];
 
     const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
     const { proposalDtos } = await this.prisma.$transaction(async (tx) => {
       await tx.aiMessage.create({
-        data: { id: randomUUID(), conversationId: conv.id, role: 'user', content: message },
+        data: {
+          id: randomUUID(),
+          conversationId: conv.id,
+          role: 'user',
+          content: stripNul(message),
+        },
       });
 
       const createdProposals: ProposalDto[] = [];

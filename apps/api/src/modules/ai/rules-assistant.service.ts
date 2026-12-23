@@ -129,14 +129,80 @@ const HOLIDAY_MONEY_PHRASES = [
   'bao nhieu',
 ];
 
+// Not bare "mua gì": "hôm qua tôi đã mua gì?" asks for transactions, not the shopping list.
 const SHOPPING_PHRASES = [
   'mua sam',
   'danh sach mua',
   'can mua',
-  'mua gi',
+  'nen mua gi',
+  'chua mua',
+  'du dinh mua',
   'shopping',
   'uu tien mua',
 ];
+
+const SHOPPING_SUMMARY_PHRASES = [
+  'tong quan',
+  'tom tat',
+  'tong',
+  'bao nhieu mon',
+  'may mon',
+  'can bao nhieu',
+  'het bao nhieu',
+  'bao nhieu tien',
+];
+
+// Not "hàng tháng": "ngân sách hàng tháng" is a budget question.
+const RECURRING_PHRASES = [
+  'dinh ky',
+  'dinh ki',
+  'dang ky',
+  'dang ki',
+  'thue bao',
+  'subscription',
+  'subscriptions',
+  'tu dong tru',
+  'tru tu dong',
+  'tu dong gia han',
+  'gia han',
+  'khoan co dinh',
+  'chi phi co dinh',
+  'co dinh',
+  'sap den han',
+  'den han',
+  'toi han',
+  'tra gop',
+  'lap lai',
+  'tam dung',
+  'quy tac',
+];
+
+const RECURRING_UPCOMING_PHRASES = [
+  'sap den han',
+  'den han',
+  'toi han',
+  'sap toi',
+  'sap den',
+  'sap bi tru',
+  'tu dong tru',
+  'tru tu dong',
+  'tuan nay',
+  'tuan toi',
+  'tuan sau',
+  'thang toi',
+  'thang sau',
+];
+
+const RECURRING_BURDEN_PHRASES = ['moi thang', 'hang thang', 'tong', 'co dinh', 'chiem'];
+
+/** "7 ngày tới" → 7; "tuần này/tới/sau" → 7; otherwise undefined. */
+function upcomingWindowDays(normalized: string): number | undefined {
+  const explicit = /(?:^|[^a-z0-9])(\d{1,3})\s*ngay\s*(?:toi|nua|sap toi|sap den)(?![a-z0-9])/.exec(
+    normalized,
+  )?.[1];
+  if (explicit) return Math.max(1, Number(explicit));
+  return hasAnyPhrase(normalized, ['tuan nay', 'tuan toi', 'tuan sau']) ? 7 : undefined;
+}
 
 const ESTIMATE_PHRASES = [
   'neu mua',
@@ -174,6 +240,11 @@ export class RulesAssistantService {
   async *respond(input: { message: string; ctx: ToolContext }): AsyncGenerator<AssistantLoopEvent> {
     const { message, ctx } = input;
     const normalized = normalizeVnText(message);
+    // "mỗi tháng tôi…" normalizes like "tháng tới": read upcoming windows without that subject.
+    const windowText = normalized.replace(
+      /\b((?:moi|hang) (?:tuan|thang|nam)) toi(?![a-z0-9]| han)/g,
+      '$1',
+    );
     const dateRange = resolveVnDateRange(message, ctx.todayLocal);
     const extracted = extractAmountAndDate(message, { now: ctx.now });
     const parsed = parseVnExpense(message, { now: ctx.now });
@@ -361,7 +432,70 @@ export class RulesAssistantService {
       }
     }
 
-    // 4) Upcoming events / anniversaries / bills.
+    // 4) Recurring rules / subscriptions (read-only; managed at /settings?tab=recurring),
+    // before events so "khoản nào sắp đến hạn" lists the rules that come due.
+    if (lookupAllowed && hasAnyPhrase(normalized, RECURRING_PHRASES)) {
+      const windowDays = upcomingWindowDays(windowText);
+      const calls: Array<[string, Record<string, unknown>]> = [];
+      if (hasAnyPhrase(normalized, ['tam dung', 'dung lai', 'ngung'])) {
+        calls.push(['get_recurring_rules', { status: 'PAUSED' }]);
+      } else if (windowDays !== undefined || hasAnyPhrase(windowText, RECURRING_UPCOMING_PHRASES)) {
+        const days = Math.min(90, windowDays ?? 30);
+        calls.push(['get_upcoming_recurring_occurrences', { days }]);
+        // Bills may also be calendar events ("hóa đơn sắp đến hạn").
+        if (hasAnyPhrase(normalized, EVENT_PHRASES)) calls.push(['get_upcoming_events', { days }]);
+      } else if (hasAnyPhrase(normalized, RECURRING_BURDEN_PHRASES)) {
+        calls.push(['get_recurring_burden', {}]);
+      } else {
+        calls.push(['get_recurring_rules', {}]);
+      }
+      const results: Array<[string, ToolResult]> = [];
+      for (const [name, args] of calls) {
+        yield { type: 'status', message: statusOf(name) };
+        const result = await call(name, args);
+        if (result) results.push([name, result]);
+      }
+      const [firstResult] = results;
+      if (firstResult) {
+        yield makeAnswer({
+          text: results.map(([, result]) => result.fallbackText).join('\n\n'),
+          mood: firstResult[1].suggestedMood ?? 'reminder',
+          toolsUsed: results.map(([name]) => name),
+          uiPayloads: uiPayloadsOf(...results.map(([, result]) => result)),
+        });
+        return;
+      }
+    }
+
+    // 5) Shopping list / summary (read-only: marking an item bought stays on /shopping),
+    // before events so "sắp tới cần mua gì" reads the shopping list.
+    if (lookupAllowed && hasAnyPhrase(normalized, SHOPPING_PHRASES)) {
+      const wantsSummary = hasAnyPhrase(normalized, SHOPPING_SUMMARY_PHRASES);
+      const name = wantsSummary ? 'get_shopping_summary' : 'get_shopping_list';
+      const args: Record<string, unknown> = {};
+      if (!wantsSummary) {
+        if (hasAnyPhrase(normalized, ['uu tien cao', 'gap', 'can gap'])) args.priority = 'HIGH';
+        else if (hasAnyPhrase(normalized, ['uu tien thap'])) args.priority = 'LOW';
+        if (hasAnyPhrase(normalized, ['qua han', 'tre han', 'qua ngay'])) args.overdue = true;
+        const days =
+          upcomingWindowDays(windowText) ??
+          (hasAnyPhrase(normalized, ['sap toi', 'sap den']) ? 7 : undefined);
+        if (days !== undefined) args.dueWithinDays = Math.min(90, days);
+      }
+      yield { type: 'status', message: statusOf(name) };
+      const result = await call(name, args);
+      if (result) {
+        yield makeAnswer({
+          text: result.fallbackText,
+          mood: result.suggestedMood ?? 'reminder',
+          toolsUsed: [name],
+          uiPayloads: uiPayloadsOf(result),
+        });
+        return;
+      }
+    }
+
+    // 5b) Upcoming events / anniversaries / bills.
     if (lookupAllowed && hasAnyPhrase(normalized, EVENT_PHRASES)) {
       const daysMatch =
         /(?:^|[^a-z0-9])(\d{1,3})\s*ngay\s*(?:toi|nua|sap toi|sap den)(?![a-z0-9])/.exec(
@@ -375,24 +509,6 @@ export class RulesAssistantService {
           text: result.fallbackText,
           mood: result.suggestedMood ?? 'reminder',
           toolsUsed: ['get_upcoming_events'],
-          uiPayloads: uiPayloadsOf(result),
-        });
-        return;
-      }
-    }
-
-    // 5) Shopping list.
-    if (lookupAllowed && hasAnyPhrase(normalized, SHOPPING_PHRASES)) {
-      const args: Record<string, unknown> = {};
-      if (hasAnyPhrase(normalized, ['uu tien cao', 'gap', 'can gap'])) args.priority = 'HIGH';
-      else if (hasAnyPhrase(normalized, ['uu tien thap'])) args.priority = 'LOW';
-      yield { type: 'status', message: statusOf('get_shopping_list') };
-      const result = await call('get_shopping_list', args);
-      if (result) {
-        yield makeAnswer({
-          text: result.fallbackText,
-          mood: result.suggestedMood ?? 'reminder',
-          toolsUsed: ['get_shopping_list'],
           uiPayloads: uiPayloadsOf(result),
         });
         return;
@@ -636,10 +752,17 @@ export class RulesAssistantService {
     }
 
     // 12) Greeting / chitchat / no amount / multiple amounts — deterministic parser reply.
-    yield makeAnswer({
-      text: parsed.replyVi,
-      mood: parsed.miloMood,
-      toolsUsed: [],
-    });
+    // A parsed amount that was not captured (a question) must not claim "đã ghi nhận".
+    yield parsed.isTransaction
+      ? makeAnswer({
+          text: 'Mình chưa chắc bạn muốn ghi một khoản thu/chi hay tra cứu thông tin. Muốn ghi, bạn nhắn kiểu "cà phê 30 nghìn"; muốn xem số liệu, bạn hỏi kiểu "hôm nay tiêu bao nhiêu?" nhé.',
+          mood: 'thinking',
+          toolsUsed: [],
+        })
+      : makeAnswer({
+          text: parsed.replyVi,
+          mood: parsed.miloMood,
+          toolsUsed: [],
+        });
   }
 }

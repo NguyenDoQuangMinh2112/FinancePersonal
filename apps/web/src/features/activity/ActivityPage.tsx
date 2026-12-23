@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE } from '@finmate/contracts';
 import { History, LoaderCircle, RefreshCw } from 'lucide-react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { retryUnlessClientError } from '@/features/accounts/accounts-api';
 import { useAuth } from '@/features/auth/auth-context';
@@ -121,6 +123,17 @@ export function ActivityPage() {
           </div>
         </section>
 
+        <PageGuide
+          id="activity"
+          summary="Nhật ký giúp bạn kiểm tra lại đã thay đổi gì và khi nào, kể cả các giao dịch Milo lưu giúp bạn."
+          steps={[
+            'Bấm vào một dòng để mở bản ghi đó. Nếu bản ghi đã bị xoá, bạn sẽ được đưa tới trang danh sách của mục đó.',
+            'Chọn “Loại hoạt động” để chỉ xem giao dịch, ngân sách, quỹ tiết kiệm…',
+            'Nhật ký chỉ để xem: muốn sửa hay hoàn tác, hãy mở bản ghi và thay đổi ở đó.',
+            'Bấm “Tải thêm” ở cuối danh sách để xem các hoạt động cũ hơn.',
+          ]}
+        />
+
         {feed.isPending || loadError ? (
           <DataLoadState
             loading={feed.isPending && !loadError}
@@ -128,26 +141,32 @@ export function ActivityPage() {
             onRetry={() => void feed.refetch()}
             label="Đang tải hoạt động…"
           />
+        ) : items.length === 0 && !entityType ? (
+          <MiloEmptyState
+            title="Chưa có hoạt động nào"
+            description="Mỗi khi bạn (hoặc Milo) thêm giao dịch, lập ngân sách hay nạp tiền vào quỹ, nhật ký sẽ ghi lại ở đây. Hãy bắt đầu bằng giao dịch đầu tiên nhé!"
+            action={
+              <Button asChild>
+                <Link to="/transactions?new=1">Thêm giao dịch đầu tiên</Link>
+              </Button>
+            }
+          />
         ) : items.length === 0 ? (
           <section className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card">
             <p className="text-sm font-semibold text-navy-950">
-              {entityType ? 'Không có hoạt động nào thuộc loại này' : 'Chưa có hoạt động nào'}
+              Không có hoạt động nào thuộc loại này
             </p>
             <p className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-5 text-text-secondary">
-              {entityType
-                ? 'Hãy chọn loại khác hoặc xem toàn bộ hoạt động.'
-                : 'Khi bạn ghi giao dịch, lập ngân sách hay nạp quỹ, lịch sử sẽ hiện ở đây.'}
+              Hãy chọn loại khác hoặc xem toàn bộ hoạt động.
             </p>
-            {entityType ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="mt-4"
-                onClick={() => setFilter('')}
-              >
-                Xem tất cả hoạt động
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-4"
+              onClick={() => setFilter('')}
+            >
+              Xem tất cả hoạt động
+            </Button>
           </section>
         ) : (
           <section

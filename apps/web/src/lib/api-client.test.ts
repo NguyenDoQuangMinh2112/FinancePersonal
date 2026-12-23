@@ -97,7 +97,9 @@ describe('apiRequest', () => {
     const unsubscribe = onAuthFailure(listener);
     fetchMock
       .mockResolvedValueOnce(errorResponse(401, 'UNAUTHENTICATED', 'Authentication required.'))
-      .mockResolvedValueOnce(errorResponse(401, 'REFRESH_TOKEN_INVALID', 'Refresh token is invalid.'));
+      .mockResolvedValueOnce(
+        errorResponse(401, 'REFRESH_TOKEN_INVALID', 'Refresh token is invalid.'),
+      );
 
     await expect(apiRequest('/accounts')).rejects.toBeInstanceOf(ApiError);
     expect(listener).toHaveBeenCalledTimes(1);

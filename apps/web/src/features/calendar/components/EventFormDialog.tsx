@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowUpRight, Save } from 'lucide-react';
+import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FieldMessage, FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Modal } from '@/features/goals/components/Modal';
-import { FieldError } from '@/features/goals/components/FieldError';
 import { createPreviewId } from '@/lib/preview-id';
 import { isValidDateKey, isValidTime, todayDateKey } from '../date-utils';
 import {
@@ -40,6 +41,11 @@ interface FormErrors {
 const TEXTAREA_CLASS =
   'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
 
+/** Joins aria-describedby ids, e.g. a field hint plus an error shared by two fields. */
+function describedBy(...ids: Array<string | false | undefined>): string | undefined {
+  return ids.filter(Boolean).join(' ') || undefined;
+}
+
 /** Create/edit dialog for calendar events. Event details (costs, checklist, schedule) live on `/events/:id`. */
 export function EventFormDialog({
   event,
@@ -56,7 +62,9 @@ export function EventFormDialog({
     event?.category ?? prefill?.category ?? 'PERSONAL',
   );
   const [status, setStatus] = useState<EventStatus>(event?.status ?? 'PLANNED');
-  const [startDate, setStartDate] = useState(event?.startDate ?? prefill?.startDate ?? fallbackDate);
+  const [startDate, setStartDate] = useState(
+    event?.startDate ?? prefill?.startDate ?? fallbackDate,
+  );
   const [endDate, setEndDate] = useState(
     event?.endDate ?? prefill?.endDate ?? prefill?.startDate ?? fallbackDate,
   );
@@ -66,13 +74,14 @@ export function EventFormDialog({
   const [location, setLocation] = useState(event?.location ?? prefill?.location ?? '');
   const [reminder, setReminder] = useState<EventReminder>(event?.reminder ?? 'DAY_1');
   const [notes, setNotes] = useState(event?.notes ?? prefill?.notes ?? '');
-  const [checklist] = useState<EventChecklistItem[]>(() =>
-    event?.checklist ??
-    (prefill?.checklist ?? []).map((itemTitle) => ({
-      id: createPreviewId('chk'),
-      title: itemTitle,
-      done: false,
-    })),
+  const [checklist] = useState<EventChecklistItem[]>(
+    () =>
+      event?.checklist ??
+      (prefill?.checklist ?? []).map((itemTitle) => ({
+        id: createPreviewId('chk'),
+        title: itemTitle,
+        done: false,
+      })),
   );
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -143,92 +152,116 @@ export function EventFormDialog({
       size="lg"
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="event-title">
-            Tên sự kiện{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Input
-            id="event-title"
-            value={title}
-            onChange={(changeEvent) => {
-              setTitle(changeEvent.target.value);
-            }}
-            placeholder="Ví dụ: Du lịch Đà Lạt"
-            autoFocus
-            aria-required="true"
-            aria-invalid={errors.title ? true : undefined}
-            aria-describedby={errors.title ? 'event-title-error' : undefined}
-          />
-          <FieldError id="event-title-error" message={errors.title} />
+        <FormField
+          id="event-title"
+          label="Tên sự kiện"
+          required
+          hint="Tên hiện trên lịch, trong “Sự kiện sắp tới” và trong lời nhắc."
+          error={errors.title}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={title}
+              onChange={(changeEvent) => {
+                setTitle(changeEvent.target.value);
+              }}
+              placeholder="Ví dụ: Du lịch Đà Lạt"
+              autoFocus
+            />
+          )}
+        </FormField>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="event-category"
+            label="Danh mục"
+            hint="Quyết định màu của sự kiện trên lịch và dùng để lọc."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={category}
+                onChange={(changeEvent) => {
+                  setCategory(changeEvent.target.value as EventCategory);
+                }}
+              >
+                {EVENT_CATEGORY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField
+            id="event-status"
+            label="Trạng thái"
+            hint="Sự kiện đã hoàn thành hoặc đã huỷ không còn được nhắc và không cộng vào “Chi phí dự kiến” của lịch."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={status}
+                onChange={(changeEvent) => {
+                  setStatus(changeEvent.target.value as EventStatus);
+                }}
+              >
+                {EVENT_STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="event-category">Danh mục</Label>
-            <Select
-              id="event-category"
-              value={category}
-              onChange={(changeEvent) => {
-                setCategory(changeEvent.target.value as EventCategory);
-              }}
-            >
-              {EVENT_CATEGORY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="event-status">Trạng thái</Label>
-            <Select
-              id="event-status"
-              value={status}
-              onChange={(changeEvent) => {
-                setStatus(changeEvent.target.value as EventStatus);
-              }}
-            >
-              {EVENT_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <FormField
+            id="event-start-date"
+            label="Ngày bắt đầu"
+            hint="Lời nhắc được tính ngược từ lúc sự kiện bắt đầu."
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={startDate}
+                onChange={(changeEvent) => {
+                  setStartDate(changeEvent.target.value);
+                }}
+                aria-invalid={errors.dates ? true : undefined}
+                aria-describedby={describedBy(
+                  field['aria-describedby'],
+                  errors.dates && 'event-dates-error',
+                )}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="event-end-date"
+            label="Ngày kết thúc"
+            hint="Sự kiện nhiều ngày hiện trên mọi ngày trong khoảng này."
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={endDate}
+                onChange={(changeEvent) => {
+                  setEndDate(changeEvent.target.value);
+                }}
+                aria-invalid={errors.dates ? true : undefined}
+                aria-describedby={describedBy(
+                  field['aria-describedby'],
+                  errors.dates && 'event-dates-error',
+                )}
+              />
+            )}
+          </FormField>
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="event-start-date">Ngày bắt đầu</Label>
-            <Input
-              id="event-start-date"
-              type="date"
-              value={startDate}
-              onChange={(changeEvent) => {
-                setStartDate(changeEvent.target.value);
-              }}
-              aria-invalid={errors.dates ? true : undefined}
-              aria-describedby={errors.dates ? 'event-dates-error' : undefined}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="event-end-date">Ngày kết thúc</Label>
-            <Input
-              id="event-end-date"
-              type="date"
-              value={endDate}
-              onChange={(changeEvent) => {
-                setEndDate(changeEvent.target.value);
-              }}
-              aria-invalid={errors.dates ? true : undefined}
-              aria-describedby={errors.dates ? 'event-dates-error' : undefined}
-            />
-          </div>
-        </div>
-        <FieldError id="event-dates-error" message={errors.dates} />
+        <FieldMessage id="event-dates-error" message={errors.dates} />
 
         <div className="rounded-inner border border-border bg-surface-subtle p-3">
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-navy-950">
@@ -238,10 +271,14 @@ export function EventFormDialog({
               onChange={(changeEvent) => {
                 setAllDay(changeEvent.target.checked);
               }}
+              aria-describedby="event-all-day-hint"
               className="size-4 accent-[var(--blue-500)]"
             />
             Cả ngày
           </label>
+          <p id="event-all-day-hint" className="mt-1 text-xs leading-[18px] text-text-secondary">
+            Sự kiện cả ngày tính từ 0:00. Bỏ chọn để đặt giờ bắt đầu và kết thúc.
+          </p>
           {!allDay ? (
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -271,69 +308,97 @@ export function EventFormDialog({
                 />
               </div>
               <div className="sm:col-span-2">
-                <FieldError id="event-times-error" message={errors.times} />
+                <FieldMessage id="event-times-error" message={errors.times} />
               </div>
             </div>
           ) : null}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="event-location">Địa điểm</Label>
-            <Input
-              id="event-location"
-              value={location}
+          <FormField
+            id="event-location"
+            label="Địa điểm"
+            hint="Không bắt buộc. Hiện cạnh sự kiện trong danh sách và trang chi tiết."
+          >
+            {(field) => (
+              <Input
+                {...field}
+                value={location}
+                onChange={(changeEvent) => {
+                  setLocation(changeEvent.target.value);
+                }}
+                placeholder="Ví dụ: Đà Lạt"
+              />
+            )}
+          </FormField>
+          <FormField
+            id="event-reminder"
+            label="Nhắc trước"
+            hint="FinMate gửi thông báo “Sự kiện sắp tới” vào thời điểm này."
+            info="Lời nhắc hiện ở chuông thông báo và qua các kênh bạn bật trong Cài đặt. Sự kiện cả ngày tính từ 0:00, nên “Trước 1 ngày” nhắc vào khoảng 0:00 hôm trước. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={reminder}
+                onChange={(changeEvent) => {
+                  setReminder(changeEvent.target.value as EventReminder);
+                }}
+              >
+                {EVENT_REMINDER_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </div>
+
+        <FormField
+          id="event-description"
+          label="Mô tả"
+          hint="Không bắt buộc. Hiện dưới tên sự kiện ở trang chi tiết."
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              value={description}
               onChange={(changeEvent) => {
-                setLocation(changeEvent.target.value);
+                setDescription(changeEvent.target.value);
               }}
-              placeholder="Ví dụ: Đà Lạt"
+              rows={2}
+              placeholder="Ví dụ: Chuyến đi 3 ngày 2 đêm cùng gia đình"
+              className={TEXTAREA_CLASS}
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="event-reminder">Nhắc trước</Label>
-            <Select
-              id="event-reminder"
-              value={reminder}
+          )}
+        </FormField>
+
+        <FormField
+          id="event-notes"
+          label="Ghi chú"
+          hint="Không bắt buộc. Hiện ở mục “Ghi chú” của trang chi tiết."
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              value={notes}
               onChange={(changeEvent) => {
-                setReminder(changeEvent.target.value as EventReminder);
+                setNotes(changeEvent.target.value);
               }}
-            >
-              {EVENT_REMINDER_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
+              rows={2}
+              placeholder="Ví dụ: Mang áo ấm, sạc dự phòng"
+              className={TEXTAREA_CLASS}
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="event-description">Mô tả</Label>
-          <textarea
-            id="event-description"
-            value={description}
-            onChange={(changeEvent) => {
-              setDescription(changeEvent.target.value);
-            }}
-            rows={2}
-            placeholder="Mục đích hoặc ghi chú ngắn cho sự kiện"
-            className={TEXTAREA_CLASS}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="event-notes">Ghi chú</Label>
-          <textarea
-            id="event-notes"
-            value={notes}
-            onChange={(changeEvent) => {
-              setNotes(changeEvent.target.value);
-            }}
-            rows={2}
-            placeholder="Những việc cần nhớ trước ngày diễn ra"
-            className={TEXTAREA_CLASS}
-          />
-        </div>
+        {event ? null : (
+          <AlertBanner tone="info" title="Sau khi lưu">
+            Sự kiện hiện trên lịch. Mở trang chi tiết của sự kiện để thêm chi phí dự kiến, checklist
+            và lịch trình.
+          </AlertBanner>
+        )}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose}>

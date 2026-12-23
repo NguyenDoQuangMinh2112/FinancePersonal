@@ -1,4 +1,4 @@
-import type { ShoppingItem, ShoppingSort } from './types';
+import type { ShoppingItem, ShoppingSort, ShoppingStatus } from './types';
 
 export interface ShoppingSummary {
   totalItems: number;
@@ -82,6 +82,21 @@ export function summarizeShopping(items: ShoppingItem[], today: string): Shoppin
     savingsOnPurchases,
     purchasedSharePct,
   };
+}
+
+/**
+ * `plannedTotal` (the "Tổng dự kiến" tile) once the item form is saved: the item's old estimate
+ * leaves the total only if it was PLANNED, and the new estimate counts only while PLANNED.
+ */
+export function plannedTotalAfterSave(
+  currentTotal: number,
+  item: Pick<ShoppingItem, 'status' | 'estimatedPrice'> | null,
+  nextStatus: ShoppingStatus,
+  nextPrice: number,
+): number {
+  const before = item?.status === 'PLANNED' ? item.estimatedPrice : 0;
+  const after = nextStatus === 'PLANNED' ? nextPrice : 0;
+  return currentTotal - before + after;
 }
 
 const PRIORITY_RANK: Record<ShoppingItem['priority'], number> = {

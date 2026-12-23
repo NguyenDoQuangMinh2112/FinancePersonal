@@ -14,6 +14,8 @@ export type AssistantDomain =
   | 'goals_savings'
   | 'events_holidays'
   | 'shopping'
+  /** Recurring rules / subscriptions: read-only (managed at /settings?tab=recurring). */
+  | 'recurring'
   | 'reports'
   /** Projections and what-if questions (estimates only, never writes). */
   | 'forecast'
@@ -45,7 +47,8 @@ export const DOMAIN_TOOL_PACKS: Record<AssistantDomain, readonly string[]> = {
     'get_upcoming_holidays',
     'get_holiday_catalog',
   ],
-  shopping: ['get_shopping_list', 'estimate_purchase_impact'],
+  shopping: ['get_shopping_list', 'get_shopping_summary', 'estimate_purchase_impact'],
+  recurring: ['get_recurring_rules', 'get_upcoming_recurring_occurrences', 'get_recurring_burden'],
   reports: ['get_monthly_report', 'get_annual_report', 'compare_periods', 'get_spending_summary'],
   forecast: ['simulate_forecast'],
   meta: [],
@@ -133,8 +136,44 @@ const DOMAIN_PHRASES: ReadonlyArray<readonly [PhraseDomain, readonly string[]]> 
     ],
   ],
   [
+    'recurring',
+    [
+      'dinh ky',
+      'dinh ki',
+      'hang thang',
+      'dang ky',
+      'dang ki',
+      'thue bao',
+      'tra gop',
+      'subscription',
+      'subscriptions',
+      'tu dong tru',
+      'tru tu dong',
+      'tu dong gia han',
+      'gia han',
+      'khoan co dinh',
+      'chi phi co dinh',
+      'co dinh',
+      'sap den han',
+      'den han',
+      'toi han',
+      'tam dung',
+      'lap lai',
+    ],
+  ],
+  [
     'shopping',
-    ['mua sam', 'danh sach mua', 'can mua', 'nen mua gi', 'shopping', 'uu tien mua', 'uu tien cao'],
+    [
+      'mua sam',
+      'danh sach mua',
+      'can mua',
+      'nen mua gi',
+      'chua mua',
+      'du dinh mua',
+      'shopping',
+      'uu tien mua',
+      'uu tien cao',
+    ],
   ],
   [
     'reports',
@@ -192,6 +231,7 @@ const WEAK_LEDGER_PHRASES = [
   'gan day',
   'hom nay',
   'hom qua',
+  'hom kia',
   'tuan',
   'thang',
   'ngay truoc',
@@ -205,6 +245,9 @@ const WHAT_IF_PATTERN = /(?:^|[^a-z0-9])neu(?![a-z0-9]).*[^a-z0-9]thi(?![a-z0-9]
 
 /** "chuyến" (trip) and "chuyển" (transfer) strip to the same word; only the accented form is a trip. */
 const TRIP_PATTERN = /(?:^|[^\p{L}\p{N}])chuyến(?![\p{L}\p{N}])/iu;
+
+/** Likewise "quỹ" (a savings fund, "quỹ đám cưới") vs "quý" (quarter). */
+const FUND_PATTERN = /(?:^|[^\p{L}\p{N}])quỹ(?![\p{L}\p{N}])/iu;
 
 /**
  * Asking Milo to put something new on the calendar ("nhắc sinh nhật mẹ 12/3 trước 1 tuần",
@@ -254,6 +297,10 @@ const META_PHRASES = [
   'milo oi',
   'cam on',
   'ban la ai',
+  'milo la ai',
+  'ban ten gi',
+  'ban lam duoc gi',
+  'milo lam duoc gi',
 ];
 
 function hasPhrase(normalized: string, phrase: string): boolean {
@@ -294,6 +341,9 @@ export function routeVnIntent(message: string): VnIntentRoute {
   }
   if (!matched.includes('events_holidays') && TRIP_PATTERN.test(message.normalize('NFC'))) {
     matched.unshift('events_holidays');
+  }
+  if (!matched.includes('goals_savings') && FUND_PATTERN.test(message.normalize('NFC'))) {
+    matched.unshift('goals_savings');
   }
   if (isEstimate && !matched.includes('budget')) matched.unshift('budget');
   const isEventDraft = hasVnEventDraftIntent(message);

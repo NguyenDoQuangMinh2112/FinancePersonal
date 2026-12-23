@@ -42,9 +42,7 @@ describe('AI chat contracts', () => {
   });
 
   it('rejects a chart payload with an unsupported chart type or non-numeric value', () => {
-    expect(
-      ChartDataSchema.safeParse({ type: 'line', title: 'x', data: [] }).success,
-    ).toBe(false);
+    expect(ChartDataSchema.safeParse({ type: 'line', title: 'x', data: [] }).success).toBe(false);
     expect(
       ChartDataSchema.safeParse({
         type: 'bar',
@@ -122,9 +120,9 @@ describe('AI chat contracts', () => {
         data: [{ label: 'Transportation', value: 500000 }],
       },
     };
-    expect(
-      AiMessageDtoSchema.parse({ ...base, uiPayloads: [payload] }).uiPayloads,
-    ).toEqual([payload]);
+    expect(AiMessageDtoSchema.parse({ ...base, uiPayloads: [payload] }).uiPayloads).toEqual([
+      payload,
+    ]);
   });
 
   it('parses proposal SSE events and done events', () => {

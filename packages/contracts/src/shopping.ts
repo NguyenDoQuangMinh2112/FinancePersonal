@@ -21,7 +21,10 @@ const shoppingNameSchema = z.string().trim().min(1).max(140);
 const shoppingUrlSchema = z.url().max(2048);
 
 export const shoppingListQuerySchema = z.object({
-  status: z.preprocess((value) => (value === '' ? undefined : value), shoppingStatusSchema.optional()),
+  status: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    shoppingStatusSchema.optional(),
+  ),
   priority: z.preprocess(
     (value) => (value === '' ? undefined : value),
     shoppingPrioritySchema.optional(),
@@ -34,7 +37,10 @@ export const shoppingListQuerySchema = z.object({
     (value) => (value === '' ? undefined : value),
     z.string().trim().min(1).max(140).optional(),
   ),
-  sort: z.preprocess((value) => (value === '' ? undefined : value), shoppingSortSchema.default('planned_asc')),
+  sort: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    shoppingSortSchema.default('planned_asc'),
+  ),
   ...paginationQueryShape,
 });
 export type ShoppingListQuery = z.infer<typeof shoppingListQuerySchema>;

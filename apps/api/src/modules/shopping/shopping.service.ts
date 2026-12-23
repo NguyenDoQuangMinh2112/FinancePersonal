@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   API_ERROR_CODES,
@@ -21,6 +21,7 @@ import {
 } from '../../common/date';
 import { centsToMoney, decimalToMoney, toCents } from '../../common/money';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { NotificationEngineService } from '../notifications/notification-engine.service';
 import { TransactionsService } from '../transactions/transactions.service';
 
 const shoppingInclude = {
@@ -37,6 +38,7 @@ export class ShoppingService {
     private readonly prisma: PrismaService,
     private readonly transactions: TransactionsService,
     private readonly activity: ActivityService,
+    @Optional() private readonly notifications?: NotificationEngineService,
   ) {}
 
   async list(userId: string, query: ShoppingListQuery): Promise<ShoppingListResponse> {
@@ -141,7 +143,11 @@ export class ShoppingService {
     return this.getDto(userId, id);
   }
 
-  async update(userId: string, id: string, input: UpdateShoppingItemInput): Promise<ShoppingItemDto> {
+  async update(
+    userId: string,
+    id: string,
+    input: UpdateShoppingItemInput,
+  ): Promise<ShoppingItemDto> {
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.shoppingItem.findFirst({
         where: { id, userId, deletedAt: null },
@@ -159,7 +165,10 @@ export class ShoppingService {
         ];
         for (const [key, path] of blocked) {
           if (input[key] !== undefined) {
-            throw validationError(path, 'This field cannot be changed while the item is purchased.');
+            throw validationError(
+              path,
+              'This field cannot be changed while the item is purchased.',
+            );
           }
         }
       } else if (input.actualPrice !== undefined) {
@@ -340,6 +349,10 @@ export class ShoppingService {
 
     const item = await this.getDto(userId, id);
     const transaction = await this.transactions.buildDetail(userId, transactionId, this.prisma);
+    await this.notifications?.evaluateBudgetsForTransactionDate(
+      userId,
+      dateOnlyToUtc(input.purchaseDate),
+    );
     return { item, transaction };
   }
 

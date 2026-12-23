@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert, ClipboardList, LoaderCircle, Sparkles, Wallet } from 'lucide-react';
+import { ClipboardList, LoaderCircle, Sparkles, Wallet } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { Navigate, useNavigate } from 'react-router';
 import { BrandLogo } from '@/components/brand/BrandMark';
+import { MiloMascot } from '@/components/milo/MiloMascot';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { useAuth } from './auth-context';
@@ -139,13 +140,7 @@ export function OnboardingPage() {
             </svg>
 
             <div className="relative">
-              <span
-                aria-hidden="true"
-                className="mx-auto flex size-12 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#f6a524_0%,#e07b1f_100%)] text-white shadow-[0_10px_22px_rgba(224,123,31,0.28)]"
-              >
-                <Sparkles className="size-6" strokeWidth={2} />
-              </span>
-              <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#a55a08]">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#a55a08]">
                 Thiết lập ban đầu
               </p>
               <h1
@@ -160,6 +155,11 @@ export function OnboardingPage() {
               <p className="mt-1.5 text-sm leading-5 text-text-secondary">
                 Quản lý chi tiêu thông minh, sống chủ động mỗi ngày!
               </p>
+              <MiloMascot
+                mood="welcome"
+                speechBubble={`Chào ${user.displayName}, mình là Milo! Chỉ 2 bước: xác nhận hồ sơ, rồi thêm nơi bạn đang giữ tiền để bắt đầu ghi thu chi. Bước 2 bỏ qua cũng được.`}
+                className="mt-3 justify-center"
+              />
               <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
                 <span className="rounded-pill border border-[#f3d2a2] bg-white/75 px-2.5 py-1 text-[#a55a08]">
                   1 · Xác nhận hồ sơ
@@ -200,73 +200,59 @@ export function OnboardingPage() {
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="onboarding-display-name">
-                    Tên hiển thị{' '}
-                    <span aria-hidden="true" className="text-danger">
-                      *
-                    </span>
-                  </Label>
-                  <Input
-                    id="onboarding-display-name"
-                    type="text"
-                    autoComplete="name"
-                    aria-required="true"
-                    aria-invalid={errors.displayName ? true : undefined}
-                    aria-describedby={
-                      errors.displayName ? 'onboarding-display-name-error' : undefined
-                    }
-                    disabled={busy}
-                    {...register('displayName')}
-                  />
-                  {errors.displayName ? (
-                    <p
-                      id="onboarding-display-name-error"
-                      className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-                    >
-                      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{errors.displayName.message}</span>
-                    </p>
-                  ) : null}
-                </div>
+                <FormField
+                  id="onboarding-display-name"
+                  label="Tên hiển thị"
+                  required
+                  hint="FinMate dùng tên này để chào bạn."
+                  error={errors.displayName?.message}
+                  className="sm:col-span-2"
+                >
+                  {(field) => (
+                    <Input
+                      {...field}
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Ví dụ: Minh"
+                      disabled={busy}
+                      {...register('displayName')}
+                    />
+                  )}
+                </FormField>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="onboarding-timezone">Múi giờ</Label>
-                  <Select
-                    id="onboarding-timezone"
-                    aria-invalid={errors.timezone ? true : undefined}
-                    aria-describedby={errors.timezone ? 'onboarding-timezone-error' : undefined}
-                    disabled={busy}
-                    {...register('timezone')}
-                  >
-                    {timezoneOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                  {errors.timezone ? (
-                    <p
-                      id="onboarding-timezone-error"
-                      className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-                    >
-                      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{errors.timezone.message}</span>
-                    </p>
-                  ) : null}
-                </div>
+                <FormField
+                  id="onboarding-timezone"
+                  label="Múi giờ"
+                  hint="Dùng để tính đúng “hôm nay”, ngân sách theo tháng và giờ của sự kiện."
+                  error={errors.timezone?.message}
+                >
+                  {(field) => (
+                    <Select {...field} disabled={busy} {...register('timezone')}>
+                      {timezoneOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </FormField>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="onboarding-locale">Ngôn ngữ & tiền tệ</Label>
-                  <Input
-                    id="onboarding-locale"
-                    type="text"
-                    value="Tiếng Việt · VND (vi-VN)"
-                    readOnly
-                    aria-readonly="true"
-                    className="bg-surface-subtle text-text-secondary"
-                  />
-                </div>
+                <FormField
+                  id="onboarding-locale"
+                  label="Ngôn ngữ & tiền tệ"
+                  hint="FinMate hiện dùng tiếng Việt và tiền đồng (VND)."
+                >
+                  {(field) => (
+                    <Input
+                      {...field}
+                      type="text"
+                      value="Tiếng Việt · VND (vi-VN)"
+                      readOnly
+                      aria-readonly="true"
+                      className="bg-surface-subtle text-text-secondary"
+                    />
+                  )}
+                </FormField>
               </div>
             </section>
 
@@ -283,7 +269,8 @@ export function OnboardingPage() {
                     Tài khoản đầu tiên
                   </h2>
                   <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-                    Thêm tài khoản đang dùng để bắt đầu ghi giao dịch. Bạn có thể bỏ qua bước này.
+                    Nơi bạn đang giữ tiền như ví tiền mặt, ngân hàng hay ví điện tử — mỗi khoản
+                    thu/chi đều được ghi vào một tài khoản. Bạn có thể bỏ qua bước này.
                   </p>
                 </div>
                 <span className="rounded-pill bg-surface-subtle px-2.5 py-1 text-[10.5px] font-semibold leading-none text-text-secondary">
@@ -292,81 +279,70 @@ export function OnboardingPage() {
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="onboarding-account-name">Tên tài khoản</Label>
-                  <Input
-                    id="onboarding-account-name"
-                    type="text"
-                    placeholder="Ví dụ: Tiền mặt, Techcombank..."
-                    aria-invalid={errors.accountName ? true : undefined}
-                    aria-describedby={
-                      errors.accountName ? 'onboarding-account-name-error' : undefined
-                    }
-                    disabled={busy}
-                    {...register('accountName')}
-                  />
-                  {errors.accountName ? (
-                    <p
-                      id="onboarding-account-name-error"
-                      className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-                    >
-                      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{errors.accountName.message}</span>
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="onboarding-account-type">Loại tài khoản</Label>
-                  <Select id="onboarding-account-type" disabled={busy} {...register('accountType')}>
-                    {ACCOUNT_TYPE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="onboarding-opening-balance">Số dư ban đầu</Label>
-                  <Controller
-                    control={control}
-                    name="openingBalance"
-                    render={({ field }) => (
-                      <MoneyInput
-                        id="onboarding-opening-balance"
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        placeholder="0"
-                        aria-invalid={errors.openingBalance ? true : undefined}
-                        aria-describedby={
-                          errors.openingBalance
-                            ? 'onboarding-opening-balance-error'
-                            : 'onboarding-opening-balance-helper'
-                        }
-                        disabled={busy}
-                      />
-                    )}
-                  />
-                  {errors.openingBalance ? (
-                    <p
-                      id="onboarding-opening-balance-error"
-                      className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-                    >
-                      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{errors.openingBalance.message}</span>
-                    </p>
-                  ) : (
-                    <p
-                      id="onboarding-opening-balance-helper"
-                      className="text-xs leading-4 text-text-tertiary"
-                    >
-                      Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.
-                    </p>
+                <FormField
+                  id="onboarding-account-name"
+                  label="Tên tài khoản"
+                  hint="Tên này hiện khi bạn chọn tài khoản lúc ghi thu chi."
+                  error={errors.accountName?.message}
+                  className="sm:col-span-2"
+                >
+                  {(field) => (
+                    <Input
+                      {...field}
+                      type="text"
+                      placeholder="Ví dụ: Tiền mặt, Techcombank..."
+                      disabled={busy}
+                      {...register('accountName')}
+                    />
                   )}
-                </div>
+                </FormField>
+
+                <FormField
+                  id="onboarding-account-type"
+                  label="Loại tài khoản"
+                  hint="Chọn loại gần nhất; bạn có thể thêm tài khoản khác sau ở trang Tài khoản."
+                >
+                  {(field) => (
+                    <Select {...field} disabled={busy} {...register('accountType')}>
+                      {ACCOUNT_TYPE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </FormField>
+
+                <FormField
+                  id="onboarding-opening-balance"
+                  label="Số dư ban đầu"
+                  hint={
+                    <>
+                      Nhập số tiền đang có trong tài khoản này.{' '}
+                      {/* Exact helper copy from docs/DESIGN_SYSTEM.md §9.16. */}
+                      <span>Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.</span>
+                    </>
+                  }
+                  error={errors.openingBalance?.message}
+                >
+                  {(field) => (
+                    <Controller
+                      control={control}
+                      name="openingBalance"
+                      render={({ field: balance }) => (
+                        <MoneyInput
+                          {...field}
+                          value={balance.value}
+                          onValueChange={balance.onChange}
+                          onBlur={balance.onBlur}
+                          name={balance.name}
+                          placeholder="2.000.000"
+                          disabled={busy}
+                        />
+                      )}
+                    />
+                  )}
+                </FormField>
               </div>
             </section>
 
@@ -376,7 +352,7 @@ export function OnboardingPage() {
             >
               <h2
                 id="onboarding-next-heading"
-                className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-tertiary"
+                className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary"
               >
                 Bạn sẽ làm gì tiếp theo
               </h2>
@@ -393,7 +369,7 @@ export function OnboardingPage() {
                       <Icon className="size-4" strokeWidth={2} />
                     </span>
                     <span className="min-w-0 text-[12.5px] font-medium leading-4 text-navy-900">
-                      <span className="mr-1 text-text-tertiary tabular-nums">{index + 1}.</span>
+                      <span className="mr-1 text-text-secondary tabular-nums">{index + 1}.</span>
                       {label}
                     </span>
                   </li>

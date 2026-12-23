@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CategoryDto } from '@finmate/contracts';
+import { MAX_PAGE_SIZE, type CategoryDto } from '@finmate/contracts';
 import type { AnnualGoalsService } from '../../annual-goals/annual-goals.service';
 import type { BudgetsService } from '../../budgets/budgets.service';
 import type { EventsHolidayService } from '../../events/events-holiday.service';
@@ -10,8 +10,10 @@ import type { AccountsService } from '../../accounts/accounts.service';
 import type { CategoriesService } from '../../categories/categories.service';
 import { budgetStatus } from '../../budgets/budgets.service';
 import { addDaysDateOnly } from '../../../domain/assistant/vn-date-range';
+import { localDateOf } from '../../../common/date';
 import { centsToMoney, percentOneDecimal, toCents } from '../../../common/money';
 import { findMatchingCategory } from './finance-tools';
+import { findEventByName } from './insight-tools';
 import {
   formatDateVi,
   formatPercentValue,
@@ -451,69 +453,285 @@ function createGetUpcomingHolidaysTool(deps: PlanningToolDeps): AnyToolDefinitio
 // get_shopping_list
 // ---------------------------------------------------------------------------
 
+const SHOPPING_NOTE =
+  'Chỉ đọc: Milo không đánh dấu đã mua (thao tác đó tạo giao dịch). Người dùng tự xác nhận tại /shopping.';
+const SHOPPING_HINT = 'Đánh dấu đã mua hoặc chỉnh sửa tại trang Mua sắm (/shopping).';
+const SHOPPING_STATUS_TITLE: Record<string, string> = {
+  PLANNED: 'Danh sách mua sắm dự kiến',
+  PURCHASED: 'Các món đã mua',
+  CANCELLED: 'Các món đã hủy',
+};
+
+/** Planned-purchase-date bounds for "quá hạn" (before today) and "trong N ngày tới". */
+function plannedDateRange(
+  today: string,
+  overdue: boolean,
+  dueWithinDays: number | undefined,
+): { from?: string; to?: string } {
+  if (dueWithinDays !== undefined) {
+    const to = addDaysDateOnly(today, dueWithinDays);
+    return overdue ? { to } : { from: today, to };
+  }
+  return overdue ? { to: addDaysDateOnly(today, -1) } : {};
+}
+
 function createGetShoppingListTool(deps: PlanningToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_shopping_list',
     description:
-      'Lấy danh sách mua sắm dự kiến (chưa mua) kèm giá ước tính, độ ưu tiên, ngày dự định mua và tổng ước tính. Dùng khi người dùng hỏi cần mua gì, danh sách mua sắm.',
+      'Lấy danh sách mua sắm theo bộ lọc: trạng thái (mặc định PLANNED = chưa mua), độ ưu tiên, sự kiện liên quan, món quá ngày dự định, món dự định mua trong N ngày tới; kèm giá ước tính/giá thực tế, ngày dự định và tổng ước tính. Chỉ đọc, KHÔNG đánh dấu đã mua. Dùng khi người dùng hỏi cần mua gì, món nào quá hạn, cần mua gì cho một sự kiện.',
     inputSchema: z.object({
+      status: z
+        .enum(['PLANNED', 'PURCHASED', 'CANCELLED'])
+        .optional()
+        .describe('PLANNED (mặc định): chưa mua; PURCHASED: đã mua; CANCELLED: đã hủy.'),
       priority: z
         .enum(['LOW', 'MEDIUM', 'HIGH'])
         .optional()
         .describe('Lọc theo độ ưu tiên (không bắt buộc).'),
+      eventName: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .optional()
+        .describe('Tên sự kiện gắn với các món cần mua (vd "Tết", "sinh nhật mẹ").'),
+      overdue: z.boolean().optional().describe('true: chỉ món chưa mua đã quá ngày dự định mua.'),
+      dueWithinDays: z
+        .number()
+        .int()
+        .min(1)
+        .max(90)
+        .optional()
+        .describe('Chỉ món chưa mua dự định mua trong N ngày tới (tính cả hôm nay).'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem danh sách mua sắm...',
     async execute(args, ctx) {
+      const status = args.status ?? 'PLANNED';
+      // Overdue / due-soon only mean something for items not bought yet.
+      const overdue = status === 'PLANNED' && args.overdue === true;
+      const dueWithinDays = status === 'PLANNED' ? args.dueWithinDays : undefined;
+      const event = args.eventName ? await findEventByName(deps.events, ctx, args.eventName) : null;
       const result = await deps.shopping.list(ctx.userId, {
-        status: 'PLANNED',
-        sort: 'priority_desc',
+        status,
+        sort: status === 'PLANNED' ? 'priority_desc' : 'planned_asc',
         page: 1,
         pageSize: 50,
         ...(args.priority ? { priority: args.priority } : {}),
+        ...(event ? { eventId: event.id } : {}),
+        ...plannedDateRange(ctx.todayLocal, overdue, dueWithinDays),
       });
       const items = result.data.map((item) => ({
+        name: item.name,
+        status: item.status,
+        priority: item.priority,
+        estimatedPrice: item.estimatedPrice,
+        actualPrice: item.actualPrice,
+        plannedPurchaseDate: item.plannedPurchaseDate,
+        overdue:
+          item.status === 'PLANNED' &&
+          item.plannedPurchaseDate !== null &&
+          item.plannedPurchaseDate < ctx.todayLocal,
+        purchasedDate: item.purchasedAt
+          ? localDateOf(new Date(item.purchasedAt), ctx.timezone)
+          : null,
+        eventTitle: item.event?.title ?? null,
+      }));
+      const remaining = result.meta.total - items.length;
+
+      const content = JSON.stringify({
+        filters: {
+          status,
+          priority: args.priority ?? null,
+          eventTitle: event?.name ?? null,
+          overdue,
+          dueWithinDays: dueWithinDays ?? null,
+        },
+        total: result.meta.total,
+        plannedEstimatedTotal: result.summary.plannedEstimatedTotal,
+        overdueCount: result.summary.overdueCount,
+        purchasedActualThisMonth: result.summary.purchasedActualThisMonth,
+        note: SHOPPING_NOTE,
+        items,
+        ...(remaining > 0 ? { remainingCount: remaining } : {}),
+      });
+
+      const scope = [
+        ...(args.priority ? [PRIORITY_LABEL[args.priority] ?? args.priority] : []),
+        ...(event ? [`cho ${event.name}`] : []),
+        ...(overdue && dueWithinDays === undefined ? ['đã quá ngày dự định'] : []),
+        ...(dueWithinDays !== undefined
+          ? [`${overdue ? 'quá hạn hoặc ' : ''}dự định mua trong ${dueWithinDays} ngày tới`]
+          : []),
+      ].join(', ');
+      const title = `${SHOPPING_STATUS_TITLE[status] ?? status}${scope ? ` (${scope})` : ''}`;
+
+      if (items.length === 0) {
+        return {
+          content,
+          fallbackText: `${title}: chưa có món nào. ${SHOPPING_HINT}`,
+          suggestedMood: 'encouragement',
+        };
+      }
+
+      const lines = items.map((item) => {
+        if (item.status === 'PURCHASED') {
+          return `• ${item.name} — ${formatVndMoney(item.actualPrice ?? item.estimatedPrice ?? '0')}${item.purchasedDate ? ` (đã mua ${formatDateVi(item.purchasedDate)})` : ''}`;
+        }
+        const details = [
+          PRIORITY_LABEL[item.priority] ?? item.priority,
+          ...(item.plannedPurchaseDate
+            ? [
+                `dự định ${formatDateVi(item.plannedPurchaseDate)}${item.overdue ? ', quá hạn' : ''}`,
+              ]
+            : []),
+        ].join(', ');
+        return `• ${item.name} — ${formatVndMoney(item.estimatedPrice ?? '0')} (${details})`;
+      });
+      const totals =
+        status === 'PLANNED'
+          ? ` — tổng ước tính ${formatVndMoney(result.summary.plannedEstimatedTotal)}${result.summary.overdueCount > 0 ? `, ${result.summary.overdueCount} món đã quá ngày dự định` : ''}`
+          : status === 'PURCHASED'
+            ? ` — tháng này đã chi ${formatVndMoney(result.summary.purchasedActualThisMonth)}`
+            : '';
+      const fallbackText = [
+        `${title}${totals}:`,
+        ...lines,
+        ...(remaining > 0 ? [`… và ${remaining} món khác.`] : []),
+        SHOPPING_HINT,
+      ].join('\n');
+
+      return { content, fallbackText, suggestedMood: 'reminder' };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// get_shopping_summary
+// ---------------------------------------------------------------------------
+
+// shortcut: summarizes at most 5 pages × MAX_PAGE_SIZE items; switch to a grouped count query if lists grow past that.
+const MAX_SUMMARY_PAGES = 5;
+const MAX_SUMMARY_ITEMS = 5;
+
+function createGetShoppingSummaryTool(deps: PlanningToolDeps): AnyToolDefinition {
+  return defineTool({
+    name: 'get_shopping_summary',
+    description:
+      'Tổng quan mua sắm (toàn bộ hoặc của một sự kiện): số món theo trạng thái và độ ưu tiên, tổng ước tính món chưa mua so với tổng thực tế đã mua, món quá hạn, món sắp đến ngày dự định mua, số món chưa có ngày (chưa được tính vào dự báo dòng tiền). Số liệu do hệ thống tính. Chỉ đọc, KHÔNG đánh dấu đã mua. Dùng khi người dùng hỏi tổng quan mua sắm, còn bao nhiêu món, cần bao nhiêu tiền mua sắm.',
+    inputSchema: z.object({
+      eventName: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .optional()
+        .describe('Chỉ tóm tắt các món của một sự kiện (vd "Tết", "sinh nhật mẹ").'),
+      dueSoonDays: z
+        .number()
+        .int()
+        .min(1)
+        .max(90)
+        .optional()
+        .describe('Cửa sổ "sắp đến ngày dự định mua" tính bằng ngày (mặc định 7).'),
+    }),
+    level: 'L0',
+    statusMessage: 'Milo đang tổng hợp danh sách mua sắm...',
+    async execute(args, ctx) {
+      const dueSoonDays = args.dueSoonDays ?? 7;
+      const dueSoonTo = addDaysDateOnly(ctx.todayLocal, dueSoonDays);
+      const event = args.eventName ? await findEventByName(deps.events, ctx, args.eventName) : null;
+      const query = {
+        sort: 'planned_asc' as const,
+        pageSize: MAX_PAGE_SIZE,
+        ...(event ? { eventId: event.id } : {}),
+      };
+      const first = await deps.shopping.list(ctx.userId, { ...query, page: 1 });
+      const rows = [...first.data];
+      for (let page = 2; page <= Math.min(first.meta.totalPages, MAX_SUMMARY_PAGES); page += 1) {
+        rows.push(...(await deps.shopping.list(ctx.userId, { ...query, page })).data);
+      }
+
+      const byStatus = { PLANNED: 0, PURCHASED: 0, CANCELLED: 0 };
+      const plannedByPriority = { HIGH: 0, MEDIUM: 0, LOW: 0 };
+      let purchasedCents = 0n;
+      let unscheduledCount = 0;
+      const overdue: typeof rows = [];
+      const dueSoon: typeof rows = [];
+      for (const item of rows) {
+        byStatus[item.status] += 1;
+        if (item.status === 'PURCHASED') purchasedCents += toCents(item.actualPrice ?? '0');
+        if (item.status !== 'PLANNED') continue;
+        plannedByPriority[item.priority] += 1;
+        const date = item.plannedPurchaseDate;
+        if (date === null) unscheduledCount += 1;
+        else if (date < ctx.todayLocal) overdue.push(item);
+        else if (date <= dueSoonTo) dueSoon.push(item);
+      }
+      const brief = (item: (typeof rows)[number]) => ({
         name: item.name,
         priority: item.priority,
         estimatedPrice: item.estimatedPrice,
         plannedPurchaseDate: item.plannedPurchaseDate,
         eventTitle: item.event?.title ?? null,
-      }));
-
-      const content = JSON.stringify({
-        priority: args.priority ?? null,
-        total: result.meta.total,
-        plannedEstimatedTotal: result.summary.plannedEstimatedTotal,
-        overdueCount: result.summary.overdueCount,
-        items,
       });
 
-      if (items.length === 0) {
+      const content = JSON.stringify({
+        eventTitle: event?.name ?? null,
+        totalItems: first.meta.total,
+        ...(rows.length < first.meta.total ? { summarizedItems: rows.length } : {}),
+        byStatus,
+        plannedByPriority,
+        plannedEstimatedTotal: first.summary.plannedEstimatedTotal,
+        purchasedActualTotal: centsToMoney(purchasedCents),
+        purchasedActualThisMonth: first.summary.purchasedActualThisMonth,
+        overdueCount: first.summary.overdueCount,
+        overdueItems: overdue.slice(0, MAX_SUMMARY_ITEMS).map(brief),
+        dueSoonDays,
+        dueSoonCount: dueSoon.length,
+        dueSoonItems: dueSoon.slice(0, MAX_SUMMARY_ITEMS).map(brief),
+        unscheduledPlannedCount: unscheduledCount,
+        note: `${SHOPPING_NOTE} Món chưa có ngày dự định chưa được tính vào dự báo dòng tiền.`,
+      });
+
+      const scope = event ? ` cho ${event.name}` : '';
+      if (first.meta.total === 0) {
         return {
           content,
-          fallbackText:
-            'Danh sách mua sắm dự kiến của bạn đang trống. Khi thêm món cần mua, Milo sẽ nhắc bạn nhé!',
+          fallbackText: `Danh sách mua sắm${scope} đang trống. ${SHOPPING_HINT}`,
           suggestedMood: 'encouragement',
         };
       }
 
-      const lines = items.map(
-        (item) =>
-          `• ${item.name} — ${formatVndMoney(item.estimatedPrice ?? '0')} (${PRIORITY_LABEL[item.priority] ?? item.priority}${item.plannedPurchaseDate ? `, dự định ${formatDateVi(item.plannedPurchaseDate)}` : ''})`,
-      );
-      const overdue =
-        result.summary.overdueCount > 0
-          ? `, ${result.summary.overdueCount} món đã quá ngày dự định`
-          : '';
-      const fallbackText =
-        `Danh sách mua sắm dự kiến (tổng ước tính ${formatVndMoney(result.summary.plannedEstimatedTotal)}${overdue}):\n` +
-        lines.join('\n');
+      const listNames = (items: typeof rows) =>
+        items
+          .slice(0, MAX_SUMMARY_ITEMS)
+          .map(
+            (item) =>
+              `${item.name}${item.plannedPurchaseDate ? ` (${formatDateVi(item.plannedPurchaseDate)})` : ''}`,
+          )
+          .join(', ');
+      const fallbackText = [
+        `Tổng quan mua sắm${scope}: ${byStatus.PLANNED} món chưa mua (${plannedByPriority.HIGH} ưu tiên cao, ${plannedByPriority.MEDIUM} trung bình, ${plannedByPriority.LOW} thấp), ${byStatus.PURCHASED} món đã mua, ${byStatus.CANCELLED} món đã hủy.`,
+        `Dự kiến còn cần ${formatVndMoney(first.summary.plannedEstimatedTotal)} (ước tính); đã mua thực tế ${formatVndMoney(centsToMoney(purchasedCents))}, riêng tháng này ${formatVndMoney(first.summary.purchasedActualThisMonth)}.`,
+        ...(overdue.length > 0
+          ? [`Quá ngày dự định (${overdue.length}): ${listNames(overdue)}.`]
+          : []),
+        ...(dueSoon.length > 0
+          ? [
+              `Sắp đến ngày mua trong ${dueSoonDays} ngày (${dueSoon.length}): ${listNames(dueSoon)}.`,
+            ]
+          : []),
+        ...(unscheduledCount > 0
+          ? [
+              `${unscheduledCount} món chưa có ngày dự định nên chưa được tính vào dự báo dòng tiền.`,
+            ]
+          : []),
+        SHOPPING_HINT,
+      ].join('\n');
 
-      return {
-        content,
-        fallbackText,
-        suggestedMood: 'reminder',
-      };
+      return { content, fallbackText, suggestedMood: 'reminder' };
     },
   });
 }
@@ -672,6 +890,7 @@ export function createPlanningTools(deps: PlanningToolDeps): AnyToolDefinition[]
     createGetUpcomingEventsTool(deps),
     createGetUpcomingHolidaysTool(deps),
     createGetShoppingListTool(deps),
+    createGetShoppingSummaryTool(deps),
     createEstimatePurchaseImpactTool(deps),
   ];
 }

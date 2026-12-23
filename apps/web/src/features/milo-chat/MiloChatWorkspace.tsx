@@ -12,16 +12,18 @@ import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { FieldError } from '@/features/goals/components/FieldError';
-import { TRANSACTION_INVALIDATION_PREFIXES } from '@/features/transactions/api';
-import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
+import {
+  TRANSACTION_INVALIDATION_PREFIXES,
+  useTransactionLookups,
+} from '@/features/transactions/api';
+import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { streamChat } from './sse-client';
-import { useProposalEditOptions } from './useProposalEditOptions';
 import type {
-  ActionProposalDto,
   ChartData,
   ChartDataPoint,
   ConversationDetailDto,
+  ProposalHistoryDto,
   ProposalStatus,
   SummaryCard,
   TransactionCreateType,
@@ -33,12 +35,6 @@ export interface MiloChatWorkspaceProps {
   displayName: string;
 }
 
-interface ChatProposalState {
-  proposalId: string;
-  status: ProposalStatus;
-  expiresAt: string;
-}
-
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -46,10 +42,13 @@ interface ChatMessage {
   mood?: MiloMood;
   uiPayloads?: UiPayload[];
   /** One per item: "ăn trưa 30k, nước 35k" proposes each expense separately. */
-  proposals?: ChatProposalState[];
+  proposals?: ProposalHistoryDto[];
   /** Ledger entry created by an approved proposal, linked so the user can review it. */
   transactionId?: string;
 }
+
+type ChatNote = Pick<ChatMessage, 'text' | 'mood' | 'transactionId'>;
+type ResolveProposals = (statuses: ReadonlyMap<string, ProposalStatus>, note: ChatNote) => void;
 
 const CONVERSATION_STORAGE_KEY = 'finmate.milo-chat.conversationId';
 const MAX_MESSAGE_LENGTH = 2000;
@@ -63,6 +62,38 @@ const SUGGESTIONS = [
   'Sắp tới có lễ gì cần chuẩn bị tiền?',
 ] as const;
 
+/**
+ * First-run examples, one group per kind of request Milo handles; each phrase routes as intended
+ * in apps/api/src/domain/assistant/vn-intent-router.ts (capture / budget+goals lookup / estimate).
+ */
+const EXAMPLE_GROUPS = [
+  {
+    title: 'Ghi khoản thu/chi',
+    note: 'Milo soạn đề xuất, bạn bấm Lưu thì mới ghi vào sổ.',
+    examples: ['Hôm qua ăn phở hết 45k', 'Nhận lương 15 triệu', 'Ăn trưa 30k, mua rau hết 23k'],
+  },
+  {
+    title: 'Hỏi về tiền của bạn',
+    note: 'Chỉ xem số liệu, không thay đổi gì.',
+    examples: ['Ngân sách tháng này thế nào?', 'Mục tiêu tiết kiệm của tôi'],
+  },
+  {
+    title: 'Tính thử trước khi mua',
+    note: 'Chỉ ước tính, không ghi vào sổ.',
+    examples: ['Nếu mua tai nghe 2 triệu có ảnh hưởng ngân sách không?'],
+  },
+] as const;
+
+const timeFormatter = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+/** The card is still a draft, and until when it can be approved. */
+function approvalNote(expiresAt: string): string {
+  const expires = Date.parse(expiresAt);
+  return Number.isFinite(expires)
+    ? `Chưa ghi vào sổ · Hết hạn ${timeFormatter.format(expires)}`
+    : 'Chưa ghi vào sổ';
+}
+
 /** Milo palette shared by the chat summary card and Recharts charts. */
 const MILO_CHART_PALETTE = ['#72CDB1', '#A78BFA', '#F5A9C7', '#172541', '#FFF8EC'] as const;
 
@@ -70,6 +101,7 @@ const APPROVE_INVALIDATED_QUERIES: ReadonlyArray<ReadonlyArray<string>> = [
   ...TRANSACTION_INVALIDATION_PREFIXES,
   ['daily-budget-config'],
   ['categories'],
+  ['activity'],
 ];
 
 const BUDGET_STATUS_META: Record<
@@ -123,28 +155,40 @@ function formatDateVi(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
+/** LLM replies can echo tool dates as ISO; the chat always shows DD/MM/YYYY. */
+function formatIsoDatesVi(text: string): string {
+  return text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+}
+
 function chartPointColor(point: ChartDataPoint, index: number): string {
   return point.color ?? MILO_CHART_PALETTE[index % MILO_CHART_PALETTE.length]!;
 }
 
-function proposalBadge(
-  proposal: ChatProposalState,
-  now: number,
-): { label: string; tone: keyof typeof BADGE_TONES } | null {
-  switch (proposal.status) {
-    case 'APPROVED':
-      return { label: 'Đã lưu', tone: 'saved' };
-    case 'REJECTED':
-      return { label: 'Đã huỷ', tone: 'cancelled' };
-    case 'EXPIRED':
-      return { label: 'Hết hạn', tone: 'expired' };
-    case 'PENDING':
-      return new Date(proposal.expiresAt).getTime() <= now
-        ? { label: 'Hết hạn', tone: 'expired' }
-        : null;
-    case 'FAILED':
-      return null;
+const STATUS_BADGES: Record<
+  Exclude<ProposalStatus, 'PENDING'>,
+  { label: string; tone: keyof typeof BADGE_TONES }
+> = {
+  APPROVED: { label: 'Đã lưu', tone: 'saved' },
+  REJECTED: { label: 'Đã huỷ', tone: 'cancelled' },
+  EXPIRED: { label: 'Hết hạn', tone: 'expired' },
+  FAILED: { label: 'Không lưu được', tone: 'expired' },
+};
+
+function isActionable(proposal: ProposalHistoryDto, now: number): boolean {
+  return proposal.status === 'PENDING' && Date.parse(proposal.expiresAt) > now;
+}
+
+/** Status the server left a proposal in after a failed approve/reject; null = still PENDING. */
+function statusAfterError(proposal: ProposalHistoryDto, error: unknown): ProposalStatus | null {
+  // A network failure may never have reached the server, so the card stays usable.
+  if (!(error instanceof ApiError)) return null;
+  if (error.code === 'PROPOSAL_EXPIRED' || Date.parse(proposal.expiresAt) <= Date.now()) {
+    return 'EXPIRED';
   }
+  // Rejected edits fail validation before the proposal is claimed.
+  if (error.code === 'VALIDATION_ERROR') return null;
+  // 404/409 (already resolved elsewhere) or a ledger error after the claim (server marks FAILED).
+  return 'FAILED';
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
@@ -169,14 +213,18 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
     card.totalIncome !== undefined ||
     card.net !== undefined ||
     card.transactionCount !== undefined;
-  const dateRangeText = `${formatDateVi(card.fromDate)} – ${formatDateVi(card.toDate)}`;
-  const titleHasDateRange = card.title.includes(dateRangeText);
+  const dateRangeText =
+    card.fromDate === card.toDate
+      ? formatDateVi(card.fromDate)
+      : `${formatDateVi(card.fromDate)} – ${formatDateVi(card.toDate)}`;
+  // "Chi tiêu 23/12/2026", "Ngân sách tháng 12/2026": the title already names the period.
+  const titleHasPeriod = /\d{1,2}\/\d{4}/.test(card.title);
 
   return (
     <div className="rounded-[16px] border border-[#72CDB1]/40 bg-[#FFF8EC] p-3.5 text-[12px] text-[#172541] shadow-[0_6px_18px_rgba(23,37,65,0.08)]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <p className="text-[12.5px] font-bold">{card.title}</p>
-        {!titleHasDateRange ? (
+        {!titleHasPeriod ? (
           <p className="shrink-0 text-[10.5px] font-medium tabular-nums text-[#172541]/60">
             {dateRangeText}
           </p>
@@ -373,6 +421,46 @@ function ChartDataView({ chart }: { chart: ChartData }) {
   );
 }
 
+/** Shown on an empty conversation: what Milo can do, with phrases that fill the composer. */
+function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="max-w-[440px] rounded-card border border-border bg-card p-3.5 shadow-card sm:ml-[74px]"
+    >
+      <h3 id={headingId} className="text-[12.5px] font-semibold text-navy-950">
+        Bạn có thể nhắn Milo
+      </h3>
+      <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+        Chọn một câu mẫu để điền vào ô nhắn, sửa lại cho đúng rồi gửi.
+      </p>
+      {EXAMPLE_GROUPS.map((group) => (
+        <div key={group.title} className="mt-3">
+          <p className="text-[11.5px] leading-4 text-text-secondary">
+            <span className="font-semibold text-navy-950">{group.title}</span> · {group.note}
+          </p>
+          <div role="group" aria-label={group.title} className="mt-1.5 flex flex-wrap gap-1.5">
+            {group.examples.map((example) => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => onPick(example)}
+                className="rounded-pill border border-border bg-surface-subtle px-2.5 py-1 text-left text-[11.5px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="mt-3 text-[11.5px] leading-4 text-text-secondary">
+        Muốn lên lịch sinh nhật hay ngày lễ? Chọn chế độ “Sự kiện” ở phía trên.
+      </p>
+    </section>
+  );
+}
+
 function MiloUiPayload({ payload }: { payload: UiPayload }) {
   if (!payload.summary_card && !payload.chart_data) return null;
   return (
@@ -392,18 +480,50 @@ interface ProposalPayloadFields {
   categoryId?: string;
 }
 
+type ProposalEdits = Omit<ProposalPayloadFields, 'type'>;
+type ProposalAction = 'approve' | 'reject';
+
+/** "Chi 20.000đ — Ăn sáng": the date sits in the subtitle, so it isn't repeated here. */
+function proposalTitle(proposal: ProposalHistoryDto): string {
+  const { type, amount, description } = proposal.payload as ProposalPayloadFields;
+  if (!amount || !description) return formatIsoDatesVi(proposal.summaryVi);
+  return `${type === 'INCOME' ? 'Thu' : 'Chi'} ${formatMoney(amount)} — ${description}`;
+}
+
+/** "Lưu tất cả (2 khoản · 55.000đ)"; a turn mixing income and expense shows both. */
+function batchLabel(proposals: ProposalHistoryDto[]): string {
+  let expense = 0;
+  let income = 0;
+  for (const proposal of proposals) {
+    const { type, amount } = proposal.payload as ProposalPayloadFields;
+    const value = Math.round(Number(amount ?? 0)) || 0;
+    if (type === 'INCOME') income += value;
+    else expense += value;
+  }
+  const total =
+    expense > 0 && income > 0
+      ? `chi ${formatWholeVnd(expense)} · thu ${formatWholeVnd(income)}`
+      : formatWholeVnd(expense + income);
+  return `Lưu tất cả (${proposals.length} khoản · ${total})`;
+}
+
 function ApprovalCard({
   proposal,
-  onResolved,
+  busy,
+  disabled,
+  onRespond,
+  onEditingChange,
 }: {
-  proposal: ActionProposalDto;
-  onResolved: (outcome: 'approved' | 'rejected', message?: string, transactionId?: string) => void;
+  proposal: ProposalHistoryDto;
+  /** This card's request in flight. */
+  busy: ProposalAction | null;
+  /** Any request of the turn in flight: this card's, another card's or "Lưu tất cả". */
+  disabled: boolean;
+  /** Resolves to a message to show under the edit form, or null. */
+  onRespond: (action: ProposalAction, edits?: ProposalEdits) => Promise<string | null>;
+  onEditingChange: (editing: boolean) => void;
 }) {
-  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
-  // Synchronous guard: setBusy()'s re-render hasn't committed yet when a second
-  // click fires in the same tick, so `disabled` alone can't be trusted to block it.
-  const busyRef = useRef(false);
-  const queryClient = useQueryClient();
+  const noteId = useId();
   const payload = proposal.payload as ProposalPayloadFields;
   const kind: TransactionCreateType = payload.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
 
@@ -414,65 +534,47 @@ function ApprovalCard({
   const [accountId, setAccountId] = useState(payload.accountId ?? '');
   const [categoryId, setCategoryId] = useState(payload.categoryId ?? '');
   const [editError, setEditError] = useState<string | null>(null);
-  const {
-    accounts,
-    categories,
-    isLoading: optionsLoading,
-  } = useProposalEditOptions(kind, isEditing);
+  const lookups = useTransactionLookups();
+  const optionsLoading = lookups.isLoading;
+  const accounts = lookups.accounts
+    .filter((account) => !account.isArchived)
+    .map((account) => ({ value: account.id, label: account.name }));
+  const categories = lookups.categories
+    .filter((category) => category.kind === kind)
+    .map((category) => ({ value: category.id, label: category.name }));
+  const subtitle = [
+    lookups.categories.find((category) => category.id === payload.categoryId)?.name,
+    lookups.accounts.find((account) => account.id === payload.accountId)?.name,
+    payload.transactionDate ? formatDateVi(payload.transactionDate) : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  const respond = async (action: 'approve' | 'reject') => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(action);
+  const toggleEditing = () => {
+    setIsEditing(!isEditing);
+    onEditingChange(!isEditing);
+  };
+
+  const respond = async (action: ProposalAction) => {
     setEditError(null);
-    try {
-      const body =
-        action === 'approve' && isEditing
-          ? {
-              payload: {
-                amount: amountDigits,
-                description,
-                transactionDate,
-                accountId,
-                categoryId,
-              },
-            }
-          : undefined;
-      const result = await apiRequest<{ transaction?: { id?: string } } | undefined>(
-        `/ai/proposals/${proposal.proposalId}/${action}`,
-        { method: 'POST', body },
-      );
-      if (action === 'approve') {
-        for (const queryKey of APPROVE_INVALIDATED_QUERIES) {
-          void queryClient.invalidateQueries({ queryKey });
-        }
-      }
-      onResolved(
-        action === 'approve' ? 'approved' : 'rejected',
-        undefined,
-        result?.transaction?.id,
-      );
-    } catch (error) {
-      const message = getApiErrorMessage(error);
-      if (action === 'approve' && isEditing) {
-        setEditError(message);
-      } else {
-        onResolved(action === 'approve' ? 'approved' : 'rejected', message);
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(null);
-    }
+    const error = await onRespond(
+      action,
+      action === 'approve' && isEditing
+        ? { amount: amountDigits, description, transactionDate, accountId, categoryId }
+        : undefined,
+    );
+    if (error) setEditError(error);
   };
 
   return (
-    <div className="mt-2 max-w-[420px] rounded-card border border-border bg-card p-3.5 shadow-card">
-      <p className="text-[12.5px] font-semibold text-navy-950">{proposal.summaryVi}</p>
-      {!isEditing && payload.amount ? (
-        <p className="mt-1 text-[12px] text-text-secondary">
-          {payload.description} · {payload.transactionDate}
-        </p>
+    <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
+      <p className="text-[12.5px] font-semibold text-navy-950">{proposalTitle(proposal)}</p>
+      {!isEditing && subtitle ? (
+        <p className="mt-1 text-[12px] text-text-secondary">{subtitle}</p>
       ) : null}
+      <p id={noteId} className="mt-1.5 text-[11.5px] leading-4 text-text-secondary">
+        {approvalNote(proposal.expiresAt)}
+      </p>
 
       {isEditing ? (
         <div className="mt-3 space-y-2.5">
@@ -542,26 +644,189 @@ function ApprovalCard({
       ) : null}
 
       <div className="mt-3 flex items-center gap-2">
-        <Button size="sm" onClick={() => respond('approve')} disabled={busy !== null}>
+        <Button
+          size="sm"
+          onClick={() => void respond('approve')}
+          disabled={disabled}
+          aria-describedby={noteId}
+        >
           {busy === 'approve' ? 'Đang lưu...' : 'Lưu'}
         </Button>
         <Button
           size="sm"
           variant="outline"
-          onClick={() => respond('reject')}
-          disabled={busy !== null}
+          onClick={() => void respond('reject')}
+          disabled={disabled}
         >
           {busy === 'reject' ? 'Đang hủy...' : 'Hủy'}
         </Button>
         <button
           type="button"
           className="ml-auto text-[11.5px] font-medium text-primary hover:underline disabled:opacity-50"
-          onClick={() => setIsEditing((value) => !value)}
-          disabled={busy !== null}
+          onClick={toggleEditing}
+          disabled={disabled}
         >
           {isEditing ? 'Thu gọn' : 'Chỉnh sửa'}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** One assistant turn's proposals, in Milo's order: open cards, then a status row once resolved. */
+function ProposalGroup({
+  proposals,
+  now,
+  onResolve,
+}: {
+  proposals: ProposalHistoryDto[];
+  now: number;
+  onResolve: ResolveProposals;
+}) {
+  const queryClient = useQueryClient();
+  // Synchronous guard for every button of the turn: setBusy()'s re-render hasn't committed
+  // when a double-click's second event fires in the same tick, so `disabled` can't block it.
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState<{ proposalId: string; action: ProposalAction } | 'all' | null>(
+    null,
+  );
+  const [editingIds, setEditingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const actionable = proposals.filter((proposal) => isActionable(proposal, now));
+  const isEditingAny = actionable.some((proposal) => editingIds.has(proposal.proposalId));
+
+  const post = (proposal: ProposalHistoryDto, action: ProposalAction, edits?: ProposalEdits) =>
+    apiRequest<{ transaction?: { id?: string } } | undefined>(
+      `/ai/proposals/${proposal.proposalId}/${action}`,
+      { method: 'POST', body: edits ? { payload: edits } : undefined },
+    );
+
+  const invalidateLedger = () => {
+    for (const queryKey of APPROVE_INVALIDATED_QUERIES) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+
+  const respond = async (
+    proposal: ProposalHistoryDto,
+    action: ProposalAction,
+    edits?: ProposalEdits,
+  ): Promise<string | null> => {
+    if (busyRef.current) return null;
+    busyRef.current = true;
+    setBusy({ proposalId: proposal.proposalId, action });
+    try {
+      const result = await post(proposal, action, edits);
+      if (action === 'approve') invalidateLedger();
+      const transactionId = result?.transaction?.id;
+      onResolve(new Map([[proposal.proposalId, action === 'approve' ? 'APPROVED' : 'REJECTED']]), {
+        text: action === 'approve' ? 'Đã lưu vào sổ giao dịch!' : 'Đã hủy đề xuất này.',
+        mood: action === 'approve' ? 'celebration' : 'thinking',
+        ...(transactionId ? { transactionId } : {}),
+      });
+      return null;
+    } catch (error) {
+      const message = getApiErrorMessage(error);
+      const status = statusAfterError(proposal, error);
+      // Still PENDING with the user's edits: keep the form open and say why under it.
+      if (edits && !status) return message;
+      const statuses = new Map<string, ProposalStatus>();
+      if (status) statuses.set(proposal.proposalId, status);
+      onResolve(statuses, { text: message, mood: 'sad' });
+      return null;
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
+
+  const approveAll = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy('all');
+    const batch = actionable;
+    const statuses = new Map<string, ProposalStatus>();
+    const failures: string[] = [];
+    // One at a time in Milo's order; each approve is atomic server-side, and one failure
+    // (e.g. a ledger error) doesn't stop the rest.
+    for (const proposal of batch) {
+      try {
+        await post(proposal, 'approve');
+        statuses.set(proposal.proposalId, 'APPROVED');
+      } catch (error) {
+        const status = statusAfterError(proposal, error);
+        if (status) statuses.set(proposal.proposalId, status);
+        failures.push(`- ${proposalTitle(proposal)}: ${getApiErrorMessage(error)}`);
+      }
+    }
+    busyRef.current = false;
+    setBusy(null);
+    const saved = batch.length - failures.length;
+    if (saved > 0) invalidateLedger();
+    onResolve(
+      statuses,
+      failures.length === 0
+        ? { text: `Đã lưu ${saved} khoản vào sổ giao dịch!`, mood: 'celebration' }
+        : {
+            text: [`Đã lưu ${saved}/${batch.length} khoản. Chưa lưu được:`, ...failures].join('\n'),
+            mood: 'sad',
+          },
+    );
+  };
+
+  return (
+    <div className="w-full max-w-[420px] space-y-2">
+      {proposals.map((proposal) => {
+        if (isActionable(proposal, now)) {
+          return (
+            <ApprovalCard
+              key={proposal.proposalId}
+              proposal={proposal}
+              busy={
+                busy !== null && busy !== 'all' && busy.proposalId === proposal.proposalId
+                  ? busy.action
+                  : null
+              }
+              disabled={busy !== null}
+              onRespond={(action, edits) => respond(proposal, action, edits)}
+              onEditingChange={(editing) =>
+                setEditingIds((current) => {
+                  const next = new Set(current);
+                  if (editing) next.add(proposal.proposalId);
+                  else next.delete(proposal.proposalId);
+                  return next;
+                })
+              }
+            />
+          );
+        }
+        const badge = STATUS_BADGES[proposal.status === 'PENDING' ? 'EXPIRED' : proposal.status];
+        return (
+          <p
+            key={proposal.proposalId}
+            className="flex items-start gap-1.5 text-[11.5px] leading-5 text-text-secondary"
+          >
+            <span
+              className={cn(
+                'inline-flex shrink-0 items-center rounded-pill border px-2 text-[10.5px] font-semibold',
+                BADGE_TONES[badge.tone],
+              )}
+            >
+              {badge.label}
+            </span>
+            <span className="min-w-0 break-words">{proposalTitle(proposal)}</span>
+          </p>
+        );
+      })}
+      {actionable.length >= 2 ? (
+        <Button
+          size="sm"
+          className="h-auto min-h-9 w-full whitespace-normal py-2"
+          onClick={() => void approveAll()}
+          disabled={busy !== null || isEditingAny}
+        >
+          {busy === 'all' ? 'Đang lưu...' : batchLabel(actionable)}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -575,7 +840,6 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
       mood: 'welcome',
     },
   ]);
-  const [pendingProposals, setPendingProposals] = useState<ActionProposalDto[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -584,13 +848,19 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   const conversationIdRef = useRef<string | undefined>(
     sessionStorage.getItem(CONVERSATION_STORAGE_KEY) ?? undefined,
   );
+  // A stored conversation is restored below; until then the first-run examples stay hidden.
+  const [restoring, setRestoring] = useState(
+    () => sessionStorage.getItem(CONVERSATION_STORAGE_KEY) !== null,
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const inputId = useId();
+  const showExamples = !restoring && !messages.some((message) => message.role === 'user');
 
   useEffect(() => {
     const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, pendingProposals, statusMessage]);
+    // Keep the first-run examples in view; follow the newest message once the chat has started.
+    if (list && !showExamples) list.scrollTop = list.scrollHeight;
+  }, [messages, statusMessage, showExamples]);
 
   // Keeps pending proposal badges accurate when a restored/earlier proposal's
   // 15-minute TTL passes while the page stays open.
@@ -619,50 +889,48 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         );
         if (cancelled) return;
         if (conversation.messages.length > 0) {
-          const proposalsById = new Map(
+          const unlinked = new Map(
             conversation.proposals.map((proposal) => [proposal.proposalId, proposal]),
           );
-          setMessages(
-            conversation.messages.map((message) => {
-              const ids = message.proposalIds?.length
-                ? message.proposalIds
-                : message.proposalId
-                  ? [message.proposalId]
-                  : [];
-              const proposals = ids.flatMap((id) => {
-                const proposal = proposalsById.get(id);
-                return proposal
-                  ? [
-                      {
-                        proposalId: proposal.proposalId,
-                        status: proposal.status,
-                        expiresAt: proposal.expiresAt,
-                      },
-                    ]
-                  : [];
-              });
-              return {
-                id: message.id,
-                role: message.role,
-                text: message.content,
-                mood: message.miloMood ?? undefined,
-                ...(Array.isArray(message.uiPayloads) && message.uiPayloads.length > 0
-                  ? { uiPayloads: message.uiPayloads }
-                  : {}),
-                ...(proposals.length > 0 ? { proposals } : {}),
-              };
-            }),
-          );
+          const restored: ChatMessage[] = conversation.messages.map((message) => {
+            const ids = message.proposalIds?.length
+              ? message.proposalIds
+              : message.proposalId
+                ? [message.proposalId]
+                : [];
+            const proposals = ids.flatMap((id) => {
+              const proposal = unlinked.get(id);
+              unlinked.delete(id);
+              return proposal ? [proposal] : [];
+            });
+            return {
+              id: message.id,
+              role: message.role,
+              text: message.content,
+              mood: message.miloMood ?? undefined,
+              ...(Array.isArray(message.uiPayloads) && message.uiPayloads.length > 0
+                ? { uiPayloads: message.uiPayloads }
+                : {}),
+              ...(proposals.length > 0 ? { proposals } : {}),
+            };
+          });
+          // Rows saved before messages recorded their proposal ids: keep them reachable
+          // under the latest reply instead of dropping them.
+          const lastAssistant = restored.map((message) => message.role).lastIndexOf('assistant');
+          if (unlinked.size > 0 && lastAssistant >= 0) {
+            const target = restored[lastAssistant]!;
+            restored[lastAssistant] = {
+              ...target,
+              proposals: [...(target.proposals ?? []), ...unlinked.values()],
+            };
+          }
+          setMessages(restored);
         }
-        setPendingProposals(
-          conversation.proposals.filter(
-            (proposal) =>
-              proposal.status === 'PENDING' && new Date(proposal.expiresAt) > new Date(),
-          ),
-        );
       } catch {
         sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
         conversationIdRef.current = undefined;
+      } finally {
+        if (!cancelled) setRestoring(false);
       }
     })();
     return () => {
@@ -675,7 +943,6 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     if (!trimmed || isSending) return;
     setInput('');
     setIsSending(true);
-    setPendingProposals([]);
     setStatusMessage(null);
     setMessages((current) => [...current, { id: newId(), role: 'user', text: trimmed }]);
 
@@ -685,7 +952,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     // text_delta arrives in the same synchronous event loop turn.
     let currentMood: MiloMood = 'thinking';
     let currentUiPayloads: UiPayload[] = [];
-    let currentProposals: ChatProposalState[] = [];
+    let currentProposals: ProposalHistoryDto[] = [];
 
     const upsertAssistant = () => {
       setMessages((current) => {
@@ -720,12 +987,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             currentUiPayloads = [...currentUiPayloads, event.data];
             upsertAssistant();
           } else if (event.event === 'proposal') {
-            const proposal = event.data;
-            setPendingProposals((current) => [...current, proposal]);
-            currentProposals = [
-              ...currentProposals,
-              { proposalId: proposal.proposalId, status: 'PENDING', expiresAt: proposal.expiresAt },
-            ];
+            currentProposals = [...currentProposals, { ...event.data, status: 'PENDING' }];
             upsertAssistant();
           } else if (event.event === 'error') {
             setMessages((current) => [
@@ -759,130 +1021,92 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     void send(input);
   };
 
-  const handleProposalResolved = (
-    resolved: ActionProposalDto,
-    outcome: 'approved' | 'rejected',
-    errorMessage?: string,
-    transactionId?: string,
-  ) => {
-    const proposalId = resolved.proposalId;
-    const locallyExpired = new Date(resolved.expiresAt).getTime() <= Date.now();
-    const resolvedStatus: ProposalStatus | null = errorMessage
-      ? locallyExpired || /expired|hết hạn/i.test(errorMessage)
-        ? 'EXPIRED'
-        : null
-      : outcome === 'approved'
-        ? 'APPROVED'
-        : 'REJECTED';
-    if (resolvedStatus) {
-      setMessages((current) =>
-        current.map((message) =>
-          message.proposals?.some((proposal) => proposal.proposalId === proposalId)
-            ? {
-                ...message,
-                proposals: message.proposals.map((proposal) =>
-                  proposal.proposalId === proposalId
-                    ? { ...proposal, status: resolvedStatus }
-                    : proposal,
-                ),
-              }
-            : message,
-        ),
-      );
-    }
-    setPendingProposals((current) =>
-      current.filter((proposal) => proposal.proposalId !== proposalId),
-    );
+  // Examples fill the composer (never send), so the user can fix the amount first.
+  const pickExample = (example: string) => {
+    setInput(example);
+    document.getElementById(inputId)?.focus();
+  };
+
+  const resolveProposals: ResolveProposals = (statuses, note) => {
     setMessages((current) => [
-      ...current,
-      {
-        id: newId(),
-        role: 'assistant',
-        text:
-          errorMessage ??
-          (outcome === 'approved' ? 'Đã lưu vào sổ giao dịch!' : 'Đã hủy đề xuất này.'),
-        mood: errorMessage ? 'sad' : outcome === 'approved' ? 'celebration' : 'thinking',
-        ...(transactionId && !errorMessage ? { transactionId } : {}),
-      },
+      ...current.map((message) =>
+        message.proposals?.some((proposal) => statuses.has(proposal.proposalId))
+          ? {
+              ...message,
+              proposals: message.proposals.map((proposal) => ({
+                ...proposal,
+                status: statuses.get(proposal.proposalId) ?? proposal.status,
+              })),
+            }
+          : message,
+      ),
+      { id: newId(), role: 'assistant', ...note },
     ]);
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-[#fafbff] shadow-card">
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-        {messages.map((message) => {
-          const badges = (message.proposals ?? []).flatMap((proposal) => {
-            const badge = proposalBadge(proposal, clock);
-            return badge ? [{ ...badge, key: proposal.proposalId }] : [];
-          });
-          return (
-            <div
-              key={message.id}
-              className={cn('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}
-            >
-              {message.role === 'assistant' ? (
-                <div className="flex min-w-0 max-w-full flex-col gap-1.5">
-                  <MiloMascot
-                    mood={message.mood ?? mood}
-                    size="sm"
-                    speechBubble={message.text}
-                    speechBubbleClassName="max-w-[min(78vw,420px)]"
-                  />
-                  {message.uiPayloads && message.uiPayloads.length > 0 ? (
-                    <div className="w-full max-w-[440px] space-y-2 pl-0 sm:pl-[74px]">
-                      {message.uiPayloads.map((payload, index) => (
-                        <MiloUiPayload key={index} payload={payload} />
-                      ))}
-                    </div>
-                  ) : null}
-                  {badges.length > 0 ? (
-                    <div className="ml-0 flex flex-wrap gap-1 sm:ml-[74px]">
-                      {badges.map((badge) => (
-                        <span
-                          key={badge.key}
-                          className={cn(
-                            'inline-flex w-fit items-center rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-                            BADGE_TONES[badge.tone],
-                          )}
-                        >
-                          {badge.label}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                  {message.transactionId ? (
-                    <Link
-                      to={`/transactions/${message.transactionId}`}
-                      className="ml-0 w-fit text-[12px] font-semibold text-primary hover:underline sm:ml-[74px]"
-                    >
-                      Xem giao dịch
-                    </Link>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="max-w-[320px] rounded-[18px] bg-primary px-3.5 py-2.5 text-[12.5px] font-medium leading-5 text-primary-foreground">
-                  {message.text}
-                </p>
-              )}
-            </div>
-          );
-        })}
-        {pendingProposals.map((proposal) => (
-          <ApprovalCard
-            key={proposal.proposalId}
-            proposal={proposal}
-            onResolved={(outcome, errorMessage, transactionId) =>
-              handleProposalResolved(proposal, outcome, errorMessage, transactionId)
-            }
-          />
+        {messages.map((message) => (
+          <div
+            key={message.id}
+            className={cn('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}
+          >
+            {message.role === 'assistant' ? (
+              <div className="flex min-w-0 max-w-full flex-col gap-1.5">
+                <MiloMascot
+                  mood={message.mood ?? mood}
+                  size="sm"
+                  speechBubble={formatIsoDatesVi(message.text)}
+                  speechBubbleClassName="max-w-[min(78vw,420px)]"
+                />
+                {message.uiPayloads && message.uiPayloads.length > 0 ? (
+                  <div className="w-full max-w-[440px] space-y-2 pl-0 sm:pl-[74px]">
+                    {message.uiPayloads.map((payload, index) => (
+                      <MiloUiPayload key={index} payload={payload} />
+                    ))}
+                  </div>
+                ) : null}
+                {message.proposals && message.proposals.length > 0 ? (
+                  <div className="pl-0 sm:pl-[74px]">
+                    <ProposalGroup
+                      proposals={message.proposals}
+                      now={clock}
+                      onResolve={resolveProposals}
+                    />
+                  </div>
+                ) : null}
+                {message.transactionId ? (
+                  <Link
+                    to={`/transactions/${message.transactionId}`}
+                    className="ml-0 w-fit text-[12px] font-semibold text-primary hover:underline sm:ml-[74px]"
+                  >
+                    Xem giao dịch
+                  </Link>
+                ) : null}
+              </div>
+            ) : (
+              <p className="max-w-[320px] rounded-[18px] bg-primary px-3.5 py-2.5 text-[12.5px] font-medium leading-5 text-primary-foreground">
+                {message.text}
+              </p>
+            )}
+          </div>
         ))}
-        {isSending && pendingProposals.length === 0 ? (
+        {showExamples ? <ExamplePrompts onPick={pickExample} /> : null}
+        {isSending ? (
           <MiloLoader variant="chat" message={statusMessage ?? 'Milo đang soạn câu trả lời...'} />
         ) : null}
       </div>
 
       <div className="border-t border-border p-3">
-        <div className="mb-2 flex flex-wrap gap-1.5">
+        <div
+          role="group"
+          aria-labelledby={`${inputId}-quick`}
+          className="mb-2 flex flex-wrap items-center gap-1.5"
+        >
+          <span id={`${inputId}-quick`} className="text-[11.5px] font-medium text-text-secondary">
+            Hỏi nhanh:
+          </span>
           {SUGGESTIONS.map((suggestion) => (
             <button
               key={suggestion}

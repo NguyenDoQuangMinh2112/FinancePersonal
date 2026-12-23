@@ -74,7 +74,7 @@ export function ActivityRow({ item, timeZone }: ActivityRowProps) {
       <time
         dateTime={item.createdAt}
         title={formatActivityTimestamp(item.createdAt, timeZone)}
-        className="shrink-0 text-[11.5px] leading-4 text-text-tertiary tabular-nums"
+        className="shrink-0 text-[11.5px] leading-4 text-text-secondary tabular-nums"
       >
         {formatActivityTime(item.createdAt, timeZone)}
       </time>

@@ -33,9 +33,21 @@ describe('formatActivityTime', () => {
 
 describe('activity labels and links', () => {
   it('maps unknown actions and types to generic copy without a link', () => {
-    const unknown = item({ action: 'zalo.linked', entityType: 'zalo_link' });
+    const unknown = item({ action: 'capture.archived', entityType: 'assistant_capture' });
     expect(activityLabel(unknown)).toBe('Cập nhật dữ liệu');
     expect(activityHref(unknown)).toBeNull();
+  });
+
+  it('labels notification settings changes and links them to the notifications tab', () => {
+    const zalo = item({ action: 'notification.zalo_linked', entityType: 'zalo_link' });
+    expect(activityLabel(zalo)).toBe('Liên kết Zalo');
+    expect(activityHref(zalo)).toBe('/settings?tab=notifications');
+    const push = item({
+      action: 'notification.web_push_unsubscribed',
+      entityType: 'web_push_subscription',
+    });
+    expect(activityLabel(push)).toBe('Tắt thông báo trên trình duyệt');
+    expect(activityHref(push)).toBe('/settings?tab=notifications');
   });
 
   it('shows Milo proposal summaries, which the API writes in Vietnamese', () => {

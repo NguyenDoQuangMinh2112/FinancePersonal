@@ -9,14 +9,17 @@ import { AccountsModule } from './modules/accounts/accounts.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AnnualGoalsModule } from './modules/annual-goals/annual-goals.module';
+import { AttachmentsModule } from './modules/attachments/attachments.module';
 import { AuthGuard } from './modules/auth/auth.guard';
 import { AuthModule } from './modules/auth/auth.module';
 import { BudgetsModule } from './modules/budgets/budgets.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { DailyBudgetModule } from './modules/daily-budget/daily-budget.module';
+import { EmailDigestModule } from './modules/email-digest/email-digest.module';
 import { EventDraftsModule } from './modules/event-drafts/event-drafts.module';
 import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { RecurringTransactionsModule } from './modules/recurring-transactions/recurring-transactions.module';
 import { ReportingModule } from './modules/reporting/reporting.module';
 import { SavingsGoalsModule } from './modules/savings-goals/savings-goals.module';
@@ -40,6 +43,7 @@ import { TransfersModule } from './modules/transfers/transfers.module';
     AccountsModule,
     TransactionsModule,
     TransfersModule,
+    AttachmentsModule,
     BudgetsModule,
     DailyBudgetModule,
     EventsModule,
@@ -48,6 +52,8 @@ import { TransfersModule } from './modules/transfers/transfers.module';
     AnnualGoalsModule,
     SavingsGoalsModule,
     RecurringTransactionsModule,
+    NotificationsModule,
+    EmailDigestModule,
     ActivityModule,
     ReportingModule,
     HealthModule,

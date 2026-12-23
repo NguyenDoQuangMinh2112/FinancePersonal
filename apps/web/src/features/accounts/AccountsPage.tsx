@@ -20,8 +20,10 @@ import {
 } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { Modal } from '@/features/goals/components/Modal';
@@ -196,6 +198,18 @@ export function AccountsPage() {
           </div>
         </section>
 
+        <PageGuide
+          id="accounts"
+          summary="Mỗi tài khoản là một nơi giữ tiền của bạn: tiền mặt, ngân hàng, ví điện tử hoặc tiết kiệm. Số dư được tính tự động từ giao dịch và chuyển khoản."
+          steps={[
+            'Thêm một tài khoản cho mỗi nơi giữ tiền, với số dư ban đầu là số tiền đang có — số này không được tính là thu nhập.',
+            'Số dư hiện tại = số dư ban đầu + thu nhập + hoàn tiền − chi tiêu + chuyển vào − chuyển ra. Mở một tài khoản để xem từng phần.',
+            'Chuyển khoản giữa hai tài khoản của bạn chỉ đổi chỗ tiền: bên này giảm, bên kia tăng đúng bằng nhau, nên không phải thu nhập hay chi tiêu.',
+            'Tổng tài sản ròng cộng số dư mọi tài khoản đang hoạt động; Tiền khả dụng thì không gồm tài khoản Tiết kiệm.',
+            'Tài khoản đã được dùng (có giao dịch, chuyển khoản…) không xoá được: hãy Lưu trữ để ẩn nó và bỏ khỏi các tổng.',
+          ]}
+        />
+
         {accountsQuery.isLoading || loadError ? (
           <DataLoadState
             loading={accountsQuery.isLoading}
@@ -221,31 +235,17 @@ export function AccountsPage() {
             ) : null}
 
             {accounts.length === 0 ? (
-              <section
-                aria-labelledby="accounts-empty-heading"
-                className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card"
-              >
-                <span
-                  aria-hidden="true"
-                  className="mx-auto flex size-12 items-center justify-center rounded-inner bg-info-bg text-primary"
-                >
-                  <Landmark className="size-6" strokeWidth={2} />
-                </span>
-                <h2
-                  id="accounts-empty-heading"
-                  className="mt-3 font-display text-[18px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-                >
-                  Thêm tài khoản đầu tiên
-                </h2>
-                <p className="mx-auto mt-1 max-w-[460px] text-[12.5px] leading-5 text-text-secondary">
-                  Mỗi tài khoản có số dư ban đầu — đó là tiền bạn đang có, không được tính là thu
-                  nhập.
-                </p>
-                <Button type="button" className="mt-4" onClick={() => setFormAccount(null)}>
-                  <Plus className="size-4" aria-hidden="true" />
-                  Thêm tài khoản
-                </Button>
-              </section>
+              <MiloEmptyState
+                mood="welcome"
+                title="Thêm tài khoản đầu tiên"
+                description="Mỗi tài khoản có số dư ban đầu — đó là tiền bạn đang có, không được tính là thu nhập. Hãy bắt đầu với nơi bạn hay dùng nhất, ví dụ ví tiền mặt hoặc tài khoản ngân hàng; sau đó bạn có thể ghi giao dịch vào đó."
+                action={
+                  <Button type="button" size="sm" onClick={() => setFormAccount(null)}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Thêm tài khoản
+                  </Button>
+                }
+              />
             ) : (
               <>
                 <div

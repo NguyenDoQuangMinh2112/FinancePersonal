@@ -10,7 +10,9 @@ import {
 } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
@@ -95,41 +97,43 @@ export function SavingsPage() {
       />
     );
   } else if (goals.length === 0) {
-    content = (
-      <section
-        aria-labelledby="savings-empty-heading"
-        className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card"
-      >
-        <span
-          aria-hidden="true"
-          className="mx-auto flex size-12 items-center justify-center rounded-inner bg-success-bg text-success-text"
-        >
-          <PiggyBank className="size-6" strokeWidth={2} />
-        </span>
-        <h2
-          id="savings-empty-heading"
-          className="mt-3 font-display text-[18px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-        >
-          {statusFilter === 'ACTIVE' || statusFilter === 'ALL'
-            ? 'Chưa có quỹ tiết kiệm nào'
-            : 'Không có quỹ nào ở trạng thái này'}
-        </h2>
-        <p className="mx-auto mt-1 max-w-[460px] text-[12.5px] leading-5 text-text-secondary">
-          Tạo quỹ cho mục tiêu khẩn cấp, du lịch hoặc mua sắm. FinMate tự tạo một tài khoản tiết
-          kiệm riêng cho quỹ; tiền nạp vào quỹ không bị tính là chi tiêu.
-        </p>
-        <Button
-          type="button"
-          className="mt-4"
-          onClick={() => {
-            setDialog({ goal: null });
-          }}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Tạo quỹ đầu tiên
-        </Button>
-      </section>
-    );
+    content =
+      statusFilter === 'ACTIVE' || statusFilter === 'ALL' ? (
+        <section aria-label="Chưa có quỹ tiết kiệm nào">
+          <MiloEmptyState
+            mood="saving"
+            title="Chưa có quỹ tiết kiệm nào"
+            description="Tạo quỹ cho mục tiêu khẩn cấp, du lịch hoặc mua sắm. FinMate tự tạo một tài khoản tiết kiệm riêng cho quỹ; tiền nạp vào quỹ không bị tính là chi tiêu."
+            action={
+              <Button
+                type="button"
+                onClick={() => {
+                  setDialog({ goal: null });
+                }}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Tạo quỹ đầu tiên
+              </Button>
+            }
+          />
+        </section>
+      ) : (
+        <div className="rounded-card border border-border bg-card px-6 py-8 text-center shadow-card">
+          <p className="text-[12.5px] leading-5 text-text-secondary">
+            Không có quỹ nào ở trạng thái “{SAVINGS_GOAL_STATUS_LABELS[statusFilter]}”.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-3"
+            onClick={() => {
+              handleStatusChange('ACTIVE');
+            }}
+          >
+            Xoá bộ lọc
+          </Button>
+        </div>
+      );
   } else {
     content = (
       <section aria-label="Danh sách quỹ tiết kiệm" className="grid gap-4 md:grid-cols-2">
@@ -246,6 +250,18 @@ export function SavingsPage() {
             </div>
           </div>
         </section>
+
+        <PageGuide
+          id="savings"
+          summary="Mỗi quỹ là một khoản bạn để dành cho một mục tiêu (du lịch, quỹ khẩn cấp…), giữ trong một tài khoản tiết kiệm riêng, tách khỏi chi tiêu."
+          steps={[
+            'Bấm “Tạo quỹ tiết kiệm”, nhập tên, số tiền mục tiêu và hạn chót (nếu có). FinMate tạo sẵn tài khoản tiết kiệm cho quỹ, hoặc bạn chọn tài khoản có sẵn.',
+            '“Nạp tiền” chuyển tiền từ tài khoản của bạn vào quỹ, “Rút tiền” chuyển ngược lại. Đây là chuyển khoản, không phải thu nhập hay chi tiêu, nên ngân sách không bị ảnh hưởng.',
+            'Tiến độ (%) = số dư quỹ ÷ số tiền mục tiêu, với số dư quỹ = tổng tiền đã nạp − tổng tiền đã rút.',
+            'Có hạn chót: “Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng từ tháng này đến tháng hạn chót, làm tròn lên.',
+            'Liên kết quỹ với một mục tiêu năm để tiền nạp được cộng vào tiến độ mục tiêu đó.',
+          ]}
+        />
 
         {summary ? (
           <section aria-label="Tổng quan tiết kiệm" className="grid gap-4 sm:grid-cols-3">

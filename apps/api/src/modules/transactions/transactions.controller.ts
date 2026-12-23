@@ -51,10 +51,7 @@ export class TransactionsController {
   }
 
   @Get(':id')
-  async get(
-    @CurrentUser() user: AuthUser,
-    @Param('id') id: string,
-  ): Promise<TransactionDetailDto> {
+  async get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<TransactionDetailDto> {
     return this.transactions.get(user.userId, parseUuid(id, 'id'));
   }
 

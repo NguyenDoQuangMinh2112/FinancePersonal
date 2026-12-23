@@ -207,6 +207,10 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
   } else {
     content = (
       <>
+        <p className="mt-2 text-[12px] leading-5 text-text-secondary">
+          Đánh dấu ngày lễ muốn thêm rồi bấm “Thêm ngày lễ đã chọn”: mỗi ngày lễ thành một sự kiện
+          cả ngày trong lịch, không bị thêm trùng.
+        </p>
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           {GROUPS.map((group) => {
             const rows = holidays.filter((holiday) => holiday.kind === group.kind);
@@ -290,6 +294,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
               disabled={busy !== null}
               onChange={(event) => setReminder(event.target.value)}
               wrapperClassName="mt-1.5"
+              aria-describedby={`${idPrefix}-reminder-hint`}
             >
               {REMINDER_MINUTE_OPTIONS.map((option) => (
                 <option key={option.label} value={reminderToValue(option.value)}>
@@ -316,6 +321,14 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
             </Button>
           </div>
         </div>
+        {/* Below the row so the select stays aligned with the buttons. */}
+        <p
+          id={`${idPrefix}-reminder-hint`}
+          className="mt-1.5 text-xs leading-[18px] text-text-secondary"
+        >
+          “Nhắc trước” áp dụng cho các ngày lễ bạn thêm lần này; sau đó vẫn đổi được trong từng sự
+          kiện.
+        </p>
       </>
     );
   }

@@ -35,6 +35,7 @@ import { ReportsPage } from '@/features/reports/ReportsPage';
 import { FinancialPage } from '@/features/financial/FinancialPage';
 import { ForecastPage } from '@/features/forecast/ForecastPage';
 import { ActivityPage } from '@/features/activity/ActivityPage';
+import { EmailDigestUnsubscribePage } from '@/features/notifications/EmailDigestUnsubscribePage';
 
 // A full parallel run can take longer than the default 1s for lazy pages and queries to settle.
 configure({ asyncUtilTimeout: 5000 });
@@ -63,6 +64,7 @@ preloadPage(pageLoaders.reports, ReportsPage);
 preloadPage(pageLoaders.financial, FinancialPage);
 preloadPage(pageLoaders.forecast, ForecastPage);
 preloadPage(pageLoaders.activity, ActivityPage);
+preloadPage(pageLoaders.emailDigestUnsubscribe, EmailDigestUnsubscribePage);
 
 // Component-level code splits (chart, assistant workspace, dialogs) are also
 // registered so tests can query them synchronously after the initial render.

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn, Mail } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn, Mail } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { AuthLayout } from './AuthLayout';
 import { useAuth } from './auth-context';
 import { getAuthErrorDisplay, type AuthErrorDisplay } from './errors';
@@ -83,82 +83,62 @@ export function LoginPage() {
       ) : null}
 
       <form noValidate onSubmit={onSubmit} className="space-y-4">
-        <div>
-          <Label htmlFor="login-email" className="sr-only">
-            Email
-          </Label>
-          <div className="relative">
-            <Mail className={FIELD_ICON_CLASS} aria-hidden="true" />
-            <Input
-              id="login-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="Email của bạn"
-              className={FIELD_CLASS}
-              aria-required="true"
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? 'login-email-error' : undefined}
-              disabled={isSubmitting}
-              {...register('email')}
-            />
-          </div>
-          {errors.email ? (
-            <p
-              id="login-email-error"
-              className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.email.message}</span>
-            </p>
-          ) : null}
-        </div>
+        <FormField id="login-email" label="Email" required error={errors.email?.message}>
+          {(field) => (
+            <div className="relative">
+              <Mail className={FIELD_ICON_CLASS} aria-hidden="true" />
+              <Input
+                {...field}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Ví dụ: minh@gmail.com"
+                className={FIELD_CLASS}
+                disabled={isSubmitting}
+                {...register('email')}
+              />
+            </div>
+          )}
+        </FormField>
 
-        <div>
-          <Label htmlFor="login-password" className="sr-only">
-            Mật khẩu
-          </Label>
-          <div className="relative">
-            <LockKeyhole className={FIELD_ICON_CLASS} aria-hidden="true" />
-            <Input
-              id="login-password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              placeholder="Mật khẩu"
-              className={`${FIELD_CLASS} pr-11`}
-              aria-required="true"
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={errors.password ? 'login-password-error' : undefined}
-              disabled={isSubmitting}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((visible) => !visible)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              aria-pressed={showPassword}
-              aria-controls="login-password"
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-[#7d88aa] transition-colors hover:text-navy-900"
-            >
-              {showPassword ? (
-                <EyeOff className="size-[18px]" aria-hidden="true" />
-              ) : (
-                <Eye className="size-[18px]" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          {errors.password ? (
-            <p
-              id="login-password-error"
-              className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.password.message}</span>
-            </p>
-          ) : null}
-        </div>
+        <FormField
+          id="login-password"
+          label="Mật khẩu"
+          required
+          hint="Mật khẩu bạn đặt khi đăng ký, dài từ 8 đến 72 ký tự."
+          error={errors.password?.message}
+        >
+          {(field) => (
+            <div className="relative">
+              <LockKeyhole className={FIELD_ICON_CLASS} aria-hidden="true" />
+              <Input
+                {...field}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Nhập mật khẩu"
+                className={`${FIELD_CLASS} pr-11`}
+                disabled={isSubmitting}
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-pressed={showPassword}
+                aria-controls="login-password"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-[#7d88aa] transition-colors hover:text-navy-900"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-[18px]" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-[18px]" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+        </FormField>
 
         <div className="flex items-center justify-between gap-3 pt-0.5">
           <label

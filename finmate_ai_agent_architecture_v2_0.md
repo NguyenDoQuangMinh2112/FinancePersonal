@@ -10,11 +10,12 @@
 FinMate là ứng dụng quản lý tài chính cá nhân và lập kế hoạch cuộc sống dùng chung cho các cặp đôi. Hệ thống AI đóng vai trò là **trợ lý thông minh (Milo)** giúp người dùng ghi chép thu chi, theo dõi ngân sách, lập kế hoạch tiết kiệm, quản lý sự kiện và hỏi đáp bằng tiếng Việt tự nhiên.
 
 ### Hạ tầng & Công nghệ hiện tại của Repo
-* **Monorepo:** `pnpm` workspace (`pnpm 10`, `Node ≥ 22`), **TypeScript 5.9**, `ESLint 9`, `Prettier 3`, GitHub Actions CI.
-* **Shared Contracts (`packages/contracts`):** `@finmate/contracts` chứa **Zod 4** schemas & DTO dùng chung giữa Web và API (build bằng `tsup`).
-* **Frontend (`apps/web`):** React 19, React Router 7, Vite 7, Tailwind CSS 4, Radix UI, TanStack React Query 5, React Hook Form + Zod, Recharts 3, Web Speech API (thu âm giọng nói).
-* **Backend (`apps/api`):** NestJS 11 (Express), **Prisma 6**, PostgreSQL 16 (`pg_trgm`), JWT + Refresh Token (HttpOnly cookie), Argon2, Zod 4, Helmet, Rate Limiting.
-* **Domain Modules sẵn có:** `accounts`, `transactions`, `transfers`, `budgets`, `categories`, `events`, `shopping`, `savings-goals`, `annual-goals`, `recurring-transactions`, `reporting`, `activity`, `auth`, `health`.
+
+- **Monorepo:** `pnpm` workspace (`pnpm 10`, `Node ≥ 22`), **TypeScript 5.9**, `ESLint 9`, `Prettier 3`, GitHub Actions CI.
+- **Shared Contracts (`packages/contracts`):** `@finmate/contracts` chứa **Zod 4** schemas & DTO dùng chung giữa Web và API (build bằng `tsup`).
+- **Frontend (`apps/web`):** React 19, React Router 7, Vite 7, Tailwind CSS 4, Radix UI, TanStack React Query 5, React Hook Form + Zod, Recharts 3, Web Speech API (thu âm giọng nói).
+- **Backend (`apps/api`):** NestJS 11 (Express), **Prisma 6**, PostgreSQL 16 (`pg_trgm`), JWT + Refresh Token (HttpOnly cookie), Argon2, Zod 4, Helmet, Rate Limiting.
+- **Domain Modules sẵn có:** `accounts`, `transactions`, `transfers`, `budgets`, `categories`, `events`, `shopping`, `savings-goals`, `annual-goals`, `recurring-transactions`, `reporting`, `activity`, `auth`, `health`.
 
 > **Nguyên tắc cốt lõi:** Tầng AI chỉ đóng vai trò hiểu ngôn ngữ, điều phối công cụ và giải thích kết quả. **PostgreSQL (qua Prisma 6) và NestJS Domain Services luôn là nguồn chân lý duy nhất (Single Source of Truth).**
 
@@ -34,9 +35,10 @@ FinMate là ứng dụng quản lý tài chính cá nhân và lập kế hoạch
 ## 3. High-Level System Architecture
 
 Hệ thống áp dụng **Modular Agentic Architecture** nằm gọn trong NestJS 11:
-* **1 Orchestrator (`AiOrchestratorService`):** Phân loại ý định, nạp đúng nhóm tool và stream SSE về Frontend.
-* **3 Domain Tool-Groups:** `Finance & Budget`, `Planning & Events`, `Analytics & Insights` (gọi thẳng NestJS Services).
-* **1 Deterministic Notification Engine:** Cron/Rule Engine kiểm tra ngưỡng ngân sách & lịch sự kiện; chỉ gọi LLM để viết câu chữ cho Milo.
+
+- **1 Orchestrator (`AiOrchestratorService`):** Phân loại ý định, nạp đúng nhóm tool và stream SSE về Frontend.
+- **3 Domain Tool-Groups:** `Finance & Budget`, `Planning & Events`, `Analytics & Insights` (gọi thẳng NestJS Services).
+- **1 Deterministic Notification Engine:** Cron/Rule Engine kiểm tra ngưỡng ngân sách & lịch sự kiện; chỉ gọi LLM để viết câu chữ cho Milo.
 
 ```mermaid
 flowchart TB
@@ -48,12 +50,12 @@ flowchart TB
     subgraph NestJS_Backend [apps/api - Single Backend]
         API --> AUTH[Auth & Couple Workspace Guard]
         API --> AI[AiModule / Orchestrator]
-        
+
         AI --> PRE[VN Pre-processor & PII Guard]
         AI --> GW[LlmGatewayService]
         AI --> TR[Dynamic Tool Registry]
         AI --> PROP[ProposalService - L2 Approval]
-        
+
         TR -->|Direct DI Call - No HTTP| DOM[Domain Services: transactions, budgets, savings-goals, events, shopping, reporting]
     end
 
@@ -71,7 +73,7 @@ flowchart TB
 
 ## 4. Data Flow & L2 Approval Flow
 
-Luồng xử lý một yêu cầu có ghi dữ liệu (ví dụ: *"Hôm qua ăn lẩu hết 450k"*):
+Luồng xử lý một yêu cầu có ghi dữ liệu (ví dụ: _"Hôm qua ăn lẩu hết 450k"_):
 
 ```mermaid
 sequenceDiagram
@@ -104,40 +106,46 @@ sequenceDiagram
 ## 5. Module Responsibilities
 
 ### 5.1 AI Orchestrator (`AiOrchestratorService`)
-* **Nhiệm vụ:** Đọc ngữ cảnh cơ bản (`coupleSpaceId`, múi giờ `Asia/Ho_Chi_Minh`, tóm tắt ngân sách tháng), phân loại câu hỏi vào đúng nhóm (`chitchat`, `finance_budget`, `planning_event`, `analytics`), tổng hợp câu trả lời tiếng Việt và gắn biểu cảm của Milo (`milo_mood`).
+
+- **Nhiệm vụ:** Đọc ngữ cảnh cơ bản (`coupleSpaceId`, múi giờ `Asia/Ho_Chi_Minh`, tóm tắt ngân sách tháng), phân loại câu hỏi vào đúng nhóm (`chitchat`, `finance_budget`, `planning_event`, `analytics`), tổng hợp câu trả lời tiếng Việt và gắn biểu cảm của Milo (`milo_mood`).
 
 ### 5.2 Domain Tool-Groups (Wrap các NestJS Service có sẵn)
+
 1. **Finance & Budget Tools:**
-   * `L0 (Read)`: `get_transactions`, `get_account_balance`, `get_budget_usage`, `get_savings_goals`.
-   * `L2 (Write via Proposal)`: `prepare_create_transaction`, `prepare_update_transaction`, `prepare_budget_adjustment`.
-   * *VN Pre-processor:* Chuẩn hóa tiền tệ (`250k` → `250000`, `1 củ 5` → `1500000`) và ngày tương đối (`hôm qua`, `tuần trước`) bằng code tất định trước khi đưa vào LLM.
+   - `L0 (Read)`: `get_transactions`, `get_account_balance`, `get_budget_usage`, `get_savings_goals`.
+   - `L2 (Write via Proposal)`: `prepare_create_transaction`, `prepare_update_transaction`, `prepare_budget_adjustment`.
+   - _VN Pre-processor:_ Chuẩn hóa tiền tệ (`250k` → `250000`, `1 củ 5` → `1500000`) và ngày tương đối (`hôm qua`, `tuần trước`) bằng code tất định trước khi đưa vào LLM.
 2. **Planning & Events Tools:**
-   * `L0 (Read)`: `get_annual_goals`, `get_calendar_events`, `get_shopping_list`, `simulate_purchase_impact`.
-   * `L2 (Write via Proposal)`: `prepare_create_event`, `prepare_create_shopping_item`, `prepare_savings_goal`.
-   * *Ranh giới:* Chi phí dự kiến của sự kiện hoặc món đồ trong `shopping` **không phải** giao dịch thực tế.
+   - `L0 (Read)`: `get_annual_goals`, `get_calendar_events`, `get_shopping_list`, `simulate_purchase_impact`.
+   - `L2 (Write via Proposal)`: `prepare_create_event`, `prepare_create_shopping_item`, `prepare_savings_goal`.
+   - _Ranh giới:_ Chi phí dự kiến của sự kiện hoặc món đồ trong `shopping` **không phải** giao dịch thực tế.
 3. **Analytics & Insights Tools:**
-   * `L0 (Read)`: Gọi trực tiếp `ReportingService` để lấy báo cáo tháng/năm, so sánh kế hoạch vs thực tế, trả về JSON chuẩn cho **Recharts 3** trên Frontend.
+   - `L0 (Read)`: Gọi trực tiếp `ReportingService` để lấy báo cáo tháng/năm, so sánh kế hoạch vs thực tế, trả về JSON chuẩn cho **Recharts 3** trên Frontend.
 
 ### 5.3 Deterministic Notification Engine
-* Sử dụng `@nestjs/schedule` kiểm tra định kỳ hóa đơn, sự kiện sắp tới (`events`), hoặc ngân sách vượt 80% (`budgets`).
-* Chỉ gọi LLM (Groq 8B) để viết câu nhắc nhở ngắn gọn hiển thị cùng Milo (`REMINDER`, `WARNING`, `LOVE`, `CELEBRATION`).
+
+- Sử dụng `@nestjs/schedule` kiểm tra định kỳ hóa đơn, sự kiện sắp tới (`events`), hoặc ngân sách vượt 80% (`budgets`).
+- Chỉ gọi LLM (Groq 8B) để viết câu nhắc nhở ngắn gọn hiển thị cùng Milo (`REMINDER`, `WARNING`, `LOVE`, `CELEBRATION`).
 
 ---
 
 ## 6. Guardrails, Security & Prisma Schema
 
 ### 6.1 Phân cấp hành động (Action Levels)
-| Level | Loại hành động | Chính sách |
-| :--- | :--- | :--- |
-| **L0** | Đọc dữ liệu, xem báo cáo, hỏi đáp | Cho phép ngay sau khi xác thực JWT & Workspace. |
-| **L1** | Đề xuất kế hoạch, mô phỏng kịch bản | Không ghi DB; trả về bản xem trước. |
+
+| Level  | Loại hành động                            | Chính sách                                                   |
+| :----- | :---------------------------------------- | :----------------------------------------------------------- |
+| **L0** | Đọc dữ liệu, xem báo cáo, hỏi đáp         | Cho phép ngay sau khi xác thực JWT & Workspace.              |
+| **L1** | Đề xuất kế hoạch, mô phỏng kịch bản       | Không ghi DB; trả về bản xem trước.                          |
 | **L2** | Tạo, sửa, xóa giao dịch/ngân sách/sự kiện | **Bắt buộc tạo `AiActionProposal` & chờ User bấm xác nhận.** |
 
 ### 6.2 Bảo mật & Chống Prompt Injection
-* **Workspace Isolation:** Mọi tool đều nhận `userId` và `coupleSpaceId` từ `@CurrentUser()` của NestJS Guard, **tuyệt đối không** cho LLM tự truyền ID người dùng hoặc ID cặp đôi.
-* **Chống Prompt Injection:** Dữ liệu do người dùng nhập (ghi chú giao dịch, tên sự kiện) khi đưa vào prompt đều được bọc trong thẻ `<user_data>...</user_data>` kèm chỉ thị hệ thống không bao giờ thực thi mệnh lệnh nằm bên trong thẻ này.
+
+- **Workspace Isolation:** Mọi tool đều nhận `userId` và `coupleSpaceId` từ `@CurrentUser()` của NestJS Guard, **tuyệt đối không** cho LLM tự truyền ID người dùng hoặc ID cặp đôi.
+- **Chống Prompt Injection:** Dữ liệu do người dùng nhập (ghi chú giao dịch, tên sự kiện) khi đưa vào prompt đều được bọc trong thẻ `<user_data>...</user_data>` kèm chỉ thị hệ thống không bao giờ thực thi mệnh lệnh nằm bên trong thẻ này.
 
 ### 6.3 Prisma 6 Schema bổ sung (`apps/api/prisma/schema.prisma`)
+
 ```prisma
 enum ProposalStatus {
   PENDING
@@ -207,9 +215,18 @@ model AiActionProposal {
 import { z } from 'zod';
 
 export const MiloMoodSchema = z.enum([
-  'happy', 'celebration', 'saving', 'reminder', 'warning',
-  'thinking', 'sleeping', 'love', 'travel', 'encouragement',
-  'sad', 'welcome',
+  'happy',
+  'celebration',
+  'saving',
+  'reminder',
+  'warning',
+  'thinking',
+  'sleeping',
+  'love',
+  'travel',
+  'encouragement',
+  'sad',
+  'welcome',
 ]);
 
 export type MiloMood = z.infer<typeof MiloMoodSchema>;
@@ -241,7 +258,10 @@ Mở rộng biến môi trường `AGENT_PROVIDER` hiện có thành `LlmGateway
 ```typescript
 export type LlmTaskType = 'routing' | 'extraction' | 'reasoning' | 'copywriting';
 
-export const MODEL_FALLBACK_CHAINS: Record<LlmTaskType, Array<{ provider: 'groq' | 'gemini' | 'rules'; model: string }>> = {
+export const MODEL_FALLBACK_CHAINS: Record<
+  LlmTaskType,
+  Array<{ provider: 'groq' | 'gemini' | 'rules'; model: string }>
+> = {
   routing: [
     { provider: 'groq', model: 'llama-3.1-8b-instant' },
     { provider: 'gemini', model: 'gemini-2.5-flash-lite' },
@@ -264,7 +284,8 @@ export const MODEL_FALLBACK_CHAINS: Record<LlmTaskType, Array<{ provider: 'groq'
   ],
 };
 ```
-*Khi Groq hoặc Gemini Free Tier trả về lỗi `429 Too Many Requests` hoặc timeout (>12s), Gateway tự động chuyển sang provider kế tiếp, và cuối cùng rơi về `rules` parser có sẵn để app không bao giờ chết tính năng.*
+
+_Khi Groq hoặc Gemini Free Tier trả về lỗi `429 Too Many Requests` hoặc timeout (>12s), Gateway tự động chuyển sang provider kế tiếp, và cuối cùng rơi về `rules` parser có sẵn để app không bao giờ chết tính năng._
 
 ---
 
@@ -301,22 +322,22 @@ finmate/
 
 ## 10. Implementation Roadmap (Theo thứ tự ưu tiên thực tế)
 
-* **Phase 0: Environment & Sync (1–2 ngày)**
-  * Nâng Node local lên **Node 22 LTS** để khớp với `pnpm`, Docker và GitHub Actions CI.
-  * Chuyển `savings-goals`, `budgets` trên `apps/web` từ `localStorage` sang gọi API thật của `apps/api` qua TanStack React Query 5.
-* **Phase 1: Database & Contracts (Tuần 1)**
-  * Thêm `AiConversation`, `AiMessage`, `AiActionProposal` vào `schema.prisma` và chạy Prisma migration.
-  * Định nghĩa `MiloMoodSchema`, `SseEventSchema`, `ActionProposalSchema` trong `@finmate/contracts`.
-* **Phase 2: LLM Gateway & First End-to-End Flow (Tuần 2–3)**
-  * Xây dựng `LlmGatewayService` (Groq → Gemini → Rules).
-  * Hoàn thiện 1 luồng chạy thật: **Ghi chép thu chi tiếng Việt → Preview (Milo `SAVING`) → Duyệt L2 → Lưu DB & Invalidate React Query**.
-  * Gắn bộ chuẩn hóa tiền tệ/ngày tiếng Việt.
-* **Phase 3: Planning, Events & Analytics (Tuần 4–5)**
-  * Kết nối nhóm tool `budgets`, `savings-goals`, `events`, `shopping`, `reporting`.
-  * Trả về dữ liệu biểu đồ cho Recharts 3 và gắn `MiloMascot` theo ngữ cảnh (`WARNING`, `REMINDER`, `LOVE`, `CELEBRATION`).
-* **Phase 4: Evaluation & Production Hardening (Tuần 6)**
-  * Viết bộ test 100 câu tiếng Việt bằng **Vitest** (đo độ chính xác trích xuất, test Prompt Injection, test IDOR).
-  * Tích hợp **Langfuse Cloud Free Tier** (hoặc structured logs) để theo dõi token/latency và thiết lập auto-backup PostgreSQL lên Cloudflare R2 Free (10GB).
+- **Phase 0: Environment & Sync (1–2 ngày)**
+  - Nâng Node local lên **Node 22 LTS** để khớp với `pnpm`, Docker và GitHub Actions CI.
+  - Chuyển `savings-goals`, `budgets` trên `apps/web` từ `localStorage` sang gọi API thật của `apps/api` qua TanStack React Query 5.
+- **Phase 1: Database & Contracts (Tuần 1)**
+  - Thêm `AiConversation`, `AiMessage`, `AiActionProposal` vào `schema.prisma` và chạy Prisma migration.
+  - Định nghĩa `MiloMoodSchema`, `SseEventSchema`, `ActionProposalSchema` trong `@finmate/contracts`.
+- **Phase 2: LLM Gateway & First End-to-End Flow (Tuần 2–3)**
+  - Xây dựng `LlmGatewayService` (Groq → Gemini → Rules).
+  - Hoàn thiện 1 luồng chạy thật: **Ghi chép thu chi tiếng Việt → Preview (Milo `SAVING`) → Duyệt L2 → Lưu DB & Invalidate React Query**.
+  - Gắn bộ chuẩn hóa tiền tệ/ngày tiếng Việt.
+- **Phase 3: Planning, Events & Analytics (Tuần 4–5)**
+  - Kết nối nhóm tool `budgets`, `savings-goals`, `events`, `shopping`, `reporting`.
+  - Trả về dữ liệu biểu đồ cho Recharts 3 và gắn `MiloMascot` theo ngữ cảnh (`WARNING`, `REMINDER`, `LOVE`, `CELEBRATION`).
+- **Phase 4: Evaluation & Production Hardening (Tuần 6)**
+  - Viết bộ test 100 câu tiếng Việt bằng **Vitest** (đo độ chính xác trích xuất, test Prompt Injection, test IDOR).
+  - Tích hợp **Langfuse Cloud Free Tier** (hoặc structured logs) để theo dõi token/latency và thiết lập auto-backup PostgreSQL lên Cloudflare R2 Free (10GB).
 
 ---
 
@@ -331,18 +352,20 @@ finmate/
 ### 11.1 Đã hoàn thành — Phase 0, 1, 2, Track C (tool calling + 12 tool) và Milo Event Discovery & AI Planner
 
 **Phase 0 — Environment & Sync**
+
 - Node local đã là `v22.14.0`, khớp yêu cầu `>=22.0.0` trong `package.json` — không cần nâng cấp.
 - `budgets` ("Ngân sách hàng ngày") đã chuyển khỏi `localStorage` sang API thật
   (`/daily-budget-config`) + TanStack Query v5. `savings-goals`/`annual-goals` phía frontend
   **vẫn còn** dùng `localStorage` (xem 11.4).
 
 **Phase 1 — Database & Contracts**
+
 - `apps/api/prisma/schema.prisma`: `enum ProposalStatus`, `model AiConversation`,
   `model AiMessage` (thêm `uiPayloads Json? @map("ui_payloads")` lưu mảng payload của lượt
   assistant), `model AiActionProposal` (migration `20261221010000_add_ai_milo_assistant`),
   `model DailyBudgetConfig` (migration `20261221020000_add_daily_budget_config`) và migration
   `20261222000000_add_ai_message_ui_payloads` (`ALTER TABLE "ai_messages" ADD COLUMN
-  "ui_payloads" JSONB;`) — đúng tinh thần §6.3, **trừ khác biệt về khóa phạm vi**, xem 11.3.
+"ui_payloads" JSONB;`) — đúng tinh thần §6.3, **trừ khác biệt về khóa phạm vi**, xem 11.3.
   Track C/Cụm Event Discovery-AI Planner không thêm bảng riêng (ngày lễ tính trong bộ nhớ;
   `isAdded` đọc bảng `Event` hiện có theo `userId`).
 - `packages/contracts/src/ai/`:
@@ -367,6 +390,7 @@ finmate/
   - `test/events.spec.ts` (mới) test các schema/contracts trên.
 
 **Phase 2 — LLM Gateway & luồng end-to-end (đã nâng lên tool calling)**
+
 - `LlmGatewayService` (`apps/api/src/modules/ai/llm/llm-gateway.service.ts`): mỗi lượt gọi
   chuỗi **Groq main → Gemini → OpenRouter → rules** (rules do orchestrator chạy). Model mặc định
   `GROQ_MODEL=openai/gpt-oss-120b`, Gemini `gemini-2.5-flash`, OpenRouter
@@ -375,14 +399,14 @@ finmate/
   `AbortController`; retry 1 lần (300ms) cho lỗi transient (429/5xx/timeout); 404/sai định dạng
   bỏ qua ngay. `MILO_LLM_PROVIDER` = `auto|groq|gemini|openrouter|rules`; key OpenRouter đọc
   `OPENROUTER_API_KEY` hoặc alias cũ `OPEN_ROUTER`. Log JSON có cấu trúc (`requestId, provider,
-  model, toolCalls (tên), hasFinalText, latencyMs, fallbackReason`) — không log API key, tin
+model, toolCalls (tên), hasFinalText, latencyMs, fallbackReason`) — không log API key, tin
   nhắn, tham số/kết quả tool, PII.
 - `groq.provider.ts`: gọi chat completions với `tools`/`tool_choice: auto`; `max_completion_tokens:
-  2048`, `reasoning_effort: 'low'`, `include_reasoning: false`; không gửi `response_format`.
+2048`, `reasoning_effort: 'low'`, `include_reasoning: false`; không gửi `response_format`.
   `gemini.provider.ts`: `gemini-2.5-flash`, `functionDeclarations` (schema sanitize cho OpenAPI
   subset), bỏ qua part `thought`, map `functionResponse` gộp lượt. `openrouter.provider.ts`
   (mới): gọi `https://openrouter.ai/api/v1/chat/completions` OpenAI-compatible kèm `Authorization:
-  Bearer`, `X-Title: FinMate`, `tools`/`tool_choice: auto` khi có tool, parse `tool_calls`/`content`;
+Bearer`, `X-Title: FinMate`, `tools`/`tool_choice: auto` khi có tool, parse `tool_calls`/`content`;
   429/5xx transient, lỗi khác không retry. `tool-schema.ts`: chuyển Zod 4 → JSON Schema dùng
   chung cho cả ba provider. `llm.module.ts` (mới): export `LlmGatewayService` dùng chung cho
   `AiModule` và `EventsModule`.
@@ -394,7 +418,7 @@ finmate/
   giải khoảng ngày/tháng/so sánh tất định theo múi giờ người dùng (`3 ngày trước` = đúng T−3;
   `3 ngày qua/gần đây` = T−2..T; tuần = Thứ Hai..T; tháng trước trọn tháng; so sánh tháng này
   với cùng cửa sổ ngày tháng trước; ngày tuyệt đối ISO/dd/mm/`ngày D tháng M`).
-- `AiOrchestratorService` + `ProposalService` + `AiController`: luồng *"hôm qua ăn lẩu hết 450k"* →
+- `AiOrchestratorService` + `ProposalService` + `AiController`: luồng _"hôm qua ăn lẩu hết 450k"_ →
   `propose_transaction` (L2) → proposal PENDING (TTL 15m, hash SHA-256, chặn double-click nguyên
   tử `WHERE status='PENDING'`) → `POST /ai/proposals/:id/approve` → giao dịch thật qua
   `TransactionsService.create()` → `ActivityService` log; approve có thể sửa payload và validate
@@ -404,9 +428,10 @@ finmate/
   `POST /ai/proposals/:id/reject`.
 
 **Track C — Tool calling loop, 11 tool L0 + 1 tool L2, rules fallback, UI**
+
 - `agent-loop.ts`: vòng lặp tool calling `MAX_TOOL_ITERATIONS = 4`:
   - System prompt có ngày hiện tại + thứ tiếng Việt (`Hôm nay là Thứ Hai, ngày 2026-12-21 (múi giờ
-    Asia/Ho_Chi_Minh)`), cấm LLM tự cộng/trừ/%; hướng dẫn dùng tool; dữ liệu bọc trong
+Asia/Ho_Chi_Minh)`), cấm LLM tự cộng/trừ/%; hướng dẫn dùng tool; dữ liệu bọc trong
     `<user_data>...</user_data>` để chống prompt injection. Câu trả lời cuối ngắn gọn, ưu tiên
     `suggestedReply` của tool, tối đa 5 dòng/5 gạch đầu dòng, không markdown/checklist dài.
   - Hints ngày/tháng/số tiền tính tất định trong TS (`resolveMessageHints`) và override tham số
@@ -473,6 +498,7 @@ finmate/
     `MiloMascot.test.tsx` có test format nhiều dòng/gạch đầu dòng/`**bold**` + override chiều rộng.
 
 **Milo Event Discovery & AI Planner (Cụm D — hoàn thành trong phiên)**
+
 - **Engine ngày lễ Việt Nam tất định** (`apps/api/src/domain/events/`):
   - `lunar-calendar.ts`: cài thuật toán thiên văn Hồ Ngọc Đức thuần TS, UTC+7, không thư viện
     ngoài/không đọc đồng hồ/không mạng (`jdFromDate`, `jdToDate`, `solarToLunar`, `lunarToSolar`,
@@ -516,25 +542,27 @@ finmate/
     `miloMood`, ngày Dương + Âm lịch, đếm ngược (`Hôm nay`/`Ngày mai`/`Còn N ngày`), chip category;
     nút **Thêm nhanh** mở `EventFormDialog` prefill (title/category/ngày/allDay/checklist);
     nút **Milo lập kế hoạch** hiện `<MiloLoader variant="chat" message="Milo đang tính ngân sách &
-    checklist..." />`, rồi preview lời khuyên/ngân sách/tuần/ngày/checklist với **"Áp dụng & Tạo sự
+checklist..." />`, rồi preview lời khuyên/ngân sách/tuần/ngày/checklist với **"Áp dụng & Tạo sự
     kiện"** (mở dialog prefill, sửa/lưu sau) và **"Huỷ"**; lỗi có thử lại; bỏ response cũ bằng
     request ref; lưu sự kiện gắn `holidayKey` thì ẩn thẻ + refetch; **không auto-save**.
   - `EventFormDialog` nhận `prefill?: EventFormPrefill`; sidebar "Sự kiện sắp tới" rỗng hiển thị
     Milo ngủ (`/milo/SLEEPING.png`) + tối đa 3 chip gợi ý nhanh ngày lễ mở dialog prefill.
 
 **Việc phần cứng hoá bổ sung (đã làm thêm)**
+
 - Đổi tên biến môi trường `GEMINI_STUDO_API_KEY` → `GEMINI_API_KEY`; thêm
   `MILO_LLM_PROVIDER` (`auto|groq|gemini|openrouter|rules`), `MILO_LLM_TIMEOUT_MS`,
   `OPENROUTER_API_KEY` (alias cũ `OPEN_ROUTER`) và `OPENROUTER_MODEL`; bỏ `GROQ_FAST_MODEL`.
 - Thẻ đề xuất sửa được trước khi Lưu; validate lại bằng đúng schema `POST /transactions`, ghi đè
   payload + hash SHA-256.
 - Chống double-click 2 lớp: frontend (`useRef` đồng bộ) + backend (`updateMany ... WHERE status =
-  'PENDING'` trong Postgres).
+'PENDING'` trong Postgres).
 - Khôi phục lịch sử hội thoại từ `sessionStorage` (`GET /ai/conversations/:id`), badge trạng thái
   đề xuất; hydrate `message.uiPayloads` vào state chat để render lại summary card/chart sau
   reload; ẩn dòng ngày trùng tiêu đề và không cắt tên category ở legend pie.
 
 ### 11.2 Kết quả kiểm thử thật (lần chạy cuối)
+
 - `pnpm --filter @finmate/contracts typecheck` / `@finmate/api typecheck` / `@finmate/web typecheck`
   — sạch cả 3.
 - `pnpm --filter @finmate/contracts test` — **95/95 pass** (5 file, gồm `test/ai.spec.ts` và
@@ -543,8 +571,8 @@ finmate/
   `lunar-calendar`/`vn-holidays`, `events-holiday.service.spec.ts`, tool-schema, tool-registry
   (có test holiday tool gọn + focus), agent-loop (có test gom nhiều `uiPayloads` theo thứ tự +
   dedupe + prompt trả lời ngắn không markdown), rules-assistant (có test multi-tool payload order
-  + focus Tết/Noel), llm-gateway 13 test với Groq/Gemini/OpenRouter/`MAX_TOOL_ITERATIONS`/
-  fallback 429/404, finance-tools date/budget).
+  - focus Tết/Noel), llm-gateway 13 test với Groq/Gemini/OpenRouter/`MAX_TOOL_ITERATIONS`/
+    fallback 429/404, finance-tools date/budget).
 - `pnpm --filter @finmate/api test:e2e` — **32/32 pass** (5 file; `ai.e2e-spec.ts` gồm L2 cũ, tra
   cứu tiếng Việt với dữ liệu thật + `ui_payload`, IDOR cách ly tra cứu/hội thoại/proposal giữa
   2 user, 2 test mới: stream "Tổng chi tiêu tuần này" lưu/đọc lại history có `summary_card` +
@@ -563,13 +591,14 @@ finmate/
   bong bóng nhiều dòng/gạch đầu dòng/`**bold**`).
 - `pnpm --filter @finmate/contracts build` / `@finmate/web build` — thành công (`tsup`;
   `tsc --noEmit && vite build`). `pnpm --filter @finmate/api build`: script `prisma generate &&
-  nest build` dừng ở `prisma generate` do Windows `EPERM` khi rename
+nest build` dừng ở `prisma generate` do Windows `EPERM` khi rename
   `query_engine-windows.dll.node` — tiến trình `pnpm dev:api` đang chạy trong terminal VS Code
   giữ file engine (không phải lỗi code/type); generate đã cập nhật Prisma client có field
   `uiPayloads` trước lỗi rename nên typecheck/unit/e2e pass, và `pnpm --filter @finmate/api exec
-  nest build` compile thành công. Dừng dev server API rồi chạy lại sẽ pass trọn vẹn.
+nest build` compile thành công. Dừng dev server API rồi chạy lại sẽ pass trọn vẹn.
 
 ### 11.3 Sai khác có chủ đích so với bản thiết kế gốc
+
 - **Không có `coupleSpaceId`**: toàn bộ codebase chỉ có khái niệm `userId` (giống `Category`,
   `Account`, `Transaction`...), chưa có khái niệm cặp đôi/workspace chung. `AiConversation`/
   `AiActionProposal` dùng `userId` và luôn lấy từ JWT. Nếu sau này có couple-space phải thêm cột
@@ -602,10 +631,11 @@ finmate/
 - **Lịch sử hội thoại trả `uiPayloads`**: persist mảng payload của lượt vào cột riêng
   `ai_messages.ui_payloads` (không nhét `metadata`), DTO trả `uiPayloads` (default `[]`) và UI
   hydrate lại card/biểu đồ sau reload; API đọc `safeParse` + fallback legacy `metadata.uiPayload`
-  + lọc payload rỗng. `ToolResult` vẫn mang 1 `uiPayload?`; agent-loop/rules gom nhiều tool thành
-  mảng, dedupe payload giống hệt trong loop.
+  - lọc payload rỗng. `ToolResult` vẫn mang 1 `uiPayload?`; agent-loop/rules gom nhiều tool thành
+    mảng, dedupe payload giống hệt trong loop.
 
 ### 11.4 Chưa làm — Phase 3 mở rộng, Phase 4 và các hạng mục khác
+
 - **UI `savings-goals`/`annual-goals`**: backend service + tool đọc đã có, nhưng frontend vẫn
   dùng `localStorage` cho 2 tính năng này.
 - **L2 mở rộng**: chỉ có `propose_transaction`; chưa có `update_budget`, `create_savings_goal`,
@@ -629,4 +659,4 @@ finmate/
   `RegisterPage` timeout), chạy riêng `RegisterPage` pass 6/6; các test Milo mới ổn định.
 - **Build API trên Windows:** `prisma generate` trong script build cần dừng `pnpm dev:api` đang
   giữ file engine DLL (generate vẫn cập nhật client `uiPayloads` trước lỗi rename); `pnpm
-  --filter @finmate/api exec nest build` đã pass.
+--filter @finmate/api exec nest build` đã pass.

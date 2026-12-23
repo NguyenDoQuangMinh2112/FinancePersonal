@@ -12,6 +12,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { useAuth } from '@/features/auth/auth-context';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { shellData } from '@/features/dashboard/shell-data';
@@ -33,6 +34,15 @@ type BudgetTab = 'monthly' | 'daily';
 const BUDGET_TABS: ReadonlyArray<{ id: BudgetTab; label: string }> = [
   { id: 'monthly', label: 'Ngân sách tháng' },
   { id: 'daily', label: 'Hạn mức ngày' },
+];
+
+// Formulas and thresholds mirror apps/api/src/modules/budgets/budgets.service.ts.
+const BUDGET_GUIDE_STEPS = [
+  'Chọn tháng ở “Kỳ ngân sách”, bấm “Tạo ngân sách” rồi thêm từng danh mục chi với số tiền tối đa. Mỗi tháng có một ngân sách; bạn có thể sao chép từ tháng trước.',
+  '“Thực tế” là tổng khoản chi trong tháng của các danh mục đó, đã trừ tiền được hoàn lại; mỗi giao dịch bạn ghi sẽ tự được cộng vào.',
+  '% đã dùng = Thực tế ÷ Số tiền kế hoạch × 100. Dưới 80% là “Ổn”, từ 80% đến 100% là “Gần giới hạn”, trên 100% là “Vượt”; FinMate cũng nhắc trong chuông thông báo.',
+  'Khoản chi ở danh mục chưa có trong ngân sách được cộng riêng ở dòng “Chi tiêu chưa có trong ngân sách”.',
+  'Tab “Hạn mức ngày” (tuỳ chọn) chia một khoản tiền thành mức chi cho từng ngày và tự tính lại khi bạn chi vượt; nó tách biệt với ngân sách tháng.',
 ];
 
 /**
@@ -136,11 +146,11 @@ function DailyBudgetTab({ notify }: { notify: (message: string) => void }) {
         <div className="rounded-inner border border-border bg-surface-subtle p-4">
           <House className="size-[18px] text-success" aria-hidden="true" />
           <h3 className="mt-2 font-display text-[14px] font-bold text-navy-950">
-            3. Tách riêng tiền trọ
+            3. Chỉ tính khoản bạn chọn
           </h3>
           <p className="mt-1 text-[12px] leading-5 text-text-secondary">
-            Tiền trọ / nhà ở và thu nhập không bị trừ vào hạn mức ngày. Chỉ các khoản chi bạn chọn
-            mới được tính.
+            Chỉ khoản chi thuộc danh mục bạn tích mới trừ vào hạn mức; thu nhập không bị trừ. Bỏ
+            tích các khoản cố định như tiền nhà để tách riêng.
           </p>
         </div>
       </div>
@@ -285,6 +295,12 @@ export function BudgetPage() {
             </div>
           </div>
         </section>
+
+        <PageGuide
+          id="budgets"
+          summary="Ngân sách tháng là kế hoạch chi tiêu: bạn đặt mức chi tối đa cho từng danh mục, FinMate so với số tiền đã chi thực tế để bạn biết còn được chi bao nhiêu. Ngân sách không làm thay đổi số dư tài khoản."
+          steps={BUDGET_GUIDE_STEPS}
+        />
 
         <div
           role="tablist"

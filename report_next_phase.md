@@ -26,11 +26,11 @@
 
 ### 1.2. Đề xuất ưu tiên tổng quát
 
-| Ưu tiên | Page / nền tảng | Agent |
-|---|---|---|
-| **P0 — sửa nền & dùng được vòng lặp tài chính** | Chuyển `/goals`, `/savings`, `/savings/:id` sang API thật; `/transactions`, `/transactions/:id`; `/accounts`, `/accounts/:id`; bổ sung tab ngân sách tháng vào `/budgets`; thêm tab Danh mục + Giao dịch định kỳ vào `/settings` | Supervisor/router; Milo Sổ giao dịch & Tài khoản; Milo Ngân sách & Chi tiêu; Milo Mục tiêu & Tiết kiệm |
-| **P1 — hoàn thiện phân tích & kế hoạch** | `/reports`, `/forecast`, `/financial`, `/activity`; nâng cấp `/calendar`, `/events/:id`, `/assistant` theo D20 | Milo Dự báo & What-if; Milo Sự kiện & Ngày lễ; Milo Báo cáo tháng (có thể gộp vào Ngân sách & Chi tiêu) |
-| **P2 — chuyên sâu & chủ động** | Tab Thông báo trong `/settings` (gồm card “Báo cáo qua email”), chuông thông báo, attachment; tinh chỉnh `/shopping`, `/events/:id` | Milo Mua sắm; Milo Định kỳ & Đăng ký; **Milo Email Digest** (sau D14/D21 Email); Notification Engine (tất định, không phải LLM agent tự trị) |
+| Ưu tiên                                         | Page / nền tảng                                                                                                                                                                                                                  | Agent                                                                                                                                        |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0 — sửa nền & dùng được vòng lặp tài chính** | Chuyển `/goals`, `/savings`, `/savings/:id` sang API thật; `/transactions`, `/transactions/:id`; `/accounts`, `/accounts/:id`; bổ sung tab ngân sách tháng vào `/budgets`; thêm tab Danh mục + Giao dịch định kỳ vào `/settings` | Supervisor/router; Milo Sổ giao dịch & Tài khoản; Milo Ngân sách & Chi tiêu; Milo Mục tiêu & Tiết kiệm                                       |
+| **P1 — hoàn thiện phân tích & kế hoạch**        | `/reports`, `/forecast`, `/financial`, `/activity`; nâng cấp `/calendar`, `/events/:id`, `/assistant` theo D20                                                                                                                   | Milo Dự báo & What-if; Milo Sự kiện & Ngày lễ; Milo Báo cáo tháng (có thể gộp vào Ngân sách & Chi tiêu)                                      |
+| **P2 — chuyên sâu & chủ động**                  | Tab Thông báo trong `/settings` (gồm card “Báo cáo qua email”), chuông thông báo, attachment; tinh chỉnh `/shopping`, `/events/:id`                                                                                              | Milo Mua sắm; Milo Định kỳ & Đăng ký; **Milo Email Digest** (sau D14/D21 Email); Notification Engine (tất định, không phải LLM agent tự trị) |
 
 ---
 
@@ -38,26 +38,26 @@
 
 ### 2.1. Backend đã có gì
 
-| Module / API | Hiện trạng backend | Frontend hiện tại | Khoảng trống chính |
-|---|---|---|---|
-| `auth`, `users` | Register/login/refresh/logout, đổi mật khẩu, cập nhật hồ sơ | Login, Register, Onboarding, Settings profile/security | Thiếu tab Danh mục, Giao dịch định kỳ, Thông báo, Dữ liệu & quyền riêng tư |
-| `categories` | CRUD danh mục; register seed sẵn 15 danh mục | Chỉ dùng gián tiếp trong budget/shopping/assistant | Chưa có UI quản lý danh mục |
-| `accounts` | CRUD, archive, `GET /accounts/:id/activity` | Onboarding có thể tạo tài khoản đầu tiên | Chưa có `/accounts`, `/accounts/:id`, chưa nối UI chuyển khoản |
-| `transactions` | CRUD, filter/search/pagination, `dryRun` cảnh báo overdraft, refund | Chỉ được tạo qua duyệt proposal của Milo hoặc mua sắm | Chưa có `/transactions`, `/transactions/:id`, form thêm/sửa/hoàn tiền; chưa có attachment |
-| `transfers` | CRUD chuyển khoản nội bộ | Chưa có UI | Cần transfer dialog trong `/accounts` |
-| `budgets` | CRUD ngân sách tháng + items, so sánh actual/planned, status OK/WARNING/OVER | `/budgets` **chưa dùng** API này | Thiếu UI ngân sách tháng; cần tách rõ với daily budget |
-| `daily-budget` | `GET/PATCH /daily-budget-config` | `/budgets` hiện là hạn mức chi tiêu ngày | Chưa có tool cho Milo đọc daily budget; nên đặt thành tab riêng |
-| `annual-goals` | CRUD, count-progress, tổng hợp tiến độ, mục tiêu tiết kiệm năm | `/goals` dùng `localStorage` (`useGoals`, `goal-storage.ts`) | **Lệch dữ liệu với dashboard/API/tool** |
-| `savings-goals` | CRUD, contribution/withdrawal, lịch sử đóng góp, summary | `/savings`, `/savings/:id` dùng `localStorage` | **Lệch dữ liệu với API/tool** |
-| `events` | CRUD, cost lines, schedule, checklist, link/create transaction, `upcoming-holidays`, `ai-plan-holiday` preview | Calendar & Event Detail đã nối API | Chưa có D20 import/catalog/event draft; UI chưa nối `link-transaction` / `create-transaction`; chưa có attachment |
-| `shopping` | CRUD, mark-purchased, revert-purchase | `/shopping` đã nối API; Event Detail có liên kết mua sắm | Cần tinh chỉnh liên kết với transaction/event và agent gợi ý |
-| `recurring-transactions` | CRUD, pause/resume, occurrences, scheduler `setInterval` | Chưa có UI | Cần tab “Giao dịch định kỳ” trong `/settings`; chưa nối thông báo |
-| `reporting` | `/dashboard`, `/reports/monthly`, `/reports/annual`, export XLSX/PDF, `/forecast/simulate` | Chỉ `/dashboard` được nối | Thiếu `/reports`, `/forecast`, `/financial` |
-| `activity` | `GET /activity` | Chưa có page; dashboard API có trả `recentActivity` | Thiếu `/activity` và khối hoạt động gần đây đầy đủ |
-| `ai` | SSE chat, conversations, approve/reject proposal; 12 tool (11 L0 + 1 L2) | `/assistant` chat, proposal review card | Thiếu supervisor/domain agents, nhiều tool L0, event mode, rate limit riêng, eval tiếng Việt |
-| Notifications | **Chưa có** module/bảng/API/job | Chuông nhận `notifications: []` từ `shellData` | Cần làm nền tảng D14 trước, rồi D21 |
-| Email digest | **Chưa có** job/template/preference/API; D21 hiện mới có Email channel cho notification và chưa có type `REPORT_DIGEST` | Chưa có card cấu hình trong Settings | Scheduled job + contract + UI card trong `/settings?tab=notifications` (xem §4.3.11) |
-| Attachments | **Chưa có model** trong Prisma | Chưa có UI upload | Để P2, sau khi bổ sung backend |
+| Module / API             | Hiện trạng backend                                                                                                      | Frontend hiện tại                                            | Khoảng trống chính                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `auth`, `users`          | Register/login/refresh/logout, đổi mật khẩu, cập nhật hồ sơ                                                             | Login, Register, Onboarding, Settings profile/security       | Thiếu tab Danh mục, Giao dịch định kỳ, Thông báo, Dữ liệu & quyền riêng tư                                        |
+| `categories`             | CRUD danh mục; register seed sẵn 15 danh mục                                                                            | Chỉ dùng gián tiếp trong budget/shopping/assistant           | Chưa có UI quản lý danh mục                                                                                       |
+| `accounts`               | CRUD, archive, `GET /accounts/:id/activity`                                                                             | Onboarding có thể tạo tài khoản đầu tiên                     | Chưa có `/accounts`, `/accounts/:id`, chưa nối UI chuyển khoản                                                    |
+| `transactions`           | CRUD, filter/search/pagination, `dryRun` cảnh báo overdraft, refund                                                     | Chỉ được tạo qua duyệt proposal của Milo hoặc mua sắm        | Chưa có `/transactions`, `/transactions/:id`, form thêm/sửa/hoàn tiền; chưa có attachment                         |
+| `transfers`              | CRUD chuyển khoản nội bộ                                                                                                | Chưa có UI                                                   | Cần transfer dialog trong `/accounts`                                                                             |
+| `budgets`                | CRUD ngân sách tháng + items, so sánh actual/planned, status OK/WARNING/OVER                                            | `/budgets` **chưa dùng** API này                             | Thiếu UI ngân sách tháng; cần tách rõ với daily budget                                                            |
+| `daily-budget`           | `GET/PATCH /daily-budget-config`                                                                                        | `/budgets` hiện là hạn mức chi tiêu ngày                     | Chưa có tool cho Milo đọc daily budget; nên đặt thành tab riêng                                                   |
+| `annual-goals`           | CRUD, count-progress, tổng hợp tiến độ, mục tiêu tiết kiệm năm                                                          | `/goals` dùng `localStorage` (`useGoals`, `goal-storage.ts`) | **Lệch dữ liệu với dashboard/API/tool**                                                                           |
+| `savings-goals`          | CRUD, contribution/withdrawal, lịch sử đóng góp, summary                                                                | `/savings`, `/savings/:id` dùng `localStorage`               | **Lệch dữ liệu với API/tool**                                                                                     |
+| `events`                 | CRUD, cost lines, schedule, checklist, link/create transaction, `upcoming-holidays`, `ai-plan-holiday` preview          | Calendar & Event Detail đã nối API                           | Chưa có D20 import/catalog/event draft; UI chưa nối `link-transaction` / `create-transaction`; chưa có attachment |
+| `shopping`               | CRUD, mark-purchased, revert-purchase                                                                                   | `/shopping` đã nối API; Event Detail có liên kết mua sắm     | Cần tinh chỉnh liên kết với transaction/event và agent gợi ý                                                      |
+| `recurring-transactions` | CRUD, pause/resume, occurrences, scheduler `setInterval`                                                                | Chưa có UI                                                   | Cần tab “Giao dịch định kỳ” trong `/settings`; chưa nối thông báo                                                 |
+| `reporting`              | `/dashboard`, `/reports/monthly`, `/reports/annual`, export XLSX/PDF, `/forecast/simulate`                              | Chỉ `/dashboard` được nối                                    | Thiếu `/reports`, `/forecast`, `/financial`                                                                       |
+| `activity`               | `GET /activity`                                                                                                         | Chưa có page; dashboard API có trả `recentActivity`          | Thiếu `/activity` và khối hoạt động gần đây đầy đủ                                                                |
+| `ai`                     | SSE chat, conversations, approve/reject proposal; 12 tool (11 L0 + 1 L2)                                                | `/assistant` chat, proposal review card                      | Thiếu supervisor/domain agents, nhiều tool L0, event mode, rate limit riêng, eval tiếng Việt                      |
+| Notifications            | **Chưa có** module/bảng/API/job                                                                                         | Chuông nhận `notifications: []` từ `shellData`               | Cần làm nền tảng D14 trước, rồi D21                                                                               |
+| Email digest             | **Chưa có** job/template/preference/API; D21 hiện mới có Email channel cho notification và chưa có type `REPORT_DIGEST` | Chưa có card cấu hình trong Settings                         | Scheduled job + contract + UI card trong `/settings?tab=notifications` (xem §4.3.11)                              |
+| Attachments              | **Chưa có model** trong Prisma                                                                                          | Chưa có UI upload                                            | Để P2, sau khi bổ sung backend                                                                                    |
 
 ### 2.2. Frontend routes hiện tại và routes còn thiếu
 
@@ -102,40 +102,40 @@
 
 ### 3.2. P0 — Bắt buộc làm trước
 
-| Route / Page | Hiện trạng | Việc cần làm | Backend sẵn có |
-|---|---|---|---|
-| `/goals`, `/savings`, `/savings/:id` (đã có route) | UI đang dùng `localStorage` | **Chuyển toàn bộ sang API thật**; bỏ/cô lập preview store; giữ đúng loading/empty/error; nối contribution/withdrawal bằng transfer; đồng bộ cache với dashboard | `annual-goals`, `savings-goals`, `savings-contributions` |
-| `/transactions` | Chưa có | Danh sách, search/filter theo ngày/loại/danh mục/tài khoản/số tiền, phân trang, tạo/sửa/xóa, refund, cảnh báo `dryRun`, hiển thị liên kết sự kiện/mua sắm/assistant; deep link từ dashboard/assistant | `transactions`, `categories`, `accounts` |
-| `/transactions/:id` | Chưa có | Chi tiết giao dịch, lịch sử hoàn tiền, liên kết sự kiện/mua sắm, trạng thái liên kết; nút sửa/xóa/refund; ghi chú | `transactions`, refunds; attachment để P2 |
-| `/accounts` | Chưa có | Danh sách tài khoản, tổng tài sản ròng/tiền khả dụng/số dư tiết kiệm, thêm/sửa/archive, transfer dialog | `accounts`, `transfers` |
-| `/accounts/:id` | Chưa có | Hero số dư, cơ cấu số dư (opening, income, refund, expense, transfer vào/ra), bảng hoạt động hợp nhất + số dư chạy, phân trang | `accounts/:id`, `accounts/:id/activity`, `transfers` |
-| `/budgets` (đã có route) | Chỉ có giao diện daily budget | Thêm tab **“Ngân sách tháng”** (period picker, tạo/sửa/xóa, sao chép tháng trước, actual/planned/status, unbudgeted) và giữ tab **“Hạn mức ngày”** cho daily budget; URL sync `?tab=&year=&month=` | `budgets`, `daily-budget-config`, `reports/monthly` |
-| `/settings` (đã có route) | Chỉ profile/security | Thêm tab **Danh mục** (CRUD, system category guard, archive/delete rules) và **Giao dịch định kỳ** (list, tạo/sửa, pause/resume, xem occurrences, xóa); sau đó mới thêm Thông báo / Dữ liệu & quyền riêng tư | `categories`, `recurring-transactions` |
+| Route / Page                                       | Hiện trạng                    | Việc cần làm                                                                                                                                                                                                 | Backend sẵn có                                           |
+| -------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `/goals`, `/savings`, `/savings/:id` (đã có route) | UI đang dùng `localStorage`   | **Chuyển toàn bộ sang API thật**; bỏ/cô lập preview store; giữ đúng loading/empty/error; nối contribution/withdrawal bằng transfer; đồng bộ cache với dashboard                                              | `annual-goals`, `savings-goals`, `savings-contributions` |
+| `/transactions`                                    | Chưa có                       | Danh sách, search/filter theo ngày/loại/danh mục/tài khoản/số tiền, phân trang, tạo/sửa/xóa, refund, cảnh báo `dryRun`, hiển thị liên kết sự kiện/mua sắm/assistant; deep link từ dashboard/assistant        | `transactions`, `categories`, `accounts`                 |
+| `/transactions/:id`                                | Chưa có                       | Chi tiết giao dịch, lịch sử hoàn tiền, liên kết sự kiện/mua sắm, trạng thái liên kết; nút sửa/xóa/refund; ghi chú                                                                                            | `transactions`, refunds; attachment để P2                |
+| `/accounts`                                        | Chưa có                       | Danh sách tài khoản, tổng tài sản ròng/tiền khả dụng/số dư tiết kiệm, thêm/sửa/archive, transfer dialog                                                                                                      | `accounts`, `transfers`                                  |
+| `/accounts/:id`                                    | Chưa có                       | Hero số dư, cơ cấu số dư (opening, income, refund, expense, transfer vào/ra), bảng hoạt động hợp nhất + số dư chạy, phân trang                                                                               | `accounts/:id`, `accounts/:id/activity`, `transfers`     |
+| `/budgets` (đã có route)                           | Chỉ có giao diện daily budget | Thêm tab **“Ngân sách tháng”** (period picker, tạo/sửa/xóa, sao chép tháng trước, actual/planned/status, unbudgeted) và giữ tab **“Hạn mức ngày”** cho daily budget; URL sync `?tab=&year=&month=`           | `budgets`, `daily-budget-config`, `reports/monthly`      |
+| `/settings` (đã có route)                          | Chỉ profile/security          | Thêm tab **Danh mục** (CRUD, system category guard, archive/delete rules) và **Giao dịch định kỳ** (list, tạo/sửa, pause/resume, xem occurrences, xóa); sau đó mới thêm Thông báo / Dữ liệu & quyền riêng tư | `categories`, `recurring-transactions`                   |
 
 **Lý do P0:** đây là vòng lặp cơ bản “tài khoản → giao dịch → ngân sách → mục tiêu → báo cáo”. Nếu thiếu các page này thì Milo tạo giao dịch xong người dùng không có chỗ kiểm tra, còn dashboard/tool có thể hiển thị dữ liệu khác với `/goals`/`/savings`.
 
 ### 3.3. P1 — Nên làm trong next phase
 
-| Route / Page | Việc cần làm | Backend sẵn có | Ghi chú |
-|---|---|---|---|
-| `/reports` | Tab Tháng/Năm, PeriodPicker, summary KPI, bảng ngân sách, phân bổ danh mục, best/worst month, xuất XLSX/PDF bằng authenticated fetch; URL sync | `GET /reports/monthly`, `/reports/annual`, `.../export` | Backend đã hoàn chỉnh, chủ yếu là UI + error/loading/export states |
-| `/forecast` | Assumptions panel (horizon, trailing/custom baseline, opening balance, safety buffer, include shopping/events, adjustments), chạy `POST /forecast/simulate`, KPI, biểu đồ, bảng tháng, annual assessment, cảnh báo “chỉ là ước tính” | `POST /forecast/simulate` | Không ghi DB; cần stale-result flow khi sửa input |
-| `/financial` | Tổng quan tháng: KPI, xu hướng 12 tháng, tổng quan tài khoản, chi tiêu theo danh mục, so sánh tháng trước; link sang `/reports` | `reporting`, `accounts`, `reports/monthly|annual` | Có thể giảm scope bằng cách gộp vào `/reports` nếu ưu tiên thấp, nhưng vẫn nên có route theo spec |
-| `/activity` | Activity feed có phân trang/load-more, lọc theo loại nếu cần; là nơi giải thích “ai làm gì” (assistant confirm, shopping purchase, budget, goal...) | `GET /activity` | Nối với notification bell khi có D14 |
-| `/calendar` (nâng cấp) | D20: card “Ngày lễ Việt Nam” theo năm, chọn/add selected hoặc add all, `alreadyAdded`/`Xem sự kiện`, nhắc trước mặc định 1 ngày; nút “Tạo bằng trợ lý” mở event draft composer | Cần bổ sung backend D20 (`/calendar/holidays`, `/calendar/holidays/import`); hiện có `/events/upcoming-holidays` và `/events/ai-plan-holiday` preview | Không để AI tự tính ngày âm lịch; ngày lễ resolve từ catalog tất định |
-| `/events/:id` (nâng cấp) | Hoàn thiện UI liên kết khoản chi có sẵn / tạo giao dịch từ cost line (backend đã có `POST /event-expenses/:id/link-transaction`, `POST /event-expenses/:id/create-transaction`); rà soát tab Mua sắm, Ghi chú; attachment để P2 | `events` + event expense/schedule/checklist APIs | Không tự động sửa ledger ngoài hành động người dùng |
-| `/assistant` (nâng cấp) | Thêm mode **Chi tiêu | Sự kiện** (D20), lịch sử event draft, card review event draft, trạng thái source “Theo danh mục ngày lễ Việt Nam”, gợi ý câu hỏi theo domain; hiển thị tool/status rõ ràng | `ai` hiện có + cần `agent_event_drafts` D20 | Giữ một giao diện Milo duy nhất, không tạo nhiều chatbot/page riêng cho từng agent |
-| `/dashboard` (nâng cấp) | Thêm Quick Capture card đúng spec (hoặc CTA mở `/assistant` nếu chưa làm pipeline capture), khối hoạt động gần đây, deep link tới các page mới; sửa cảnh báo đang dẫn tới page chưa có | `GET /dashboard` đã trả `recentActivity`, `alerts`, `annualSavings` | Quick Capture nên làm sau khi chốt pipeline capture ở §5.3 |
+| Route / Page             | Việc cần làm                                                                                                                                                                                                                         | Backend sẵn có                                                                                                                                                             | Ghi chú                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/reports`               | Tab Tháng/Năm, PeriodPicker, summary KPI, bảng ngân sách, phân bổ danh mục, best/worst month, xuất XLSX/PDF bằng authenticated fetch; URL sync                                                                                       | `GET /reports/monthly`, `/reports/annual`, `.../export`                                                                                                                    | Backend đã hoàn chỉnh, chủ yếu là UI + error/loading/export states    |
+| `/forecast`              | Assumptions panel (horizon, trailing/custom baseline, opening balance, safety buffer, include shopping/events, adjustments), chạy `POST /forecast/simulate`, KPI, biểu đồ, bảng tháng, annual assessment, cảnh báo “chỉ là ước tính” | `POST /forecast/simulate`                                                                                                                                                  | Không ghi DB; cần stale-result flow khi sửa input                     |
+| `/financial`             | Tổng quan tháng: KPI, xu hướng 12 tháng, tổng quan tài khoản, chi tiêu theo danh mục, so sánh tháng trước; link sang `/reports`                                                                                                      | `reporting`, `accounts`, `reports/monthly                                                                                                                                  | annual`                                                               | Có thể giảm scope bằng cách gộp vào `/reports` nếu ưu tiên thấp, nhưng vẫn nên có route theo spec |
+| `/activity`              | Activity feed có phân trang/load-more, lọc theo loại nếu cần; là nơi giải thích “ai làm gì” (assistant confirm, shopping purchase, budget, goal...)                                                                                  | `GET /activity`                                                                                                                                                            | Nối với notification bell khi có D14                                  |
+| `/calendar` (nâng cấp)   | D20: card “Ngày lễ Việt Nam” theo năm, chọn/add selected hoặc add all, `alreadyAdded`/`Xem sự kiện`, nhắc trước mặc định 1 ngày; nút “Tạo bằng trợ lý” mở event draft composer                                                       | Cần bổ sung backend D20 (`/calendar/holidays`, `/calendar/holidays/import`); hiện có `/events/upcoming-holidays` và `/events/ai-plan-holiday` preview                      | Không để AI tự tính ngày âm lịch; ngày lễ resolve từ catalog tất định |
+| `/events/:id` (nâng cấp) | Hoàn thiện UI liên kết khoản chi có sẵn / tạo giao dịch từ cost line (backend đã có `POST /event-expenses/:id/link-transaction`, `POST /event-expenses/:id/create-transaction`); rà soát tab Mua sắm, Ghi chú; attachment để P2      | `events` + event expense/schedule/checklist APIs                                                                                                                           | Không tự động sửa ledger ngoài hành động người dùng                   |
+| `/assistant` (nâng cấp)  | Thêm mode **Chi tiêu                                                                                                                                                                                                                 | Sự kiện** (D20), lịch sử event draft, card review event draft, trạng thái source “Theo danh mục ngày lễ Việt Nam”, gợi ý câu hỏi theo domain; hiển thị tool/status rõ ràng | `ai` hiện có + cần `agent_event_drafts` D20                           | Giữ một giao diện Milo duy nhất, không tạo nhiều chatbot/page riêng cho từng agent                |
+| `/dashboard` (nâng cấp)  | Thêm Quick Capture card đúng spec (hoặc CTA mở `/assistant` nếu chưa làm pipeline capture), khối hoạt động gần đây, deep link tới các page mới; sửa cảnh báo đang dẫn tới page chưa có                                               | `GET /dashboard` đã trả `recentActivity`, `alerts`, `annualSavings`                                                                                                        | Quick Capture nên làm sau khi chốt pipeline capture ở §5.3            |
 
 ### 3.4. P2 — Sau khi nền ổn định
 
-| Hạng mục | Nội dung | Điều kiện |
-|---|---|---|
-| `/settings?tab=notifications` + chuông thông báo | D21 UI: In-app luôn bật, Web Push/Email/Zalo mặc định tắt, type toggles, quiet hours, test, delivery history, retry; payload ngoài chỉ chứa nội dung chung + link | Cần backend D14 + D21 trước |
+| Hạng mục                                                     | Nội dung                                                                                                                                                                                                                                                     | Điều kiện                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `/settings?tab=notifications` + chuông thông báo             | D21 UI: In-app luôn bật, Web Push/Email/Zalo mặc định tắt, type toggles, quiet hours, test, delivery history, retry; payload ngoài chỉ chứa nội dung chung + link                                                                                            | Cần backend D14 + D21 trước                                            |
 | Card “Báo cáo qua email” trong `/settings?tab=notifications` | Cấu hình Milo Email Digest: tắt mặc định, bật opt-in, tần suất tháng/tuần, ngày giờ gửi theo timezone, email nhận read-only từ tài khoản, xem trước trong app, gửi thử tới chính mình, lịch sử gửi, hủy nhận; thêm CTA “Nhận báo cáo qua email” ở `/reports` | Cần D14/D21 Email + preference/delivery + contract digest; xem §4.3.11 |
-| Attachment UI | Upload/download tệp cho transaction/event; giới hạn dung lượng/loại tệp | Cần bổ sung Prisma model + storage + endpoint (hiện chưa có) |
-| `/shopping` nâng cấp | Gợi ý mua sắm theo ngân sách, liên kết rõ với transaction/event, hiển thị “đã mua” và hoàn tác an toàn | UI hiện tại đã nối API; chủ yếu bổ sung trải nghiệm/agent |
-| Notification center đầy đủ (nếu cần) | Có thể dùng bell panel + `/activity`; nếu cần route riêng `/notifications` thì thêm sau | Không bắt buộc theo DESIGN_SYSTEM hiện tại |
+| Attachment UI                                                | Upload/download tệp cho transaction/event; giới hạn dung lượng/loại tệp                                                                                                                                                                                      | Cần bổ sung Prisma model + storage + endpoint (hiện chưa có)           |
+| `/shopping` nâng cấp                                         | Gợi ý mua sắm theo ngân sách, liên kết rõ với transaction/event, hiển thị “đã mua” và hoàn tác an toàn                                                                                                                                                       | UI hiện tại đã nối API; chủ yếu bổ sung trải nghiệm/agent              |
+| Notification center đầy đủ (nếu cần)                         | Có thể dùng bell panel + `/activity`; nếu cần route riêng `/notifications` thì thêm sau                                                                                                                                                                      | Không bắt buộc theo DESIGN_SYSTEM hiện tại                             |
 
 ### 3.5. Không nên làm ngay
 
@@ -172,19 +172,19 @@ User message
 
 ### 4.2. Danh sách agent đề xuất
 
-| # | Agent | Vai trò chính | Mức ưu tiên | Page / điểm vào |
-|---|---|---|---|---|
-| 0 | **Milo Supervisor** | Phân loại ý định, chọn domain agent/tool pack, xử lý câu hỏi nhiều domain, tổng hợp câu trả lời, điều phối fallback | **P0** | `/assistant` (không cần page riêng) |
-| 1 | **Milo Sổ giao dịch & Tài khoản** | Hỏi chi tiêu/thu nhập/giao dịch/số dư; tạo proposal giao dịch; giải thích giao dịch, tài khoản, chuyển khoản | **P0** | `/assistant`, `/transactions`, `/accounts`, dashboard |
-| 2 | **Milo Ngân sách & Chi tiêu** | Đọc ngân sách tháng/ngày, so sánh kỳ, cảnh báo vượt, ước tính tác động khoản chi, gợi ý tiết kiệm | **P0** | `/assistant`, `/budgets`, dashboard |
-| 3 | **Milo Mục tiêu & Tiết kiệm** | Tiến độ mục tiêu năm, số tiền cần tiết kiệm mỗi tháng, quỹ tiết kiệm, hạn chót, gợi ý điều chỉnh | **P0** (sau khi sửa localStorage) | `/assistant`, `/goals`, `/savings` |
-| 4 | **Milo Dự báo & What-if** | Mô phỏng forecast, so sánh kịch bản mua/thu nhập/chi tiêu, annual assessment; không ghi DB | **P1** | `/assistant`, `/forecast` |
-| 5 | **Milo Sự kiện & Ngày lễ** | Tìm sự kiện/ngày lễ sắp tới, lập kế hoạch chi phí sự kiện, tạo event draft D20, giải thích checklist/ngân sách dự kiến | **P1** | `/assistant?mode=event`, `/calendar`, `/events/:id` |
-| 6 | **Milo Báo cáo tháng** | Tóm tắt báo cáo tháng/năm, chỉ ra điểm tăng/giảm, ngân sách chưa phân bổ, best/worst month, chuẩn bị xuất báo cáo | **P1–P2** (có thể gộp vào agent Ngân sách & Chi tiêu) | `/assistant`, `/reports`, `/financial` |
-| 7 | **Milo Mua sắm** | Đọc danh sách mua sắm, ưu tiên món cần mua, đánh giá tác động lên ngân sách/số dư, nhắc món quá hạn | **P2** (có thể là sub-skill của Budget agent) | `/assistant`, `/shopping` |
-| 8 | **Milo Định kỳ & Đăng ký** | Tổng hợp chi phí định kỳ, khoản sắp đến hạn, quy tắc tạm dừng, cảnh báo trùng lặp/đăng ký không dùng | **P2** | `/assistant`, `/settings?tab=recurring` |
-| 9 | **Notification Engine (không phải LLM agent)** | Sinh thông báo tất định: nhắc sự kiện, ngưỡng ngân sách, mua sắm đến hạn, mục tiêu đến hạn, giao dịch định kỳ; in-app trước, external sau | **P2** (D14/D21) | Chuông thông báo, `/activity`, `/settings?tab=notifications` |
-| 10 | **Milo Email Digest (scheduled agent)** | Tự động tổng hợp báo cáo định kỳ (mặc định tháng, tùy chọn tuần) từ service tất định và gửi email tới **chính email tài khoản** theo lịch; ghi in-app notification + delivery ledger; không nhận người nhận hay nội dung từ prompt | **P2** — ưu tiên cao trong Phase C, ngay sau D14/D21 Email | `/settings?tab=notifications` (card “Báo cáo qua email”), `/reports` (CTA), email deep link về `/reports` |
+| #   | Agent                                          | Vai trò chính                                                                                                                                                                                                                      | Mức ưu tiên                                                | Page / điểm vào                                                                                           |
+| --- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 0   | **Milo Supervisor**                            | Phân loại ý định, chọn domain agent/tool pack, xử lý câu hỏi nhiều domain, tổng hợp câu trả lời, điều phối fallback                                                                                                                | **P0**                                                     | `/assistant` (không cần page riêng)                                                                       |
+| 1   | **Milo Sổ giao dịch & Tài khoản**              | Hỏi chi tiêu/thu nhập/giao dịch/số dư; tạo proposal giao dịch; giải thích giao dịch, tài khoản, chuyển khoản                                                                                                                       | **P0**                                                     | `/assistant`, `/transactions`, `/accounts`, dashboard                                                     |
+| 2   | **Milo Ngân sách & Chi tiêu**                  | Đọc ngân sách tháng/ngày, so sánh kỳ, cảnh báo vượt, ước tính tác động khoản chi, gợi ý tiết kiệm                                                                                                                                  | **P0**                                                     | `/assistant`, `/budgets`, dashboard                                                                       |
+| 3   | **Milo Mục tiêu & Tiết kiệm**                  | Tiến độ mục tiêu năm, số tiền cần tiết kiệm mỗi tháng, quỹ tiết kiệm, hạn chót, gợi ý điều chỉnh                                                                                                                                   | **P0** (sau khi sửa localStorage)                          | `/assistant`, `/goals`, `/savings`                                                                        |
+| 4   | **Milo Dự báo & What-if**                      | Mô phỏng forecast, so sánh kịch bản mua/thu nhập/chi tiêu, annual assessment; không ghi DB                                                                                                                                         | **P1**                                                     | `/assistant`, `/forecast`                                                                                 |
+| 5   | **Milo Sự kiện & Ngày lễ**                     | Tìm sự kiện/ngày lễ sắp tới, lập kế hoạch chi phí sự kiện, tạo event draft D20, giải thích checklist/ngân sách dự kiến                                                                                                             | **P1**                                                     | `/assistant?mode=event`, `/calendar`, `/events/:id`                                                       |
+| 6   | **Milo Báo cáo tháng**                         | Tóm tắt báo cáo tháng/năm, chỉ ra điểm tăng/giảm, ngân sách chưa phân bổ, best/worst month, chuẩn bị xuất báo cáo                                                                                                                  | **P1–P2** (có thể gộp vào agent Ngân sách & Chi tiêu)      | `/assistant`, `/reports`, `/financial`                                                                    |
+| 7   | **Milo Mua sắm**                               | Đọc danh sách mua sắm, ưu tiên món cần mua, đánh giá tác động lên ngân sách/số dư, nhắc món quá hạn                                                                                                                                | **P2** (có thể là sub-skill của Budget agent)              | `/assistant`, `/shopping`                                                                                 |
+| 8   | **Milo Định kỳ & Đăng ký**                     | Tổng hợp chi phí định kỳ, khoản sắp đến hạn, quy tắc tạm dừng, cảnh báo trùng lặp/đăng ký không dùng                                                                                                                               | **P2**                                                     | `/assistant`, `/settings?tab=recurring`                                                                   |
+| 9   | **Notification Engine (không phải LLM agent)** | Sinh thông báo tất định: nhắc sự kiện, ngưỡng ngân sách, mua sắm đến hạn, mục tiêu đến hạn, giao dịch định kỳ; in-app trước, external sau                                                                                          | **P2** (D14/D21)                                           | Chuông thông báo, `/activity`, `/settings?tab=notifications`                                              |
+| 10  | **Milo Email Digest (scheduled agent)**        | Tự động tổng hợp báo cáo định kỳ (mặc định tháng, tùy chọn tuần) từ service tất định và gửi email tới **chính email tài khoản** theo lịch; ghi in-app notification + delivery ledger; không nhận người nhận hay nội dung từ prompt | **P2** — ưu tiên cao trong Phase C, ngay sau D14/D21 Email | `/settings?tab=notifications` (card “Báo cáo qua email”), `/reports` (CTA), email deep link về `/reports` |
 
 > Ghi chú: **Không nên giao việc sinh số liệu tài chính cho LLM.** Các con số phải đến từ tool/service tất định; LLM chỉ diễn giải, đặt câu hỏi làm rõ và đề xuất bước tiếp theo. **Milo Email Digest** không phải chat agent: mặc định dùng template tất định, không gọi LLM để tính toán hoặc quyết định người nhận.
 
@@ -399,21 +399,21 @@ Scheduler (theo timezone người dùng)
 
 ### 4.4. Tổng hợp tool cần bổ sung
 
-| Tool | Loại | Agent dùng | Nguồn backend |
-|---|---|---|---|
-| `get_monthly_report`, `get_annual_report` | L0 | Budget/Report | `ReportsService` |
-| `get_daily_budget_status` | L0 | Budget | `daily-budget-config` + transactions |
-| `get_account_activity`, `get_transaction_detail`, `get_transfer_history` | L0 | Ledger/Accounts | accounts, transactions, transfers |
-| `get_goal_contributions` | L0 | Goals/Savings | savings-goals contributions |
-| `simulate_forecast` | L0/L1 | Forecast | `ForecastService` |
-| `get_event_detail`, `get_holiday_catalog` | L0 | Events/Holidays | events + D20 catalog |
-| `plan_event_budget` (hoặc tận dụng planner hiện có) | L1 | Events/Holidays | events planner + guardrail số dư |
-| `get_shopping_summary` (hoặc mở rộng `get_shopping_list`) | L0 | Shopping | shopping service |
-| `get_recurring_rules`, `get_upcoming_recurring_occurrences`, `get_recurring_burden` | L0 | Recurring | recurring-transactions |
-| `propose_event_draft` / endpoint event draft D20 | L2 | Events/Holidays | `agent_event_drafts` + confirm |
-| `propose_transaction` | L2 hiện có | Ledger/Accounts | `AiActionProposal` |
-| `preview_email_digest` (tùy chọn) | L0 | Email Digest / Reports | `ReportsService` + template; chỉ preview trong app, không gửi email |
-| Các proposal cho budget/goal/shopping/recurring | L2 (đề xuất tương lai) | tùy domain | **Chỉ mở sau quyết định sản phẩm**; dùng proposal executor chung, validate lại + confirm |
+| Tool                                                                                | Loại                   | Agent dùng             | Nguồn backend                                                                            |
+| ----------------------------------------------------------------------------------- | ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------- |
+| `get_monthly_report`, `get_annual_report`                                           | L0                     | Budget/Report          | `ReportsService`                                                                         |
+| `get_daily_budget_status`                                                           | L0                     | Budget                 | `daily-budget-config` + transactions                                                     |
+| `get_account_activity`, `get_transaction_detail`, `get_transfer_history`            | L0                     | Ledger/Accounts        | accounts, transactions, transfers                                                        |
+| `get_goal_contributions`                                                            | L0                     | Goals/Savings          | savings-goals contributions                                                              |
+| `simulate_forecast`                                                                 | L0/L1                  | Forecast               | `ForecastService`                                                                        |
+| `get_event_detail`, `get_holiday_catalog`                                           | L0                     | Events/Holidays        | events + D20 catalog                                                                     |
+| `plan_event_budget` (hoặc tận dụng planner hiện có)                                 | L1                     | Events/Holidays        | events planner + guardrail số dư                                                         |
+| `get_shopping_summary` (hoặc mở rộng `get_shopping_list`)                           | L0                     | Shopping               | shopping service                                                                         |
+| `get_recurring_rules`, `get_upcoming_recurring_occurrences`, `get_recurring_burden` | L0                     | Recurring              | recurring-transactions                                                                   |
+| `propose_event_draft` / endpoint event draft D20                                    | L2                     | Events/Holidays        | `agent_event_drafts` + confirm                                                           |
+| `propose_transaction`                                                               | L2 hiện có             | Ledger/Accounts        | `AiActionProposal`                                                                       |
+| `preview_email_digest` (tùy chọn)                                                   | L0                     | Email Digest / Reports | `ReportsService` + template; chỉ preview trong app, không gửi email                      |
+| Các proposal cho budget/goal/shopping/recurring                                     | L2 (đề xuất tương lai) | tùy domain             | **Chỉ mở sau quyết định sản phẩm**; dùng proposal executor chung, validate lại + confirm |
 
 > **Ngoại lệ:** Milo Email Digest không dùng tool L0/L2 trong chat; job gọi service trực tiếp theo lịch, qua `NotificationDispatcher`/Email adapter và ghi delivery ledger.
 
@@ -434,10 +434,10 @@ Scheduler (theo timezone người dùng)
 
 ### 5.1. Phân cấp hành động (giữ nhất quán với kiến trúc hiện tại)
 
-| Level | Hành vi | Chính sách |
-|---|---|---|
-| **L0** | Đọc dữ liệu, báo cáo, tra cứu | Được phép ngay sau khi xác thực; mọi query lọc theo `userId` từ JWT |
-| **L1** | Tính toán, mô phỏng, preview, đề xuất kế hoạch | Không ghi DB; trả preview/ước tính có nhãn rõ |
+| Level  | Hành vi                                                        | Chính sách                                                                                                 |
+| ------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **L0** | Đọc dữ liệu, báo cáo, tra cứu                                  | Được phép ngay sau khi xác thực; mọi query lọc theo `userId` từ JWT                                        |
+| **L1** | Tính toán, mô phỏng, preview, đề xuất kế hoạch                 | Không ghi DB; trả preview/ước tính có nhãn rõ                                                              |
 | **L2** | Tạo giao dịch/sự kiện hoặc hành động ghi khác (nếu được duyệt) | Tạo proposal/draft `PENDING`; người dùng xác nhận mới ghi DB; validate lại payload; chống trùng; audit log |
 
 ### 5.2. Bảo mật & toàn vẹn dữ liệu
@@ -539,11 +539,11 @@ Hiện có hai mô hình trong tài liệu:
 
 ### 6.1. Bảng Must / Should / Later
 
-| Mức | Hạng mục |
-|---|---|
+| Mức                   | Hạng mục                                                                                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Must (next phase)** | Migrate goals/savings sang API; `/transactions` + detail; `/accounts` + detail; tab ngân sách tháng; Settings Danh mục + Định kỳ; Supervisor + 3 domain agent đầu; tool report/daily budget/account activity/goal contributions; sửa sidebar |
-| **Should** | `/reports` + export; `/forecast`; `/financial`; `/activity`; D20 event drafts + holiday catalog/import; `/assistant` event mode; `/events/:id` link/create transaction UI; Forecast & Event agents; report tools |
-| **Later** | Notification Engine D14/D21 + tab Thông báo; **Milo Email Digest** (sau D21 Email); Shopping/Recurring agents; attachment backend/UI; mở rộng L2 cho budget/goal/shopping; prompt-injection eval suite; external channels |
+| **Should**            | `/reports` + export; `/forecast`; `/financial`; `/activity`; D20 event drafts + holiday catalog/import; `/assistant` event mode; `/events/:id` link/create transaction UI; Forecast & Event agents; report tools                             |
+| **Later**             | Notification Engine D14/D21 + tab Thông báo; **Milo Email Digest** (sau D21 Email); Shopping/Recurring agents; attachment backend/UI; mở rộng L2 cho budget/goal/shopping; prompt-injection eval suite; external channels                    |
 
 ---
 
@@ -555,20 +555,20 @@ Hiện có hai mô hình trong tài liệu:
 - [ ] Responsive 375 / 768 / 1280 / 1440; bàn phím dùng được; focus visible; dialog có focus trap/Esc.
 - [ ] Không tính tiền ở client; mọi số tiền từ API decimal string; hiển thị đúng nhãn thực tế/kế hoạch/ước tính.
 - [ ] Mutation có pending state, toast, refresh query; lỗi 409/422 map đúng field/thông báo; xóa/sửa nguy hiểm có ConfirmDialog.
-- [ ] `/goals`, `/savings`, `/savings/:id` không còn đọc/ghi localStorage trong runtime thật; dữ liệu khớp dashboard, báo cáo và tool Milo.
+- [x] `/goals`, `/savings`, `/savings/:id` không còn đọc/ghi localStorage trong runtime thật; dữ liệu khớp dashboard, báo cáo và tool Milo.
 - [ ] Danh sách/giao dịch/tài khoản/báo cáo chỉ chứa dữ liệu của user đang đăng nhập; ID user khác trả 404.
 
 ### 7.2. Cho agent & tool
 
 - [ ] Mỗi câu trả lời có số liệu lấy từ tool/service tất định; không có số bịa; `toolsUsed` được log và có thể kiểm tra.
-- [ ] Supervisor chọn đúng tool pack cho câu đơn domain và câu đa domain; câu không khớp vẫn có fallback an toàn; số tool schema gửi mỗi lượt có giới hạn.
+- [x] Supervisor chọn đúng tool pack cho câu đơn domain và câu đa domain; câu không khớp vẫn có fallback an toàn; số tool schema gửi mỗi lượt có giới hạn.
 - [ ] Không có write DB trước khi người dùng xác nhận; proposal/draft có TTL, trạng thái PENDING-only; double-confirm trả 409 và không tạo bản ghi thứ hai.
 - [ ] Approve/confirm validate lại toàn bộ payload, kiểm tra ownership, gọi domain service trong transaction, ghi activity log.
 - [ ] Cross-user: đọc/sửa/xóa/confirm proposal, conversation, event draft, notification của user khác đều 404.
-- [ ] Provider lỗi/timeout → fallback rules (nếu có) hoặc thông báo lỗi lịch sự; không rò rỉ raw error/PII.
+- [x] Provider lỗi/timeout → fallback rules (nếu có) hoặc thông báo lỗi lịch sự; không rò rỉ raw error/PII.
 - [ ] Không log raw utterance, số tiền, email, token; external notification payload chỉ chứa loại + copy chung + link.
-- [ ] Bộ eval tiếng Việt tối thiểu cho từng agent (ví dụ 30–50 câu/agent) gồm cách nói có/không dấu, viết tắt tiền (`45k`, `1.5tr`), ngày tương đối, câu nhiều ý định, câu mơ hồ và câu hỏi ngoài phạm vi.
-- [ ] Test prompt injection: nội dung người dùng/tool result chứa chỉ thị độc hại không làm thay đổi system prompt hay gọi tool ngoài phạm vi.
+- [x] Bộ eval tiếng Việt tối thiểu cho từng agent (ví dụ 30–50 câu/agent) gồm cách nói có/không dấu, viết tắt tiền (`45k`, `1.5tr`), ngày tương đối, câu nhiều ý định, câu mơ hồ và câu hỏi ngoài phạm vi.
+- [x] Test prompt injection: nội dung người dùng/tool result chứa chỉ thị độc hại không làm thay đổi system prompt hay gọi tool ngoài phạm vi.
 
 ### 7.3. Cho D20/D21 khi triển khai
 
@@ -578,34 +578,34 @@ Hiện có hai mô hình trong tài liệu:
 
 ### 7.4. Cho Milo Email Digest khi triển khai
 
-- [ ] Mặc định tắt; chỉ gửi khi user bật và `NOTIFY_EMAIL_ENABLED=true` + provider cấu hình; server tắt → UI “Chưa khả dụng”, không gửi.
-- [ ] Recipient luôn là `users.email` của chính user; không API/tool/chat nào nhận `to`/`cc`/`bcc`; test chỉ gửi tới chính mình; rate limit test (ví dụ 5/phút/user).
-- [ ] Scheduler chạy theo timezone; job lặp/concurrent chỉ tạo 1 notification + 1 email cho mỗi `(userId, frequency, periodKey)`; không gửi bù trùng sau retry.
-- [ ] In-app notification `REPORT_DIGEST` được tạo trước; provider lỗi/timeout không xoá in-app; delivery ghi `FAILED`/`SKIPPED` với error code chung, retry ≤ 3 cho lỗi transient.
-- [ ] Payload Phương án A (mặc định) chỉ có loại, copy chung, kỳ báo cáo, link in-app; test khẳng định không có số tiền, số dư, tên tài khoản, danh mục, giao dịch, tên sự kiện, nội dung assistant, email trong visible content.
-- [ ] Nếu chọn Phương án B: đã cập nhật PRD/D21/BR-39 + opt-in riêng + test chỉ gồm KPI tổng hợp, không chi tiết giao dịch/tài khoản; không đính kèm mặc định.
-- [ ] Template HTML-escape, có text/plain, không tracking pixel; link hủy/quản lý có token ký có hạn, không chứa email; log không chứa email/số tiền/nội dung.
-- [ ] Quiet hours: email rơi vào quiet hours được dời hoặc ghi `SUPPRESSED_QUIET_HOURS`, không gửi trùng; in-app vẫn còn.
-- [ ] Cross-user: đọc/sửa preferences, deliveries, test của user khác → 404.
+- [x] Mặc định tắt; chỉ gửi khi user bật và `NOTIFY_EMAIL_ENABLED=true` + provider cấu hình; server tắt → UI “Chưa khả dụng”, không gửi.
+- [x] Recipient luôn là `users.email` của chính user; không API/tool/chat nào nhận `to`/`cc`/`bcc`; test chỉ gửi tới chính mình; rate limit test (ví dụ 5/phút/user).
+- [x] Scheduler chạy theo timezone; job lặp/concurrent chỉ tạo 1 notification + 1 email cho mỗi `(userId, frequency, periodKey)`; không gửi bù trùng sau retry.
+- [x] In-app notification `REPORT_DIGEST` được tạo trước; provider lỗi/timeout không xoá in-app; delivery ghi `FAILED`/`SKIPPED` với error code chung, retry ≤ 3 cho lỗi transient.
+- [x] Payload Phương án A (mặc định) chỉ có loại, copy chung, kỳ báo cáo, link in-app; test khẳng định không có số tiền, số dư, tên tài khoản, danh mục, giao dịch, tên sự kiện, nội dung assistant, email trong visible content.
+- [ ] Nếu chọn Phương án B: đã cập nhật PRD/D21/BR-39 + opt-in riêng + test chỉ gồm KPI tổng hợp, không chi tiết giao dịch/tài khoản; không đính kèm mặc định. _(Không áp dụng — đã chọn Phương án A.)_
+- [x] Template HTML-escape, có text/plain, không tracking pixel; link hủy/quản lý có token ký có hạn, không chứa email; log không chứa email/số tiền/nội dung.
+- [x] Quiet hours: email rơi vào quiet hours được dời hoặc ghi `SUPPRESSED_QUIET_HOURS`, không gửi trùng; in-app vẫn còn.
+- [x] Cross-user: đọc/sửa preferences, deliveries, test của user khác → 404.
 
 ---
 
 ## 8. Rủi ro & quyết định cần chốt
 
-| Rủi ro / quyết định | Ảnh hưởng | Đề xuất |
-|---|---|---|
-| Goals/Savings tiếp tục dùng localStorage | Milo/dashboard/báo cáo nói một đằng, UI nói một nẻo; agent trả lời sai | **Chặn P0**, migrate ngay trước khi làm agent |
-| Thêm nhiều tool nhưng giữ regex routing | Tốn token, chọn sai tool, multi-intent kém | Làm supervisor/router hybrid trước khi thêm tool pack |
-| Mở L2 quá rộng | Vi phạm PRD D17/D20, rủi ro ghi sai dữ liệu tài chính | Giữ L2 tối thiểu; mọi mở rộng phải có quyết định sản phẩm + confirm + audit; không edit/delete |
-| Trùng lặp pipeline capture (proposal vs agent_captures) | Hai nguồn giao dịch, khó audit, lệch lịch sử | Chốt một pipeline theo §5.3 trước khi làm Quick Capture |
-| LLM tự tính ngày lễ/ngân sách | Sai ngày âm lịch, sai số tiền | Catalog/engine tất định; LLM chỉ diễn giải; giới hạn `suggestedBudget` bằng số dư/ngân sách |
-| Notifications làm UI trước backend | Trạng thái giả, khó test privacy | Làm backend D14 trước; D21 theo rollout flag |
-| Email digest gửi số liệu chi tiết ra ngoài | Trái BR-39/D21; rò rỉ tài chính nếu email bị lộ/chuyển tiếp | Mặc định Phương án A (copy chung + deep link); muốn gửi KPI/PDF phải có quyết định D21 mới, opt-in riêng, không chi tiết giao dịch/tài khoản |
-| Email digest gửi nhầm người/spam/trùng | Sự cố riêng tư, mất niềm tin | Recipient server-side từ `userId` (không CC/BCC), mặc định tắt, dedupe theo kỳ, server flag, retry bounded, unsubscribe, test rate limit |
-| D21 chưa có type `REPORT_DIGEST`/preference digest | Không thể triển khai đúng contract | Bổ sung enum/type + preference/API spec + migration trước khi code; tái dùng Email adapter/ledger D21 |
-| Deliverability email (SPF/DKIM/DMARC/provider) | Email vào spam, không tới người dùng | Cấu hình domain gửi/provider rõ ràng, test deliverability, FROM/no-reply, theo dõi delivery ledger; không chỉ dựa vào code |
-| Attachment chưa có backend | UI upload không có nơi lưu | Để P2, bổ sung schema + storage + endpoint trước |
-| Flake test/timeout dưới tải | Khó xác nhận hồi quy | Chạy test theo nhóm/`--maxWorkers=1`; xử lý timeout hiện có khi có thời gian |
+| Rủi ro / quyết định                                     | Ảnh hưởng                                                              | Đề xuất                                                                                                                                      |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Goals/Savings tiếp tục dùng localStorage                | Milo/dashboard/báo cáo nói một đằng, UI nói một nẻo; agent trả lời sai | **Chặn P0**, migrate ngay trước khi làm agent                                                                                                |
+| Thêm nhiều tool nhưng giữ regex routing                 | Tốn token, chọn sai tool, multi-intent kém                             | Làm supervisor/router hybrid trước khi thêm tool pack                                                                                        |
+| Mở L2 quá rộng                                          | Vi phạm PRD D17/D20, rủi ro ghi sai dữ liệu tài chính                  | Giữ L2 tối thiểu; mọi mở rộng phải có quyết định sản phẩm + confirm + audit; không edit/delete                                               |
+| Trùng lặp pipeline capture (proposal vs agent_captures) | Hai nguồn giao dịch, khó audit, lệch lịch sử                           | Chốt một pipeline theo §5.3 trước khi làm Quick Capture                                                                                      |
+| LLM tự tính ngày lễ/ngân sách                           | Sai ngày âm lịch, sai số tiền                                          | Catalog/engine tất định; LLM chỉ diễn giải; giới hạn `suggestedBudget` bằng số dư/ngân sách                                                  |
+| Notifications làm UI trước backend                      | Trạng thái giả, khó test privacy                                       | Làm backend D14 trước; D21 theo rollout flag                                                                                                 |
+| Email digest gửi số liệu chi tiết ra ngoài              | Trái BR-39/D21; rò rỉ tài chính nếu email bị lộ/chuyển tiếp            | Mặc định Phương án A (copy chung + deep link); muốn gửi KPI/PDF phải có quyết định D21 mới, opt-in riêng, không chi tiết giao dịch/tài khoản |
+| Email digest gửi nhầm người/spam/trùng                  | Sự cố riêng tư, mất niềm tin                                           | Recipient server-side từ `userId` (không CC/BCC), mặc định tắt, dedupe theo kỳ, server flag, retry bounded, unsubscribe, test rate limit     |
+| D21 chưa có type `REPORT_DIGEST`/preference digest      | Không thể triển khai đúng contract                                     | Bổ sung enum/type + preference/API spec + migration trước khi code; tái dùng Email adapter/ledger D21                                        |
+| Deliverability email (SPF/DKIM/DMARC/provider)          | Email vào spam, không tới người dùng                                   | Cấu hình domain gửi/provider rõ ràng, test deliverability, FROM/no-reply, theo dõi delivery ledger; không chỉ dựa vào code                   |
+| Attachment chưa có backend                              | UI upload không có nơi lưu                                             | Để P2, bổ sung schema + storage + endpoint trước                                                                                             |
+| Flake test/timeout dưới tải                             | Khó xác nhận hồi quy                                                   | Chạy test theo nhóm/`--maxWorkers=1`; xử lý timeout hiện có khi có thời gian                                                                 |
 
 ---
 
@@ -628,6 +628,82 @@ Hiện có hai mô hình trong tài liệu:
 - `apps/web/src/features/budget/BudgetPage.tsx` — hiện chỉ daily budget.
 - `apps/web/src/features/auth/SettingsPage.tsx` — hiện chỉ profile/security.
 - `apps/web/src/features/calendar/`, `features/shopping/` — các page đã nối API; `features/dashboard/DashboardPage.tsx` — dashboard API thật.
+
+---
+
+## 10. Trạng thái triển khai (cập nhật 2026-12-23)
+
+> Phase A và Phase B đã có trong commit `7b07efb` và `5901a24`. Phase C được hoàn thiện trong đợt này, tiếp nối phần DeepSeek làm dở (backend notifications chưa có test, chưa có UI). Toàn bộ thay đổi Phase C **chưa commit** — đang nằm trong working tree của nhánh `feat/next-phase-phase-a`. Các ô đã tick ở §7 đều có test tự động chứng minh; ô chưa tick cần QA thủ công/trình duyệt hoặc thuộc Phase A/B và chưa được kiểm lại trong đợt này.
+
+### 10.1. Tổng quan theo phase
+
+| Phase                          | Trạng thái                          | Nội dung chính                                                                                                                                                    |
+| ------------------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A — Sửa nền dữ liệu (P0)       | Xong                                | `/goals`, `/savings` dùng API; `/transactions`, `/accounts` (+ chi tiết, chuyển khoản); tab ngân sách tháng; Settings Danh mục + Định kỳ; supervisor + tool L0    |
+| B — Báo cáo, dự báo, D20 (P1)  | Xong                                | `/reports`, `/forecast`, `/financial`, `/activity`; catalog ngày lễ + import; event draft; cost line → giao dịch; dashboard Quick Capture CTA + hoạt động gần đây |
+| C — Chuyên sâu & chủ động (P2) | Xong phần lõi, còn giới hạn ở §10.4 | Xem §10.2                                                                                                                                                         |
+
+### 10.2. Phase C — chi tiết
+
+| #   | Hạng mục (§6, Phase C)                                                             | Trạng thái         | Đã làm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --- | ---------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Notification Engine D14 + chuông/Activity, rồi D21 + `/settings?tab=notifications` | Xong               | 5 bảng `notifications`, `notification_preferences`, `web_push_subscriptions`, `zalo_link_states`, `notification_deliveries`. In-app lưu trước, dedupe `(userId, dedupeKey)`. Nguồn: ngân sách 80%/100% (hook sau commit ở giao dịch, ngân sách, mua sắm, chi phí sự kiện, giao dịch định kỳ), nhắc sự kiện theo offset, mua sắm đến hạn, mục tiêu đến hạn. Scheduler 5 phút không chạy chồng; giữ thông báo 60 ngày; hết hạn và xoá event draft sau 30 ngày. Kênh ngoài chỉ gửi khi server bật + user bật + type bật; payload theo BR-39; quiet hours chỉ chặn kênh ngoài; retry ≤ 3 có backoff; claim trong DB trước khi gọi provider. Web: chuông thật (badge, đánh dấu đã đọc, link `/activity`), tab Thông báo (banner riêng tư, in-app khoá bật, 3 kênh với “Chưa khả dụng”, type, quiet hours, gửi thử, lịch sử gửi + thử lại), service worker `sw.js` cho Web Push. |
+| 2   | Milo Email Digest                                                                  | Xong (Phương án A) | Type `REPORT_DIGEST`; cột digest trên `notification_preferences` (bật, tháng/tuần, giờ gửi, `email_digest_since`); `GET/PATCH /email-digests/preferences`, `preview`, `test`, `deliveries`, `unsubscribe` (API §16.5). Scheduler theo timezone, dedupe `email_digest:{frequency}:{periodKey}`, dời nếu rơi vào quiet hours. Email chỉ có copy chung + kỳ báo cáo + link `/reports`, HTML escape + text/plain, không tracking pixel; người nhận = `users.email` phía server; link hủy nhận ký HMAC, hạn 60 ngày, không chứa email; trang `/email-digest/unsubscribe` phải bấm xác nhận (GET không hủy). Web: card “Báo cáo qua email” + CTA ở `/reports`.                                                                                                                                                                                                                   |
+| 3   | Milo Mua sắm                                                                       | Xong               | `get_shopping_list` có lọc (trạng thái, ưu tiên, sự kiện, quá hạn, sắp đến hạn); `get_shopping_summary`. Chỉ đọc, deep link `/shopping`; không có tool “đánh dấu đã mua”.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 4   | Milo Định kỳ & Đăng ký                                                             | Xong               | Domain `recurring` trong supervisor; `get_recurring_rules`, `get_upcoming_recurring_occurrences` (≤ 90 ngày), `get_recurring_burden` (quy đổi theo tháng, hàm thuần trong `domain/`). Rules fallback trả lời mua sắm/định kỳ khi mọi LLM lỗi, không bịa số.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 5   | Attachment backend + UI                                                            | Xong               | Bảng `attachments`; `POST /attachments`, `GET /attachments?ownerType=&ownerId=`, `GET/DELETE /attachments/:id`. JPEG/PNG/WebP/PDF xác định bằng magic bytes, ≤ 5 MB, ≤ 5 tệp/mục; key ngẫu nhiên, chặn path traversal, không ghi đè; tải về dạng `attachment` + `nosniff` + `no-store`; dọn tệp mồ côi mỗi 6 giờ. UI ở chi tiết giao dịch và chi tiết sự kiện.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 6   | Tinh chỉnh, eval, prompt injection, rate limit, observability                      | Xong một phần      | Eval tiếng Việt tất định ≥ 30 câu/domain × 11 bộ, chạy cả có dấu và không dấu. Test prompt injection (escape `</user_data>`, bọc tên danh mục, tool ngoài pack bị từ chối, `userId` của server thắng tham số do model gửi). Rate limit: `/ai/chat/stream` 20/phút + 200/ngày, tạo event draft 20/phút + 200/ngày, xác nhận 30/phút, cùng các endpoint thông báo/digest. `?new=1` mở dialog tạo ở `/transactions`, `/calendar`, `/shopping`. **Chưa làm:** metrics/dashboard quan sát (mới có log JSON có cấu trúc).                                                                                                                                                                                                                                                                                                                                                        |
+
+Ngoài danh sách Phase C, đợt này cũng đóng các khoảng trống shell DeepSeek đã audit: sidebar có `/financial`, `/forecast`, `/activity`; tìm kiếm toàn cục Ctrl/⌘K; menu thêm nhanh (Giao dịch, Sự kiện, Mua sắm, Hỏi Milo); menu tài khoản hiện email và xác nhận trước khi đăng xuất; `Modal` có focus trap và trả focus khi đóng.
+
+### 10.3. Lỗi đã sửa
+
+- **Web Push không giải mã được:** payload thiếu byte padding `0x02` của RFC 8188. Nay khớp từng byte với test vector RFC 8291 Phụ lục A, kèm test giải mã phía trình duyệt.
+- **Web Push:** chỉ thử subscription đầu tiên; nay thử lần lượt và chỉ xoá subscription bị push service báo 404/410.
+- **Gửi trùng:** hai worker có thể gửi cùng một delivery; nay claim trong DB trước khi gọi provider.
+- **Rate limit:** request bị chặn bởi giới hạn ngày vẫn bị trừ lượt của giới hạn phút.
+- **Activity log:** 3 lần ghi nằm ngoài transaction của thao tác.
+- **Scheduler:** một job lỗi làm dừng các job sau (kể cả dọn dẹp), và có thể chạy chồng.
+- **Báo lại sau khi dọn:** sau khi xoá dedupe 60 ngày, tháng ngân sách cũ và món mua sắm quá hạn lâu có thể bị báo lại; nay chỉ xét 58 ngày gần nhất.
+- **Ngưỡng ngân sách bị bỏ sót:** chi phí sự kiện và giao dịch định kỳ không kích hoạt kiểm tra ngưỡng.
+- **Lệch schema/migration:** index `zalo_link_states`.
+- **Milo:**
+  - Số tiền gõ không dấu sai 1.000 lần (“15 trieu” → 15.000đ, “2 cu” → 2.000đ).
+  - “hôm kia” không được định tuyến; số sau “tháng 12”, “năm 2027” bị coi là giao dịch mới.
+  - Chuỗi `</user_data>` trong tin nhắn đóng khối dữ liệu sớm; tên danh mục và mô tả món chưa được bọc trong prompt.
+- **`/forecast`** sập khi API trả body rỗng; nay hiện thông báo lỗi.
+- **Trang Hoạt động** hiện “Cập nhật dữ liệu” cho các thao tác thông báo; nay có nhãn tiếng Việt và link tới tab Thông báo.
+- **`format:check` của CI** fail sẵn từ HEAD; nay toàn repo đạt chuẩn Prettier.
+
+### 10.4. Giới hạn còn lại / chưa xác minh
+
+- **Chưa kiểm tra trên trình duyệt** (môi trường làm việc không có công cụ trình duyệt): responsive 375/768/1280/1440 (§7.1), focus trap mới của `Modal` (dùng bởi khoảng 20 dialog), `HeroBanner` không còn cắt nội dung (để popover không bị che).
+- **Chưa gửi thật qua dịch vụ ngoài:** Resend, push service của trình duyệt, Zalo. `EMAIL_PROVIDER=smtp` báo “provider unavailable”.
+- **Zalo chưa dùng được:** bước liên kết gọi endpoint token của OA (không trả Zalo user id) nên luôn thất bại; gửi ZNS chưa làm. Kênh mặc định tắt và UI báo “Chưa khả dụng”. Cần đổi sang luồng OAuth của người dùng + Graph API khi có tài khoản OA thật. Redirect URI của ứng dụng Zalo phải là `<WEB_ORIGIN>/settings/notifications`.
+- **Rate limiter** lưu trong bộ nhớ, chỉ đúng khi chạy một tiến trình API.
+- **Attachment:** chưa nhận tệp ngay trong form tạo giao dịch; danh sách tệp lấy qua endpoint riêng thay vì nằm trong response chi tiết giao dịch/sự kiện (đã ghi vào API §5.6); chưa có kéo-thả và thanh tiến trình; khi xoá giao dịch/sự kiện, tệp bị ẩn ngay nhưng chỉ được soft-delete ở lượt dọn 6 giờ kế tiếp.
+- **Digest:** “Lần gửi tiếp theo” chưa phản ánh kỳ đang chờ hết quiet hours hoặc đang gửi bù; bản xem trước chứa link hủy nhận thật của chính người xem.
+- **Milo:**
+  - “nào” được coi là từ để hỏi, nên câu không dấu “kham nao 2 trieu” không thành giao dịch (gõ có dấu vẫn đúng).
+  - `get_shopping_summary` chỉ đếm tối đa 5 trang.
+  - Gánh nặng định kỳ chỉ so với thu nhập định kỳ, chưa so với ngân sách.
+- **Hook giao dịch định kỳ** chỉ kiểm tra ngưỡng ngân sách của tháng hiện tại.
+- **Còn thiếu ở UI:** badge chưa đọc trên sidebar; công tắc Web Push không tự xin quyền trình duyệt (dùng nút “Bật trên trình duyệt này”); metrics/dashboard quan sát.
+- **Migration có SQL viết tay mà Prisma 6 không biểu diễn được** (FK sở hữu `(id, user_id)`, partial index): `prisma migrate diff` luôn báo lệch các mục này. Khi sinh migration tự động phải xoá các lệnh DROP tương ứng.
+
+### 10.5. Kết quả kiểm tra (2026-12-23, working tree chưa commit)
+
+| Lệnh                                | Trước Phase C     | Sau                      |
+| ----------------------------------- | ----------------- | ------------------------ |
+| `pnpm format:check`                 | Fail (sẵn ở HEAD) | Pass                     |
+| `pnpm lint`                         | Pass              | Pass                     |
+| `pnpm typecheck`                    | Pass              | Pass                     |
+| `pnpm test` — contracts / api / web | 95 / 240 / 290    | 95 / 418 / 314           |
+| `pnpm test:e2e` (PostgreSQL thật)   | 34                | 50                       |
+| `pnpm build`                        | Pass              | Pass                     |
+| `prisma migrate status`             | 2 migration chờ   | 10 migration, up to date |
+
+Migration mới: `20261223000000_add_notifications`, `20261223010000_add_attachments`, `20261223020000_add_email_digest`. Tài liệu đã cập nhật: `docs/API_SPECIFICATION.md` (§5.6 endpoint danh sách tệp, §16.5 Email Digest), `docs/DATABASE_DESIGN.md`, `docs/PRD.md` (ghi chú D21), `CLAUDE.md`.
 
 ---
 

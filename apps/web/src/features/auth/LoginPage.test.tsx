@@ -111,8 +111,14 @@ describe('Login screen', () => {
     await user.type(screen.getByLabelText(/Mật khẩu/), '1234567');
     await user.tab();
 
-    expect(await screen.findByText('Email không hợp lệ.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Email chưa đúng định dạng, ví dụ: minh@gmail.com.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Mật khẩu phải có ít nhất 8 ký tự.')).toBeInTheDocument();
+    // The hint stays next to the error, so the fix is right there.
+    expect(screen.getByLabelText(/Mật khẩu/)).toHaveAccessibleDescription(
+      'Mật khẩu bạn đặt khi đăng ký, dài từ 8 đến 72 ký tự. Mật khẩu phải có ít nhất 8 ký tự.',
+    );
   });
 
   it('toggles password visibility with an accessible label', async () => {
@@ -275,6 +281,9 @@ describe('Login screen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tài khoản của Alex' }));
     await user.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Đăng xuất khỏi FinMate?' });
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Đăng xuất' }));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Chào mừng trở lại!' }),

@@ -252,7 +252,9 @@ export class AccountsService {
           direction,
           description:
             transfer.description ??
-            (isIncoming ? `Chuyển từ ${transfer.fromAccount.name}` : `Chuyển đến ${transfer.toAccount.name}`),
+            (isIncoming
+              ? `Chuyển từ ${transfer.fromAccount.name}`
+              : `Chuyển đến ${transfer.toAccount.name}`),
           category: null,
           transfer: null,
           counterpartyAccount: {

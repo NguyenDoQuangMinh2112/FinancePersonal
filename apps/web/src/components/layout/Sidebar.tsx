@@ -6,10 +6,12 @@ import {
   CalendarDays,
   CalendarRange,
   ChartColumn,
+  ChartPie,
   ChevronDown,
   ClipboardList,
   HandCoins,
   Heart,
+  History,
   House,
   Landmark,
   LayoutGrid,
@@ -19,6 +21,7 @@ import {
   ShoppingBag,
   Sparkles,
   Target,
+  TrendingUp,
   Wallet,
   X,
   type LucideIcon,
@@ -278,6 +281,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                 </NavLink>
                 {renderNavLink('/accounts', 'Tài khoản', Landmark, false)}
                 {renderNavLink('/reports', 'Báo cáo', ChartColumn, false)}
+                {renderNavLink('/financial', 'Tổng quan tài chính', ChartPie)}
+                {renderNavLink('/forecast', 'Dự báo', TrendingUp)}
               </div>
             )}
           </div>
@@ -306,6 +311,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             {renderGroupHeader('other', 'Khác', LayoutGrid)}
             {openGroups.other && (
               <div className="mt-0.5 space-y-0.5 pl-3">
+                {renderNavLink('/activity', 'Hoạt động', History)}
                 {renderSoon('Công nợ & Quỹ', HandCoins)}
                 {renderSoon('Khoản khác', Boxes)}
               </div>

@@ -12,6 +12,7 @@ import {
   BudgetPage,
   CalendarPage,
   DashboardPage,
+  EmailDigestUnsubscribePage,
   EventDetailPage,
   FinancialPage,
   ForecastPage,
@@ -96,6 +97,17 @@ function useRouteExperience() {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
   }, [user?.onboarded]);
+}
+
+/**
+ * `/settings/notifications` (notification links, Zalo link redirect URI) →
+ * the Settings “Thông báo” tab, keeping any query such as Zalo's `code`/`state`.
+ */
+function NotificationSettingsRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set('tab', 'notifications');
+  return <Navigate to={`/settings?${params.toString()}`} replace />;
 }
 
 function AppRoutes() {
@@ -271,6 +283,9 @@ function AppRoutes() {
           </OnboardedRoute>
         }
       />
+      <Route path="/settings/notifications" element={<NotificationSettingsRedirect />} />
+      {/* Public on purpose (link from the digest email): no guard, works signed in or out. */}
+      <Route path="/email-digest/unsubscribe" element={<EmailDigestUnsubscribePage />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );

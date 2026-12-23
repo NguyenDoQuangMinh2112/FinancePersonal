@@ -91,9 +91,7 @@ export class SavingsGoalsService {
       } else {
         const months = monthsInclusive(today, deadline);
         monthlyNeeded =
-          months > 0
-            ? centsToMoney(ceilDiv(remaining, BigInt(months) * 100n) * 100n)
-            : null;
+          months > 0 ? centsToMoney(ceilDiv(remaining, BigInt(months) * 100n) * 100n) : null;
       }
     }
 
@@ -130,10 +128,7 @@ export class SavingsGoalsService {
     };
   }
 
-  private contributionDto(
-    row: ContributionRow,
-    runningBalance: bigint,
-  ): SavingsContributionDto {
+  private contributionDto(row: ContributionRow, runningBalance: bigint): SavingsContributionDto {
     return {
       id: row.id,
       goalId: row.goalId,
@@ -378,12 +373,7 @@ export class SavingsGoalsService {
       }),
     ]);
     const { map, finalBalance } = this.runningBalances(contributions);
-    const dto = this.goalDto(
-      goal,
-      finalBalance,
-      accountBalances.get(goal.accountId) ?? 0n,
-      today,
-    );
+    const dto = this.goalDto(goal, finalBalance, accountBalances.get(goal.accountId) ?? 0n, today);
     const recentContributions = this.chronological(contributions)
       .reverse()
       .slice(0, 10)
@@ -429,9 +419,7 @@ export class SavingsGoalsService {
         const account = await this.validateGoalAccount(tx, userId, input.accountId);
         accountId = account.id;
       } else {
-        const accountName = (
-          input.newAccountName ?? `${input.name} - Savings`
-        ).slice(0, 80);
+        const accountName = (input.newAccountName ?? `${input.name} - Savings`).slice(0, 80);
         accountId = randomUUID();
         createdAccountName = accountName;
         await tx.account.create({
@@ -482,11 +470,7 @@ export class SavingsGoalsService {
     return this.goalDtoFor(userId, id);
   }
 
-  async update(
-    userId: string,
-    id: string,
-    input: UpdateSavingsGoalInput,
-  ): Promise<SavingsGoalDto> {
+  async update(userId: string, id: string, input: UpdateSavingsGoalInput): Promise<SavingsGoalDto> {
     const existing = await this.prisma.savingsGoal.findFirst({
       where: { id, userId, deletedAt: null },
     });
@@ -495,8 +479,7 @@ export class SavingsGoalsService {
     const currentStart = formatDateOnly(existing.startDate) ?? '';
     const currentDeadline = formatDateOnly(existing.deadline);
     const nextStart = input.startDate ?? currentStart;
-    const nextDeadline =
-      input.deadline !== undefined ? input.deadline : currentDeadline;
+    const nextDeadline = input.deadline !== undefined ? input.deadline : currentDeadline;
     if (nextDeadline && nextDeadline < nextStart) {
       throw validationError('deadline', 'deadline must be on or after startDate.');
     }
@@ -548,10 +531,9 @@ export class SavingsGoalsService {
           const account = await this.validateGoalAccount(tx, userId, input.accountId);
           nextAccountId = account.id;
         } else {
-          const accountName = (input.newAccountName ?? `${input.name ?? existing.name} - Savings`).slice(
-            0,
-            80,
-          );
+          const accountName = (
+            input.newAccountName ?? `${input.name ?? existing.name} - Savings`
+          ).slice(0, 80);
           nextAccountId = randomUUID();
           createdAccountName = accountName;
           await tx.account.create({
@@ -640,10 +622,7 @@ export class SavingsGoalsService {
     });
   }
 
-  private goalSummary(
-    goal: GoalRow,
-    balanceCents: bigint,
-  ): ContributionMutationResponse['goal'] {
+  private goalSummary(goal: GoalRow, balanceCents: bigint): ContributionMutationResponse['goal'] {
     const target = toCents(goal.targetAmount);
     const remaining = target - balanceCents > 0n ? target - balanceCents : 0n;
     return {
@@ -702,10 +681,8 @@ export class SavingsGoalsService {
       );
 
       const transferId = randomUUID();
-      const fromAccountId =
-        input.direction === 'CONTRIBUTE' ? externalAccountId : goal.accountId;
-      const toAccountId =
-        input.direction === 'CONTRIBUTE' ? goal.accountId : externalAccountId;
+      const fromAccountId = input.direction === 'CONTRIBUTE' ? externalAccountId : goal.accountId;
+      const toAccountId = input.direction === 'CONTRIBUTE' ? goal.accountId : externalAccountId;
       const description = (
         input.direction === 'CONTRIBUTE'
           ? `Contribution to ${goal.name}`
@@ -722,8 +699,7 @@ export class SavingsGoalsService {
           currency: 'VND',
           transferDate: dateOnlyToUtc(input.contributionDate),
           description,
-          purpose:
-            input.direction === 'CONTRIBUTE' ? 'SAVINGS_CONTRIBUTION' : 'SAVINGS_WITHDRAWAL',
+          purpose: input.direction === 'CONTRIBUTE' ? 'SAVINGS_CONTRIBUTION' : 'SAVINGS_WITHDRAWAL',
         },
       });
       await tx.savingsContribution.create({
@@ -757,17 +733,10 @@ export class SavingsGoalsService {
       const { map, finalBalance } = this.runningBalances(updatedRows);
       const createdRow = updatedRows.find((row) => row.id === contributionId);
       if (!createdRow) throw notFound();
-      const contribution = this.contributionDto(
-        createdRow,
-        map.get(contributionId) ?? 0n,
-      );
+      const contribution = this.contributionDto(createdRow, map.get(contributionId) ?? 0n);
 
       const warnings: TransactionWarningDto[] = [];
-      const projected = await this.balances.balanceCentsForAccount(
-        userId,
-        externalAccount,
-        tx,
-      );
+      const projected = await this.balances.balanceCentsForAccount(userId, externalAccount, tx);
       if (projected < 0n) {
         warnings.push({
           code: 'ACCOUNT_NEGATIVE',

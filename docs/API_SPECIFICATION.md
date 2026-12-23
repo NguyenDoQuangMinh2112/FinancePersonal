@@ -547,6 +547,7 @@ The web form uses `dryRun` before showing the overdraft confirmation dialog.
 | Method & path             | Description                                                                                                                                                                                                                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /attachments`       | `multipart/form-data`: `file` (≤ 5 MB; JPEG/PNG/WebP/PDF, verified by magic bytes), `ownerType` (`TRANSACTION \| EVENT`), `ownerId`. The owner must belong to the caller. Max 5 active attachments per owner. → `201 Attachment`.                                                      |
+| `GET /attachments`        | Query `ownerType`, `ownerId` → `{ data: Attachment[] }`, the owner's active attachments, oldest first. Owner-only (`404` otherwise).                                                                                                                                                   |
 | `GET /attachments/:id`    | Streams bytes with the validated `Content-Type`, `Content-Disposition: attachment; filename="…"`, `X-Content-Type-Options: nosniff`. Owner-only.                                                                                                                                       |
 | `DELETE /attachments/:id` | Soft-deletes metadata → `204`. Owner-only.                                                                                                                                                                                                                                             |
 
@@ -1944,7 +1945,7 @@ Notifications are generated internally for the authenticated user by jobs and mu
 }
 ```
 
-- `type` ∈ `BUDGET_NEAR_LIMIT | BUDGET_EXCEEDED | EVENT_REMINDER | SHOPPING_DUE | GOAL_DEADLINE | SYSTEM`.
+- `type` ∈ `BUDGET_NEAR_LIMIT | BUDGET_EXCEEDED | EVENT_REMINDER | SHOPPING_DUE | GOAL_DEADLINE | SYSTEM | REPORT_DIGEST` (`REPORT_DIGEST`: Milo Email Digest, §16.5).
 - `linkPath` is an in-app route (never an external URL).
 - `unreadCount` counts all unread notifications of the caller, independent of the page or `unreadOnly` filter.
 - **Retention:** notifications (read or unread) older than 60 days are removed by the daily clean-up job together with their delivery ledger rows.
@@ -2063,6 +2064,42 @@ Zalo ZNS delivery requires the user to link a Zalo identity through the server-c
 - **Isolation:** preferences, subscriptions, link states, link identity and deliveries are all scoped to `user_id = session userId`; cross-user ids return `404 NOT_FOUND`.
 - Rate limits and errors: `404 NOT_FOUND`, `422 VALIDATION_ERROR`, `422 NOTIFICATION_CHANNEL_UNAVAILABLE`, `503 NOTIFICATION_PROVIDER_UNAVAILABLE`, `429 RATE_LIMITED`.
 
+### 16.5 Milo Email Digest
+
+Opt-in periodic email telling the user that their report for the last complete period is ready (report_next_phase §4.3.11, option A). The email is **generic** (BR-39): period label, deep link, manage and unsubscribe links — no amounts, no user/account/category/event/goal names, no assistant content, no images or tracking pixel, no attachments. Recipient is always the account email (`users.email`), resolved server-side; no endpoint accepts a recipient.
+
+**EmailDigestPreferences**
+
+```json
+{
+  "enabled": true,
+  "available": true,
+  "frequency": "MONTHLY",
+  "sendTime": "08:00",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "recipientEmail": "minh.anh@example.com",
+  "nextSendAt": "2027-01-01T01:00:00.000Z"
+}
+```
+
+- `available` = the server Email channel is configured (`NOTIFY_EMAIL_ENABLED` + provider + `EMAIL_FROM`). `frequency` ∈ `MONTHLY | WEEKLY`. `sendTime` is local `HH:mm` in `timezone` (the user's). `nextSendAt` is `null` when disabled or unavailable.
+- Periods (user timezone): `MONTHLY` = previous calendar month, due on the 1st at `sendTime`; `WEEKLY` = previous ISO week Mon–Sun, due Monday at `sendTime`. A missed digest is caught up while still inside the next period. Enabling the digest or changing its frequency starts a fresh window (a period that fell due before that moment is never sent); a period is never sent twice, including after switching frequency back and forth.
+
+| Method & path                                  | Description |
+| ---------------------------------------------- | ----------- |
+| `GET /email-digests/preferences`                | `200 EmailDigestPreferences`. Defaults: disabled, `MONTHLY`, `08:00`. |
+| `PATCH /email-digests/preferences`              | Strict body `{ enabled?, frequency?, sendTime? }` → `200 EmailDigestPreferences`. Enabling while the Email channel is unavailable → `422 NOTIFICATION_CHANNEL_UNAVAILABLE` (frequency/time can still be saved). Writes activity `notification.email_digest_updated` in the same transaction. |
+| `GET /email-digests/preview?frequency=`         | `200 { subject, text, html, periodLabel, linkPath }` for the last complete period (`frequency` defaults to the saved one). |
+| `POST /email-digests/test`                      | Sends the last complete period's digest to the account email now (needs the channel, not the toggle): creates a `REPORT_DIGEST` in-app notification + one `EMAIL` delivery. `200 { notificationId, deliveryId, status: "SENT" }`; channel unavailable → `422 NOTIFICATION_CHANNEL_UNAVAILABLE`; provider failure → `503 NOTIFICATION_PROVIDER_UNAVAILABLE` with `details: { notificationId, deliveryId }`. Rate limit: 5/min/user. |
+| `GET /email-digests/deliveries?page=&pageSize=` | `200 { data: NotificationDelivery[], meta }` — the caller's `EMAIL` deliveries of `REPORT_DIGEST` notifications, newest first. |
+| `POST /email-digests/unsubscribe`               | **Public.** Strict body `{ token }` → `200 { unsubscribed: true }`, idempotent (already off → same response). Invalid/expired/tampered token → `422 VALIDATION_ERROR` with `details.code = "EMAIL_DIGEST_TOKEN_INVALID"`. POST only — a GET never unsubscribes, so link scanners can't. Writes activity `notification.email_digest_unsubscribed` when it changed something. Rate limit: 20/min/IP. |
+
+**Scheduling and delivery**
+
+- A 15-minute job (off under `NODE_ENV=test`; a run still in progress makes the next tick a no-op) visits users with the digest enabled while the Email channel is available. When a period is due and the time is outside the user's enabled quiet hours, it inserts the in-app `REPORT_DIGEST` notification (title e.g. "Báo cáo tháng 11/2026 đã sẵn sàng", `dedupeKey = email_digest:{frequency}:{periodKey}`, `periodKey` `2026-11` or ISO `2026-W53`) together with its single `EMAIL` delivery, then dispatches it through the §16.4 engine (claim-before-send, bounded retries). The unique `(user_id, dedupe_key)` makes concurrent runs safe. Inside quiet hours the digest is **deferred** to a later tick, not suppressed. One user's failure never blocks the others.
+- Email: subject `FinMate: Báo cáo tháng 11/2026 của bạn đã sẵn sàng` / `FinMate: Báo cáo tuần 14/12–20/12/2026 của bạn đã sẵn sàng` (test sends prefixed `[Email thử]`); text/plain + escaped HTML parts; CTA `${WEB_ORIGIN}/reports?tab=monthly&year=&month=` (weekly: `/transactions?period=custom&from=&to=`); footer with the reason, `${WEB_ORIGIN}/settings?tab=notifications` and `${WEB_ORIGIN}/email-digest/unsubscribe?token=…`.
+- Unsubscribe token: `{userId}.{exp}.{sig}`, `sig` = base64url HMAC-SHA256 over `email_digest_unsubscribe:{userId}:{exp}` with a purpose-bound key derived from `JWT_ACCESS_SECRET`; 60-day expiry; constant-time compare; no email address inside.
+
 ---
 
 ## 17. Activity
@@ -2126,7 +2163,7 @@ All routes are prefixed with `/api/v1`. **Auth** column: "public" = no token; ot
 | Accounts              | `GET /accounts`, `POST /accounts`, `GET /accounts/:id`, `PATCH /accounts/:id`, `DELETE /accounts/:id`, `GET /accounts/:id/activity`                                                                                                                                                                                         |
 | Transfers             | `GET /transfers`, `POST /transfers`, `PATCH /transfers/:id`, `DELETE /transfers/:id`                                                                                                                                                                                                                                          |
 | Transactions          | `GET /transactions`, `POST /transactions(?dryRun=true)`, `GET /transactions/:id`, `PATCH /transactions/:id`, `DELETE /transactions/:id`, `POST /transactions/:id/refunds`                                                                                                                                                    |
-| Attachments           | `POST /attachments`, `GET /attachments/:id`, `DELETE /attachments/:id`                                                                                                                                                                                                                                                         |
+| Attachments           | `POST /attachments`, `GET /attachments`, `GET /attachments/:id`, `DELETE /attachments/:id`                                                                                                                                                                                                                                     |
 | Budgets               | `GET /budgets`, `POST /budgets`, `GET /budgets/:id`, `PATCH /budgets/:id`, `DELETE /budgets/:id`                                                                                                                                                                                                                               |
 | Annual goals          | `GET /annual-goals`, `POST /annual-goals`, `GET /annual-goals/:id`, `PATCH /annual-goals/:id`, `DELETE /annual-goals/:id`, `POST /annual-goals/:id/count-progress`                                                                                                                                                            |
 | Savings               | `GET /savings-goals`, `POST /savings-goals`, `GET /savings-goals/:id`, `PATCH /savings-goals/:id`, `DELETE /savings-goals/:id`, `POST /savings-goals/:id/contributions`, `GET /savings-goals/:id/contributions`, `PATCH /savings-contributions/:id`, `DELETE /savings-contributions/:id`                                     |

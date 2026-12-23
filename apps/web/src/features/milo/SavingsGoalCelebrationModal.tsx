@@ -34,7 +34,7 @@ export function SavingsGoalCelebrationModal({
           <MiloMascot
             mood="celebration"
             size="xl"
-            speechBubble="Chạm đích rồi! Tự hào về hai bạn quá!"
+            speechBubble="Chạm đích rồi! Mình tự hào về bạn lắm!"
             className="justify-center"
           />
         </div>
@@ -47,7 +47,7 @@ export function SavingsGoalCelebrationModal({
               <span className="font-semibold text-navy-950">{formatVnd(targetAmount)}</span>
             </>
           ) : null}
-          . Cùng nhau ăn mừng một chút rồi tiếp tục cho mục tiêu tiếp theo nhé!
+          . Ăn mừng một chút rồi tiếp tục với mục tiêu tiếp theo nhé!
         </p>
 
         <Button

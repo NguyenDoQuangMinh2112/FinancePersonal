@@ -20,7 +20,7 @@ describe('loginSchema', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.map((issue) => issue.message)).toEqual([
-        'Email không hợp lệ.',
+        'Email chưa đúng định dạng, ví dụ: minh@gmail.com.',
         'Mật khẩu phải có ít nhất 8 ký tự.',
       ]);
     }

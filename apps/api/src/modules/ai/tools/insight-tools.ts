@@ -30,7 +30,7 @@ import {
   toWholeVndNumber,
   wholeVndToMoney,
 } from './format';
-import { defineTool, ToolError, type AnyToolDefinition } from './types';
+import { defineTool, ToolError, type AnyToolDefinition, type ToolContext } from './types';
 
 export interface InsightToolDeps {
   reports: Pick<ReportsService, 'monthly' | 'annual'>;
@@ -697,6 +697,38 @@ function eventLocalDates(
   };
 }
 
+/** Resolves an event by the name the user typed (event ids are never shown to the model). */
+export async function findEventByName(
+  events: Pick<EventsService, 'list'>,
+  ctx: ToolContext,
+  eventName: string,
+): Promise<{ id: string; name: string }> {
+  const nowMs = ctx.now.getTime();
+  const { data } = await events.list(ctx.userId, {
+    from: new Date(nowMs - EVENT_SEARCH_PAST_DAYS * DAY_MS).toISOString(),
+    to: new Date(nowMs + EVENT_SEARCH_FUTURE_DAYS * DAY_MS).toISOString(),
+  });
+  // Upcoming/ongoing events win name ties (soonest first), then past ones (most recent first).
+  const ordered = [
+    ...data.filter((event) => Date.parse(event.endAt) > nowMs),
+    ...data.filter((event) => Date.parse(event.endAt) <= nowMs).reverse(),
+  ];
+  const match = findByName(
+    ordered.map((event) => ({ id: event.id, name: event.title })),
+    eventName,
+  );
+  if (!match) {
+    const available = ordered
+      .slice(0, 10)
+      .map((event) => event.title)
+      .join(', ');
+    throw new ToolError(
+      `Không tìm thấy sự kiện "${eventName}". Sự kiện gần đây: ${available || 'chưa có'}.`,
+    );
+  }
+  return match;
+}
+
 function createGetEventDetailTool(deps: InsightToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_event_detail',
@@ -709,28 +741,7 @@ function createGetEventDetailTool(deps: InsightToolDeps): AnyToolDefinition {
     statusMessage: 'Milo đang xem chi tiết sự kiện...',
     async execute(args, ctx) {
       const nowMs = ctx.now.getTime();
-      const { data } = await deps.events.list(ctx.userId, {
-        from: new Date(nowMs - EVENT_SEARCH_PAST_DAYS * DAY_MS).toISOString(),
-        to: new Date(nowMs + EVENT_SEARCH_FUTURE_DAYS * DAY_MS).toISOString(),
-      });
-      // Upcoming/ongoing events win name ties (soonest first), then past ones (most recent first).
-      const ordered = [
-        ...data.filter((event) => Date.parse(event.endAt) > nowMs),
-        ...data.filter((event) => Date.parse(event.endAt) <= nowMs).reverse(),
-      ];
-      const match = findByName(
-        ordered.map((event) => ({ id: event.id, name: event.title })),
-        args.eventName,
-      );
-      if (!match) {
-        const available = ordered
-          .slice(0, 10)
-          .map((event) => event.title)
-          .join(', ');
-        throw new ToolError(
-          `Không tìm thấy sự kiện "${args.eventName}". Sự kiện gần đây: ${available || 'chưa có'}.`,
-        );
-      }
+      const match = await findEventByName(deps.events, ctx, args.eventName);
 
       const event = await deps.events.get(ctx.userId, match.id);
       const dates = eventLocalDates(event, ctx.timezone);

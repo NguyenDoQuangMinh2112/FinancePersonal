@@ -93,6 +93,8 @@ export interface DemoNotification {
   body: string;
   timeLabel: string;
   tone: 'warning' | 'info' | 'success';
+  /** In-app route the bell opens on click. */
+  linkPath?: string;
 }
 
 export interface DashboardData {

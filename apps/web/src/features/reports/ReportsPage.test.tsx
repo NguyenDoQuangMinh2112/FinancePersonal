@@ -82,6 +82,17 @@ afterEach(() => {
 });
 
 describe('Reports page', () => {
+  it('offers the email digest from the report header', async () => {
+    stubApi(reportsApi);
+    renderApp('/reports?tab=monthly&year=2026&month=12');
+
+    expect(screen.getByRole('link', { name: 'Nhận báo cáo qua email' })).toHaveAttribute(
+      'href',
+      '/settings?tab=notifications#email-digest',
+    );
+    await screen.findByRole('region', { name: 'Tổng quan tháng 12/2026' });
+  });
+
   it('shows the monthly report and keeps tab and period in the URL', async () => {
     stubApi(reportsApi);
     const user = userEvent.setup();
@@ -94,6 +105,19 @@ describe('Reports page', () => {
     expect(within(kpis).getByText('Chi 3.500.000đ · Hoàn 200.000đ')).toBeInTheDocument();
 
     expect(screen.getByText('Chi tiêu ngoài ngân sách: 500.000đ')).toBeInTheDocument();
+    // Guidance: page intro and how the budget comparison and planned savings are computed.
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Báo cáo tổng hợp thu, chi và tiết kiệm',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Giải thích: So sánh ngân sách' }),
+    ).toHaveAccessibleDescription(/Tỷ lệ sử dụng = Thực tế ÷ Kế hoạch/);
+    expect(
+      within(kpis).getByRole('button', { name: 'Giải thích: Tiết kiệm kế hoạch' }),
+    ).toHaveAccessibleDescription(/mục tiêu năm theo số tiền/);
+    expect(
+      screen.getByText('Phần chi ở các danh mục chưa có hạn mức trong tháng này.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem theo danh mục' })).toHaveAttribute(
       'href',
       '/budgets?tab=monthly&year=2026&month=12',
@@ -124,12 +148,42 @@ describe('Reports page', () => {
     expect(within(monthRow(1)).queryByText(/Tốt nhất|Kém nhất/)).toBeNull();
     expect(screen.getByText('Tiết kiệm mua xe')).toBeInTheDocument();
     expect(screen.getByText('30.000.000đ / 50.000.000đ')).toBeInTheDocument();
+    expect(
+      within(annual).getByRole('button', { name: 'Giải thích: Mục tiêu tiết kiệm năm' }),
+    ).toHaveAccessibleDescription(/tiết kiệm thực tế từ đầu năm đến nay ÷ mục tiêu/);
 
     await user.click(screen.getByRole('button', { name: 'Xem báo cáo tháng 3/2026' }));
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/reports?tab=monthly&year=2026&month=3',
     );
     expect(await screen.findByRole('region', { name: 'Tổng quan tháng 3/2026' })).toBeVisible();
+  });
+
+  it('points an empty year and empty goal lists to their next step', async () => {
+    const emptyYear = {
+      ...ANNUAL_REPORT,
+      summary: { ...ANNUAL_REPORT.summary, transactionCount: 0 },
+      annualGoals: [],
+      savingsGoals: [],
+    };
+    stubApi((method, url, init) =>
+      url.pathname === '/api/v1/reports/annual' ? json(emptyYear) : reportsApi(method, url, init),
+    );
+    renderApp('/reports?tab=annual&year=2026');
+
+    await screen.findByRole('region', { name: 'Tổng quan năm 2026' });
+    expect(screen.getByRole('link', { name: 'Thêm giao dịch' })).toHaveAttribute(
+      'href',
+      '/transactions?new=1',
+    );
+    expect(screen.getByRole('link', { name: 'Tạo mục tiêu năm' })).toHaveAttribute(
+      'href',
+      '/goals',
+    );
+    expect(screen.getByRole('link', { name: 'Tạo quỹ tiết kiệm' })).toHaveAttribute(
+      'href',
+      '/savings',
+    );
   });
 
   it('downloads exports with the session token, retrying once after a refresh', async () => {

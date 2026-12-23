@@ -5,8 +5,10 @@ import { Link, useSearchParams } from 'react-router';
 import type { AnnualGoalDto } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
@@ -137,37 +139,25 @@ export function GoalsPage() {
       />
     );
   } else if (goals.length === 0) {
+    const emptyTitle = `Chưa có mục tiêu nào cho năm ${year}`;
     content = (
-      <section
-        aria-labelledby="goals-empty-heading"
-        className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card"
-      >
-        <span
-          aria-hidden="true"
-          className="mx-auto flex size-12 items-center justify-center rounded-inner bg-info-bg text-primary"
-        >
-          <Target className="size-6" strokeWidth={2} />
-        </span>
-        <h2
-          id="goals-empty-heading"
-          className="mt-3 font-display text-[18px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-        >
-          Chưa có mục tiêu nào cho năm {year}
-        </h2>
-        <p className="mx-auto mt-1 max-w-[460px] text-[12.5px] leading-5 text-text-secondary">
-          Tạo mục tiêu theo số tiền để theo dõi tiến độ từ quỹ tiết kiệm, hoặc mục tiêu theo số lần
-          cho những trải nghiệm bạn muốn hoàn thành.
-        </p>
-        <Button
-          type="button"
-          className="mt-4"
-          onClick={() => {
-            setDialog({ goal: null });
-          }}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Thêm mục tiêu đầu tiên
-        </Button>
+      <section aria-label={emptyTitle}>
+        <MiloEmptyState
+          mood="thinking"
+          title={emptyTitle}
+          description="Tạo mục tiêu theo số tiền để theo dõi tiến độ từ quỹ tiết kiệm, hoặc mục tiêu theo số lần cho những trải nghiệm bạn muốn hoàn thành."
+          action={
+            <Button
+              type="button"
+              onClick={() => {
+                setDialog({ goal: null });
+              }}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Thêm mục tiêu đầu tiên
+            </Button>
+          }
+        />
       </section>
     );
   } else {
@@ -297,6 +287,18 @@ export function GoalsPage() {
           </div>
         </section>
 
+        <PageGuide
+          id="goals"
+          summary="Đặt đích đến cho cả năm: để dành một số tiền, hoặc làm một việc đủ số lần (ví dụ: đi du lịch 3 lần)."
+          steps={[
+            'Bấm “Thêm mục tiêu”, chọn “Theo số tiền” hoặc “Theo số lần”, rồi đặt ngày bắt đầu và hạn chót trong năm.',
+            'Mục tiêu theo số tiền lấy tiến độ từ quỹ tiết kiệm liên kết: tiền nạp (trừ tiền rút) vào các quỹ đó trong thời gian của mục tiêu ÷ số tiền mục tiêu.',
+            '“Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng còn lại (từ tháng này, hoặc tháng bắt đầu nếu chưa tới, đến tháng hạn chót). “Phân bổ hằng tháng” là kế hoạch: mục tiêu ÷ số tháng của mục tiêu, hoặc số bạn tự nhập.',
+            'Mục tiêu theo số lần: bấm “+1” mỗi lần hoàn thành; tiến độ = số lần đã đạt ÷ số lần mục tiêu.',
+            'Mục tiêu theo số tiền đang thực hiện hoặc đã đạt được cộng vào “Mục tiêu tiết kiệm năm” ở đây và trên thẻ “Mục tiêu năm” của Tổng quan.',
+          ]}
+        />
+
         {summary ? (
           <section aria-label={`Tổng quan mục tiêu năm ${year}`} className="space-y-2">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -316,6 +318,7 @@ export function GoalsPage() {
                 tone="goals"
                 label="Tiến độ tiết kiệm năm"
                 value={formatPercent(summary.annualSavingsProgressPercent)}
+                info="= Tiết kiệm thực tế năm ÷ Mục tiêu tiết kiệm năm. Khác tiến độ từng mục tiêu, vốn chỉ tính tiền nạp vào quỹ liên kết."
                 progress={{
                   pct: barPercent(summary.annualSavingsProgressPercent),
                   label: `Tiến độ tiết kiệm năm ${year}`,

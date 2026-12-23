@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma, type EventChecklistItem, type EventScheduleItem } from '@prisma/client';
 import {
   API_ERROR_CODES,
@@ -38,6 +38,7 @@ import {
   toCents,
 } from '../../common/money';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { NotificationEngineService } from '../notifications/notification-engine.service';
 import { TransactionsService } from '../transactions/transactions.service';
 
 const summaryInclude = {
@@ -96,6 +97,7 @@ export class EventsService {
     private readonly transactions: TransactionsService,
     private readonly balances: AccountBalanceService,
     private readonly activity: ActivityService,
+    @Optional() private readonly notifications?: NotificationEngineService,
   ) {}
 
   async list(userId: string, query: EventListQuery): Promise<EventListResponse> {
@@ -503,6 +505,10 @@ export class EventsService {
       });
       return { transactionId, balance };
     });
+    await this.notifications?.evaluateBudgetsForTransactionDate(
+      userId,
+      dateOnlyToUtc(input.transactionDate),
+    );
 
     const expenseLine = await this.getExpense(userId, lineId);
     const transaction = await this.transactions.buildDetail(

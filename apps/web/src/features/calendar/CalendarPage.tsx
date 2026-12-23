@@ -16,6 +16,7 @@ import { DataLoadState } from '@/components/layout/DataLoadState';
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { MILO_ALT_TEXT, MILO_IMAGES } from '@/components/milo/milo-images';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
@@ -149,6 +150,9 @@ export function CalendarPage() {
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | EventCategory>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | EventStatus>('ALL');
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  // `?new=1` (header quick-add) opens the create dialog; an effect below strips the flag.
+  const wantsNew = searchParams.get('new') === '1';
+  if (wantsNew && dialog === null) setDialog({ event: null });
   const [draftDialogOpen, setDraftDialogOpen] = useState(false);
   const [planState, setPlanState] = useState<HolidayPlanState | null>(null);
   const [hiddenHolidayKeys, setHiddenHolidayKeys] = useState<Set<string>>(() => new Set());
@@ -161,6 +165,13 @@ export function CalendarPage() {
   useEffect(() => {
     document.title = 'Lịch & Sự kiện · FinMate';
   }, []);
+
+  useEffect(() => {
+    if (!wantsNew) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    setSearchParams(next, { replace: true });
+  }, [wantsNew, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!toast) return;
@@ -581,6 +592,18 @@ export function CalendarPage() {
               </div>
             </div>
           </section>
+
+          <PageGuide
+            id="calendar"
+            summary="Lên lịch sự kiện, chuyến đi và ngày lễ kèm chi phí dự kiến, checklist và lời nhắc. Chi phí dự kiến chỉ là kế hoạch, không trừ vào số dư."
+            steps={[
+              'Tạo sự kiện bằng “Thêm sự kiện”, bấm vào một ngày trên lịch, hoặc “Tạo bằng trợ lý” để mô tả bằng lời rồi kiểm tra bản nháp trước khi lưu.',
+              'Mở một sự kiện để thêm từng khoản chi phí dự kiến. Ô “Chi phí dự kiến” ở trên cộng các khoản của những sự kiện đang lên kế hoạch hoặc hoãn lại.',
+              'Khi đã chi tiền, dùng “Tạo giao dịch” trên khoản đó để ghi khoản chi thật (trừ vào số dư), hoặc “Liên kết giao dịch có sẵn” nếu bạn đã ghi trước.',
+              'Chọn “Nhắc trước” khi tạo sự kiện: đến lúc đó FinMate gửi thông báo “Sự kiện sắp tới”. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc.',
+              'Thẻ “Ngày lễ Việt Nam”: đánh dấu ngày lễ rồi bấm “Thêm ngày lễ đã chọn”; mỗi ngày lễ thành một sự kiện cả ngày, không bị thêm trùng.',
+            ]}
+          />
 
           <section
             aria-label="Tổng quan lịch và sự kiện"
@@ -1202,18 +1225,39 @@ export function CalendarPage() {
                 <ul className="mt-4 space-y-2">
                   {agendaEvents.length === 0 ? (
                     <li className="rounded-inner border border-dashed border-border-strong px-4 py-8 text-center text-[12.5px] text-text-secondary">
-                      <p>Không có sự kiện nào khớp bộ lọc hiện tại.</p>
                       {filtersActive ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="mt-3"
-                          onClick={resetFilters}
-                        >
-                          Xoá bộ lọc
-                        </Button>
-                      ) : null}
+                        <>
+                          <p>Không có sự kiện nào khớp bộ lọc hiện tại.</p>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="mt-3"
+                            onClick={resetFilters}
+                          >
+                            Xoá bộ lọc
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <p>
+                            Chưa có sự kiện nào. Tạo sự kiện đầu tiên hoặc thêm ngày lễ từ thẻ “Ngày
+                            lễ Việt Nam” ở trên.
+                          </p>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="mt-3"
+                            {...prefetchEventDialog}
+                            onClick={() => {
+                              openCreate();
+                            }}
+                          >
+                            <Plus className="size-4" aria-hidden="true" />
+                            Tạo sự kiện đầu tiên
+                          </Button>
+                        </>
+                      )}
                     </li>
                   ) : (
                     agendaEvents.map((event) => {
@@ -1298,17 +1342,20 @@ export function CalendarPage() {
                 </ul>
               ) : null}
 
-              {view !== 'agenda' && filteredEvents.length === 0 ? (
+              {view !== 'agenda' && filtersActive && filteredEvents.length === 0 ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
                   <p className="text-[12px] leading-5 text-text-secondary">
                     Không có sự kiện nào khớp bộ lọc hiện tại. Hãy đổi bộ lọc hoặc thêm sự kiện mới.
                   </p>
-                  {filtersActive ? (
-                    <Button type="button" size="sm" variant="secondary" onClick={resetFilters}>
-                      Xoá bộ lọc
-                    </Button>
-                  ) : null}
+                  <Button type="button" size="sm" variant="secondary" onClick={resetFilters}>
+                    Xoá bộ lọc
+                  </Button>
                 </div>
+              ) : view === 'month' && !filtersActive && monthEvents.length === 0 ? (
+                // DESIGN_SYSTEM §9.7 "no events in period" helper strip.
+                <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5 text-[12px] leading-5 text-text-secondary">
+                  Chưa có sự kiện trong tháng {monthParts.month} — chạm vào một ngày để lên kế hoạch
+                </p>
               ) : null}
             </section>
 

@@ -9,15 +9,16 @@ import {
 } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
-import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
+import { balanceAfter } from '@/features/transactions/balance-preview';
 import {
   ACCOUNT_TYPE_LABELS,
   digitsToMoneyInput,
+  formatVndMoney,
   moneyToWholeDigits,
 } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
@@ -53,10 +54,16 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
 
+  const openingBalance = digitsToMoneyInput(openingDigits) || '0';
+  // A new opening balance shifts the current balance by the same difference.
+  const balancePreview =
+    account && openingDigits !== initialDigits
+      ? balanceAfter(account.balance, 1, openingBalance, account.openingBalance)
+      : null;
+
   const mutation = useMutation({
     mutationFn: () => {
       const trimmedNotes = notes.trim() || null;
-      const openingBalance = digitsToMoneyInput(openingDigits) || '0';
       if (!account) {
         return createAccount({
           name: name.trim(),
@@ -92,7 +99,13 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
     if (notes.length > 2000) nextErrors.notes = 'Ghi chú tối đa 2000 ký tự.';
     setErrors(nextErrors);
     setServerError(null);
-    if (Object.keys(nextErrors).length === 0) mutation.mutate();
+    const firstInvalid = nextErrors.name
+      ? 'account-name'
+      : nextErrors.notes
+        ? 'account-notes'
+        : null;
+    if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+    else mutation.mutate();
   };
 
   const busy = mutation.isPending;
@@ -110,68 +123,72 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
           </AlertBanner>
         ) : null}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="account-name">
-            Tên tài khoản{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Input
-            id="account-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Ví dụ: Vietcombank"
-            maxLength={80}
-            autoFocus
-            disabled={busy}
-            aria-required="true"
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? 'account-name-error' : undefined}
-          />
-          <FieldError id="account-name-error" message={errors.name} />
-        </div>
+        <FormField
+          id="account-name"
+          label="Tên tài khoản"
+          required
+          hint="Tên hiện trong danh sách và khi bạn chọn tài khoản lúc ghi giao dịch."
+          error={errors.name}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Ví dụ: Vietcombank, Ví MoMo"
+              maxLength={80}
+              autoFocus
+              disabled={busy}
+            />
+          )}
+        </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="account-type">Loại tài khoản</Label>
-            <Select
-              id="account-type"
-              value={type}
-              onChange={(event) => setType(event.target.value as AccountType)}
-              disabled={busy || account !== null}
-              aria-describedby={account ? 'account-type-helper' : undefined}
-            >
-              {ACCOUNT_TYPES.map((value) => (
-                <option key={value} value={value}>
-                  {ACCOUNT_TYPE_LABELS[value] ?? value}
-                </option>
-              ))}
-            </Select>
-            {account ? (
-              <p id="account-type-helper" className="text-xs leading-4 text-text-tertiary">
-                Không thể đổi loại tài khoản sau khi tạo.
-              </p>
-            ) : null}
-          </div>
+          <FormField
+            id="account-type"
+            label="Loại tài khoản"
+            hint={
+              account
+                ? 'Không thể đổi loại tài khoản sau khi tạo.'
+                : 'Không đổi được sau khi tạo. Loại Tiết kiệm không tính vào Tiền khả dụng.'
+            }
+            info="Tiền mặt: tiền trong ví. Ngân hàng: tài khoản thanh toán, thẻ ghi nợ. Ví điện tử: MoMo, ZaloPay… Tiết kiệm: sổ hoặc tài khoản tiết kiệm."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={type}
+                onChange={(event) => setType(event.target.value as AccountType)}
+                disabled={busy || account !== null}
+              >
+                {ACCOUNT_TYPES.map((value) => (
+                  <option key={value} value={value}>
+                    {ACCOUNT_TYPE_LABELS[value] ?? value}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="account-opening-balance">Số dư ban đầu</Label>
-            <MoneyInput
-              id="account-opening-balance"
-              value={openingDigits}
-              onValueChange={setOpeningDigits}
-              placeholder="0"
-              disabled={busy}
-              aria-describedby="account-opening-balance-helper"
-            />
-            <p id="account-opening-balance-helper" className="text-xs leading-4 text-text-tertiary">
-              Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.
-            </p>
-          </div>
+          <FormField
+            id="account-opening-balance"
+            label="Số dư ban đầu"
+            hint="Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập."
+            info="Là số tiền đang có trong tài khoản khi bạn bắt đầu theo dõi, ví dụ số dư trên app ngân hàng hôm nay. Số dư hiện tại = số này + thu nhập + hoàn tiền − chi tiêu, cộng/trừ chuyển khoản."
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={openingDigits}
+                onValueChange={setOpeningDigits}
+                placeholder="5.000.000"
+                disabled={busy}
+              />
+            )}
+          </FormField>
         </div>
 
-        <fieldset className="space-y-1.5">
+        <fieldset className="space-y-1.5" aria-describedby="account-color-hint">
           <legend className="text-sm font-medium leading-5 text-navy-950">Màu nhận diện</legend>
           <div className="flex flex-wrap items-center gap-2">
             {[{ value: null, label: 'Không màu' }, ...ACCOUNT_COLOR_SWATCHES].map((swatch) => {
@@ -213,24 +230,39 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
               );
             })}
           </div>
+          <p id="account-color-hint" className="text-xs leading-[18px] text-text-secondary">
+            Tô màu biểu tượng để dễ phân biệt các tài khoản; không ảnh hưởng số liệu.
+          </p>
         </fieldset>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="account-notes">Ghi chú</Label>
-          <textarea
-            id="account-notes"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            rows={3}
-            maxLength={2000}
-            disabled={busy}
-            placeholder="Ghi chú cho tài khoản (không bắt buộc)"
-            aria-invalid={errors.notes ? true : undefined}
-            aria-describedby={errors.notes ? 'account-notes-error' : undefined}
-            className="flex min-h-[76px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger"
-          />
-          <FieldError id="account-notes-error" message={errors.notes} />
-        </div>
+        <FormField
+          id="account-notes"
+          label="Ghi chú (tuỳ chọn)"
+          hint="Ghi nhớ mục đích dùng tài khoản này."
+          error={errors.notes}
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              rows={3}
+              maxLength={2000}
+              disabled={busy}
+              placeholder="Ví dụ: Tài khoản nhận lương hằng tháng"
+              className="flex min-h-[76px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger"
+            />
+          )}
+        </FormField>
+
+        {balancePreview && account ? (
+          <AlertBanner tone="info" title="Sau khi lưu">
+            Số dư hiện tại của {account.name} sẽ là{' '}
+            <span className="font-semibold">{formatVndMoney(balancePreview)}</span> (hiện có{' '}
+            {formatVndMoney(account.balance)}), vì mọi giao dịch được tính tiếp từ số dư ban đầu
+            mới.
+          </AlertBanner>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>

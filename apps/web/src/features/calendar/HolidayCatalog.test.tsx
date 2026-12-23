@@ -165,7 +165,11 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
     const card = await findCard();
     await user.click(await within(card).findByRole('checkbox', { name: 'Tết Nguyên Đán' }));
     await user.click(within(card).getByRole('checkbox', { name: 'Tết Trung Thu' }));
-    expect(within(card).getByRole('combobox', { name: 'Nhắc trước' })).toHaveValue('1440');
+    const reminder = within(card).getByRole('combobox', { name: 'Nhắc trước' });
+    expect(reminder).toHaveValue('1440');
+    expect(reminder).toHaveAccessibleDescription(
+      '“Nhắc trước” áp dụng cho các ngày lễ bạn thêm lần này; sau đó vẫn đổi được trong từng sự kiện.',
+    );
     await user.click(within(card).getByRole('button', { name: 'Thêm ngày lễ đã chọn' }));
 
     expect(await screen.findByText('Đã thêm 2 ngày lễ')).toBeInTheDocument();

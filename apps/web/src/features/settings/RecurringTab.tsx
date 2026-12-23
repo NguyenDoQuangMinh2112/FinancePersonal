@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,7 +10,6 @@ import {
   type UpdateRecurringInput,
 } from '@finmate/contracts';
 import {
-  CalendarClock,
   History,
   LoaderCircle,
   Pause,
@@ -22,16 +21,22 @@ import {
   Trash2,
 } from 'lucide-react';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
-import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
-import { formatSignedTransactionAmount, formatVndMoney } from '@/features/transactions/format';
+import {
+  digitsToMoneyInput,
+  formatSignedTransactionAmount,
+  formatVndMoney,
+  isPositiveMoney,
+} from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import {
@@ -49,6 +54,7 @@ import {
   type RecurringFormErrors,
   type RecurringFormValues,
 } from './recurring-form';
+import { upcomingOccurrences } from './recurring-schedule';
 import {
   createRecurringRule,
   deleteRecurringRule,
@@ -69,13 +75,6 @@ interface RecurringTabProps {
 
 const RULES_KEY = ['recurring-transactions'] as const;
 const INTERVALS = Array.from({ length: 12 }, (_, index) => index + 1);
-
-const required = (
-  <span aria-hidden="true" className="text-danger">
-    {' '}
-    *
-  </span>
-);
 
 /** A paused rule whose next date is already past its end date has finished for good. */
 function hasEnded(rule: RecurringRuleDto): boolean {
@@ -99,6 +98,12 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
   );
   const [errors, setErrors] = useState<RecurringFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Errors only change on submit: move focus to the first invalid field (DESIGN_SYSTEM §6.2).
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -142,6 +147,29 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
     (account) => !account.isArchived || account.id === rule?.account.id,
   );
 
+  // Preview only from dates the API would accept. Like RecurringTransactionsService.update, an
+  // untouched schedule keeps its stored next date; a new or changed one starts from today.
+  const dateErrors = validateRecurringForm(values, { today, rule });
+  const scheduleFrom =
+    rule &&
+    values.frequency === rule.frequency &&
+    values.interval === rule.interval &&
+    values.startDate === rule.startDate
+      ? rule.nextOccurrenceDate
+      : today;
+  const upcoming =
+    dateErrors.startDate || dateErrors.endDate ? null : upcomingOccurrences(values, scheduleFrom);
+  const expense = values.type === 'EXPENSE';
+  const amount = digitsToMoneyInput(values.amountDigits);
+  const accountName = accounts.find((account) => account.id === values.accountId)?.name;
+  const generated = [
+    expense ? 'khoản chi' : 'khoản thu',
+    isPositiveMoney(amount) ? formatVndMoney(amount) : null,
+    accountName ? `${expense ? 'từ' : 'vào'} ${accountName}` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   const update = (patch: Partial<RecurringFormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
   };
@@ -170,9 +198,6 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
     saveMutation.mutate({ id: rule.id, input });
   };
 
-  const describedBy = (field: keyof RecurringFormValues) =>
-    errors[field] ? `recurring-${field}-error` : undefined;
-
   return (
     <Modal
       title={rule ? 'Sửa quy tắc định kỳ' : 'Quy tắc định kỳ mới'}
@@ -180,7 +205,7 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
       onClose={close}
       size="lg"
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-4">
         {serverError ? (
           <AlertBanner tone="danger" role="alert">
             {serverError}
@@ -201,209 +226,279 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-type">Loại giao dịch</Label>
-            <Select
-              id="recurring-type"
-              value={values.type}
-              disabled={rule !== null || pending}
-              onChange={(event) => {
-                update({ type: event.target.value as RecurringType, categoryId: '' });
-              }}
-              aria-describedby={rule ? 'recurring-type-helper' : undefined}
-            >
-              <option value="EXPENSE">Chi tiêu</option>
-              <option value="INCOME">Thu nhập</option>
-            </Select>
-            {rule ? (
-              <p id="recurring-type-helper" className="text-xs leading-4 text-text-tertiary">
-                Không thể đổi loại sau khi tạo.
-              </p>
-            ) : null}
-          </div>
+          <FormField
+            id="recurring-type"
+            label="Loại giao dịch"
+            hint={
+              rule
+                ? 'Không thể đổi loại sau khi tạo.'
+                : 'Chi tiêu là tiền ra (tiền nhà, hoá đơn); Thu nhập là tiền vào (lương).'
+            }
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={values.type}
+                disabled={rule !== null || pending}
+                onChange={(event) => {
+                  update({ type: event.target.value as RecurringType, categoryId: '' });
+                }}
+              >
+                <option value="EXPENSE">Chi tiêu</option>
+                <option value="INCOME">Thu nhập</option>
+              </Select>
+            )}
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-amount">Số tiền{required}</Label>
-            <MoneyInput
-              id="recurring-amount"
-              value={values.amountDigits}
-              onValueChange={(digits) => {
-                update({ amountDigits: digits });
-              }}
-              placeholder="0"
-              aria-required="true"
-              aria-invalid={errors.amountDigits ? true : undefined}
-              aria-describedby={describedBy('amountDigits')}
-              disabled={pending}
-            />
-            <FieldError id="recurring-amountDigits-error" message={errors.amountDigits} />
-          </div>
+          <FormField
+            id="recurring-amount"
+            label="Số tiền"
+            required
+            hint="Số tiền của mỗi lần ghi, tính bằng đồng."
+            error={errors.amountDigits}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={values.amountDigits}
+                onValueChange={(digits) => {
+                  update({ amountDigits: digits });
+                }}
+                placeholder="5.000.000"
+                disabled={pending}
+              />
+            )}
+          </FormField>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="recurring-description">Mô tả{required}</Label>
-          <Input
-            id="recurring-description"
-            value={values.description}
-            onChange={(event) => {
-              update({ description: event.target.value });
-            }}
-            placeholder="Ví dụ: Tiền nhà, Lương tháng"
-            maxLength={200}
-            aria-required="true"
-            aria-invalid={errors.description ? true : undefined}
-            aria-describedby={describedBy('description')}
-            disabled={pending}
-          />
-          <FieldError id="recurring-description-error" message={errors.description} />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-category">Danh mục{required}</Label>
-            <Select
-              id="recurring-category"
-              value={values.categoryId}
-              onChange={(event) => {
-                update({ categoryId: event.target.value });
-              }}
-              aria-required="true"
-              aria-invalid={errors.categoryId ? true : undefined}
-              aria-describedby={describedBy('categoryId')}
-              disabled={pending}
-            >
-              <option value="">Chọn danh mục {categoryKindLabel(values.type).toLowerCase()}</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                  {category.isArchived ? ' (đã lưu trữ)' : ''}
-                </option>
-              ))}
-            </Select>
-            <FieldError id="recurring-categoryId-error" message={errors.categoryId} />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-account">Tài khoản{required}</Label>
-            <Select
-              id="recurring-account"
-              value={values.accountId}
-              onChange={(event) => {
-                update({ accountId: event.target.value });
-              }}
-              aria-required="true"
-              aria-invalid={errors.accountId ? true : undefined}
-              aria-describedby={describedBy('accountId')}
-              disabled={pending}
-            >
-              <option value="">Chọn tài khoản</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                  {account.isArchived ? ' (đã lưu trữ)' : ''}
-                </option>
-              ))}
-            </Select>
-            <FieldError id="recurring-accountId-error" message={errors.accountId} />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-frequency">Tần suất</Label>
-            <Select
-              id="recurring-frequency"
-              value={values.frequency}
-              onChange={(event) => {
-                update({ frequency: event.target.value as RecurringFrequency });
-              }}
-              disabled={scheduleLocked || pending}
-            >
-              {RECURRING_FREQUENCIES.map((frequency) => (
-                <option key={frequency} value={frequency}>
-                  {RECURRING_FREQUENCY_LABELS[frequency]}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-interval">Lặp lại</Label>
-            <Select
-              id="recurring-interval"
-              value={String(values.interval)}
-              onChange={(event) => {
-                update({ interval: Number(event.target.value) });
-              }}
-              disabled={scheduleLocked || pending}
-            >
-              {INTERVALS.map((interval) => (
-                <option key={interval} value={interval}>
-                  {formatRecurringSchedule(values.frequency, interval)}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-start">Ngày bắt đầu{required}</Label>
+        <FormField
+          id="recurring-description"
+          label="Mô tả"
+          required
+          hint="Tên của mỗi giao dịch được ghi tự động, để bạn nhận ra nó trong sổ giao dịch."
+          error={errors.description}
+        >
+          {(field) => (
             <Input
-              id="recurring-start"
-              type="date"
-              value={values.startDate}
-              min={rule ? undefined : today}
+              {...field}
+              value={values.description}
               onChange={(event) => {
-                update({ startDate: event.target.value });
+                update({ description: event.target.value });
               }}
-              aria-required="true"
-              aria-invalid={errors.startDate ? true : undefined}
-              aria-describedby={describedBy('startDate')}
-              disabled={scheduleLocked || pending}
-            />
-            <FieldError id="recurring-startDate-error" message={errors.startDate} />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="recurring-end">Ngày kết thúc (tuỳ chọn)</Label>
-            <Input
-              id="recurring-end"
-              type="date"
-              value={values.endDate}
-              min={values.startDate || undefined}
-              onChange={(event) => {
-                update({ endDate: event.target.value });
-              }}
-              aria-invalid={errors.endDate ? true : undefined}
-              aria-describedby={describedBy('endDate')}
+              placeholder="Ví dụ: Tiền nhà, Lương tháng"
+              maxLength={200}
               disabled={pending}
             />
-            <FieldError id="recurring-endDate-error" message={errors.endDate} />
-          </div>
+          )}
+        </FormField>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="recurring-category"
+            label="Danh mục"
+            required
+            hint={
+              expense
+                ? 'Giao dịch được tính vào ngân sách và báo cáo của danh mục này.'
+                : 'Giao dịch được thống kê theo danh mục này trong báo cáo.'
+            }
+            error={errors.categoryId}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={values.categoryId}
+                onChange={(event) => {
+                  update({ categoryId: event.target.value });
+                }}
+                disabled={pending}
+              >
+                <option value="">
+                  Chọn danh mục {categoryKindLabel(values.type).toLowerCase()}
+                </option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                    {category.isArchived ? ' (đã lưu trữ)' : ''}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+
+          <FormField
+            id="recurring-account"
+            label="Tài khoản"
+            required
+            hint={
+              expense
+                ? 'Mỗi lần ghi, số dư tài khoản này giảm đúng số tiền trên.'
+                : 'Mỗi lần ghi, số dư tài khoản này tăng đúng số tiền trên.'
+            }
+            error={errors.accountId}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={values.accountId}
+                onChange={(event) => {
+                  update({ accountId: event.target.value });
+                }}
+                disabled={pending}
+              >
+                <option value="">Chọn tài khoản</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                    {account.isArchived ? ' (đã lưu trữ)' : ''}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="recurring-frequency"
+            label="Tần suất"
+            hint="Bao lâu FinMate ghi một lần."
+            info="Hàng tháng và hàng năm giữ đúng ngày của ngày bắt đầu. Tháng không có ngày đó (như ngày 31) sẽ ghi vào ngày cuối tháng: 31/01 → 28/02 → 31/03."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={values.frequency}
+                onChange={(event) => {
+                  update({ frequency: event.target.value as RecurringFrequency });
+                }}
+                disabled={scheduleLocked || pending}
+              >
+                {RECURRING_FREQUENCIES.map((frequency) => (
+                  <option key={frequency} value={frequency}>
+                    {RECURRING_FREQUENCY_LABELS[frequency]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+
+          <FormField
+            id="recurring-interval"
+            label="Lặp lại"
+            hint={`Khoảng cách giữa hai lần ghi, ví dụ “${formatRecurringSchedule(values.frequency, 2)}”.`}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={String(values.interval)}
+                onChange={(event) => {
+                  update({ interval: Number(event.target.value) });
+                }}
+                disabled={scheduleLocked || pending}
+              >
+                {INTERVALS.map((interval) => (
+                  <option key={interval} value={interval}>
+                    {formatRecurringSchedule(values.frequency, interval)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="recurring-start"
+            label="Ngày bắt đầu"
+            required
+            hint="Ngày ghi lần đầu; các lần sau được tính theo ngày này."
+            error={errors.startDate}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={values.startDate}
+                min={rule ? undefined : today}
+                onChange={(event) => {
+                  update({ startDate: event.target.value });
+                }}
+                disabled={scheduleLocked || pending}
+              />
+            )}
+          </FormField>
+
+          <FormField
+            id="recurring-end"
+            label="Ngày kết thúc (tuỳ chọn)"
+            hint="Để trống nếu khoản này lặp lại không thời hạn. Sau ngày này FinMate ngừng ghi."
+            error={errors.endDate}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={values.endDate}
+                min={values.startDate || undefined}
+                onChange={(event) => {
+                  update({ endDate: event.target.value });
+                }}
+                disabled={pending}
+              />
+            )}
+          </FormField>
         </div>
 
         {rule && detailQuery.data && scheduleLocked ? (
-          <p className="text-xs leading-4 text-text-tertiary">
+          <p className="text-xs leading-4 text-text-secondary">
             Quy tắc đã tạo giao dịch nên không thể đổi tần suất, chu kỳ hoặc ngày bắt đầu.
           </p>
         ) : null}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="recurring-notes">Ghi chú (tuỳ chọn)</Label>
-          <Input
-            id="recurring-notes"
-            value={values.notes}
-            onChange={(event) => {
-              update({ notes: event.target.value });
-            }}
-            maxLength={2000}
-            aria-invalid={errors.notes ? true : undefined}
-            aria-describedby={describedBy('notes')}
-            disabled={pending}
-          />
-          <FieldError id="recurring-notes-error" message={errors.notes} />
-        </div>
+        <FormField
+          id="recurring-notes"
+          label="Ghi chú (tuỳ chọn)"
+          hint="Được chép vào từng giao dịch FinMate ghi tự động."
+          error={errors.notes}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={values.notes}
+              onChange={(event) => {
+                update({ notes: event.target.value });
+              }}
+              placeholder="Ví dụ: Chuyển khoản cho chủ nhà trước ngày 5"
+              maxLength={2000}
+              disabled={pending}
+            />
+          )}
+        </FormField>
+
+        {rule && !rule.isActive ? (
+          <AlertBanner tone="info" title="Xem trước">
+            Quy tắc đang dừng nên FinMate chưa ghi giao dịch mới cho tới khi bạn bấm “Tiếp tục”
+            trong danh sách.
+          </AlertBanner>
+        ) : upcoming ? (
+          <AlertBanner tone="info" title="Xem trước">
+            {upcoming.length === 0 ? (
+              'Không còn lần ghi nào trước ngày kết thúc nên quy tắc sẽ dừng sau khi lưu.'
+            ) : (
+              <>
+                <p>
+                  Các lần ghi tiếp theo: {upcoming.map(formatDateOnlyVi).join(', ')}.
+                  {upcoming.length < 3 ? ' Sau đó quy tắc kết thúc.' : ''}
+                </p>
+                <p className="mt-1">
+                  Vào mỗi ngày đó, FinMate tự ghi {generated}; số dư tài khoản
+                  {expense ? ', ngân sách tháng' : ''} và báo cáo sẽ cập nhật theo.
+                </p>
+              </>
+            )}
+          </AlertBanner>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={close} disabled={pending}>
@@ -575,12 +670,19 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
               <Repeat className="size-[18px]" strokeWidth={2} />
             </span>
             <div>
-              <h2
-                id="settings-recurring-heading"
-                className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-              >
-                Giao dịch định kỳ
-              </h2>
+              <div className="flex items-center gap-1">
+                <h2
+                  id="settings-recurring-heading"
+                  className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+                >
+                  Giao dịch định kỳ
+                </h2>
+                <InfoTooltip label="Giải thích: Giao dịch định kỳ">
+                  Đến ngày hẹn, FinMate tự ghi một giao dịch mang đúng ngày đó vào sổ. “Tạm dừng”
+                  ngừng ghi; khi “Tiếp tục”, các kỳ trong lúc dừng không được ghi bù. Xoá quy tắc
+                  không xoá các giao dịch đã ghi.
+                </InfoTooltip>
+              </div>
               <p className="text-[12px] leading-4 text-text-secondary">
                 Tự động ghi các khoản thu chi lặp lại như lương, tiền nhà, hoá đơn.
               </p>
@@ -598,18 +700,17 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
       ) : rulesQuery.isLoading ? (
         <DataLoadState loading label="Đang tải quy tắc định kỳ…" />
       ) : rules.length === 0 ? (
-        <section className="rounded-card border border-dashed border-border bg-card px-5 py-10 text-center shadow-card">
-          <CalendarClock className="mx-auto size-8 text-primary" aria-hidden="true" />
-          <p className="mt-3 text-sm font-semibold text-navy-950">Chưa có quy tắc định kỳ nào</p>
-          <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-            Tạo quy tắc cho các khoản lặp lại để FinMate tự ghi giao dịch đúng ngày, không cần nhập
-            tay.
-          </p>
-          <Button type="button" className="mt-4" onClick={() => setFormRule(null)}>
-            <Plus className="size-4" aria-hidden="true" />
-            Tạo quy tắc đầu tiên
-          </Button>
-        </section>
+        <MiloEmptyState
+          mood="reminder"
+          title="Chưa có quy tắc định kỳ nào"
+          description="Khai báo một lần các khoản lặp lại như lương, tiền nhà, hoá đơn điện nước: FinMate sẽ tự ghi giao dịch đúng ngày, bạn không cần nhập tay mỗi kỳ."
+          action={
+            <Button type="button" onClick={() => setFormRule(null)}>
+              <Plus className="size-4" aria-hidden="true" />
+              Tạo quy tắc đầu tiên
+            </Button>
+          }
+        />
       ) : (
         <section
           aria-label="Danh sách quy tắc định kỳ"

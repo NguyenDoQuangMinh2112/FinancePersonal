@@ -21,8 +21,10 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
+import { CategoryIcon } from '@/components/ui/category-icon';
 import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { dateKeyInZone } from '@/features/dashboard/dashboard-api';
@@ -106,7 +108,11 @@ function TransactionRow({ item }: { item: TransactionListItemDto }) {
           </span>
         </span>
         <span className="hidden truncate text-[12.5px] text-text-secondary md:block">
-          {item.category.icon ? `${item.category.icon} ` : ''}
+          {item.category.icon ? (
+            <span className="mr-1 inline-flex align-middle">
+              <CategoryIcon icon={item.category.icon} className="size-3.5" />
+            </span>
+          ) : null}
           {item.category.name}
         </span>
         <span className="hidden truncate text-[12.5px] text-text-secondary md:block">
@@ -151,6 +157,9 @@ export function TransactionsPage() {
     setSyncedQ(filters.q);
     setSearchInput(filters.q);
   }
+  // `?new=1` (header quick-add) opens the create dialog; an effect below strips the flag.
+  const wantsNew = searchParams.get('new') === '1';
+  if (wantsNew && !creating) setCreating(true);
 
   const listQuery = useQuery({
     queryKey: transactionKeys.list(params),
@@ -206,6 +215,10 @@ export function TransactionsPage() {
     },
     [setSearchParams],
   );
+
+  useEffect(() => {
+    if (wantsNew) updateParams({ new: null }, true);
+  }, [wantsNew, updateParams]);
 
   useEffect(() => {
     const next = searchInput.trim();
@@ -290,7 +303,7 @@ export function TransactionsPage() {
   } else if (listEmpty && anyQuery.data?.meta.total === 0) {
     body = (
       <TransactionsEmptyState
-        description="Ghi khoản thu hoặc chi đầu tiên để theo dõi dòng tiền. Bạn cũng có thể thiết lập số dư đầu kỳ trong Tài khoản."
+        description="Ghi khoản thu hoặc chi đầu tiên để theo dõi dòng tiền: số dư tài khoản, Báo cáo và Dashboard sẽ tự cập nhật. Bạn cũng có thể thiết lập số dư đầu kỳ trong Tài khoản, hoặc nhắn Milo “ăn trưa 50k” để Milo soạn sẵn cho bạn xác nhận."
         action={
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" onClick={() => setCreating(true)}>
@@ -299,6 +312,9 @@ export function TransactionsPage() {
             </Button>
             <Button asChild size="sm" variant="outline">
               <Link to="/accounts">Mở Tài khoản</Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/assistant">Nhờ Milo ghi giúp</Link>
             </Button>
           </div>
         }
@@ -418,6 +434,18 @@ export function TransactionsPage() {
             </Button>
           </div>
         </section>
+
+        <PageGuide
+          id="transactions"
+          summary="Nơi ghi mọi khoản tiền vào (thu nhập) và tiền ra (chi tiêu). Mỗi giao dịch tự cập nhật số dư tài khoản, Báo cáo và Dashboard; khoản chi còn được tính vào Ngân sách."
+          steps={[
+            'Bấm “Thêm giao dịch”, chọn Thu nhập (ví dụ lương) hoặc Chi tiêu (ví dụ ăn uống), rồi chọn danh mục cho biết tiền dùng vào việc gì.',
+            'Thu nhập cộng vào, chi tiêu trừ khỏi số dư tài khoản bạn chọn. Khoản chi được tính vào ngân sách của danh mục đó, nếu bạn đã đặt.',
+            'Ngày giao dịch quyết định giao dịch thuộc tháng nào trong Ngân sách, Báo cáo và Dashboard.',
+            'Được hoàn tiền? Mở khoản chi và bấm “Thêm hoàn tiền”: tiền về lại tài khoản, chi tiêu giảm và không tính là thu nhập.',
+            'Chuyển tiền giữa hai tài khoản của bạn (ví dụ rút tiền mặt) thì dùng “Chuyển khoản” ở trang Tài khoản, vì đó không phải thu hay chi.',
+          ]}
+        />
 
         <section
           aria-label="Bộ lọc giao dịch"

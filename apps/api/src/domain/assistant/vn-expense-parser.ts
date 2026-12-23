@@ -24,8 +24,10 @@ export interface VnExpenseParseResult {
   miloMood: MiloMood;
 }
 
+// Unit words also match typed without diacritics ("15 trieu", "2 cu", "30 nghin"); not bare
+// "dong", which is just as often "đóng" (pay): "thang 12 dong tien nha".
 const AMOUNT_PATTERN =
-  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(nghìn|ngàn|triệu|tỷ|tỉ|vnd|đồng|củ|cành|chai|tr|k|đ|d)?(\s*rưỡi)?(?![\p{L}\p{N}])/giu;
+  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(nghìn|nghin|ngàn|ngan|triệu|trieu|tỷ|ty|tỉ|ti|vnd|đồng|củ|cu|cành|chai|tr|k|đ|d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}\p{N}])/giu;
 
 /** Chat shorthand with the unit letter wedged between two digit groups: "1m5" = 1.5 triệu, "1k5" = 1500. */
 const SHORTHAND_AMOUNT_PATTERN = /(\d+)(m|k)(\d)(?![\p{L}\p{N}])/giu;
@@ -369,6 +371,18 @@ function extractAllAmounts(clause: string): ExtractedAmount[] {
     const afterText = toSearchText(clause.slice(matchIndex + full.length));
     if (clause[matchIndex - 1] === '/' || nextChar === '/') continue;
     if (/^(?:ngay|thang|tuan|nam)(?![a-z0-9])/.test(afterText)) continue;
+    // Numbers in a formula ("x^2 + 2x + 1 = 0") are not money.
+    if (!rawUnit && (clause[matchIndex - 1] === '^' || afterText.startsWith('='))) continue;
+    // A bare number after a calendar word ("tháng 12", "năm 2027", "thứ 7", "quý 1") is a date;
+    // "quý" (quarter) only with its accent, since stripped it is "quỹ" (fund).
+    const before = clause.slice(0, matchIndex);
+    if (
+      !rawUnit &&
+      (/(?:^|[^a-z0-9])(?:ngay|thang|tuan|nam|thu|mung|luc)\s*$/.test(toSearchText(before)) ||
+        /(?:^|[^\p{L}\p{N}])quý\s*$/iu.test(before.normalize('NFC')))
+    ) {
+      continue;
+    }
     // A bare count before a classifier ("2 ly cà phê 50k", "3 kg cam") is a quantity.
     if (
       !rawUnit &&

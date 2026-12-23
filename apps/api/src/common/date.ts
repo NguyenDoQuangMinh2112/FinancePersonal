@@ -44,7 +44,14 @@ function offsetMs(date: Date, timeZone: string): number {
 
 /** Converts a wall-clock date/time in `timeZone` to the corresponding UTC instant. */
 export function zonedToUtc(
-  parts: { year: number; month: number; day: number; hour?: number; minute?: number; second?: number },
+  parts: {
+    year: number;
+    month: number;
+    day: number;
+    hour?: number;
+    minute?: number;
+    second?: number;
+  },
   timeZone = DEFAULT_TIMEZONE,
 ): Date {
   const guess = Date.UTC(
@@ -116,7 +123,11 @@ export function formatDateOnly(value: Date | null | undefined): string | null {
 }
 
 /** Validates that a date is not more than one year after today's local date. */
-export function isWithinOneYearFuture(dateOnly: string, timeZone: string, now = new Date()): boolean {
+export function isWithinOneYearFuture(
+  dateOnly: string,
+  timeZone: string,
+  now = new Date(),
+): boolean {
   if (!isValidDateOnly(dateOnly)) return false;
   const today = todayInTimeZone(timeZone, now);
   const max = new Date(`${today}T00:00:00.000Z`);
@@ -140,4 +151,17 @@ export function monthDateBounds(year: number, month: number): { from: Date; to: 
   const from = new Date(Date.UTC(year, month - 1, 1));
   const to = new Date(Date.UTC(year, month, 1));
   return { from, to };
+}
+
+/** Local 24-hour `HH:mm` for an instant in the user's timezone. */
+export function localTimeOf(instant: Date, timeZone = DEFAULT_TIMEZONE): string {
+  const p = partsInTimeZone(instant, timeZone);
+  return `${p.hour.toString().padStart(2, '0')}:${p.minute.toString().padStart(2, '0')}`;
+}
+
+/** True when local time falls inside `[start, end)`, wrapping past midnight when start > end. */
+export function isInQuietHours(localTime: string, start: string, end: string): boolean {
+  if (start === end) return false;
+  if (start < end) return localTime >= start && localTime < end;
+  return localTime >= start || localTime < end;
 }

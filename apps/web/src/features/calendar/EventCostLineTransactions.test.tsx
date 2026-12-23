@@ -72,7 +72,13 @@ function stubApi(overrides: Record<string, () => Response> = {}) {
       if (path === '/accounts') {
         return json({
           data: [
-            { id: 'acc-1', name: 'Vietcombank', type: 'BANK', isArchived: false },
+            {
+              id: 'acc-1',
+              name: 'Vietcombank',
+              type: 'BANK',
+              isArchived: false,
+              balance: '2000000.00',
+            },
             { id: 'acc-old', name: 'Ví cũ', type: 'CASH', isArchived: true },
           ],
         });
@@ -145,15 +151,26 @@ describe('Event cost line ↔ transaction actions', () => {
     const calls = stubApi();
     const onDone = renderActions(LINE);
 
+    expect(
+      screen.getByRole('button', { name: 'Giải thích: ghi chi thực tế cho Vé xe' }),
+    ).toHaveAccessibleDescription(/nên số dư không đổi/);
     await user.click(screen.getByRole('button', { name: 'Tạo giao dịch cho Vé xe' }));
     const dialog = screen.getByRole('dialog', { name: 'Tạo giao dịch cho khoản chi' });
     expect(within(dialog).getByLabelText('Mô tả')).toHaveValue('Vé xe');
+    expect(within(dialog).getByLabelText('Số tiền')).toHaveAccessibleDescription(
+      'Số tiền thật đã chi; điền sẵn bằng số dự kiến của khoản này.',
+    );
     // Archived accounts are not offered.
     await within(dialog).findByRole('option', { name: 'Vietcombank' });
     expect(within(dialog).queryByRole('option', { name: 'Ví cũ' })).toBeNull();
     expect(within(dialog).getByLabelText('Danh mục')).toHaveValue('cat-1');
 
     await user.selectOptions(within(dialog).getByLabelText('Tài khoản'), 'acc-1');
+    const afterSave = within(dialog).getByText('Sau khi lưu').closest('[data-slot="alert-banner"]');
+    expect(afterSave).toHaveTextContent(
+      'Chi phí thực tế của “Vé xe”: 500.000đ (dự kiến 500.000đ).',
+    );
+    expect(afterSave).toHaveTextContent('Số dư “Vietcombank”: 2.000.000đ → 1.500.000đ.');
     await user.click(within(dialog).getByRole('button', { name: 'Ghi giao dịch' }));
 
     await waitFor(() =>

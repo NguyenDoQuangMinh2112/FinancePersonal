@@ -50,8 +50,8 @@ export const DEFAULT_FORM: ForecastForm = {
 export type FieldErrors = Record<string, string>;
 
 const FIELD_MESSAGES: Record<string, string> = {
-  customMonthlyIncome: 'Nhập thu nhập hằng tháng.',
-  customMonthlyExpenses: 'Nhập chi tiêu hằng tháng.',
+  customMonthlyIncome: 'Nhập thu nhập hằng tháng (nhập 0 nếu không có).',
+  customMonthlyExpenses: 'Nhập chi tiêu hằng tháng (nhập 0 nếu không có).',
   openingLiquidBalance: 'Số dư đầu kỳ chưa hợp lệ.',
   safetyBuffer: 'Mức an toàn chưa hợp lệ.',
   label: 'Nhập tên điều chỉnh (tối đa 80 ký tự).',

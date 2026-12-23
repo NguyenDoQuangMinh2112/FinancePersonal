@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   FileText,
   LoaderCircle,
+  Mail,
   TriangleAlert,
   Trophy,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { useAuth } from '@/features/auth/auth-context';
 import {
   BUDGET_STATUS_LABELS,
@@ -31,11 +33,13 @@ import {
   formatPercent,
   statusBadgeClass,
 } from '@/features/goals/format';
+import { EMAIL_DIGEST_SETTINGS_PATH } from '@/features/notifications/labels';
 import { formatDateDisplay, formatVndMoney } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { CategoryTable, NetCashFlowBars, PeriodControls, ReportCard } from './report-components';
 import { formatSignedMoney, isNegativeMoney, isZeroMoney, signedMoneyTone } from './report-format';
+import { CATEGORY_TABLE_INFO, KPI_INFO, NET_CASH_FLOW_BARS_INFO } from './report-info';
 import {
   downloadReport,
   fetchAnnualReport,
@@ -171,6 +175,12 @@ export function ReportsPage() {
                   {label}
                 </Button>
               ))}
+              <Button asChild variant="ghost">
+                <Link to={EMAIL_DIGEST_SETTINGS_PATH}>
+                  <Mail className="size-4" aria-hidden="true" />
+                  Nhận báo cáo qua email
+                </Link>
+              </Button>
             </div>
           </div>
 
@@ -207,6 +217,31 @@ export function ReportsPage() {
             />
           </div>
         </section>
+
+        <PageGuide
+          id="reports"
+          summary="Báo cáo tổng hợp thu, chi và tiết kiệm của bạn theo tháng hoặc cả năm, tính từ các giao dịch đã ghi. Bạn có thể tải về dạng Excel hoặc PDF."
+          steps={[
+            'Chọn tab Tháng hoặc Năm rồi chọn kỳ. Ở tab Năm, bấm một cột hoặc tên tháng để mở báo cáo của tháng đó.',
+            'Chi tiêu ròng = tổng khoản chi − tiền được hoàn lại; Dòng tiền ròng (tiết kiệm thực tế) = Thu nhập − Chi tiêu ròng. Chuyển khoản và tiền nạp quỹ tiết kiệm không tính là thu hay chi.',
+            <>
+              Tiết kiệm kế hoạch là số tiền cần để dành cho các mục tiêu năm theo số tiền, đặt ở{' '}
+              <Link to="/goals" className="font-semibold underline">
+                Mục tiêu năm
+              </Link>
+              . Chênh lệch = tiết kiệm thực tế − kế hoạch.
+            </>,
+            <>
+              So sánh ngân sách đối chiếu hạn mức tháng (đặt ở{' '}
+              <Link to="/budgets" className="font-semibold underline">
+                Ngân sách
+              </Link>
+              ) với chi tiêu ròng của các danh mục đó; phần chi ở danh mục chưa có hạn mức là “Chi
+              tiêu ngoài ngân sách”.
+            </>,
+            'Báo cáo tự cập nhật khi bạn thêm, sửa hay xoá giao dịch.',
+          ]}
+        />
 
         <div role="tabpanel" aria-label={tab === 'monthly' ? 'Báo cáo tháng' : 'Báo cáo năm'}>
           {tab === 'monthly' ? (
@@ -266,29 +301,34 @@ function MonthlyReportContent({ report }: { report: MonthlyReportDto }) {
 
   return (
     <div className="space-y-5">
-      {summary.transactionCount === 0 ? (
-        <AlertBanner tone="info">Chưa có hoạt động trong kỳ này.</AlertBanner>
-      ) : null}
+      {summary.transactionCount === 0 ? <EmptyPeriodBanner /> : null}
 
       <section
         aria-label={`Tổng quan tháng ${period.month}/${period.year}`}
         className="grid grid-cols-2 gap-3 lg:grid-cols-5"
       >
-        <SummaryTile label="Thu nhập" value={formatVndMoney(summary.income)} />
+        <SummaryTile
+          label="Thu nhập"
+          value={formatVndMoney(summary.income)}
+          info={KPI_INFO.income}
+        />
         <SummaryTile
           label="Chi tiêu ròng"
           value={formatVndMoney(summary.netExpenses)}
           hint={`Chi ${formatVndMoney(summary.grossExpenses)} · Hoàn ${formatVndMoney(summary.refunds)}`}
+          info={KPI_INFO.netExpenses}
         />
         <SummaryTile
           label="Dòng tiền ròng"
           value={formatSignedMoney(summary.netCashFlow)}
           hint="Tiết kiệm thực tế"
+          info={KPI_INFO.netCashFlow}
         />
         <SummaryTile
           label="Tiết kiệm kế hoạch"
           value={formatVndMoney(summary.plannedSavings)}
           hint={`Thực tế ${formatVndMoney(summary.actualSavings)} · Chênh lệch ${formatSignedMoney(summary.savingsVariance)}`}
+          info={KPI_INFO.plannedSavings}
         />
         <SummaryTile
           label="Số giao dịch"
@@ -300,6 +340,7 @@ function MonthlyReportContent({ report }: { report: MonthlyReportDto }) {
       <ReportCard
         title="So sánh ngân sách"
         titleId="report-budget-heading"
+        info="Kế hoạch là tổng hạn mức của ngân sách tháng; Thực tế là chi tiêu ròng ở các danh mục có hạn mức. Tỷ lệ sử dụng = Thực tế ÷ Kế hoạch: dưới 80% là Ổn, từ 80% đến 100% là Gần giới hạn, trên 100% là Vượt."
         action={
           <Link
             to={budgetsLink}
@@ -360,17 +401,27 @@ function MonthlyReportContent({ report }: { report: MonthlyReportDto }) {
             </div>
             {!isNegativeMoney(report.unbudgetedNetExpenses) &&
             !isZeroMoney(report.unbudgetedNetExpenses) ? (
-              <AlertBanner tone="warning">
-                Chi tiêu ngoài ngân sách: {formatVndMoney(report.unbudgetedNetExpenses)}
+              <AlertBanner
+                tone="warning"
+                title={`Chi tiêu ngoài ngân sách: ${formatVndMoney(report.unbudgetedNetExpenses)}`}
+              >
+                Phần chi ở các danh mục chưa có hạn mức trong tháng này.
               </AlertBanner>
             ) : null}
           </div>
         ) : (
-          <p className="py-2 text-[12.5px] text-text-secondary">Chưa có ngân sách tháng này.</p>
+          <p className="py-2 text-[12.5px] leading-5 text-text-secondary">
+            Chưa có ngân sách tháng này. Lập ngân sách để đặt hạn mức chi cho từng danh mục và theo
+            dõi mức đã dùng tại đây.
+          </p>
         )}
       </ReportCard>
 
-      <ReportCard title="Phân bổ danh mục" titleId="report-categories-heading">
+      <ReportCard
+        title="Phân bổ danh mục"
+        titleId="report-categories-heading"
+        info={CATEGORY_TABLE_INFO}
+      >
         <CategoryTable
           categories={report.categories}
           caption={`Chi tiêu theo danh mục tháng ${period.month}/${period.year}`}
@@ -422,24 +473,41 @@ function AnnualReportContent({
 
   return (
     <div className="space-y-5">
-      {summary.transactionCount === 0 ? (
-        <AlertBanner tone="info">Chưa có hoạt động trong kỳ này.</AlertBanner>
-      ) : null}
+      {summary.transactionCount === 0 ? <EmptyPeriodBanner /> : null}
 
       <section
         aria-label={`Tổng quan năm ${period.year}`}
         className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6"
       >
-        <SummaryTile label="Thu nhập" value={formatVndMoney(summary.income)} />
-        <SummaryTile label="Chi tiêu ròng" value={formatVndMoney(summary.netExpenses)} />
-        <SummaryTile label="Tiết kiệm thực tế" value={formatSignedMoney(summary.actualSavings)} />
-        <SummaryTile label="Tiết kiệm kế hoạch" value={formatVndMoney(summary.plannedSavings)} />
+        <SummaryTile
+          label="Thu nhập"
+          value={formatVndMoney(summary.income)}
+          info={KPI_INFO.income}
+        />
+        <SummaryTile
+          label="Chi tiêu ròng"
+          value={formatVndMoney(summary.netExpenses)}
+          info={KPI_INFO.netExpenses}
+        />
+        <SummaryTile
+          label="Tiết kiệm thực tế"
+          value={formatSignedMoney(summary.actualSavings)}
+          info="Tổng dòng tiền ròng (thu nhập − chi tiêu ròng) của các tháng trong năm."
+        />
+        <SummaryTile
+          label="Tiết kiệm kế hoạch"
+          value={formatVndMoney(summary.plannedSavings)}
+          info={KPI_INFO.plannedSavings}
+        />
         <SummaryTile
           label="Mục tiêu tiết kiệm năm"
           value={hasTarget ? formatVndMoney(summary.annualSavingsTarget) : 'Chưa đặt'}
           hint={
-            hasTarget ? `Đạt ${formatPercent(summary.annualSavingsProgressPercent)}` : undefined
+            hasTarget
+              ? `Đạt ${formatPercent(summary.annualSavingsProgressPercent)}`
+              : 'Tạo mục tiêu năm theo số tiền để đặt'
           }
+          info="Tổng số tiền mục tiêu của các mục tiêu năm theo số tiền trong năm này (đang thực hiện hoặc đã đạt). % đạt = tiết kiệm thực tế từ đầu năm đến nay ÷ mục tiêu."
           progress={
             hasTarget
               ? {
@@ -452,9 +520,10 @@ function AnnualReportContent({
         <SummaryTile
           label="Chênh lệch mục tiêu"
           value={summary.targetVariance === null ? '—' : formatSignedMoney(summary.targetVariance)}
+          info="Tiết kiệm thực tế − mục tiêu tiết kiệm năm. Số âm là phần còn thiếu, số dương là phần vượt mục tiêu."
           hint={
             summary.targetVariance === null
-              ? undefined
+              ? 'Chưa có mục tiêu để so sánh'
               : isNegativeMoney(summary.targetVariance)
                 ? 'Còn thiếu so với mục tiêu'
                 : isZeroMoney(summary.targetVariance)
@@ -464,7 +533,11 @@ function AnnualReportContent({
         />
       </section>
 
-      <ReportCard title="Hiệu suất theo tháng" titleId="report-months-heading">
+      <ReportCard
+        title="Hiệu suất theo tháng"
+        titleId="report-months-heading"
+        info={`${NET_CASH_FLOW_BARS_INFO} “Tốt nhất” và “Kém nhất” là tháng có dòng tiền ròng cao nhất và thấp nhất trong các tháng có giao dịch.`}
+      >
         <NetCashFlowBars months={report.monthly} year={period.year} onSelect={onSelectMonth} />
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-left text-[12.5px]">
@@ -558,7 +631,12 @@ function AnnualReportContent({
       <div className="grid gap-5 lg:grid-cols-2">
         <ReportCard title="Mục tiêu năm" titleId="report-annual-goals-heading">
           {report.annualGoals.length === 0 ? (
-            <p className="py-2 text-[12.5px] text-text-secondary">Chưa có mục tiêu năm.</p>
+            <p className="py-2 text-[12.5px] text-text-secondary">
+              Chưa có mục tiêu năm.{' '}
+              <Link to="/goals" className="font-semibold text-primary underline">
+                Tạo mục tiêu năm
+              </Link>
+            </p>
           ) : (
             <ul className="divide-y divide-border">
               {report.annualGoals.map((goal) => (
@@ -576,7 +654,12 @@ function AnnualReportContent({
         </ReportCard>
         <ReportCard title="Quỹ tiết kiệm" titleId="report-savings-goals-heading">
           {report.savingsGoals.length === 0 ? (
-            <p className="py-2 text-[12.5px] text-text-secondary">Chưa có quỹ tiết kiệm.</p>
+            <p className="py-2 text-[12.5px] text-text-secondary">
+              Chưa có quỹ tiết kiệm.{' '}
+              <Link to="/savings" className="font-semibold text-primary underline">
+                Tạo quỹ tiết kiệm
+              </Link>
+            </p>
           ) : (
             <ul className="divide-y divide-border">
               {report.savingsGoals.map((goal) => (
@@ -594,13 +677,29 @@ function AnnualReportContent({
         </ReportCard>
       </div>
 
-      <ReportCard title="Phân bổ danh mục" titleId="report-annual-categories-heading">
+      <ReportCard
+        title="Phân bổ danh mục"
+        titleId="report-annual-categories-heading"
+        info={CATEGORY_TABLE_INFO}
+      >
         <CategoryTable
           categories={report.categories}
           caption={`Chi tiêu theo danh mục năm ${period.year}`}
         />
       </ReportCard>
     </div>
+  );
+}
+
+/** DESIGN_SYSTEM §9.12 empty-period banner, plus the next step. */
+function EmptyPeriodBanner() {
+  return (
+    <AlertBanner tone="info">
+      Chưa có hoạt động trong kỳ này.{' '}
+      <Link to="/transactions?new=1" className="font-semibold underline">
+        Thêm giao dịch
+      </Link>
+    </AlertBanner>
   );
 }
 

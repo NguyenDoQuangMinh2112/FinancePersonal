@@ -83,10 +83,7 @@ describe('FinMate API vertical slice (e2e)', () => {
   }
 
   async function defaultCategories(user: TestUser): Promise<Record<string, string>> {
-    const res = await request(server())
-      .get(`${API}/categories`)
-      .set(auth(user.token))
-      .expect(200);
+    const res = await request(server()).get(`${API}/categories`).set(auth(user.token)).expect(200);
     const map: Record<string, string> = {};
     for (const category of res.body.data) map[category.name] = category.id;
     return map;
@@ -186,8 +183,12 @@ describe('FinMate API vertical slice (e2e)', () => {
       .set(auth(res.body.accessToken))
       .expect(200);
     expect(categories.body.data).toHaveLength(15);
-    expect(categories.body.data.filter((c: { kind: string }) => c.kind === 'INCOME')).toHaveLength(4);
-    expect(categories.body.data.filter((c: { kind: string }) => c.kind === 'EXPENSE')).toHaveLength(11);
+    expect(categories.body.data.filter((c: { kind: string }) => c.kind === 'INCOME')).toHaveLength(
+      4,
+    );
+    expect(categories.body.data.filter((c: { kind: string }) => c.kind === 'EXPENSE')).toHaveLength(
+      11,
+    );
     expect(categories.body.data.every((c: { isSystem: boolean }) => c.isSystem)).toBe(true);
 
     const duplicate = await request(server())
@@ -355,7 +356,12 @@ describe('FinMate API vertical slice (e2e)', () => {
       .expect(201);
     expect(income.body.warnings).toBeUndefined();
 
-    const expense = await createExpenseTransaction(user, account.id, categories.Food, '200000').expect(201);
+    const expense = await createExpenseTransaction(
+      user,
+      account.id,
+      categories.Food,
+      '200000',
+    ).expect(201);
 
     const refund = await request(server())
       .post(`${API}/transactions/${expense.body.id}/refunds`)
@@ -367,10 +373,7 @@ describe('FinMate API vertical slice (e2e)', () => {
     expect(refund.body.original.refundedAmount).toBe('50000.00');
     expect(refund.body.original.remainingRefundable).toBe('150000.00');
 
-    const list = await request(server())
-      .get(`${API}/accounts`)
-      .set(auth(user.token))
-      .expect(200);
+    const list = await request(server()).get(`${API}/accounts`).set(auth(user.token)).expect(200);
     expect(list.body.data[0].balance).toBe('1350000.00');
     expect(list.body.summary.totalBalance).toBe('1350000.00');
     expect(list.body.summary.liquidBalance).toBe('1350000.00');
@@ -395,10 +398,7 @@ describe('FinMate API vertical slice (e2e)', () => {
     expect(activity.body.data).toHaveLength(3);
     expect(activity.body.data.at(-1).runningBalance).toBe('1350000.00');
 
-    await request(server())
-      .get(`${API}/accounts/${account.id}`)
-      .set(auth(other.token))
-      .expect(404);
+    await request(server()).get(`${API}/accounts/${account.id}`).set(auth(other.token)).expect(404);
 
     const deleteUsed = await request(server())
       .delete(`${API}/accounts/${account.id}`)
@@ -406,7 +406,11 @@ describe('FinMate API vertical slice (e2e)', () => {
       .expect(409);
     expect(deleteUsed.body.error.code).toBe('ACCOUNT_HAS_ACTIVITY');
 
-    const unused = await createAccount(user, { name: 'Empty wallet', type: 'E_WALLET', openingBalance: '0' });
+    const unused = await createAccount(user, {
+      name: 'Empty wallet',
+      type: 'E_WALLET',
+      openingBalance: '0',
+    });
     await request(server())
       .delete(`${API}/accounts/${unused.id}`)
       .set(auth(user.token))
@@ -422,7 +426,11 @@ describe('FinMate API vertical slice (e2e)', () => {
     const other = await registerUser('tx-other');
     const categories = await defaultCategories(user);
 
-    const account = await createAccount(user, { name: 'Wallet', type: 'CASH', openingBalance: '100000' });
+    const account = await createAccount(user, {
+      name: 'Wallet',
+      type: 'CASH',
+      openingBalance: '100000',
+    });
     const dry = await request(server())
       .post(`${API}/transactions?dryRun=true`)
       .set(auth(user.token))
@@ -445,7 +453,12 @@ describe('FinMate API vertical slice (e2e)', () => {
       .expect(200);
     expect(empty.body.meta.total).toBe(0);
 
-    const created = await createExpenseTransaction(user, account.id, categories.Food, '150000').expect(201);
+    const created = await createExpenseTransaction(
+      user,
+      account.id,
+      categories.Food,
+      '150000',
+    ).expect(201);
     expect(created.body.warnings[0]).toMatchObject({
       code: 'ACCOUNT_NEGATIVE',
       projectedBalance: '-50000.00',
@@ -470,11 +483,25 @@ describe('FinMate API vertical slice (e2e)', () => {
       .set(auth(user.token))
       .send({ isArchived: true })
       .expect(200);
-    const archived = await createExpenseTransaction(user, account.id, categories.Food, '100000').expect(422);
+    const archived = await createExpenseTransaction(
+      user,
+      account.id,
+      categories.Food,
+      '100000',
+    ).expect(422);
     expect(archived.body.error.code).toBe('ACCOUNT_ARCHIVED');
 
-    const foreignAccount = await createAccount(other, { name: 'Other cash', type: 'CASH', openingBalance: '0' });
-    const foreign = await createExpenseTransaction(user, foreignAccount.id, categories.Food, '100000').expect(422);
+    const foreignAccount = await createAccount(other, {
+      name: 'Other cash',
+      type: 'CASH',
+      openingBalance: '0',
+    });
+    const foreign = await createExpenseTransaction(
+      user,
+      foreignAccount.id,
+      categories.Food,
+      '100000',
+    ).expect(422);
     expect(foreign.body.error.code).toBe('VALIDATION_ERROR');
 
     const filtered = await request(server())
@@ -499,9 +526,18 @@ describe('FinMate API vertical slice (e2e)', () => {
   it('enforces refund caps, immutable accounting fields and delete guards', async () => {
     const user = await registerUser('refund');
     const categories = await defaultCategories(user);
-    const account = await createAccount(user, { name: 'Bank', type: 'BANK', openingBalance: '5000000' });
+    const account = await createAccount(user, {
+      name: 'Bank',
+      type: 'BANK',
+      openingBalance: '5000000',
+    });
 
-    const expense = await createExpenseTransaction(user, account.id, categories.Food, '1000000').expect(201);
+    const expense = await createExpenseTransaction(
+      user,
+      account.id,
+      categories.Food,
+      '1000000',
+    ).expect(201);
     const income = await request(server())
       .post(`${API}/transactions`)
       .set(auth(user.token))
@@ -671,13 +707,9 @@ describe('FinMate API vertical slice (e2e)', () => {
 
     // Link an existing expense to the second line, guard duplicate links, unlink and delete.
     const secondLine = refetched.body.costLines[1];
-    const secondTx = await createExpenseTransaction(
-      user,
-      account.id,
-      categories.Food,
-      '500000',
-      { description: 'Street food' },
-    ).expect(201);
+    const secondTx = await createExpenseTransaction(user, account.id, categories.Food, '500000', {
+      description: 'Street food',
+    }).expect(201);
     const linked = await request(server())
       .post(`${API}/event-expenses/${secondLine.id}/link-transaction`)
       .set(auth(user.token))
@@ -815,29 +847,17 @@ describe('FinMate API vertical slice (e2e)', () => {
     expect(range.body.data[0].actualCost).toBe('1800000.00');
 
     // Cross-user isolation
-    await request(server())
-      .get(`${API}/events/${event.id}`)
-      .set(auth(other.token))
-      .expect(404);
+    await request(server()).get(`${API}/events/${event.id}`).set(auth(other.token)).expect(404);
     await request(server())
       .patch(`${API}/events/${event.id}`)
       .set(auth(other.token))
       .send({ title: 'Hijack' })
       .expect(404);
-    await request(server())
-      .delete(`${API}/events/${event.id}`)
-      .set(auth(other.token))
-      .expect(404);
+    await request(server()).delete(`${API}/events/${event.id}`).set(auth(other.token)).expect(404);
 
     // Deleting a linked transaction is allowed after the event is deleted.
-    await request(server())
-      .delete(`${API}/events/${event.id}`)
-      .set(auth(user.token))
-      .expect(204);
-    await request(server())
-      .get(`${API}/events/${event.id}`)
-      .set(auth(user.token))
-      .expect(404);
+    await request(server()).delete(`${API}/events/${event.id}`).set(auth(user.token)).expect(204);
+    await request(server()).get(`${API}/events/${event.id}`).set(auth(user.token)).expect(404);
     await request(server())
       .delete(`${API}/transactions/${createdTx.body.transaction.id}`)
       .set(auth(user.token))
@@ -1054,10 +1074,7 @@ describe('FinMate API vertical slice (e2e)', () => {
     expect(badEvent.body.error.code).toBe('VALIDATION_ERROR');
 
     // Deleting an event detaches its planned shopping items.
-    await request(server())
-      .delete(`${API}/events/${eventId}`)
-      .set(auth(user.token))
-      .expect(204);
+    await request(server()).delete(`${API}/events/${eventId}`).set(auth(user.token)).expect(204);
     const detached = await request(server())
       .get(`${API}/shopping-items/${cancelled.body.id}`)
       .set(auth(user.token))

@@ -102,10 +102,13 @@ export class RecurringTransactionsService {
     }
   }
 
-  async list(userId: string, query: {
-    includeInactive?: boolean;
-    type?: RecurringType;
-  }): Promise<RecurringRuleListResponse> {
+  async list(
+    userId: string,
+    query: {
+      includeInactive?: boolean;
+      type?: RecurringType;
+    },
+  ): Promise<RecurringRuleListResponse> {
     const where: Prisma.RecurringTransactionWhereInput = { userId, deletedAt: null };
     if (!query.includeInactive) where.isActive = true;
     if (query.type) where.type = query.type;
@@ -160,7 +163,10 @@ export class RecurringTransactionsService {
           input.type === 'EXPENSE' ? 'expense' : 'income'
         }: ${input.description}`,
       });
-      const created = await tx.recurringTransaction.findUnique({ where: { id }, include: ruleInclude });
+      const created = await tx.recurringTransaction.findUnique({
+        where: { id },
+        include: ruleInclude,
+      });
       if (!created) throw notFound();
       return this.toDto(created);
     });
@@ -181,11 +187,7 @@ export class RecurringTransactionsService {
     };
   }
 
-  async update(
-    userId: string,
-    id: string,
-    input: UpdateRecurringInput,
-  ): Promise<RecurringRuleDto> {
+  async update(userId: string, id: string, input: UpdateRecurringInput): Promise<RecurringRuleDto> {
     const timeZone = await this.timezoneFor(userId);
     const today = todayInTimeZone(timeZone);
 
@@ -225,10 +227,7 @@ export class RecurringTransactionsService {
       const nextFrequency = input.frequency ?? existing.frequency;
       const nextInterval = input.interval ?? existing.interval;
       const nextStart = input.startDate ?? existingStart;
-      const nextEnd =
-        input.endDate !== undefined
-          ? (input.endDate ?? null)
-          : existingEnd;
+      const nextEnd = input.endDate !== undefined ? (input.endDate ?? null) : existingEnd;
 
       if (input.endDate !== undefined && input.endDate !== null && input.endDate < today) {
         throw validationError('endDate', 'endDate must be today or later.');
@@ -283,7 +282,10 @@ export class RecurringTransactionsService {
         entityId: id,
         summary: `Updated recurring rule: ${input.description ?? existing.description}`,
       });
-      const updated = await tx.recurringTransaction.findUnique({ where: { id }, include: ruleInclude });
+      const updated = await tx.recurringTransaction.findUnique({
+        where: { id },
+        include: ruleInclude,
+      });
       if (!updated) throw notFound();
       return this.toDto(updated);
     });
@@ -409,11 +411,7 @@ export class RecurringTransactionsService {
       this.prisma.recurringOccurrence.findMany({
         where,
         include: { transaction: true },
-        orderBy: [
-          { occurrenceDate: 'desc' },
-          { generatedAt: 'desc' },
-          { id: 'desc' },
-        ],
+        orderBy: [{ occurrenceDate: 'desc' }, { generatedAt: 'desc' }, { id: 'desc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
@@ -432,9 +430,7 @@ export class RecurringTransactionsService {
             description: row.transaction.description,
             accountId: row.transaction.accountId,
             categoryId: row.transaction.categoryId,
-            deletedAt: row.transaction.deletedAt
-              ? row.transaction.deletedAt.toISOString()
-              : null,
+            deletedAt: row.transaction.deletedAt ? row.transaction.deletedAt.toISOString() : null,
           }
         : null,
     }));

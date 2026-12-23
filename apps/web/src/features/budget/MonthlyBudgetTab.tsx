@@ -6,6 +6,7 @@ import type { BudgetDto, BudgetStatus } from '@finmate/contracts';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Modal } from '@/features/goals/components/Modal';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
@@ -227,7 +228,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
           <p className="mx-auto mt-1 max-w-md text-[13px] leading-5 text-text-secondary">
             Ngân sách là kế hoạch. Nó không làm thay đổi số dư.
           </p>
-          <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-tertiary">
+          <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
             Đặt số tiền dự kiến cho từng danh mục chi tiêu để so sánh thực tế với kế hoạch.
           </p>
           <Button
@@ -249,25 +250,37 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   label="Thực tế"
                   value={formatMoneyDisplay(summary.actual)}
                   hint="Đã trừ hoàn tiền"
+                  info="Tổng khoản chi trong tháng ở các danh mục có trong ngân sách, đã trừ tiền được hoàn lại."
                 />
-                <SummaryTile label="Còn lại" value={formatMoneyDisplay(summary.remaining)} />
+                <SummaryTile
+                  label="Còn lại"
+                  value={formatMoneyDisplay(summary.remaining)}
+                  info="Đã lên kế hoạch − Thực tế. Số âm nghĩa là bạn đã chi vượt kế hoạch."
+                />
                 <SummaryTile
                   label="Tỷ lệ sử dụng"
                   value={formatPercentDisplay(summary.utilizationPercent)}
                   hint={`Trạng thái: ${BUDGET_STATUS_LABELS[summary.status]}`}
+                  info="Thực tế ÷ Đã lên kế hoạch × 100. Dưới 80%: Ổn · từ 80% đến 100%: Gần giới hạn · trên 100%: Vượt."
                   progress={{
                     pct: clampPercent(summary.utilizationPercent),
                     label: 'Tỷ lệ sử dụng ngân sách tháng',
                   }}
                 />
               </div>
-              <p className="text-[12.5px] leading-5 text-text-secondary">
+              <p className="flex flex-wrap items-center gap-x-1 text-[12.5px] leading-5 text-text-secondary">
                 {hasUnbudgeted ? (
                   <>
-                    Chi tiêu chưa có trong ngân sách tháng này:{' '}
-                    <span className="font-semibold tabular-nums text-navy-950">
-                      {formatMoneyDisplay(summary.unbudgetedNetExpenses)}
+                    <span>
+                      Chi tiêu chưa có trong ngân sách tháng này:{' '}
+                      <span className="font-semibold tabular-nums text-navy-950">
+                        {formatMoneyDisplay(summary.unbudgetedNetExpenses)}
+                      </span>
                     </span>
+                    <InfoTooltip label="Giải thích: Chi tiêu chưa có trong ngân sách">
+                      Tiền đã chi trong tháng ở những danh mục chưa có trong ngân sách này (đã trừ
+                      hoàn tiền). Thêm danh mục đó vào ngân sách nếu muốn theo dõi.
+                    </InfoTooltip>
                   </>
                 ) : (
                   'Tất cả chi tiêu đã được lập ngân sách.'

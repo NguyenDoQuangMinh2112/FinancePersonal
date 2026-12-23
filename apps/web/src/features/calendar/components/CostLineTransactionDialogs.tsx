@@ -5,13 +5,15 @@ import { Link2, LoaderCircle, Search } from 'lucide-react';
 import type { TransactionDetailDto } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { dateKeyInZone } from '@/features/dashboard/dashboard-api';
-import { FieldError } from '@/features/goals/components/FieldError';
+import { formatVnd } from '@/features/dashboard/format';
 import { Modal } from '@/features/goals/components/Modal';
+import { balanceAfterExpense } from '@/features/shopping/purchase-preview';
 import {
   fetchTransactionList,
   transactionKeys,
@@ -140,10 +142,12 @@ export function CostLineCreateTransactionDialog({
     }
   };
 
-  const fieldProps = (field: CreateField) => ({
-    'aria-invalid': errors[field] ? true : undefined,
-    'aria-describedby': errors[field] ? `cost-tx-${field}-error` : undefined,
-  });
+  // "Sau khi lưu": the new expense becomes this line's actual cost and comes off the account.
+  const previewAmount = Number(amountDigits);
+  const previewAccount = activeAccounts.find((account) => account.id === accountId);
+  const previewBalance = previewAccount
+    ? balanceAfterExpense(previewAccount.balance, previewAmount)
+    : null;
 
   return (
     <Modal
@@ -174,115 +178,157 @@ export function CostLineCreateTransactionDialog({
           </AlertBanner>
         ) : null}
 
+        {/* Every field is required by the API; aria-required is set per control (no "*" in labels). */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="cost-tx-amount">Số tiền</Label>
-            <MoneyInput
-              id="cost-tx-amount"
-              value={amountDigits}
-              onValueChange={(digits) => {
-                setAmountDigits(digits);
-                edited('amount');
-              }}
-              placeholder="0"
-              aria-required="true"
-              disabled={submitting}
-              {...fieldProps('amount')}
-            />
-            <FieldError id="cost-tx-amount-error" message={errors.amount} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cost-tx-date">Ngày chi</Label>
+          <FormField
+            id="cost-tx-amount"
+            label="Số tiền"
+            hint="Số tiền thật đã chi; điền sẵn bằng số dự kiến của khoản này."
+            error={errors.amount}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={amountDigits}
+                onValueChange={(digits) => {
+                  setAmountDigits(digits);
+                  edited('amount');
+                }}
+                placeholder="1.500.000"
+                aria-required="true"
+                disabled={submitting}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="cost-tx-date"
+            label="Ngày chi"
+            hint="Khoản chi tính vào ngân sách và báo cáo của tháng có ngày này."
+            error={errors.transactionDate}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={transactionDate}
+                onChange={(event) => {
+                  setTransactionDate(event.target.value);
+                  edited('transactionDate');
+                }}
+                aria-required="true"
+                disabled={submitting}
+              />
+            )}
+          </FormField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="cost-tx-account"
+            label="Tài khoản"
+            hint="Tài khoản đã trả tiền; số dư của nó giảm đúng bằng số tiền."
+            error={errors.accountId}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={accountId}
+                onChange={(event) => {
+                  setAccountId(event.target.value);
+                  edited('accountId');
+                }}
+                aria-required="true"
+                disabled={submitting}
+              >
+                <option value="">{lookups.isLoading ? 'Đang tải…' : 'Chọn tài khoản'}</option>
+                {activeAccounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField
+            id="cost-tx-category"
+            label="Danh mục"
+            hint="Nhóm chi tiêu dùng cho ngân sách và báo cáo."
+            error={errors.categoryId}
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={selectedCategoryId}
+                onChange={(event) => {
+                  setCategoryId(event.target.value);
+                  edited('categoryId');
+                }}
+                aria-required="true"
+                disabled={submitting}
+              >
+                <option value="">Chọn danh mục</option>
+                {categoryOptions.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </div>
+
+        <FormField
+          id="cost-tx-description"
+          label="Mô tả"
+          hint="Tên hiện trong sổ giao dịch; điền sẵn bằng tên khoản chi."
+          error={errors.description}
+        >
+          {(field) => (
             <Input
-              id="cost-tx-date"
-              type="date"
-              value={transactionDate}
+              {...field}
+              value={description}
               onChange={(event) => {
-                setTransactionDate(event.target.value);
-                edited('transactionDate');
+                setDescription(event.target.value);
+                edited('description');
               }}
+              maxLength={200}
               aria-required="true"
               disabled={submitting}
-              {...fieldProps('transactionDate')}
             />
-            <FieldError id="cost-tx-transactionDate-error" message={errors.transactionDate} />
-          </div>
-        </div>
+          )}
+        </FormField>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="cost-tx-account">Tài khoản</Label>
-            <Select
-              id="cost-tx-account"
-              value={accountId}
-              onChange={(event) => {
-                setAccountId(event.target.value);
-                edited('accountId');
-              }}
-              aria-required="true"
+        <FormField id="cost-tx-notes" label="Ghi chú (tuỳ chọn)">
+          {(field) => (
+            <Input
+              {...field}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Ví dụ: Trả bằng thẻ, có hoá đơn"
+              maxLength={2000}
               disabled={submitting}
-              {...fieldProps('accountId')}
-            >
-              <option value="">{lookups.isLoading ? 'Đang tải…' : 'Chọn tài khoản'}</option>
-              {activeAccounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </Select>
-            <FieldError id="cost-tx-accountId-error" message={errors.accountId} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cost-tx-category">Danh mục</Label>
-            <Select
-              id="cost-tx-category"
-              value={selectedCategoryId}
-              onChange={(event) => {
-                setCategoryId(event.target.value);
-                edited('categoryId');
-              }}
-              aria-required="true"
-              disabled={submitting}
-              {...fieldProps('categoryId')}
-            >
-              <option value="">Chọn danh mục</option>
-              {categoryOptions.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-            <FieldError id="cost-tx-categoryId-error" message={errors.categoryId} />
-          </div>
-        </div>
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="cost-tx-description">Mô tả</Label>
-          <Input
-            id="cost-tx-description"
-            value={description}
-            onChange={(event) => {
-              setDescription(event.target.value);
-              edited('description');
-            }}
-            maxLength={200}
-            aria-required="true"
-            disabled={submitting}
-            {...fieldProps('description')}
-          />
-          <FieldError id="cost-tx-description-error" message={errors.description} />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="cost-tx-notes">Ghi chú (tuỳ chọn)</Label>
-          <Input
-            id="cost-tx-notes"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            maxLength={2000}
-            disabled={submitting}
-          />
-        </div>
+        {previewAmount > 0 ? (
+          <AlertBanner tone="info" title="Sau khi lưu">
+            <ul className="space-y-0.5">
+              <li>
+                Chi phí thực tế của “{line.title}”:{' '}
+                {formatVndMoney(digitsToMoneyInput(amountDigits))} (dự kiến{' '}
+                {formatVnd(line.plannedAmount)}).
+              </li>
+              {previewAccount && previewBalance !== null ? (
+                <li>
+                  Số dư “{previewAccount.name}”: {formatVndMoney(previewAccount.balance)} →{' '}
+                  <span className="font-semibold">{formatVndMoney(previewBalance)}</span>
+                  {previewBalance.startsWith('-') ? ' (số dư sẽ âm)' : ''}.
+                </li>
+              ) : null}
+            </ul>
+          </AlertBanner>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
@@ -372,6 +418,10 @@ export function CostLineLinkTransactionDialog({ line, onClose, onLinked }: LinkD
             Tìm
           </Button>
         </form>
+        <p className="text-xs leading-[18px] text-text-secondary">
+          Liên kết không tạo giao dịch mới và không làm đổi số dư; mỗi giao dịch chỉ gắn được với
+          một khoản chi sự kiện.
+        </p>
 
         {linkError ? (
           <AlertBanner tone="danger" role="alert">

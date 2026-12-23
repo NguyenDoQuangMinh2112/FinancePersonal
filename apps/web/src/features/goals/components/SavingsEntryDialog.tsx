@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SavingsContributionDto, SavingsDirection, SavingsGoalDto } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import {
@@ -17,6 +17,8 @@ import {
   todayDateKey,
 } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
+import { formatPercent } from '../format';
+import { savingsEntryPreview } from '../goal-preview';
 import {
   createContribution,
   fetchAccounts,
@@ -25,11 +27,10 @@ import {
   updateContribution,
   type ContributionResult,
 } from '../goals-api';
-import { FieldError } from './FieldError';
 import { Modal } from './Modal';
 
 interface SavingsEntryDialogProps {
-  goal: Pick<SavingsGoalDto, 'id' | 'name' | 'currentBalance' | 'account'>;
+  goal: Pick<SavingsGoalDto, 'id' | 'name' | 'currentBalance' | 'targetAmount' | 'account'>;
   direction: SavingsDirection;
   /** When set, edits this contribution (PATCH) instead of creating a new one. */
   contribution?: SavingsContributionDto | null;
@@ -70,6 +71,12 @@ export function SavingsEntryDialog({
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // DESIGN_SYSTEM §6.2: after a failed submit, focus moves to the first invalid field.
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
 
   const accountsQuery = useQuery({ queryKey: goalKeys.accounts, queryFn: fetchAccounts });
   const accounts = (accountsQuery.data?.data ?? []).filter(
@@ -84,7 +91,9 @@ export function SavingsEntryDialog({
     if (!isPositiveMoney(amount)) nextErrors.amount = 'Nhập số tiền lớn hơn 0đ.';
     if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày hợp lệ.';
     if (!accountId) {
-      nextErrors.account = isContribution ? 'Chọn tài khoản nguồn.' : 'Chọn tài khoản nhận tiền.';
+      nextErrors.account = isContribution
+        ? 'Chọn tài khoản sẽ chuyển tiền vào quỹ.'
+        : 'Chọn tài khoản nhận tiền.';
     }
 
     setErrors(nextErrors);
@@ -125,9 +134,25 @@ export function SavingsEntryDialog({
       ? 'Nạp tiền vào quỹ'
       : 'Rút tiền từ quỹ';
 
+  const preview = savingsEntryPreview({
+    target: goal.targetAmount,
+    balance: goal.currentBalance,
+    amount: digitsToMoneyInput(amountDigits),
+    direction,
+    previousAmount: contribution?.amount,
+  });
+  const otherAccountName =
+    accounts.find((account) => account.id === accountId)?.name ??
+    (originalAccount?.id === accountId ? originalAccount.name : 'tài khoản bạn chọn');
+
   return (
     <Modal title={title} description={goal.name} onClose={onClose}>
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+        className="space-y-4"
+      >
         {submitError ? (
           <AlertBanner tone="danger" role="alert">
             {submitError}
@@ -160,97 +185,124 @@ export function SavingsEntryDialog({
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="savings-entry-amount">
-            Số tiền{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <MoneyInput
-            id="savings-entry-amount"
-            value={amountDigits}
-            onValueChange={setAmountDigits}
-            placeholder="1.000.000"
-            autoFocus
-            aria-required="true"
-            aria-invalid={errors.amount ? true : undefined}
-            aria-describedby={errors.amount ? 'savings-entry-amount-error' : undefined}
-          />
-          <FieldError id="savings-entry-amount-error" message={errors.amount} />
-        </div>
+        <FormField
+          id="savings-entry-amount"
+          label="Số tiền"
+          required
+          hint={
+            isContribution
+              ? 'Số tiền chuyển vào quỹ lần này, tính bằng đồng (VNĐ).'
+              : 'Số tiền lấy ra khỏi quỹ, tối đa bằng số dư quỹ hiện tại.'
+          }
+          error={errors.amount}
+        >
+          {(field) => (
+            <MoneyInput
+              {...field}
+              value={amountDigits}
+              onValueChange={setAmountDigits}
+              placeholder="1.000.000"
+              autoFocus
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="savings-entry-account">
-            {isContribution ? 'Từ tài khoản' : 'Về tài khoản'}{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Select
-            id="savings-entry-account"
-            value={accountId}
-            onChange={(event) => {
-              setAccountId(event.target.value);
-            }}
-            aria-required="true"
-            aria-invalid={errors.account ? true : undefined}
-            aria-describedby={errors.account ? 'savings-entry-account-error' : undefined}
-          >
-            <option value="">
-              {accountsQuery.isLoading ? 'Đang tải tài khoản…' : 'Chọn tài khoản'}
-            </option>
-            {originalAccount &&
-            accountsQuery.data &&
-            !accounts.some((account) => account.id === originalAccount.id) ? (
-              <option value={originalAccount.id}>{originalAccount.name} (đã lưu trữ)</option>
-            ) : null}
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name} · {formatVndMoney(account.balance)}
+        <FormField
+          id="savings-entry-account"
+          label={isContribution ? 'Từ tài khoản' : 'Về tài khoản'}
+          required
+          hint={
+            isContribution
+              ? 'Tài khoản bị trừ tiền; số dư của nó giảm đúng bằng số tiền nạp.'
+              : 'Tài khoản nhận lại tiền rút từ quỹ.'
+          }
+          error={
+            errors.account ??
+            (accountsQuery.isError
+              ? getApiErrorMessage(accountsQuery.error, 'Không thể tải danh sách tài khoản.')
+              : undefined)
+          }
+        >
+          {(field) => (
+            <Select
+              {...field}
+              value={accountId}
+              onChange={(event) => {
+                setAccountId(event.target.value);
+              }}
+            >
+              <option value="">
+                {accountsQuery.isLoading ? 'Đang tải tài khoản…' : 'Chọn tài khoản'}
               </option>
-            ))}
-          </Select>
-          <FieldError
-            id="savings-entry-account-error"
-            message={
-              errors.account ??
-              (accountsQuery.isError
-                ? getApiErrorMessage(accountsQuery.error, 'Không thể tải danh sách tài khoản.')
-                : undefined)
-            }
-          />
-        </div>
+              {originalAccount &&
+              accountsQuery.data &&
+              !accounts.some((account) => account.id === originalAccount.id) ? (
+                <option value={originalAccount.id}>{originalAccount.name} (đã lưu trữ)</option>
+              ) : null}
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} · {formatVndMoney(account.balance)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="savings-entry-date">Ngày</Label>
-          <Input
-            id="savings-entry-date"
-            type="date"
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-            }}
-            aria-invalid={errors.date ? true : undefined}
-            aria-describedby={errors.date ? 'savings-entry-date-error' : undefined}
-          />
-          <FieldError id="savings-entry-date-error" message={errors.date} />
-        </div>
+        <FormField
+          id="savings-entry-date"
+          label="Ngày"
+          hint="Ngày chuyển tiền; dùng để xếp lịch sử quỹ và tính tiến độ mục tiêu năm liên kết (nếu có)."
+          error={errors.date}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="date"
+              value={date}
+              onChange={(event) => {
+                setDate(event.target.value);
+              }}
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="savings-entry-note">Ghi chú</Label>
-          <Input
-            id="savings-entry-note"
-            value={note}
-            maxLength={200}
-            onChange={(event) => {
-              setNote(event.target.value);
-            }}
-            placeholder={
-              isContribution ? 'Ví dụ: trích lương tháng này' : 'Ví dụ: dùng cho việc gấp'
-            }
-          />
-        </div>
+        <FormField
+          id="savings-entry-note"
+          label="Ghi chú"
+          hint="Tuỳ chọn, hiện trong lịch sử nạp/rút của quỹ."
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={note}
+              maxLength={200}
+              onChange={(event) => {
+                setNote(event.target.value);
+              }}
+              placeholder={
+                isContribution ? 'Ví dụ: trích lương tháng này' : 'Ví dụ: dùng cho việc gấp'
+              }
+            />
+          )}
+        </FormField>
+
+        {preview ? (
+          <AlertBanner tone="info" title="Xem trước">
+            <p>
+              {isContribution ? 'Sau khi nạp' : 'Sau khi rút'}, quỹ có{' '}
+              <span className="font-semibold">{formatVndMoney(preview.balance)}</span> /{' '}
+              {formatVndMoney(goal.targetAmount)} ({formatPercent(preview.progress)})
+              {isPositiveMoney(preview.remaining)
+                ? `, còn thiếu ${formatVndMoney(preview.remaining)}.`
+                : ' — đủ mục tiêu!'}
+            </p>
+            <p className="mt-1">
+              {isContribution
+                ? `Tiền chuyển từ ${otherAccountName} sang tài khoản tiết kiệm “${goal.account.name}” của quỹ. Đây không phải chi tiêu nên ngân sách tháng không bị trừ.`
+                : `Tiền chuyển từ tài khoản tiết kiệm “${goal.account.name}” về ${otherAccountName}. Đây không phải thu nhập.`}
+            </p>
+          </AlertBanner>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose}>

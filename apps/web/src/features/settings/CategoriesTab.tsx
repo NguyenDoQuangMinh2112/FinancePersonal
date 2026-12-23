@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CategoryDto,
@@ -19,10 +19,12 @@ import {
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { CategoryIcon } from '@/components/ui/category-icon';
+import { FormField } from '@/components/ui/form-field';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
@@ -49,6 +51,38 @@ interface CategoryFormErrors {
 
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+/** The colored icon tile of a category row; the form reuses it as a live preview. */
+function CategoryTile({
+  icon,
+  color,
+  className,
+}: {
+  icon: string | null;
+  color: string | null;
+  className: string;
+}) {
+  const glyph = icon?.trim();
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-inner border border-border text-base',
+        className,
+      )}
+      style={{ backgroundColor: color ? `${color}1f` : undefined, color: color ?? undefined }}
+    >
+      {glyph ? (
+        <CategoryIcon icon={glyph} />
+      ) : (
+        <span
+          className="size-3 rounded-full"
+          style={{ backgroundColor: color ?? 'var(--blue-500)' }}
+        />
+      )}
+    </span>
+  );
+}
+
 interface CategoryFormModalProps {
   category: CategoryDto | null;
   onClose: () => void;
@@ -64,6 +98,12 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
   const [color, setColor] = useState(category?.color ?? '');
   const [errors, setErrors] = useState<CategoryFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Errors only change on submit: move focus to the first invalid field (DESIGN_SYSTEM §6.2).
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
 
   const saveMutation = useMutation({
     mutationFn: (
@@ -139,102 +179,108 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
       description="Danh mục giúp phân loại giao dịch thu và chi."
       onClose={onClose}
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-4">
         {serverError ? (
           <AlertBanner tone="danger" role="alert">
             {serverError}
           </AlertBanner>
         ) : null}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="category-kind">
-            Loại danh mục{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Select
-            id="category-kind"
-            value={kind}
-            disabled={isEdit}
-            onChange={(event) => {
-              setKind(event.target.value as CategoryKind);
-            }}
-            aria-describedby={isEdit ? 'category-kind-helper' : undefined}
-          >
-            <option value="EXPENSE">Chi tiêu</option>
-            <option value="INCOME">Thu nhập</option>
-          </Select>
-          {isEdit ? (
-            <p id="category-kind-helper" className="text-xs leading-4 text-text-tertiary">
-              Không thể đổi loại danh mục sau khi tạo.
-            </p>
-          ) : null}
-        </div>
+        <FormField
+          id="category-kind"
+          label="Loại danh mục"
+          required
+          hint={
+            isEdit
+              ? 'Không thể đổi loại danh mục sau khi tạo.'
+              : 'Chi tiêu cho khoản tiền ra (dùng được khi lập ngân sách), Thu nhập cho khoản tiền vào.'
+          }
+        >
+          {(field) => (
+            <Select
+              {...field}
+              value={kind}
+              disabled={isEdit}
+              onChange={(event) => {
+                setKind(event.target.value as CategoryKind);
+              }}
+            >
+              <option value="EXPENSE">Chi tiêu</option>
+              <option value="INCOME">Thu nhập</option>
+            </Select>
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="category-name">
-            Tên danh mục{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Input
-            id="category-name"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-            placeholder="Ví dụ: Ăn uống"
-            autoFocus
-            aria-required="true"
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? 'category-name-error' : undefined}
-          />
-          <FieldError id="category-name-error" message={errors.name} />
-        </div>
+        <FormField
+          id="category-name"
+          label="Tên danh mục"
+          required
+          hint="Hiện khi bạn chọn danh mục cho giao dịch và trong báo cáo; không trùng tên danh mục cùng loại."
+          error={errors.name}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+              placeholder="Ví dụ: Ăn uống"
+              autoFocus
+            />
+          )}
+        </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="category-icon">Biểu tượng (tuỳ chọn)</Label>
-            <Input
-              id="category-icon"
-              value={icon}
-              onChange={(event) => {
-                setIcon(event.target.value);
-              }}
-              placeholder="Ví dụ: 🍔 hoặc food"
-              aria-invalid={errors.icon ? true : undefined}
-              aria-describedby={errors.icon ? 'category-icon-error' : undefined}
-            />
-            <FieldError id="category-icon-error" message={errors.icon} />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="category-color">Màu (tuỳ chọn)</Label>
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-control border border-border bg-surface-subtle"
-              >
-                <span
-                  className="size-5 rounded-full border border-border"
-                  style={{ backgroundColor: colorPreview ?? 'var(--surface-track)' }}
+          <FormField
+            id="category-icon"
+            label="Biểu tượng (tuỳ chọn)"
+            hint="Một emoji hiện cạnh tên danh mục; ô bên trái là bản xem trước. Danh mục mặc định dùng biểu tượng có sẵn như “utensils”."
+            error={errors.icon}
+          >
+            {(field) => (
+              <div className="flex items-center gap-2">
+                <CategoryTile icon={icon} color={colorPreview} className="size-10" />
+                <Input
+                  {...field}
+                  value={icon}
+                  onChange={(event) => {
+                    setIcon(event.target.value);
+                  }}
+                  placeholder="Ví dụ: 🍔"
                 />
-              </span>
-              <Input
-                id="category-color"
-                value={color}
-                onChange={(event) => {
-                  setColor(event.target.value);
-                }}
-                placeholder="#4F7DF3"
-                aria-invalid={errors.color ? true : undefined}
-                aria-describedby={errors.color ? 'category-color-error' : undefined}
-              />
-            </div>
-            <FieldError id="category-color-error" message={errors.color} />
-          </div>
+              </div>
+            )}
+          </FormField>
+
+          <FormField
+            id="category-color"
+            label="Màu (tuỳ chọn)"
+            hint="Mã màu dạng #RRGGBB, tô chấm màu của danh mục trong Ngân sách và Báo cáo."
+            error={errors.color}
+          >
+            {(field) => (
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-control border border-border bg-surface-subtle"
+                >
+                  <span
+                    className="size-5 rounded-full border border-border"
+                    style={{ backgroundColor: colorPreview ?? 'var(--surface-track)' }}
+                  />
+                </span>
+                <Input
+                  {...field}
+                  value={color}
+                  onChange={(event) => {
+                    setColor(event.target.value);
+                  }}
+                  placeholder="#4F7DF3"
+                />
+              </div>
+            )}
+          </FormField>
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
@@ -337,12 +383,19 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
               <Tag className="size-[18px]" strokeWidth={2} />
             </span>
             <div>
-              <h2
-                id="settings-categories-heading"
-                className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-              >
-                Danh mục
-              </h2>
+              <div className="flex items-center gap-1">
+                <h2
+                  id="settings-categories-heading"
+                  className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+                >
+                  Danh mục
+                </h2>
+                <InfoTooltip label="Giải thích: Mặc định, lưu trữ và xoá danh mục">
+                  Danh mục “Mặc định” có sẵn từ đầu: đổi được tên, biểu tượng, màu nhưng không lưu
+                  trữ hay xoá được. “Lưu trữ” để ngừng dùng danh mục cho giao dịch mới mà vẫn giữ
+                  lịch sử. Chỉ xoá được danh mục chưa được dùng ở đâu.
+                </InfoTooltip>
+              </div>
               <p className="text-[12px] leading-4 text-text-secondary">
                 Quản lý danh mục thu nhập và chi tiêu dùng để phân loại giao dịch.
               </p>
@@ -410,22 +463,11 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                     className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
                   >
                     <div className="flex min-w-0 items-start gap-3">
-                      <span
-                        aria-hidden={category.icon ? undefined : true}
-                        className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-inner border border-border text-base"
-                        style={{
-                          backgroundColor: category.color ? `${category.color}1f` : undefined,
-                        }}
-                      >
-                        {category.icon ? (
-                          category.icon
-                        ) : (
-                          <span
-                            className="size-3 rounded-full"
-                            style={{ backgroundColor: category.color ?? 'var(--blue-500)' }}
-                          />
-                        )}
-                      </span>
+                      <CategoryTile
+                        icon={category.icon}
+                        color={category.color}
+                        className="mt-0.5 size-9"
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="break-words text-sm font-semibold text-navy-950">
@@ -466,7 +508,6 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                             />
                             {category.color ?? 'Chưa chọn màu'}
                           </span>
-                          {category.icon ? <span>Biểu tượng: {category.icon}</span> : null}
                         </div>
                       </div>
                     </div>

@@ -166,14 +166,21 @@ describe('Assistant — event mode (D20)', () => {
     });
     renderApp('/assistant?mode=event');
 
-    await user.type(
-      await screen.findByLabelText('Mô tả sự kiện bạn muốn lên lịch'),
-      'Họp nhóm 20/12 lúc 9h trước 1 giờ',
+    const composer = await screen.findByLabelText('Mô tả sự kiện bạn muốn lên lịch');
+    expect(composer).toHaveAccessibleDescription(
+      'Ghi rõ việc gì, ngày nào (giờ nếu có) và muốn được nhắc trước bao lâu.',
     );
+    await user.type(composer, 'Họp nhóm 20/12 lúc 9h trước 1 giờ');
     await user.click(screen.getByRole('button', { name: 'Soạn bản nháp' }));
 
     const review = await screen.findByRole('region', { name: 'Bản nháp sự kiện' });
     expect(within(review).getByLabelText('Tiêu đề')).toHaveValue('Họp nhóm');
+    expect(within(review).getByLabelText('Tiêu đề')).toHaveAccessibleDescription(
+      'Tên hiện trên Lịch và trong thông báo nhắc.',
+    );
+    expect(within(review).getByLabelText('Nhắc trước')).toHaveAccessibleDescription(
+      'FinMate gửi thông báo nhắc trước giờ bắt đầu đúng khoảng này.',
+    );
     expect(within(review).getByLabelText('Giờ bắt đầu')).toHaveValue('09:00');
     await user.click(within(review).getByRole('button', { name: 'Xác nhận tạo sự kiện' }));
 
@@ -201,6 +208,10 @@ describe('Assistant — event mode (D20)', () => {
     const review = await screen.findByRole('region', { name: 'Bản nháp sự kiện' });
     expect(within(review).getByText('Theo danh mục ngày lễ Việt Nam')).toBeInTheDocument();
     expect(within(review).getByLabelText('Ngày bắt đầu')).toBeDisabled();
+    // The locked date says why it is locked.
+    expect(within(review).getByLabelText('Ngày bắt đầu')).toHaveAccessibleDescription(
+      'Ngày lễ được lấy từ danh mục ngày lễ Việt Nam, không do AI tính.',
+    );
 
     await user.click(within(review).getByRole('button', { name: 'Hủy bản nháp' }));
     const ask = within(review).getByRole('alertdialog', { name: 'Hủy bản nháp sự kiện?' });

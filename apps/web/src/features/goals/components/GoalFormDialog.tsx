@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ListChecks, Save, Wallet } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,6 +12,7 @@ import {
 } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { FieldMessage, FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -22,10 +23,12 @@ import {
   isPositiveMoney,
   isValidDateKey,
   moneyToWholeDigits,
+  todayDateKey,
 } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { ANNUAL_GOAL_CATEGORY_LABELS, ANNUAL_GOAL_STATUS_LABELS } from '../format';
+import { annualGoalPreview, formatMonthYear } from '../goal-preview';
 import {
   createAnnualGoal,
   fetchSavingsGoals,
@@ -33,7 +36,6 @@ import {
   invalidateGoalQueries,
   updateAnnualGoal,
 } from '../goals-api';
-import { FieldError } from './FieldError';
 import { Modal } from './Modal';
 
 interface GoalFormDialogProps {
@@ -88,6 +90,12 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // DESIGN_SYSTEM §6.2: after a failed submit, focus moves to the first invalid field.
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
 
   const savingsQuery = useQuery({
     queryKey: goalKeys.savingsList(),
@@ -132,7 +140,8 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
         nextErrors.targetAmount = 'Nhập số tiền mục tiêu lớn hơn 0đ.';
       }
       if (allocation && !isPositiveMoney(allocation)) {
-        nextErrors.monthlyAllocation = 'Phân bổ tháng phải lớn hơn 0đ.';
+        nextErrors.monthlyAllocation =
+          'Nhập phân bổ lớn hơn 0đ, hoặc để trống để FinMate tự chia đều.';
       }
     } else {
       if (targetCountValue === null) {
@@ -195,6 +204,19 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
     }
   };
 
+  const datesDescribedBy = `goal-dates-hint${errors.dates ? ' goal-dates-error' : ''}`;
+  const targetText = formatVndMoney(digitsToMoneyInput(targetDigits));
+  // shortcut: uses the saved goal's currentAmount (0 when new or unlinked) although the API recounts
+  // linked-fund deposits when links or dates change; upgrade if the API exposes deposits per window.
+  const preview = annualGoalPreview({
+    target: digitsToMoneyInput(targetDigits),
+    allocation: digitsToMoneyInput(allocationDigits),
+    current: linkedIds.length > 0 ? (goal?.currentAmount ?? null) : null,
+    startDate,
+    deadline,
+    today: todayDateKey(),
+  });
+
   return (
     <Modal
       title={goal ? 'Sửa mục tiêu năm' : `Thêm mục tiêu năm ${planYear}`}
@@ -202,7 +224,12 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
       onClose={onClose}
       size="lg"
     >
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+        className="space-y-4"
+      >
         {submitError ? (
           <AlertBanner tone="danger" role="alert">
             {submitError}
@@ -211,7 +238,12 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
 
         <div className="space-y-1.5">
           <span className="text-sm font-medium leading-5 text-navy-950">Loại mục tiêu</span>
-          <div role="group" aria-label="Loại mục tiêu" className="grid grid-cols-2 gap-2">
+          <div
+            role="group"
+            aria-label="Loại mục tiêu"
+            aria-describedby="goal-metric-hint"
+            className="grid grid-cols-2 gap-2"
+          >
             {(['AMOUNT', 'COUNT'] as const).map((option) => {
               const selected = metric === option;
               const Icon = option === 'AMOUNT' ? Wallet : ListChecks;
@@ -243,152 +275,171 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
               );
             })}
           </div>
-          {goal ? (
-            <p className="text-xs leading-4 text-text-tertiary">
-              Không thể đổi loại mục tiêu sau khi tạo.
-            </p>
-          ) : null}
+          <p id="goal-metric-hint" className="text-xs leading-[18px] text-text-secondary">
+            {goal
+              ? 'Không thể đổi loại mục tiêu sau khi tạo.'
+              : 'Theo số tiền: để dành một khoản tiền. Theo số lần: làm một việc đủ số lần, ví dụ đi du lịch 3 lần.'}
+          </p>
+        </div>
+
+        <FormField
+          id="goal-title"
+          label="Tên mục tiêu"
+          required
+          hint="Tên ngắn gọn cho đích đến; hiện trên thẻ mục tiêu và trong báo cáo năm."
+          error={errors.title}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={title}
+              maxLength={120}
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
+              placeholder={
+                metric === 'AMOUNT' ? 'Ví dụ: Tiết kiệm 120.000.000đ' : 'Ví dụ: Đi du lịch 3 lần'
+              }
+              autoFocus
+            />
+          )}
+        </FormField>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="goal-category"
+            label="Danh mục"
+            hint="Chỉ để phân loại; không ảnh hưởng đến cách tính tiến độ."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={category}
+                onChange={(event) => {
+                  setCategory(event.target.value as AnnualGoalCategory);
+                }}
+              >
+                {ANNUAL_GOAL_CATEGORIES.map((option) => (
+                  <option key={option} value={option}>
+                    {ANNUAL_GOAL_CATEGORY_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField
+            id="goal-status"
+            label="Trạng thái"
+            hint="Mục tiêu “Đã huỷ” hoặc “Không đạt” không được cộng vào mục tiêu tiết kiệm năm."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value as AnnualGoalStatus);
+                }}
+              >
+                {ANNUAL_GOAL_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {ANNUAL_GOAL_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="goal-title">
-            Tên mục tiêu{' '}
-            <span aria-hidden="true" className="text-danger">
-              *
-            </span>
-          </Label>
-          <Input
-            id="goal-title"
-            value={title}
-            maxLength={120}
-            onChange={(event) => {
-              setTitle(event.target.value);
-            }}
-            placeholder={
-              metric === 'AMOUNT' ? 'Ví dụ: Tiết kiệm 120.000.000đ' : 'Ví dụ: Đi du lịch 3 lần'
-            }
-            autoFocus
-            aria-required="true"
-            aria-invalid={errors.title ? true : undefined}
-            aria-describedby={errors.title ? 'goal-title-error' : undefined}
-          />
-          <FieldError id="goal-title-error" message={errors.title} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="goal-start-date">Ngày bắt đầu</Label>
+              <Input
+                id="goal-start-date"
+                type="date"
+                min={`${planYear}-01-01`}
+                max={`${planYear}-12-31`}
+                value={startDate}
+                onChange={(event) => {
+                  setStartDate(event.target.value);
+                }}
+                aria-invalid={errors.dates ? true : undefined}
+                aria-describedby={datesDescribedBy}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="goal-deadline">Hạn chót</Label>
+              <Input
+                id="goal-deadline"
+                type="date"
+                min={`${planYear}-01-01`}
+                max={`${planYear}-12-31`}
+                value={deadline}
+                onChange={(event) => {
+                  setDeadline(event.target.value);
+                }}
+                aria-invalid={errors.dates ? true : undefined}
+                aria-describedby={datesDescribedBy}
+              />
+            </div>
+          </div>
+          <p id="goal-dates-hint" className="text-xs leading-[18px] text-text-secondary">
+            Cả hai ngày nằm trong năm {planYear}.
+            {metric === 'AMOUNT'
+              ? ' Chỉ tiền nạp vào quỹ liên kết trong khoảng này mới được tính vào tiến độ.'
+              : ''}
+          </p>
+          <FieldMessage id="goal-dates-error" message={errors.dates} />
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="goal-category">Danh mục</Label>
-            <Select
-              id="goal-category"
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value as AnnualGoalCategory);
-              }}
-            >
-              {ANNUAL_GOAL_CATEGORIES.map((option) => (
-                <option key={option} value={option}>
-                  {ANNUAL_GOAL_CATEGORY_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="goal-status">Trạng thái</Label>
-            <Select
-              id="goal-status"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as AnnualGoalStatus);
-              }}
-            >
-              {ANNUAL_GOAL_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {ANNUAL_GOAL_STATUS_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="goal-start-date">Ngày bắt đầu</Label>
-            <Input
-              id="goal-start-date"
-              type="date"
-              min={`${planYear}-01-01`}
-              max={`${planYear}-12-31`}
-              value={startDate}
-              onChange={(event) => {
-                setStartDate(event.target.value);
-              }}
-              aria-invalid={errors.dates ? true : undefined}
-              aria-describedby={errors.dates ? 'goal-dates-error' : undefined}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="goal-deadline">Hạn chót</Label>
-            <Input
-              id="goal-deadline"
-              type="date"
-              min={`${planYear}-01-01`}
-              max={`${planYear}-12-31`}
-              value={deadline}
-              onChange={(event) => {
-                setDeadline(event.target.value);
-              }}
-              aria-invalid={errors.dates ? true : undefined}
-              aria-describedby={errors.dates ? 'goal-dates-error' : undefined}
-            />
-          </div>
-        </div>
-        <FieldError id="goal-dates-error" message={errors.dates} />
 
         {metric === 'AMOUNT' ? (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="goal-target-amount">
-                  Số tiền mục tiêu{' '}
-                  <span aria-hidden="true" className="text-danger">
-                    *
-                  </span>
-                </Label>
-                <MoneyInput
-                  id="goal-target-amount"
-                  value={targetDigits}
-                  onValueChange={setTargetDigits}
-                  placeholder="120.000.000"
-                  aria-required="true"
-                  aria-invalid={errors.targetAmount ? true : undefined}
-                  aria-describedby={errors.targetAmount ? 'goal-target-amount-error' : undefined}
-                />
-                <FieldError id="goal-target-amount-error" message={errors.targetAmount} />
-              </div>
+              <FormField
+                id="goal-target-amount"
+                label="Số tiền mục tiêu"
+                required
+                hint="Tổng số tiền bạn muốn để dành trong khoảng thời gian trên, tính bằng đồng (VNĐ)."
+                error={errors.targetAmount}
+              >
+                {(field) => (
+                  <MoneyInput
+                    {...field}
+                    value={targetDigits}
+                    onValueChange={setTargetDigits}
+                    placeholder="120.000.000"
+                  />
+                )}
+              </FormField>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="goal-monthly-allocation">Phân bổ mỗi tháng (tuỳ chọn)</Label>
-                <MoneyInput
-                  id="goal-monthly-allocation"
-                  value={allocationDigits}
-                  onValueChange={setAllocationDigits}
-                  placeholder="Tự động: mục tiêu ÷ số tháng"
-                  aria-invalid={errors.monthlyAllocation ? true : undefined}
-                  aria-describedby={
-                    errors.monthlyAllocation ? 'goal-monthly-allocation-error' : undefined
-                  }
-                />
-                <FieldError id="goal-monthly-allocation-error" message={errors.monthlyAllocation} />
-              </div>
+              <FormField
+                id="goal-monthly-allocation"
+                label="Phân bổ mỗi tháng (tuỳ chọn)"
+                hint="Số tiền bạn định để dành mỗi tháng, dùng làm “Tiết kiệm kế hoạch” trong Báo cáo. Để trống để tự chia đều."
+                error={errors.monthlyAllocation}
+              >
+                {(field) => (
+                  <MoneyInput
+                    {...field}
+                    value={allocationDigits}
+                    onValueChange={setAllocationDigits}
+                    placeholder="Tự động: mục tiêu ÷ số tháng"
+                  />
+                )}
+              </FormField>
             </div>
 
-            <fieldset>
+            <fieldset aria-describedby="goal-linked-hint">
               <legend className="text-sm font-medium leading-5 text-navy-950">
                 Quỹ tiết kiệm liên kết
               </legend>
-              <p className="mt-0.5 text-xs leading-4 text-text-tertiary">
-                Tiến độ mục tiêu = các khoản nạp ròng vào quỹ được chọn, trong khoảng thời gian của
-                mục tiêu. Chỉ quỹ đang tích luỹ và chưa gắn mục tiêu khác mới liên kết được.
+              <p
+                id="goal-linked-hint"
+                className="mt-0.5 text-xs leading-[18px] text-text-secondary"
+              >
+                Tiến độ mục tiêu = tiền nạp (trừ tiền rút) vào các quỹ được chọn, trong khoảng thời
+                gian của mục tiêu. Chỉ quỹ đang tích luỹ và chưa gắn mục tiêu khác mới liên kết
+                được.
               </p>
               {savingsQuery.isLoading ? (
                 <p className="mt-2 text-[12.5px] text-text-secondary">Đang tải quỹ tiết kiệm…</p>
@@ -427,7 +478,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                         />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{savingsGoal.name}</span>
-                          <span className="block text-[11px] text-text-tertiary">
+                          <span className="block text-[11px] text-text-secondary">
                             {formatVndMoney(savingsGoal.currentBalance)} /{' '}
                             {formatVndMoney(savingsGoal.targetAmount)}
                           </span>
@@ -441,63 +492,101 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
           </>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="goal-target-count">
-                Số lần mục tiêu{' '}
-                <span aria-hidden="true" className="text-danger">
-                  *
-                </span>
-              </Label>
-              <Input
-                id="goal-target-count"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                value={targetCount}
-                onChange={(event) => {
-                  setTargetCount(event.target.value);
-                }}
-                aria-required="true"
-                aria-invalid={errors.targetCount ? true : undefined}
-                aria-describedby={errors.targetCount ? 'goal-target-count-error' : undefined}
-              />
-              <FieldError id="goal-target-count-error" message={errors.targetCount} />
-            </div>
-            {goal ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="goal-current-count">Đã đạt</Label>
+            <FormField
+              id="goal-target-count"
+              label="Số lần mục tiêu"
+              required
+              hint="Số lần bạn muốn hoàn thành. Mỗi lần xong, bấm “+1” trên thẻ mục tiêu; tiến độ = đã đạt ÷ số lần này."
+              error={errors.targetCount}
+            >
+              {(field) => (
                 <Input
-                  id="goal-current-count"
+                  {...field}
                   type="number"
                   inputMode="numeric"
-                  min={0}
-                  value={currentCount}
+                  min={1}
+                  value={targetCount}
                   onChange={(event) => {
-                    setCurrentCount(event.target.value);
+                    setTargetCount(event.target.value);
                   }}
-                  aria-invalid={errors.currentCount ? true : undefined}
-                  aria-describedby={errors.currentCount ? 'goal-current-count-error' : undefined}
+                  placeholder="Ví dụ: 3"
                 />
-                <FieldError id="goal-current-count-error" message={errors.currentCount} />
-              </div>
+              )}
+            </FormField>
+            {goal ? (
+              <FormField
+                id="goal-current-count"
+                label="Đã đạt"
+                hint="Số lần bạn đã hoàn thành đến nay."
+                error={errors.currentCount}
+              >
+                {(field) => (
+                  <Input
+                    {...field}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={currentCount}
+                    onChange={(event) => {
+                      setCurrentCount(event.target.value);
+                    }}
+                  />
+                )}
+              </FormField>
             ) : null}
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="goal-description">Mô tả</Label>
-          <textarea
-            id="goal-description"
-            value={description}
-            maxLength={2000}
-            onChange={(event) => {
-              setDescription(event.target.value);
-            }}
-            rows={3}
-            placeholder="Ví dụ: ưu tiên hoàn thành trước tháng 10."
-            className={TEXTAREA_CLASS}
-          />
-        </div>
+        <FormField
+          id="goal-description"
+          label="Mô tả"
+          hint="Tuỳ chọn: ghi lại lý do hoặc cách bạn sẽ đạt mục tiêu."
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              value={description}
+              maxLength={2000}
+              onChange={(event) => {
+                setDescription(event.target.value);
+              }}
+              rows={3}
+              placeholder="Ví dụ: ưu tiên hoàn thành trước tháng 10."
+              className={TEXTAREA_CLASS}
+            />
+          )}
+        </FormField>
+
+        {metric === 'AMOUNT' && preview ? (
+          <AlertBanner tone="info" title="Xem trước">
+            {preview.required === null ? (
+              <p>Hạn chót đã qua nên FinMate không tính số tiền cần mỗi tháng nữa.</p>
+            ) : isPositiveMoney(preview.required) ? (
+              <>
+                <p>
+                  Để đạt mục tiêu {targetText} trước tháng {formatMonthYear(deadline)}, bạn cần tiết
+                  kiệm trung bình khoảng{' '}
+                  <span className="font-semibold">{formatVndMoney(preview.required)}</span> mỗi
+                  tháng.
+                </p>
+                <p>
+                  Cách tính: {formatVndMoney(preview.remaining)} còn thiếu ÷ {preview.monthsLeft}{' '}
+                  tháng (tháng {formatMonthYear(preview.fromDate)} – {formatMonthYear(deadline)}).
+                </p>
+              </>
+            ) : (
+              <p>Bạn đã tích luỹ đủ {targetText} cho mục tiêu này.</p>
+            )}
+            <p className="mt-1">
+              Phân bổ hằng tháng: {formatVndMoney(preview.allocation)} (
+              {allocationDigits ? 'theo số bạn nhập' : `mục tiêu ÷ ${preview.periodMonths} tháng`}
+              ).{' '}
+              {linkedIds.length === 0
+                ? 'Chưa chọn quỹ liên kết nên tiến độ sẽ ở 0% — hãy liên kết quỹ để tiền nạp được tính.'
+                : 'Sau khi lưu, tiến độ cập nhật mỗi khi bạn nạp tiền vào quỹ liên kết.'}
+            </p>
+          </AlertBanner>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose}>

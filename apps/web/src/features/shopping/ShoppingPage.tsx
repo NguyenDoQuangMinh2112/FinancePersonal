@@ -19,8 +19,10 @@ import {
 import { Link, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
+import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import {
@@ -160,6 +162,10 @@ export function ShoppingPage() {
   const [purchaseTarget, setPurchaseTarget] = useState<ShoppingItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ShoppingItem | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  // Quick-add while already on this page: the param appears after mount.
+  if (searchParams.get('new') === '1' && dialog === null) {
+    setDialog({ item: null, defaultEventId: eventFilter === 'ALL' ? null : eventFilter });
+  }
 
   useEffect(() => {
     document.title = 'Mua sắm · FinMate';
@@ -303,8 +309,8 @@ export function ShoppingPage() {
       await revertPurchase(item);
       notify(
         `Đã hoàn tác mua “${item.name}” và trả lại trạng thái đang lên kế hoạch.${
-          linkedEvent ? ' Đã gỡ khoản chi tự thêm khỏi sự kiện.' : ''
-        }`,
+          USE_PREVIEW_STORES ? '' : ' Đã xoá khoản chi đã ghi nên số dư được hoàn lại.'
+        }${linkedEvent ? ' Đã gỡ khoản chi tự thêm khỏi sự kiện.' : ''}`,
       );
     } catch (error) {
       notify(getApiErrorMessage(error, 'Không thể hoàn tác mua món đồ này. Vui lòng thử lại.'));
@@ -498,6 +504,18 @@ export function ShoppingPage() {
             </div>
           </section>
 
+          <PageGuide
+            id="shopping"
+            summary="Lên danh sách món định mua cùng giá dự kiến. Chỉ khi bạn bấm “Đã mua”, FinMate mới ghi một khoản chi thật vào tài khoản."
+            steps={[
+              'Bấm “Thêm món đồ”, nhập tên và giá dự kiến. Ngày dự kiến mua và mức ưu tiên giúp bạn sắp xếp, lọc và biết món nào cần mua trước.',
+              '“Tổng dự kiến” cộng giá dự kiến của các món đang lên kế hoạch; món đã mua hoặc đã huỷ không được tính.',
+              'Đến ngày dự kiến mua, FinMate nhắc bạn trong mục thông báo; qua ngày đó mà chưa mua, món hiện “Quá hạn”.',
+              'Bấm “Đã mua” và nhập giá thực tế, tài khoản, danh mục: FinMate ghi đúng một khoản chi, trừ vào số dư tài khoản và tính vào ngân sách tháng. Món gắn sự kiện còn được cộng vào chi phí thực tế của sự kiện.',
+              'Ghi nhầm? “Hoàn tác mua” xoá khoản chi đó và đưa món về “Đang lên kế hoạch”. Món đã mua cần hoàn tác trước khi xoá.',
+            ]}
+          />
+
           <section
             aria-label="Tổng quan mua sắm"
             className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -604,7 +622,7 @@ export function ShoppingPage() {
               <div className="mt-2.5 space-y-1">
                 <label
                   htmlFor="filter-search"
-                  className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                  className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                 >
                   Tìm kiếm
                 </label>
@@ -642,7 +660,7 @@ export function ShoppingPage() {
                 <div className="space-y-1 xl:col-span-1">
                   <label
                     htmlFor="filter-status"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                   >
                     Trạng thái
                   </label>
@@ -666,7 +684,7 @@ export function ShoppingPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="filter-priority"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                   >
                     Ưu tiên
                   </label>
@@ -690,7 +708,7 @@ export function ShoppingPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="filter-event"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                   >
                     Sự kiện
                   </label>
@@ -715,7 +733,7 @@ export function ShoppingPage() {
                   <div className="space-y-1">
                     <label
                       htmlFor="filter-goal"
-                      className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                      className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                     >
                       Quỹ tiết kiệm
                     </label>
@@ -740,7 +758,7 @@ export function ShoppingPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="filter-date-from"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                   >
                     Dự kiến từ
                   </label>
@@ -760,7 +778,7 @@ export function ShoppingPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="filter-date-to"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
                   >
                     Đến
                   </label>
@@ -779,7 +797,27 @@ export function ShoppingPage() {
               </div>
             </div>
 
-            {sortedItems.length === 0 ? (
+            {shoppingData.items.length === 0 ? (
+              <MiloEmptyState
+                className="mt-4"
+                mood="saving"
+                title="Lên kế hoạch cho món đồ tiếp theo"
+                description="Thêm món bạn định mua cùng giá dự kiến để biết cần chuẩn bị bao nhiêu tiền. Món trong kế hoạch không ảnh hưởng số dư cho tới khi bạn đánh dấu đã mua."
+                action={
+                  <Button
+                    type="button"
+                    size="sm"
+                    {...prefetchItemDialog}
+                    onClick={() => {
+                      setDialog({ item: null, defaultEventId: null });
+                    }}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Thêm món đầu tiên
+                  </Button>
+                }
+              />
+            ) : sortedItems.length === 0 ? (
               <div className="mt-4 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-4 py-10 text-center">
                 <span
                   aria-hidden="true"
@@ -788,14 +826,10 @@ export function ShoppingPage() {
                   <ShoppingBag className="size-5" strokeWidth={2} />
                 </span>
                 <p className="mt-2.5 text-[13px] font-semibold text-navy-950">
-                  {shoppingData.items.length === 0
-                    ? 'Chưa có món đồ nào trong kế hoạch'
-                    : 'Không có món đồ nào khớp bộ lọc'}
+                  Không có món đồ nào khớp bộ lọc
                 </p>
                 <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-text-secondary">
-                  {shoppingData.items.length === 0
-                    ? 'Thêm món đầu tiên để theo dõi giá dự kiến, ngày mua và ưu tiên.'
-                    : 'Đổi bộ lọc hoặc xoá bớt điều kiện để xem các món khác.'}
+                  Đổi bộ lọc hoặc xoá bớt điều kiện để xem các món khác.
                 </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   {filtersActive ? (
@@ -1057,7 +1091,7 @@ export function ShoppingPage() {
                                     <Pencil className="size-3.5" aria-hidden="true" />
                                     Sửa
                                   </Button>
-                                  <span className="text-[10.5px] text-text-tertiary">
+                                  <span className="text-[10.5px] text-text-secondary">
                                     Hoàn tác mua trước khi xoá.
                                   </span>
                                 </>
@@ -1135,6 +1169,7 @@ export function ShoppingPage() {
           events={calendarData.events}
           savingsGoals={SAVINGS_GOAL_OPTIONS}
           defaultEventId={dialog.defaultEventId}
+          plannedTotal={summary.plannedTotal}
           onClose={() => {
             setDialog(null);
           }}

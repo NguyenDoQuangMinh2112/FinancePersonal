@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { AccountsModule } from '../accounts/accounts.module';
 import { AnnualGoalsModule } from '../annual-goals/annual-goals.module';
 import { BudgetsModule } from '../budgets/budgets.module';
@@ -6,6 +7,7 @@ import { CategoriesModule } from '../categories/categories.module';
 import { DailyBudgetModule } from '../daily-budget/daily-budget.module';
 import { EventDraftsModule } from '../event-drafts/event-drafts.module';
 import { EventsModule } from '../events/events.module';
+import { RecurringTransactionsModule } from '../recurring-transactions/recurring-transactions.module';
 import { ReportingModule } from '../reporting/reporting.module';
 import { SavingsGoalsModule } from '../savings-goals/savings-goals.module';
 import { ShoppingModule } from '../shopping/shopping.module';
@@ -28,9 +30,11 @@ import { ToolRegistryService } from './tool-registry.service';
     EventsModule,
     EventDraftsModule,
     ShoppingModule,
+    RecurringTransactionsModule,
     ReportingModule,
     DailyBudgetModule,
     LlmModule,
+    AuthModule,
   ],
   controllers: [AiController],
   providers: [AiOrchestratorService, ProposalService, ToolRegistryService, RulesAssistantService],

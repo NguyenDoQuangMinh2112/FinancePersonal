@@ -1,14 +1,16 @@
-import { useState, type FormEvent } from 'react';
-import { CircleAlert, Copy, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react';
-import type { CategoryDto } from '@finmate/contracts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Copy, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react';
+import { daysInMonth, type CategoryDto } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { FieldMessage, FormField } from '@/components/ui/form-field';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { Modal } from '@/features/goals/components/Modal';
 import { getApiErrorMessage } from '@/lib/api-client';
-import { digitsToMoneyString } from './monthly-budget-format';
+import { plannedPerDay } from './budget-preview';
+import { digitsToMoneyString, formatMoneyDisplay } from './monthly-budget-format';
 
 export interface BudgetFormInitialItem {
   categoryId: string;
@@ -51,6 +53,11 @@ interface FormErrors {
   items?: string;
   rows: Record<number, RowErrors>;
 }
+
+// Matches the API: actuals are expense − refund per category, status thresholds in
+// apps/api/src/modules/budgets/budgets.service.ts, reminders in notifications/notification-engine.service.ts.
+const AFTER_SAVE_NOTE =
+  'FinMate tự cộng tiền đã chi (trừ hoàn tiền) của từng danh mục để so với kế hoạch: từ 80% là “Gần giới hạn”, trên 100% là “Vượt”, kèm nhắc trong chuông thông báo. Ngân sách tháng hiện tại cũng hiện ở thẻ “Ngân sách còn lại” trên Dashboard. Số dư tài khoản không thay đổi.';
 
 // Row keys only need to be unique within one open form.
 let rowKeySequence = 0;
@@ -102,6 +109,21 @@ export function BudgetFormModal({
       ? 'Một số danh mục trong ngân sách đã được lưu trữ — hãy chọn danh mục khác hoặc xoá dòng đó.'
       : null,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const [failedSubmits, setFailedSubmits] = useState(0);
+
+  // After a rejected submit, move focus to the first field with an error (DESIGN_SYSTEM §6.2).
+  useEffect(() => {
+    if (failedSubmits > 0) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [failedSubmits]);
+
+  const previewLines = rows.flatMap((row) => {
+    const category = categories.find((item) => item.id === row.categoryId);
+    const perDay = plannedPerDay(row.amountDigits, year, month);
+    return category && perDay ? [{ key: row.key, name: category.name, perDay }] : [];
+  });
 
   const copyPrevious = async () => {
     if (!onCopyPrevious || copying) return;
@@ -199,7 +221,10 @@ export function BudgetFormModal({
     }
 
     setErrors(nextErrors);
-    if (nextErrors.notes || nextErrors.items) return;
+    if (nextErrors.notes || nextErrors.items) {
+      setFailedSubmits((count) => count + 1);
+      return;
+    }
 
     const trimmedNotes = notes.trim();
     onSubmit({
@@ -220,7 +245,7 @@ export function BudgetFormModal({
       onClose={onClose}
       size="lg"
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-5">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-5">
         {serverError ? (
           <AlertBanner tone="danger" role="alert">
             {serverError}
@@ -234,43 +259,53 @@ export function BudgetFormModal({
           </AlertBanner>
         ) : null}
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="budget-notes">Ghi chú</Label>
-            <span id="budget-notes-count" className="text-xs tabular-nums text-text-tertiary">
-              {notes.length}/500
-            </span>
-          </div>
-          <textarea
-            id="budget-notes"
-            value={notes}
-            onChange={(event) => {
-              setNotes(event.target.value);
-              setErrors((current) => ({ ...current, notes: undefined }));
-            }}
-            rows={3}
-            maxLength={500}
-            placeholder="Ghi chú cho ngân sách tháng (không bắt buộc)"
-            aria-invalid={errors.notes ? true : undefined}
-            aria-describedby={errors.notes ? 'budget-notes-error' : 'budget-notes-count'}
-            className="flex min-h-[88px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger aria-invalid:focus-visible:ring-[rgba(241,107,120,0.24)]"
-          />
-          {errors.notes ? (
-            <p
-              id="budget-notes-error"
-              className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-            >
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.notes}</span>
-            </p>
-          ) : null}
-        </div>
+        <FormField
+          id="budget-notes"
+          label="Ghi chú"
+          hint={
+            <>
+              Không bắt buộc. Hiện trong thẻ ngân sách để bạn nhớ kế hoạch của tháng.{' '}
+              <span className="tabular-nums">{notes.length}/500 ký tự.</span>
+            </>
+          }
+          error={errors.notes}
+        >
+          {(field) => (
+            <textarea
+              {...field}
+              value={notes}
+              onChange={(event) => {
+                setNotes(event.target.value);
+                setErrors((current) => ({ ...current, notes: undefined }));
+              }}
+              rows={3}
+              maxLength={500}
+              placeholder="Ví dụ: Tháng có sinh nhật mẹ, hạn chế ăn ngoài"
+              className="flex min-h-[88px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger aria-invalid:focus-visible:ring-[rgba(241,107,120,0.24)]"
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-3">
+        <div
+          role="group"
+          aria-labelledby="budget-items-heading"
+          aria-describedby={
+            errors.items ? 'budget-items-help budget-items-error' : 'budget-items-help'
+          }
+          className="space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-navy-950">Các khoản chi trong tháng</h3>
+            <div className="flex items-center gap-1">
+              <h3 id="budget-items-heading" className="text-sm font-semibold text-navy-950">
+                Các khoản chi trong tháng
+              </h3>
+              <InfoTooltip label="Giải thích: Các khoản chi trong tháng">
+                Mỗi danh mục chỉ chọn một lần. Khoản chi ở danh mục không có trong danh sách vẫn
+                được ghi nhận và hiện riêng ở dòng “Chi tiêu chưa có trong ngân sách”.
+              </InfoTooltip>
+            </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs tabular-nums text-text-tertiary">
+              <span className="text-xs tabular-nums text-text-secondary">
                 {rows.length} danh mục
               </span>
               {onCopyPrevious ? (
@@ -292,25 +327,23 @@ export function BudgetFormModal({
             </div>
           </div>
 
+          <p id="budget-items-help" className="text-xs leading-[18px] text-text-secondary">
+            Mỗi dòng: chọn một danh mục chi tiêu và nhập số tiền tối đa bạn định chi cho nó trong
+            tháng.
+          </p>
+
           {copyNote ? (
             <p aria-live="polite" className="text-xs leading-4 text-text-secondary">
               {copyNote}
             </p>
           ) : null}
 
-          {errors.items ? (
-            <p className="flex items-start gap-1.5 text-xs leading-4 text-danger-text">
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <span>{errors.items}</span>
-            </p>
-          ) : null}
+          <FieldMessage id="budget-items-error" message={errors.items} />
 
           <div className="space-y-3">
             {rows.map((row, index) => {
               const rowErrors = errors.rows[row.key];
               const position = index + 1;
-              const categoryErrorId = `budget-item-category-${row.key}-error`;
-              const amountErrorId = `budget-item-amount-${row.key}-error`;
 
               return (
                 <div
@@ -318,82 +351,60 @@ export function BudgetFormModal({
                   className="rounded-inner border border-border bg-surface-subtle/60 p-3"
                 >
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,190px)_auto] sm:items-start">
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor={`budget-item-category-${row.key}`}
-                        className="text-xs text-text-secondary"
-                      >
-                        Danh mục
-                      </Label>
-                      <Select
-                        id={`budget-item-category-${row.key}`}
-                        aria-label={`Danh mục khoản ${position}`}
-                        value={row.categoryId}
-                        onChange={(event) => {
-                          updateRow(row.key, { categoryId: event.target.value });
-                        }}
-                        aria-required="true"
-                        aria-invalid={rowErrors?.categoryId ? true : undefined}
-                        aria-describedby={rowErrors?.categoryId ? categoryErrorId : undefined}
-                        disabled={submitting}
-                      >
-                        <option value="">Chọn danh mục</option>
-                        {categories.map((category) => {
-                          const selectedElsewhere = rows.some(
-                            (other) => other.key !== row.key && other.categoryId === category.id,
-                          );
-                          return (
-                            <option
-                              key={category.id}
-                              value={category.id}
-                              disabled={selectedElsewhere}
-                            >
-                              {category.name}
-                            </option>
-                          );
-                        })}
-                      </Select>
-                      {rowErrors?.categoryId ? (
-                        <p
-                          id={categoryErrorId}
-                          className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
+                    <FormField
+                      id={`budget-item-category-${row.key}`}
+                      label="Danh mục"
+                      required
+                      error={rowErrors?.categoryId}
+                    >
+                      {(field) => (
+                        <Select
+                          {...field}
+                          aria-label={`Danh mục khoản ${position}`}
+                          value={row.categoryId}
+                          onChange={(event) => {
+                            updateRow(row.key, { categoryId: event.target.value });
+                          }}
+                          disabled={submitting}
                         >
-                          <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                          <span>{rowErrors.categoryId}</span>
-                        </p>
-                      ) : null}
-                    </div>
+                          <option value="">Chọn danh mục</option>
+                          {categories.map((category) => {
+                            const selectedElsewhere = rows.some(
+                              (other) => other.key !== row.key && other.categoryId === category.id,
+                            );
+                            return (
+                              <option
+                                key={category.id}
+                                value={category.id}
+                                disabled={selectedElsewhere}
+                              >
+                                {category.name}
+                              </option>
+                            );
+                          })}
+                        </Select>
+                      )}
+                    </FormField>
 
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor={`budget-item-amount-${row.key}`}
-                        className="text-xs text-text-secondary"
-                      >
-                        Số tiền kế hoạch
-                      </Label>
-                      <MoneyInput
-                        id={`budget-item-amount-${row.key}`}
-                        aria-label={`Số tiền kế hoạch khoản ${position}`}
-                        value={row.amountDigits}
-                        onValueChange={(digits) => {
-                          updateRow(row.key, { amountDigits: digits });
-                        }}
-                        placeholder="0"
-                        aria-required="true"
-                        aria-invalid={rowErrors?.amount ? true : undefined}
-                        aria-describedby={rowErrors?.amount ? amountErrorId : undefined}
-                        disabled={submitting}
-                      />
-                      {rowErrors?.amount ? (
-                        <p
-                          id={amountErrorId}
-                          className="flex items-start gap-1.5 text-xs leading-4 text-danger-text"
-                        >
-                          <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                          <span>{rowErrors.amount}</span>
-                        </p>
-                      ) : null}
-                    </div>
+                    <FormField
+                      id={`budget-item-amount-${row.key}`}
+                      label="Số tiền kế hoạch"
+                      required
+                      error={rowErrors?.amount}
+                    >
+                      {(field) => (
+                        <MoneyInput
+                          {...field}
+                          aria-label={`Số tiền kế hoạch khoản ${position}`}
+                          value={row.amountDigits}
+                          onValueChange={(digits) => {
+                            updateRow(row.key, { amountDigits: digits });
+                          }}
+                          placeholder="3.000.000"
+                          disabled={submitting}
+                        />
+                      )}
+                    </FormField>
 
                     <Button
                       type="button"
@@ -404,7 +415,7 @@ export function BudgetFormModal({
                         removeRow(row.key);
                       }}
                       disabled={rows.length <= 1 || submitting}
-                      className="self-end text-text-secondary hover:bg-danger-bg hover:text-danger-text sm:mt-[22px]"
+                      className="self-end text-text-secondary hover:bg-danger-bg hover:text-danger-text sm:mt-[26px]"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </Button>
@@ -426,6 +437,32 @@ export function BudgetFormModal({
             Thêm khoản chi
           </Button>
         </div>
+
+        <AlertBanner tone="info" title={previewLines.length > 0 ? 'Xem trước' : 'Sau khi lưu'}>
+          {previewLines.length > 0 ? (
+            <>
+              <p>
+                Tháng {month}/{year} có {daysInMonth(year, month)} ngày. Chia đều, mỗi ngày bạn chi
+                được khoảng:
+              </p>
+              <ul className="mt-1 space-y-0.5">
+                {previewLines.map((line) => (
+                  <li key={line.key}>
+                    {line.name}:{' '}
+                    <span className="font-semibold tabular-nums">
+                      {formatMoneyDisplay(line.perDay)}/ngày
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5">
+                <span className="font-semibold">Sau khi lưu:</span> {AFTER_SAVE_NOTE}
+              </p>
+            </>
+          ) : (
+            AFTER_SAVE_NOTE
+          )}
+        </AlertBanner>
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>

@@ -126,6 +126,13 @@ afterEach(() => {
 });
 
 describe('Forecast page', () => {
+  it('shows the error state instead of crashing when the API answers with an empty body', async () => {
+    stubSimulate(() => new Response(null, { status: 200 }));
+    renderForecast();
+
+    expect(await screen.findByText('Không thể chạy dự báo. Vui lòng thử lại.')).toBeInTheDocument();
+  });
+
   it('runs the default scenario on load and labels the results as an estimate', async () => {
     const bodies = stubSimulate();
     renderForecast();
@@ -150,6 +157,49 @@ describe('Forecast page', () => {
     expect(
       screen.getByText('Trung bình Tháng 9/2026, Tháng 10/2026, Tháng 11/2026'),
     ).toBeInTheDocument();
+  });
+
+  it('explains each input and previews the custom baseline and adjustments before running', async () => {
+    const bodies = stubSimulate();
+    const user = userEvent.setup();
+    renderForecast();
+    await screen.findByText('Ước tính — không phải số liệu thực tế');
+
+    expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
+      'Lập kế hoạch cho các tháng tới',
+    );
+    expect(screen.getByLabelText('Khoảng dự báo')).toHaveAccessibleDescription(
+      'Bắt đầu từ Tháng 1/2027. Đổi lựa chọn là dự báo chạy lại ngay.',
+    );
+    // The hint shows the balance the server derived from the accounts on the last run.
+    expect(screen.getByLabelText('Số dư khả dụng đầu kỳ')).toHaveAccessibleDescription(
+      'Để trống để dùng số dư hiện tại của các tài khoản (10.000.000đ).',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Bao gồm mua sắm dự kiến' }),
+    ).toHaveAccessibleDescription(/ngày dự kiến mua/);
+
+    // Custom baseline is prefilled from the last run (15M income, 12M expenses): 3M/month × 12.
+    await user.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
+    expect(screen.getByLabelText(/Thu nhập hằng tháng/)).toHaveAccessibleDescription(
+      /nhập 0 nếu không có/,
+    );
+    expect(
+      await screen.findByText(
+        'Mỗi tháng dư 3.000.000đ, tức dư 36.000.000đ sau 12 tháng (chưa tính mua sắm, sự kiện và điều chỉnh).',
+      ),
+    ).toBeInTheDocument();
+
+    // A monthly preset spans the whole horizon, so its total is amount × 12.
+    await user.click(screen.getByRole('button', { name: 'Tiết kiệm thêm mỗi tháng' }));
+    await user.type(screen.getByLabelText('Số tiền điều chỉnh 1'), '2000000');
+    expect(
+      screen.getByText(
+        'Chi thêm 2.000.000đ × 12 tháng = 24.000.000đ (Tháng 1/2027 – Tháng 12/2027).',
+      ),
+    ).toBeInTheDocument();
+    // Previews never run the forecast on their own.
+    expect(bodies).toHaveLength(2);
   });
 
   it('sends custom baseline and adjustments, and marks edited results as stale until re-run', async () => {

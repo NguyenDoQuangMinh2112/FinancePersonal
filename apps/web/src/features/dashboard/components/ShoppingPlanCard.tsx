@@ -2,6 +2,7 @@ import { ArrowRight, Gift, Smartphone, WashingMachine, type LucideIcon } from 'l
 import { cn } from '@/lib/utils';
 import { formatVnd } from '../format';
 import type { ShoppingIcon, ShoppingPlanItem, ShoppingStatus } from '../types';
+import { CardLink } from './CardLink';
 
 const SHOP_ICON: Record<ShoppingIcon, LucideIcon> = {
   phone: Smartphone,
@@ -59,9 +60,17 @@ export function ShoppingPlanCard({ items, onViewAll, className }: ShoppingPlanCa
       </div>
 
       {items.length === 0 && (
-        <p className="mt-3 flex-1 text-[12.5px] leading-5 text-text-secondary">
-          Chưa có món nào trong kế hoạch mua sắm.
-        </p>
+        <div className="mt-3 flex-1 space-y-1">
+          <p className="text-[12.5px] leading-5 text-text-secondary">
+            Chưa có món nào trong kế hoạch mua sắm.
+          </p>
+          <p className="text-[12px] leading-[18px] text-text-secondary">
+            Ghi món định mua kèm giá dự kiến để biết trước số tiền cần chuẩn bị.
+          </p>
+          <div className="-ml-1.5">
+            <CardLink to="/shopping?new=1">Thêm món cần mua</CardLink>
+          </div>
+        </div>
       )}
 
       <ul className="mt-3 flex-1 space-y-0.5">

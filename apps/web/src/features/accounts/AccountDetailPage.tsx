@@ -16,6 +16,7 @@ import type { AccountActivityItemDto } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/features/auth/auth-context';
@@ -221,9 +222,15 @@ export function AccountDetailPage() {
                     </span>
                   ) : null}
                 </p>
-                <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-text-tertiary">
-                  Số dư hiện tại
-                </p>
+                <div className="mt-3 flex items-center gap-0.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                    Số dư hiện tại
+                  </p>
+                  <InfoTooltip label="Giải thích: Số dư hiện tại">
+                    Số dư đầu kỳ (số dư ban đầu bạn nhập khi tạo tài khoản) + Thu nhập + Hoàn tiền −
+                    Chi tiêu + Chuyển vào − Chuyển ra, như các ô bên dưới.
+                  </InfoTooltip>
+                </div>
                 <p className="font-display text-[30px] font-extrabold leading-10 tracking-[-0.02em] text-navy-950 tabular-nums">
                   {formatVndMoney(account.balance)}
                 </p>
@@ -363,7 +370,7 @@ export function AccountDetailPage() {
                 ) : hasFilters ? null : (
                   <>
                     <Button asChild variant="secondary">
-                      <Link to="/transactions">Thêm giao dịch</Link>
+                      <Link to="/transactions?new=1">Thêm giao dịch</Link>
                     </Button>
                     {account.isArchived ? null : (
                       <Button

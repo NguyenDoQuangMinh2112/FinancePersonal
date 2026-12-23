@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { PageGuide } from '@/components/ui/page-guide';
 import { AccountTypeIcon } from '@/features/accounts/AccountTypeIcon';
 import { accountKeys, fetchAccounts } from '@/features/accounts/accounts-api';
 import { useAuth } from '@/features/auth/auth-context';
@@ -26,6 +27,11 @@ import {
   ReportCard,
 } from '@/features/reports/report-components';
 import { formatSignedMoney } from '@/features/reports/report-format';
+import {
+  CATEGORY_TABLE_INFO,
+  KPI_INFO,
+  NET_CASH_FLOW_BARS_INFO,
+} from '@/features/reports/report-info';
 import { fetchAnnualReport, fetchMonthlyReport, reportKeys } from '@/features/reports/reports-api';
 import { ACCOUNT_TYPE_LABELS, formatVndMoney } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
@@ -147,6 +153,32 @@ export function FinancialPage() {
           />
         </section>
 
+        <PageGuide
+          id="financial"
+          summary="Bức tranh tài chính của bạn trong một tháng: tiền vào, tiền ra, phần để dành được và số dư các tài khoản — tính tự động từ các giao dịch bạn ghi."
+          steps={[
+            'Chọn tháng bằng nút mũi tên hoặc ô Tháng/Năm; bấm một cột trong biểu đồ để chuyển nhanh sang tháng đó.',
+            'Thu nhập là tổng các khoản thu; Chi tiêu ròng là tổng khoản chi trừ tiền được hoàn lại. Chuyển khoản giữa các tài khoản và tiền nạp quỹ tiết kiệm không tính là thu hay chi.',
+            'Dòng tiền ròng = Thu nhập − Chi tiêu ròng: số dương là phần bạn thực sự để dành được, số âm là bạn đã chi nhiều hơn thu.',
+            'Tỷ lệ sử dụng ngân sách = chi tiêu ròng của các danh mục có hạn mức ÷ tổng hạn mức của tháng.',
+            <>
+              Muốn lên kế hoạch? Đặt hạn mức chi ở{' '}
+              <Link to={budgetsLink} className="font-semibold underline">
+                Ngân sách
+              </Link>
+              , đặt số tiền muốn để dành ở{' '}
+              <Link to="/goals" className="font-semibold underline">
+                Mục tiêu năm
+              </Link>
+              , rồi mở{' '}
+              <Link to="/forecast" className="font-semibold underline">
+                Dự báo tài chính
+              </Link>{' '}
+              để xem các khoản chi dự kiến ảnh hưởng thế nào đến số tiền bạn để dành được.
+            </>,
+          ]}
+        />
+
         {monthlyQuery.isLoading || monthlyQuery.isError || !report ? (
           <DataLoadState
             loading={monthlyQuery.isLoading}
@@ -163,7 +195,7 @@ export function FinancialPage() {
             {report.summary.transactionCount === 0 ? (
               <AlertBanner tone="info">
                 Chưa có hoạt động trong tháng này.{' '}
-                <Link to="/transactions" className="font-semibold underline">
+                <Link to="/transactions?new=1" className="font-semibold underline">
                   Thêm giao dịch
                 </Link>
               </AlertBanner>
@@ -173,21 +205,29 @@ export function FinancialPage() {
               aria-label={`Chỉ số tháng ${month}/${year}`}
               className="grid grid-cols-2 gap-3 lg:grid-cols-4"
             >
-              <SummaryTile label="Thu nhập" value={formatVndMoney(report.summary.income)} />
+              <SummaryTile
+                label="Thu nhập"
+                value={formatVndMoney(report.summary.income)}
+                info={KPI_INFO.income}
+              />
               <SummaryTile
                 label="Chi tiêu ròng"
                 value={formatVndMoney(report.summary.netExpenses)}
+                hint={`Chi ${formatVndMoney(report.summary.grossExpenses)} · Hoàn ${formatVndMoney(report.summary.refunds)}`}
+                info={KPI_INFO.netExpenses}
               />
               <SummaryTile
                 label="Dòng tiền ròng"
                 value={formatSignedMoney(report.summary.netCashFlow)}
                 hint="Tiết kiệm thực tế"
+                info={KPI_INFO.netCashFlow}
               />
               {report.budgetTotals ? (
                 <SummaryTile
                   label="Tỷ lệ sử dụng ngân sách"
                   value={formatPercentDisplay(report.budgetTotals.utilizationPercent)}
                   hint={`${formatVndMoney(report.budgetTotals.actual)} / ${formatVndMoney(report.budgetTotals.planned)}`}
+                  info={KPI_INFO.budgetUtilization}
                   progress={{
                     pct: clampPercent(report.budgetTotals.utilizationPercent),
                     label: 'Tỷ lệ sử dụng ngân sách tháng',
@@ -205,7 +245,7 @@ export function FinancialPage() {
                     Chưa có ngân sách
                   </span>
                   <span className="mt-1.5 block text-[11.5px] text-text-secondary">
-                    Lập ngân sách tháng này
+                    Lập ngân sách tháng này để đặt hạn mức chi cho từng danh mục
                   </span>
                 </Link>
               )}
@@ -217,6 +257,7 @@ export function FinancialPage() {
           <ReportCard
             title="Xu hướng dòng tiền ròng"
             titleId="financial-trend-heading"
+            info={NET_CASH_FLOW_BARS_INFO}
             className="lg:col-span-8"
           >
             {annualQuery.isError ? (
@@ -239,6 +280,7 @@ export function FinancialPage() {
           <ReportCard
             title="Tổng quan tài khoản"
             titleId="financial-accounts-heading"
+            info="Tổng tài sản ròng là tổng số dư mọi tài khoản đang dùng, kể cả tài khoản tiết kiệm. Tiền khả dụng là phần có thể chi ngay: không tính tài khoản tiết kiệm. Tài khoản đã lưu trữ không được tính."
             className="lg:col-span-4"
             action={
               <Link
@@ -275,7 +317,13 @@ export function FinancialPage() {
                   </div>
                 </dl>
                 {activeAccounts.length === 0 ? (
-                  <p className="mt-3 text-[12.5px] text-text-secondary">Chưa có tài khoản.</p>
+                  <p className="mt-3 text-[12.5px] leading-5 text-text-secondary">
+                    Chưa có tài khoản. Thêm tài khoản tiền mặt, ngân hàng hoặc ví điện tử để ghi
+                    giao dịch và theo dõi số dư.{' '}
+                    <Link to="/accounts" className="font-semibold text-primary underline">
+                      Thêm tài khoản
+                    </Link>
+                  </p>
                 ) : (
                   <ul className="mt-3 divide-y divide-border">
                     {activeAccounts.map((account) => (
@@ -311,6 +359,7 @@ export function FinancialPage() {
             <ReportCard
               title="Chi tiêu theo danh mục"
               titleId="financial-categories-heading"
+              info={CATEGORY_TABLE_INFO}
               className="lg:col-span-7"
             >
               <CategoryTable
@@ -322,6 +371,7 @@ export function FinancialPage() {
             <ReportCard
               title="So sánh tháng trước"
               titleId="financial-compare-heading"
+              info="Chi tiêu ròng của từng danh mục trong tháng trước và tháng đang xem, để bạn thấy danh mục nào tăng hay giảm. “—” nghĩa là tháng đó không chi gì cho danh mục này."
               className="lg:col-span-5"
             >
               {previousQuery.isError ? (

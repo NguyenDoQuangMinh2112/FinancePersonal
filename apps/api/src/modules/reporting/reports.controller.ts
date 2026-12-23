@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpStatus,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, HttpStatus, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import {
   annualExportQuerySchema,
@@ -36,10 +30,7 @@ export class ReportsController {
   ) {}
 
   @Get('monthly')
-  monthly(
-    @CurrentUser() user: AuthUser,
-    @Query() query: unknown,
-  ): Promise<MonthlyReportDto> {
+  monthly(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<MonthlyReportDto> {
     return this.reports.monthly(user.userId, parseInput(periodQuerySchema, query));
   }
 
@@ -55,10 +46,7 @@ export class ReportsController {
   }
 
   @Get('annual')
-  annual(
-    @CurrentUser() user: AuthUser,
-    @Query() query: unknown,
-  ): Promise<AnnualReportDto> {
+  annual(@CurrentUser() user: AuthUser, @Query() query: unknown): Promise<AnnualReportDto> {
     return this.reports.annual(user.userId, parseInput(annualPeriodQuerySchema, query));
   }
 

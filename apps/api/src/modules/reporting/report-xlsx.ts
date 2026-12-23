@@ -162,10 +162,7 @@ function writeSummarySheet(
     const annual = report as AnnualReportDto;
     const annualSummary = annual.summary;
     addMoneyMetric('Annual savings target', annualSummary.annualSavingsTarget);
-    addPercentMetric(
-      'Annual savings progress',
-      annualSummary.annualSavingsProgressPercent,
-    );
+    addPercentMetric('Annual savings progress', annualSummary.annualSavingsProgressPercent);
     addMoneyMetric('Target variance', annualSummary.targetVariance);
     addTextMetric(
       'Best month',
@@ -431,10 +428,7 @@ export async function buildMonthlyXlsx(
   return workbookToBuffer(workbook);
 }
 
-export async function buildAnnualXlsx(
-  report: AnnualReportDto,
-  generatedAt: Date,
-): Promise<Buffer> {
+export async function buildAnnualXlsx(report: AnnualReportDto, generatedAt: Date): Promise<Buffer> {
   const workbook = new Workbook();
   workbook.creator = 'FinMate';
   workbook.created = generatedAt;

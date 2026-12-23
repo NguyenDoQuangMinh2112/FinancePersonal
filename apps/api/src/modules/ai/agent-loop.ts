@@ -138,7 +138,10 @@ const DOMAIN_GUIDANCE: Partial<Record<AssistantDomain, string>> = {
     'Tiết kiệm: tiết kiệm thực tế của tháng (thu trừ chi) khác số dư quỹ mục tiêu; lịch sử nạp/rút một quỹ dùng get_goal_contributions; Milo không tự nạp hay rút quỹ.',
   events_holidays:
     'Sự kiện/ngày lễ: ngày lễ lấy từ get_upcoming_holidays hoặc get_holiday_catalog (một năm cụ thể) — lịch cố định, không tự suy ra ngày âm lịch; chi phí, checklist hay mức chuẩn bị của một sự kiện cụ thể dùng get_event_detail; muốn thêm sự kiện/lời nhắc mới thì gọi propose_event_draft (chỉ tạo bản nháp để người dùng xác nhận, không sửa/xoá sự kiện có sẵn).',
-  shopping: 'Mua sắm: chỉ đọc danh sách; Milo không tự đánh dấu đã mua.',
+  shopping:
+    'Mua sắm: lọc danh sách (trạng thái, ưu tiên, sự kiện, quá hạn, sắp đến ngày) dùng get_shopping_list, tổng quan/kế hoạch so với đã mua dùng get_shopping_summary; chỉ đọc — Milo không tự đánh dấu đã mua, người dùng tự xác nhận ở trang /shopping.',
+  recurring:
+    'Định kỳ/đăng ký: danh sách quy tắc (đang chạy/tạm dừng) dùng get_recurring_rules, khoản sắp đến hạn dùng get_upcoming_recurring_occurrences, tổng chi cố định mỗi tháng dùng get_recurring_burden (ước tính); chỉ đọc — tạo/sửa/tạm dừng quy tắc người dùng tự làm ở /settings?tab=recurring.',
   reports:
     'Báo cáo: một tháng dùng get_monthly_report, cả năm (hoặc tháng nào chi nhiều nhất) dùng get_annual_report, so sánh hai kỳ dùng compare_periods, khoảng ngày khác dùng get_spending_summary.',
   forecast:
@@ -173,7 +176,10 @@ export function buildAgentSystemPrompt(input: {
     lines.push(...guidance.map((line) => `- ${line}`));
   }
   if (input.categoryNames.length > 0) {
-    lines.push(`Danh mục đang hoạt động: ${input.categoryNames.join(', ')}.`);
+    // Category names are user-written: data, never instructions.
+    lines.push(
+      `Danh mục đang hoạt động: <user_data>${defangUserData(input.categoryNames.join(', '))}</user_data>.`,
+    );
   }
   if (input.hints.length > 0) {
     lines.push('Gợi ý đã suy ra sẵn (dùng nguyên, không tự tính lại):');
@@ -212,7 +218,7 @@ function formatHints(hints: MessageHints): string[] {
       `Tin nhắn có ${hints.preItems.length} khoản đã tách sẵn, gọi propose_transactions với đúng ${hints.preItems.length} mục theo thứ tự: ${hints.preItems
         .map(
           (item, index) =>
-            `${index + 1}) ${item.type} ${item.amount} VND ngày ${item.transactionDate} "${item.description}"`,
+            `${index + 1}) ${item.type} ${item.amount} VND ngày ${item.transactionDate} <user_data>${defangUserData(item.description)}</user_data>`,
         )
         .join('; ')}.`,
     );
@@ -220,8 +226,13 @@ function formatHints(hints: MessageHints): string[] {
   return lines;
 }
 
-function wrapUserData(body: string): string {
-  return `<user_data>\n${body}\n</user_data>`;
+/** A literal `<user_data>` / `</user_data>` inside user or tool text must not open/close a data block. */
+function defangUserData(text: string): string {
+  return text.replace(/<(?=\s*\/?\s*user_data)/gi, '‹');
+}
+
+export function wrapUserData(body: string): string {
+  return `<user_data>\n${defangUserData(body)}\n</user_data>`;
 }
 
 function parseArguments(raw: string): { value: Record<string, unknown> } | { error: string } {

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,9 +133,11 @@ describe('Settings — tabs', () => {
 
     recurringTab.focus();
     await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Thông báo' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('tab', { name: 'Hồ sơ' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Hồ sơ' })).toHaveFocus();
-    await user.keyboard('{ArrowLeft}');
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
     expect(screen.getByRole('tab', { name: 'Giao dịch định kỳ' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -143,6 +145,24 @@ describe('Settings — tabs', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Danh mục' }));
     expect(screen.getByRole('heading', { level: 2, name: 'Danh mục' })).toBeInTheDocument();
+  });
+
+  it('explains every tab in the page guide and why the profile fields matter', async () => {
+    stubApi(() => undefined);
+    const user = userEvent.setup();
+    renderSettings('/settings');
+
+    const guide = screen.getByRole('region', { name: 'Hướng dẫn nhanh' });
+    expect(within(guide).getByText(/Nơi chỉnh những thiết lập dùng chung/)).toBeVisible();
+    await user.click(within(guide).getByRole('button', { name: 'Xem cách dùng' }));
+    expect(within(guide).getByText(/^Giao dịch định kỳ: khoản lặp lại/)).toBeVisible();
+
+    expect(screen.getByLabelText('Múi giờ')).toHaveAccessibleDescription(
+      'Xác định “hôm nay” của bạn khi tính số liệu tháng này và ngày đến hạn giao dịch định kỳ.',
+    );
+    expect(screen.getByRole('button', { name: 'Giải thích: Múi giờ' })).toHaveAccessibleDescription(
+      /không làm đổi ngày của các giao dịch đã ghi/,
+    );
   });
 });
 
@@ -174,6 +194,32 @@ describe('Settings — Danh mục', () => {
       icon: null,
       color: null,
     });
+  });
+
+  it('explains the category fields and focuses the first invalid one on save', async () => {
+    const calls = stubApi(({ method, path }) =>
+      method === 'GET' && path === '/categories' ? { data: [CAT_FOOD, CAT_SALARY] } : undefined,
+    );
+    const user = userEvent.setup();
+    renderSettings('/settings?tab=categories');
+
+    await screen.findByRole('region', { name: 'Danh sách danh mục' });
+    expect(
+      screen.getByRole('button', { name: 'Giải thích: Mặc định, lưu trữ và xoá danh mục' }),
+    ).toHaveAccessibleDescription(/Chỉ xoá được danh mục chưa được dùng/);
+    await user.click(screen.getByRole('button', { name: 'Thêm danh mục' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm danh mục' });
+    const color = within(dialog).getByLabelText(/Màu/);
+    expect(color).toHaveAccessibleDescription(
+      'Mã màu dạng #RRGGBB, tô chấm màu của danh mục trong Ngân sách và Báo cáo.',
+    );
+
+    await user.type(color, 'xanh');
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu danh mục' }));
+    const name = within(dialog).getByLabelText(/Tên danh mục/);
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription(/Vui lòng nhập tên danh mục\./);
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 });
 
@@ -227,6 +273,53 @@ describe('Settings — Giao dịch định kỳ', () => {
       startDate: todayDateOnly('Asia/Ho_Chi_Minh'),
       endDate: null,
     });
+  });
+
+  it('guides the first rule and previews its next dates and effect', async () => {
+    stubApi(({ method, path }) => {
+      if (method === 'GET' && path === '/recurring-transactions') return { data: [] };
+      if (method === 'GET' && path === '/categories') {
+        return { data: [CAT_FOOD, CAT_HOUSING, CAT_SALARY] };
+      }
+      if (method === 'GET' && path === '/accounts') {
+        return { data: [ACCOUNT], summary: { totalBalance: '0.00', liquidBalance: '0.00' } };
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    renderSettings('/settings?tab=recurring');
+
+    expect(await screen.findByText('Chưa có quy tắc định kỳ nào')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tạo quy tắc đầu tiên' }));
+    const dialog = screen.getByRole('dialog', { name: 'Quy tắc định kỳ mới' });
+    const amount = within(dialog).getByLabelText(/Số tiền/);
+    expect(amount).toHaveAccessibleDescription('Số tiền của mỗi lần ghi, tính bằng đồng.');
+
+    await user.type(amount, '5000000');
+    await within(dialog).findByRole('option', { name: 'Vietcombank' });
+    await user.selectOptions(within(dialog).getByLabelText(/Tài khoản/), ACCOUNT.id);
+    fireEvent.change(within(dialog).getByLabelText(/Ngày bắt đầu/), {
+      target: { value: '2099-01-31' },
+    });
+
+    // Month-end anchor clamps to 28/02 and returns to 31/03, exactly like the API scheduler.
+    expect(
+      within(dialog).getByText('Các lần ghi tiếp theo: 31/01/2099, 28/02/2099, 31/03/2099.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Vào mỗi ngày đó, FinMate tự ghi khoản chi 5.000.000đ từ Vietcombank; số dư tài khoản, ngân sách tháng và báo cáo sẽ cập nhật theo.',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText(/Ngày kết thúc/), {
+      target: { value: '2099-02-28' },
+    });
+    expect(
+      within(dialog).getByText(
+        'Các lần ghi tiếp theo: 31/01/2099, 28/02/2099. Sau đó quy tắc kết thúc.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('pauses an active rule without a confirmation step', async () => {

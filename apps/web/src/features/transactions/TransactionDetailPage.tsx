@@ -16,13 +16,14 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
+import { CategoryIcon } from '@/components/ui/category-icon';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
+import { AttachmentsSection } from '@/features/attachments/AttachmentsSection';
 import { useAuth } from '@/features/auth/auth-context';
 import { dateKeyInZone } from '@/features/dashboard/dashboard-api';
 import { shellData } from '@/features/dashboard/shell-data';
-import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
 import { Toast } from '@/features/goals/components/Toast';
 import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
@@ -87,7 +88,7 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
     } else if ((parseMoneyToCents(amount) ?? 0n) > (parseMoneyToCents(remaining) ?? 0n)) {
       nextErrors.amount = `Số tiền hoàn tối đa ${formatVndMoney(remaining)}.`;
     }
-    if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày hợp lệ.';
+    if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày hoàn tiền.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -120,28 +121,27 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
           </AlertBanner>
         ) : null}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="refund-amount">Số tiền hoàn</Label>
-          <MoneyInput
+        <div className="space-y-1">
+          <FormField
             id="refund-amount"
-            value={amountDigits}
-            onValueChange={(digits) => {
-              setAmountDigits(digits);
-              setErrors((current) => ({ ...current, amount: undefined }));
-            }}
-            placeholder="0"
-            aria-required="true"
-            aria-invalid={errors.amount ? true : undefined}
-            aria-describedby={errors.amount ? 'refund-amount-error' : 'refund-amount-helper'}
-            disabled={submitting}
-          />
-          {errors.amount ? (
-            <FieldError id="refund-amount-error" message={errors.amount} />
-          ) : (
-            <p id="refund-amount-helper" className="text-xs leading-4 text-text-tertiary">
-              Còn có thể hoàn {formatVndMoney(remaining)}.
-            </p>
-          )}
+            label="Số tiền hoàn"
+            required
+            hint={`Còn có thể hoàn ${formatVndMoney(remaining)}. Tiền hoàn được cộng lại vào ${transaction.account.name}.`}
+            error={errors.amount}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={amountDigits}
+                onValueChange={(digits) => {
+                  setAmountDigits(digits);
+                  setErrors((current) => ({ ...current, amount: undefined }));
+                }}
+                placeholder="50.000"
+                disabled={submitting}
+              />
+            )}
+          </FormField>
           <Button
             type="button"
             variant="link"
@@ -157,33 +157,43 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
           </Button>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="refund-date">Ngày hoàn</Label>
-          <Input
-            id="refund-date"
-            type="date"
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-              setErrors((current) => ({ ...current, date: undefined }));
-            }}
-            aria-invalid={errors.date ? true : undefined}
-            aria-describedby={errors.date ? 'refund-date-error' : undefined}
-            disabled={submitting}
-          />
-          <FieldError id="refund-date-error" message={errors.date} />
-        </div>
+        <FormField
+          id="refund-date"
+          label="Ngày hoàn"
+          required
+          hint="Khoản hoàn làm giảm chi tiêu của tháng chứa ngày này."
+          error={errors.date}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="date"
+              value={date}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setErrors((current) => ({ ...current, date: undefined }));
+              }}
+              disabled={submitting}
+            />
+          )}
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="refund-description">Mô tả</Label>
-          <Input
-            id="refund-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            maxLength={200}
-            disabled={submitting}
-          />
-        </div>
+        <FormField
+          id="refund-description"
+          label="Mô tả (tuỳ chọn)"
+          hint="Điền sẵn theo khoản chi gốc; sửa nếu muốn ghi rõ lý do hoàn."
+        >
+          {(field) => (
+            <Input
+              {...field}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={200}
+              placeholder="Ví dụ: Hoàn tiền voucher"
+              disabled={submitting}
+            />
+          )}
+        </FormField>
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
@@ -352,9 +362,14 @@ export function TransactionDetailPage() {
                   backgroundColor: transaction.category.color
                     ? `${transaction.category.color}1f`
                     : undefined,
+                  color: transaction.category.color ?? undefined,
                 }}
               >
-                {transaction.category.icon ?? <ReceiptText className="size-6 text-primary" />}
+                {transaction.category.icon ? (
+                  <CategoryIcon icon={transaction.category.icon} className="size-6" />
+                ) : (
+                  <ReceiptText className="size-6 text-primary" />
+                )}
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap gap-1.5">
@@ -487,7 +502,7 @@ export function TransactionDetailPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11.5px] text-text-tertiary">
+            <p className="mt-2 text-[11.5px] text-text-secondary">
               Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.
             </p>
           </section>
@@ -537,6 +552,8 @@ export function TransactionDetailPage() {
             <p className="mt-1">Giao dịch được tạo khi đánh dấu món này là đã mua.</p>
           </LinkCard>
         ) : null}
+
+        <AttachmentsSection ownerType="TRANSACTION" ownerId={transaction.id} onNotify={notify} />
 
         {dialog === 'edit' ? (
           <TransactionFormDialog
