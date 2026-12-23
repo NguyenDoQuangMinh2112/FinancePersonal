@@ -10,6 +10,7 @@ export * from './constants';
 export * from './daily-budget';
 export * from './dates';
 export * from './events';
+export * from './holidays';
 export * from './goals';
 export * from './money';
 export * from './recurring';

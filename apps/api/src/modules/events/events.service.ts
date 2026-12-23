@@ -222,6 +222,17 @@ export class EventsService {
     return this.get(userId, eventId);
   }
 
+  /** Summaries for freshly created events (holiday import), in calendar order. */
+  async summariesByIds(userId: string, ids: string[]): Promise<EventSummaryDto[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.event.findMany({
+      where: { userId, id: { in: ids }, deletedAt: null },
+      orderBy: [{ startAt: 'asc' }, { createdAt: 'asc' }],
+      include: summaryInclude,
+    });
+    return rows.map((row) => this.summarize(row));
+  }
+
   async get(userId: string, id: string): Promise<EventDetailDto> {
     const row = await this.prisma.event.findFirst({
       where: { id, userId, deletedAt: null },
@@ -276,6 +287,11 @@ export class EventsService {
         where: { userId, eventId: id },
         data: { eventId: null },
       });
+      // Free linked transactions: a deleted event's line would otherwise block relinking them.
+      await tx.eventExpense.updateMany({
+        where: { userId, eventId: id, transactionId: { not: null } },
+        data: { transactionId: null },
+      });
       await this.activity.log(tx, {
         userId,
         action: 'event.deleted',
@@ -295,7 +311,9 @@ export class EventsService {
     eventId: string,
     input: CreateEventExpenseInput,
   ): Promise<EventCostLineDto> {
-    const event = await this.prisma.event.findFirst({ where: { id: eventId, userId, deletedAt: null } });
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, userId, deletedAt: null },
+    });
     if (!event) throw notFound();
 
     const lineId = randomUUID();
@@ -350,7 +368,9 @@ export class EventsService {
       const data: Prisma.EventExpenseUpdateInput = {};
       if (input.title !== undefined) data.title = input.title;
       if (input.categoryId !== undefined) {
-        data.category = input.categoryId ? { connect: { id: input.categoryId } } : { disconnect: true };
+        data.category = input.categoryId
+          ? { connect: { id: input.categoryId } }
+          : { disconnect: true };
       }
       if (input.plannedAmount !== undefined) data.plannedAmount = input.plannedAmount;
       if (input.notes !== undefined) data.notes = input.notes;
@@ -524,7 +544,9 @@ export class EventsService {
     eventId: string,
     input: CreateScheduleItemInput,
   ): Promise<EventScheduleItemDto> {
-    const event = await this.prisma.event.findFirst({ where: { id: eventId, userId, deletedAt: null } });
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, userId, deletedAt: null },
+    });
     if (!event) throw notFound();
     if (input.endAt && Date.parse(input.endAt) < Date.parse(input.startAt)) {
       throw validationError('endAt', 'endAt must be at or after startAt.');
@@ -561,7 +583,8 @@ export class EventsService {
     const existing = await this.prisma.eventScheduleItem.findFirst({ where: { id, userId } });
     if (!existing) throw notFound();
     const startAt = input.startAt ? new Date(input.startAt) : existing.startAt;
-    const endAt = input.endAt !== undefined ? (input.endAt ? new Date(input.endAt) : null) : existing.endAt;
+    const endAt =
+      input.endAt !== undefined ? (input.endAt ? new Date(input.endAt) : null) : existing.endAt;
     if (endAt && endAt.getTime() < startAt.getTime()) {
       throw validationError('endAt', 'endAt must be at or after startAt.');
     }
@@ -591,7 +614,9 @@ export class EventsService {
     eventId: string,
     input: CreateChecklistItemInput,
   ): Promise<EventChecklistItemDto> {
-    const event = await this.prisma.event.findFirst({ where: { id: eventId, userId, deletedAt: null } });
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, userId, deletedAt: null },
+    });
     if (!event) throw notFound();
     let sortOrder = input.sortOrder;
     if (sortOrder === undefined) {
@@ -668,6 +693,7 @@ export class EventsService {
       status: row.status as EventSummaryDto['status'],
       reminderMinutesBefore: row.reminderMinutesBefore,
       notes: row.notes,
+      holidayKey: row.holidayKey,
       estimatedCost: centsToMoney(estimatedCents),
       actualCost: centsToMoney(actualCents),
       checklist: { done, total: row.checklistItems.length },

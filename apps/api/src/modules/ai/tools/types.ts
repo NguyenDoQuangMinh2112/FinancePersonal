@@ -23,13 +23,16 @@ export interface ToolResult {
   suggestedMood?: MiloMood;
   /** Only set by L2 tools; the orchestrator persists it via ProposalService. */
   proposal?: ToolProposalDraft;
+  /** L2 batch (`propose_transactions`): one PENDING proposal per item. */
+  proposals?: ToolProposalDraft[];
 }
 
 export interface ToolDefinition<S extends z.ZodType = z.ZodType> {
   name: string;
   description: string;
   inputSchema: S;
-  level: 'L0' | 'L2';
+  /** L0 reads, L1 computes/simulates without writing, L2 proposes a write the user confirms. */
+  level: 'L0' | 'L1' | 'L2';
   /** Vietnamese progress text streamed via SSE `status` while this tool runs. */
   statusMessage: string;
   execute(args: z.infer<S>, ctx: ToolContext): Promise<ToolResult>;
@@ -40,7 +43,7 @@ export interface AnyToolDefinition {
   name: string;
   description: string;
   inputSchema: z.ZodType;
-  level: 'L0' | 'L2';
+  level: 'L0' | 'L1' | 'L2';
   statusMessage: string;
   execute(args: unknown, ctx: ToolContext): Promise<ToolResult>;
 }

@@ -1,62 +1,53 @@
 import { useId } from 'react';
 import { Check, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import type { AnnualGoalDto } from '@finmate/contracts';
 import { Button } from '@/components/ui/button';
-import { formatVnd } from '@/features/dashboard/format';
+import { formatDateDisplay, formatVndMoney } from '@/features/transactions/format';
 import { cn } from '@/lib/utils';
-import type { AnnualGoalProgress } from '../goal-calculations';
-import { formatDateShortVi, formatDeadlineHint } from '../format';
 import {
+  ANNUAL_GOAL_CATEGORY_LABELS,
   ANNUAL_GOAL_STATUS_LABELS,
-  GOAL_CATEGORY_LABELS,
-  type AnnualGoal,
-  type AnnualGoalStatus,
-  type SavingsGoal,
-} from '../types';
+  barPercent,
+  formatDeadlineHint,
+  formatPercent,
+  statusBadgeClass,
+} from '../format';
 
 interface GoalCardProps {
-  goal: AnnualGoal;
-  progress: AnnualGoalProgress;
-  linkedSavingsGoals: SavingsGoal[];
+  goal: AnnualGoalDto;
   today: string;
+  busy: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onIncrement: () => void;
   onToggleAchieved: () => void;
 }
 
-function statusClass(status: AnnualGoalStatus): string {
-  switch (status) {
-    case 'ACHIEVED':
-      return 'border-success/30 bg-success-bg text-success-text';
-    case 'PAUSED':
-      return 'border-warning/30 bg-warning-bg text-warning-text';
-    case 'CANCELLED':
-      return 'border-border bg-surface-subtle text-text-secondary';
-    default:
-      return 'border-info/25 bg-info-bg text-info-text';
-  }
-}
-
-/** One annual-goal card: progress, deadline, monthly pace and quick actions. */
+/** One annual-goal card. Every number comes from the API DTO (no client-side money math). */
 export function GoalCard({
   goal,
-  progress,
-  linkedSavingsGoals,
   today,
+  busy,
   onEdit,
   onDelete,
   onIncrement,
   onToggleAchieved,
 }: GoalCardProps) {
   const headingId = useId();
-  const barPct = Math.min(100, progress.progressPct);
-  const isCount = goal.kind === 'COUNT';
-  const canIncrement = isCount && progress.saved < progress.target && goal.status === 'ACTIVE';
+  const barPct = barPercent(goal.progressPercent);
+  const isCount = goal.metric === 'COUNT';
+  const reached = Number(goal.progressPercent ?? 0) >= 100;
+  const canIncrement =
+    isCount && goal.status === 'ACTIVE' && goal.currentCount < (goal.targetCount ?? 0);
+  const muted = goal.status === 'MISSED' || goal.status === 'CANCELLED';
 
   return (
     <article
       aria-labelledby={headingId}
-      className="flex flex-col rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+      className={cn(
+        'flex flex-col rounded-card border border-border bg-card p-4 shadow-card sm:p-5',
+        muted && 'opacity-75',
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -64,13 +55,13 @@ export function GoalCard({
             {isCount ? 'Theo số lần' : 'Theo số tiền'}
           </span>
           <span className="rounded-pill bg-info-bg px-2 py-0.5 text-[10.5px] font-semibold text-info-text">
-            {GOAL_CATEGORY_LABELS[goal.category]}
+            {ANNUAL_GOAL_CATEGORY_LABELS[goal.category]}
           </span>
         </div>
         <span
           className={cn(
             'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-            statusClass(goal.status),
+            statusBadgeClass(goal.status),
           )}
         >
           {ANNUAL_GOAL_STATUS_LABELS[goal.status]}
@@ -85,16 +76,16 @@ export function GoalCard({
       </h3>
 
       <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
-        Hạn {formatDateShortVi(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
+        Hạn {formatDateDisplay(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
       </p>
 
       <div className="mt-3">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
           <span className="font-display text-[18px] font-extrabold leading-6 tracking-[-0.015em] text-navy-950 tabular-nums">
-            {isCount ? `${progress.saved} lần` : formatVnd(progress.saved)}
+            {isCount ? `${goal.currentCount} lần` : formatVndMoney(goal.currentAmount ?? '0.00')}
           </span>
           <span className="text-[11.5px] font-medium text-text-secondary tabular-nums">
-            / {isCount ? `${progress.target} lần` : formatVnd(progress.target)}
+            / {isCount ? `${goal.targetCount ?? 0} lần` : formatVndMoney(goal.targetAmount)}
           </span>
         </p>
 
@@ -112,16 +103,9 @@ export function GoalCard({
           />
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] leading-4">
-          <span className="font-semibold text-navy-950">{progress.progressPct}%</span>
-          <span className="text-text-secondary">
-            {progress.remaining === 0
-              ? 'Đã đạt mục tiêu'
-              : isCount
-                ? `Còn ${progress.remaining} lần`
-                : `Còn ${formatVnd(progress.remaining)}`}
-          </span>
-        </div>
+        <p className="mt-1.5 text-[11.5px] font-semibold leading-4 text-navy-950">
+          {formatPercent(goal.progressPercent)}
+        </p>
       </div>
 
       <div className="mt-3 space-y-1 rounded-inner border border-border bg-surface-subtle px-3 py-2 text-[11.5px] leading-4 text-text-secondary">
@@ -132,27 +116,28 @@ export function GoalCard({
         ) : (
           <>
             <p>
-              Phân bổ{' '}
+              Phân bổ hằng tháng{' '}
               <span className="font-semibold text-navy-950">
-                {formatVnd(progress.monthlyAllocation ?? 0)}/tháng
+                {formatVndMoney(goal.effectiveMonthlyAllocation)}
               </span>
             </p>
             <p>
-              {progress.requiredMonthly === null
-                ? 'Hạn chót đã qua — điều chỉnh hạn để tiếp tục theo dõi.'
-                : progress.requiredMonthly === 0
+              {goal.requiredMonthlyAmount === null
+                ? 'Cần mỗi tháng: Đã qua hạn'
+                : goal.requiredMonthlyAmount === '0.00'
                   ? 'Bạn đã tích lũy đủ cho mục tiêu này.'
-                  : `Cần ${formatVnd(progress.requiredMonthly)}/tháng từ nay để kịp hạn.`}
+                  : `Cần mỗi tháng ${formatVndMoney(goal.requiredMonthlyAmount)} để kịp hạn.`}
             </p>
           </>
         )}
       </div>
 
-      {linkedSavingsGoals.length > 0 ? (
+      {goal.linkedSavingsGoals.length > 0 ? (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {linkedSavingsGoals.map((savingsGoal) => (
+          {goal.linkedSavingsGoals.map((savingsGoal) => (
             <span
               key={savingsGoal.id}
+              title={`${formatVndMoney(savingsGoal.currentBalance)} / ${formatVndMoney(savingsGoal.targetAmount)}`}
               className="rounded-pill border border-success/25 bg-success-bg/60 px-2 py-0.5 text-[10.5px] font-medium text-success-text"
             >
               {savingsGoal.name}
@@ -168,7 +153,7 @@ export function GoalCard({
             size="sm"
             variant="secondary"
             onClick={onIncrement}
-            disabled={!canIncrement}
+            disabled={busy || !canIncrement}
             title={canIncrement ? 'Ghi nhận thêm một lần hoàn thành' : 'Mục tiêu đã đạt'}
           >
             <Plus className="size-4" aria-hidden="true" />
@@ -177,12 +162,24 @@ export function GoalCard({
         ) : null}
 
         {goal.status === 'ACHIEVED' ? (
-          <Button type="button" size="sm" variant="ghost" onClick={onToggleAchieved}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={onToggleAchieved}
+            disabled={busy}
+          >
             <RotateCcw className="size-4" aria-hidden="true" />
             Mở lại
           </Button>
-        ) : progress.progressPct >= 100 ? (
-          <Button type="button" size="sm" variant="secondary" onClick={onToggleAchieved}>
+        ) : goal.status === 'ACTIVE' && reached ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={onToggleAchieved}
+            disabled={busy}
+          >
             <Check className="size-4" aria-hidden="true" />
             Đánh dấu đạt
           </Button>

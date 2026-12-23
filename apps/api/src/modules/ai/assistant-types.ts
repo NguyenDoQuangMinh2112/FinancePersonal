@@ -15,6 +15,8 @@ export interface AssistantOutcome {
   uiPayloads?: UiPayload[];
   /** Set only for L2 propose_transaction: persisted by the orchestrator as a PENDING proposal. */
   proposal?: ToolProposalDraft;
+  /** L2 propose_transactions: one PENDING proposal per item, in order. */
+  proposals?: ToolProposalDraft[];
 }
 
 export type AssistantLoopEvent =

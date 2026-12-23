@@ -36,6 +36,7 @@ function eventDto(overrides: Partial<EventDetailDto> = {}): EventDetailDto {
     status: 'CONFIRMED',
     reminderMinutesBefore: 1440,
     notes: 'Mang áo ấm',
+    holidayKey: null,
     createdAt: '2027-03-01T02:00:00.000Z',
     updatedAt: '2027-03-01T02:00:00.000Z',
     estimatedCost: '500000',
@@ -170,6 +171,25 @@ describe('calendar-api mapping', () => {
     ]);
   });
 
+  it('keeps the linked ledger transaction on a cost line', () => {
+    const transaction = {
+      id: 'tx-1',
+      type: 'EXPENSE',
+      amount: '120000.00',
+      refundedAmount: '0.00',
+      transactionDate: '2027-03-18',
+      description: 'Vé xe Phương Trang',
+      account: { id: 'acc-1', name: 'Vietcombank' },
+    };
+    const dto = eventDto();
+    const event = mapEventDetailToCalendarEvent(
+      { ...dto, costLines: dto.costLines.map((line) => ({ ...line, transaction })) },
+      TZ,
+    );
+
+    expect(event.costLines[0]?.transaction).toEqual(transaction);
+  });
+
   it('normalizes all-day events to full-day preview times and parses money', () => {
     const event = mapEventDetailToCalendarEvent(
       eventDto({ allDay: true, reminderMinutesBefore: null }),
@@ -181,6 +201,21 @@ describe('calendar-api mapping', () => {
     expect(event.reminder).toBe('NONE');
     expect(moneyStringToNumber('1500000')).toBe(1500000);
     expect(moneyStringToNumber(null)).toBe(0);
+  });
+
+  it('shows an exclusive next-midnight all-day end as the previous day', () => {
+    // Holiday import / draft confirm: Tết Dương lịch 2027 stored as [01/01 00:00, 02/01 00:00).
+    const event = mapEventDetailToCalendarEvent(
+      eventDto({
+        allDay: true,
+        startAt: '2026-12-31T17:00:00.000Z',
+        endAt: '2027-01-01T17:00:00.000Z',
+      }),
+      TZ,
+    );
+
+    expect(event.startDate).toBe('2027-01-01');
+    expect(event.endDate).toBe('2027-01-01');
   });
 
   it('builds event payloads with ISO timestamps in the user timezone', () => {

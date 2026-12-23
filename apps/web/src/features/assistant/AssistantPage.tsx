@@ -1,23 +1,45 @@
 import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { CalendarPlus, Sparkles, Wallet } from 'lucide-react';
+import { useSearchParams } from 'react-router';
+import type { AgentEventDraftDto } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { LazyMiloChatWorkspace } from '@/features/milo-chat/MiloChatWorkspace.lazy';
+import { cn } from '@/lib/utils';
+import { EventDraftHistory } from './components/EventDraftHistory';
+import { EventDraftPanel } from './components/EventDraftPanel';
 
 interface ToastState {
   id: number;
   message: string;
 }
 
+const MODE_OPTIONS = [
+  { event: false, label: 'Chi tiêu', Icon: Wallet },
+  { event: true, label: 'Sự kiện', Icon: CalendarPlus },
+] as const;
+
 /**
  * `/assistant` — full-page Milo chat workspace reachable from the sidebar
  * “Trợ lý AI” item. Streams real replies/proposals from `POST
  * /ai/chat/stream`; approving a proposal writes a real transaction.
+ * `?mode=event` (D20) switches to event drafting: a PENDING draft becomes an
+ * event only when the user confirms it.
  */
 export function AssistantPage() {
   const { user } = useAuth();
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const eventMode = searchParams.get('mode') === 'event';
+  const [draft, setDraft] = useState<AgentEventDraftDto | null>(null);
+
+  const setMode = (event: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (event) next.set('mode', 'event');
+    else next.delete('mode');
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     document.title = 'Trợ lý AI · FinMate';
@@ -43,7 +65,9 @@ export function AssistantPage() {
       notify={notify}
       heroMode="compact"
     >
-      <div className="flex h-[calc(100dvh-150px)] min-h-[460px] flex-col gap-3">
+      <div
+        className={cn('flex flex-col gap-3', !eventMode && 'h-[calc(100dvh-150px)] min-h-[460px]')}
+      >
         <section
           aria-labelledby="assistant-page-heading"
           className="relative shrink-0 overflow-hidden rounded-card border border-[#3c3b86] p-4 shadow-card sm:px-5"
@@ -77,19 +101,68 @@ export function AssistantPage() {
                 id="assistant-page-heading"
                 className="mt-0.5 font-display text-[20px] font-bold leading-7 tracking-[-0.02em] text-white sm:text-[23px]"
               >
-                Báo cáo chi tiêu bằng chat với Milo
+                {eventMode ? 'Soạn sự kiện với Milo' : 'Báo cáo chi tiêu bằng chat với Milo'}
               </h2>
               <p className="mt-1 max-w-[720px] text-[12.5px] leading-5 text-white/78">
-                Nhắn tự nhiên — Milo sẽ đề xuất khoản thu/chi để bạn xem lại và bấm Lưu trước khi
-                ghi vào sổ thật.
+                {eventMode
+                  ? 'Mô tả sự kiện — Milo soạn bản nháp để bạn kiểm tra và bấm xác nhận trước khi thêm vào lịch.'
+                  : 'Nhắn tự nhiên — Milo sẽ đề xuất khoản thu/chi để bạn xem lại và bấm Lưu trước khi ghi vào sổ thật.'}
               </p>
             </div>
           </div>
         </section>
 
-        <div className="min-h-0 flex-1">
-          <LazyMiloChatWorkspace variant="page" displayName={displayName} />
+        <div
+          role="group"
+          aria-label="Chế độ trợ lý"
+          className="inline-flex shrink-0 self-start rounded-pill bg-surface-track p-1"
+        >
+          {MODE_OPTIONS.map(({ event, label, Icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={eventMode === event}
+              onClick={() => setMode(event)}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-pill px-3.5 text-[12px] font-semibold transition-colors',
+                eventMode === event
+                  ? 'bg-navy-950 text-white shadow-sm'
+                  : 'text-text-secondary hover:text-navy-900',
+              )}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
         </div>
+
+        {eventMode ? (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+            <section
+              aria-labelledby="event-composer-heading"
+              className="rounded-card border border-border bg-card p-4 shadow-card"
+            >
+              <h3
+                id="event-composer-heading"
+                className="font-display text-[15px] font-bold text-navy-950"
+              >
+                Soạn sự kiện
+              </h3>
+              <div className="mt-3">
+                <EventDraftPanel
+                  draft={draft}
+                  onDraftChange={setDraft}
+                  onConfirmed={() => notify('Đã tạo sự kiện')}
+                />
+              </div>
+            </section>
+            <EventDraftHistory activeId={draft?.id ?? null} onOpen={setDraft} />
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1">
+            <LazyMiloChatWorkspace variant="page" displayName={displayName} />
+          </div>
+        )}
       </div>
 
       {toast && (

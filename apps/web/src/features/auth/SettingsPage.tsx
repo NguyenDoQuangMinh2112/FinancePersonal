@@ -20,6 +20,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { shellData } from '@/features/dashboard/shell-data';
+import { CategoriesTab } from '@/features/settings/CategoriesTab';
+import { RecurringTab } from '@/features/settings/RecurringTab';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth-context';
@@ -31,7 +33,14 @@ import {
 } from './settings-schema';
 import { timezoneOptionsWith } from './timezones';
 
-type SettingsTab = 'profile' | 'security';
+type SettingsTab = 'profile' | 'security' | 'categories' | 'recurring';
+
+const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
+  { id: 'profile', label: 'Hồ sơ' },
+  { id: 'security', label: 'Bảo mật' },
+  { id: 'categories', label: 'Danh mục' },
+  { id: 'recurring', label: 'Giao dịch định kỳ' },
+];
 
 interface ToastState {
   id: number;
@@ -487,14 +496,16 @@ function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
 }
 
 /**
- * Settings — Profile & Security preview (docs/DESIGN_SYSTEM.md §9.16, §5.2).
- * Tabs are URL-synced (`?tab=profile|security`).
+ * Settings — profile, security, categories and recurring rules
+ * (docs/DESIGN_SYSTEM.md §9.15). Tabs are URL-synced
+ * (`?tab=profile|security|categories|recurring`, unknown → profile).
  */
 export function SettingsPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [toast, setToast] = useState<ToastState | null>(null);
-  const tab: SettingsTab = searchParams.get('tab') === 'security' ? 'security' : 'profile';
+  const tab: SettingsTab =
+    SETTINGS_TABS.find((item) => item.id === searchParams.get('tab'))?.id ?? 'profile';
 
   useEffect(() => {
     document.title = 'Cài đặt · FinMate';
@@ -511,22 +522,19 @@ export function SettingsPage() {
   };
 
   const selectTab = (next: SettingsTab) => {
-    setSearchParams(next === 'security' ? { tab: 'security' } : { tab: 'profile' }, {
-      replace: true,
-    });
+    setSearchParams({ tab: next }, { replace: true });
   };
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
-    const next: SettingsTab = tab === 'profile' ? 'security' : 'profile';
-    selectTab(next);
+    const index = SETTINGS_TABS.findIndex((item) => item.id === tab);
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = SETTINGS_TABS[(index + step + SETTINGS_TABS.length) % SETTINGS_TABS.length];
+    if (!next) return;
+    selectTab(next.id);
+    document.getElementById(`settings-tab-${next.id}`)?.focus();
   };
-
-  const tabs: ReadonlyArray<{ id: SettingsTab; label: string }> = [
-    { id: 'profile', label: 'Hồ sơ' },
-    { id: 'security', label: 'Bảo mật' },
-  ];
 
   return (
     <AppShell
@@ -573,7 +581,7 @@ export function SettingsPage() {
                   Cài đặt
                 </h1>
                 <p className="mt-0.5 text-sm leading-5 text-text-secondary">
-                  Quản lý hồ sơ cá nhân và bảo mật tài khoản.
+                  Quản lý hồ sơ, bảo mật, danh mục và giao dịch định kỳ.
                 </p>
               </div>
             </div>
@@ -589,14 +597,18 @@ export function SettingsPage() {
                 <p className="max-w-[170px] truncate text-[12.5px] font-semibold text-navy-950">
                   {user?.displayName ?? 'Tài khoản của bạn'}
                 </p>
-                <p className="text-[11px] leading-4 text-text-secondary">Hồ sơ &amp; bảo mật</p>
+                <p className="text-[11px] leading-4 text-text-secondary">Tài khoản cá nhân</p>
               </div>
             </div>
           </div>
         </section>
 
-        <div role="tablist" aria-label="Mục cài đặt" className="flex gap-1 border-b border-border">
-          {tabs.map((item) => {
+        <div
+          role="tablist"
+          aria-label="Mục cài đặt"
+          className="scrollbar-none flex gap-1 overflow-x-auto border-b border-border"
+        >
+          {SETTINGS_TABS.map((item) => {
             const selected = tab === item.id;
             return (
               <button
@@ -610,7 +622,7 @@ export function SettingsPage() {
                 onClick={() => selectTab(item.id)}
                 onKeyDown={onTabKeyDown}
                 className={cn(
-                  '-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
+                  '-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
                   selected
                     ? 'border-primary text-primary'
                     : 'border-transparent text-text-secondary hover:text-navy-900',
@@ -630,8 +642,12 @@ export function SettingsPage() {
         >
           {tab === 'profile' ? (
             <ProfileForm onSaved={notify} />
-          ) : (
+          ) : tab === 'security' ? (
             <SecurityPanel onSaved={notify} />
+          ) : tab === 'categories' ? (
+            <CategoriesTab onNotify={notify} />
+          ) : (
+            <RecurringTab onNotify={notify} />
           )}
         </div>
       </div>

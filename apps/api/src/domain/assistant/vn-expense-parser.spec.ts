@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractAmountAndDate, parseVnExpense } from './vn-expense-parser';
+import { extractAmountAndDate, parseVnExpense, parseVnExpenseItems } from './vn-expense-parser';
 
 const NOW = new Date(2026, 11, 21); // 2026-12-21, local time, matches system date used in dev
 
@@ -109,5 +109,49 @@ describe('parseVnExpense', () => {
     expect(
       extractAmountAndDate('tôi có 30 nghìn tiền mặt và 15 triệu trong ngân hàng', { now: NOW }),
     ).toBeNull();
+  });
+});
+
+describe('parseVnExpenseItems', () => {
+  const brief = (text: string) =>
+    parseVnExpenseItems(text, { now: NOW })?.map((item) => [
+      item.type,
+      item.amount,
+      item.transactionDate,
+      item.description,
+    ]);
+
+  it('splits one message into one expense per priced clause, sharing the stated day', () => {
+    expect(brief('hôm nay tôi ăn trưa 30k, uống nước 35k, mua rau hết 23k')).toEqual([
+      ['EXPENSE', 30_000, '2026-12-21', 'Ăn trưa'],
+      ['EXPENSE', 35_000, '2026-12-21', 'Uống nước'],
+      ['EXPENSE', 23_000, '2026-12-21', 'Mua rau'],
+    ]);
+    expect(brief('hôm qua phở 45k và cà phê 30k')).toEqual([
+      ['EXPENSE', 45_000, '2026-12-20', 'Phở'],
+      ['EXPENSE', 30_000, '2026-12-20', 'Cà phê'],
+    ]);
+    // "và" inside one priced clause stays part of its description.
+    expect(brief('bánh mì và sữa 30k, trà 20k')?.map((item) => item[3])).toEqual([
+      'Bánh mì và sữa',
+      'Trà',
+    ]);
+    expect(brief('lương 15 triệu, ăn tối 200k')?.map((item) => item[0])).toEqual([
+      'INCOME',
+      'EXPENSE',
+    ]);
+  });
+
+  it('refuses to guess: single amounts, totals and unsplittable clauses return null', () => {
+    expect(brief('ăn trưa 30k')).toBeUndefined();
+    expect(brief('ăn trưa 30k, nước 35k, tổng cộng 65k')).toBeUndefined();
+    expect(brief('chuyển 500k cho mẹ 200k')).toBeUndefined();
+  });
+
+  it('reads a counted quantity as a quantity, not an amount', () => {
+    expect(parseVnExpense('2 ly cà phê 50k', { now: NOW })).toMatchObject({
+      isTransaction: true,
+      amount: 50_000,
+    });
   });
 });

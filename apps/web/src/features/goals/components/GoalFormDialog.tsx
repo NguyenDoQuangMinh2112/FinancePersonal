@@ -1,32 +1,46 @@
 import { useState, type FormEvent } from 'react';
 import { ListChecks, Save, Wallet } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ANNUAL_GOAL_CATEGORIES,
+  ANNUAL_GOAL_STATUSES,
+  type AnnualGoalCategory,
+  type AnnualGoalDto,
+  type AnnualGoalMetric,
+  type AnnualGoalStatus,
+  type UpdateAnnualGoalInput,
+} from '@finmate/contracts';
+import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
-import { formatVnd } from '@/features/dashboard/format';
-import { cn } from '@/lib/utils';
-import { isValidDateKey } from '../goal-calculations';
-import { createPreviewId } from '../ids';
 import {
-  ANNUAL_GOAL_STATUS_OPTIONS,
-  GOAL_CATEGORY_OPTIONS,
-  type AnnualGoal,
-  type AnnualGoalKind,
-  type AnnualGoalStatus,
-  type GoalCategory,
-  type SavingsGoal,
-} from '../types';
+  digitsToMoneyInput,
+  formatVndMoney,
+  isPositiveMoney,
+  isValidDateKey,
+  moneyToWholeDigits,
+} from '@/features/transactions/format';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+import { ANNUAL_GOAL_CATEGORY_LABELS, ANNUAL_GOAL_STATUS_LABELS } from '../format';
+import {
+  createAnnualGoal,
+  fetchSavingsGoals,
+  goalKeys,
+  invalidateGoalQueries,
+  updateAnnualGoal,
+} from '../goals-api';
 import { FieldError } from './FieldError';
 import { Modal } from './Modal';
 
 interface GoalFormDialogProps {
   year: number;
-  goal: AnnualGoal | null;
-  savingsGoals: SavingsGoal[];
+  goal: AnnualGoalDto | null;
   onClose: () => void;
-  onSubmit: (goal: AnnualGoal) => void;
+  onSaved: (message: string) => void;
 }
 
 interface FormErrors {
@@ -38,51 +52,55 @@ interface FormErrors {
   currentCount?: string;
 }
 
-const MAX_MONEY = 1_000_000_000_000;
+const TEXTAREA_CLASS =
+  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
 
-function integerFromInput(value: string): number | null {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const parsed = Number(trimmed);
-  return Number.isInteger(parsed) ? parsed : null;
+function integerInRange(value: string, min: number, max: number): number | null {
+  if (!/^\d+$/.test(value.trim())) return null;
+  const parsed = Number(value);
+  return parsed >= min && parsed <= max ? parsed : null;
 }
 
 /**
- * Create/edit form for annual goals. `AMOUNT` goals link savings goals so
- * progress follows real contributions; `COUNT` goals track a manual count.
+ * Create/edit dialog for annual goals (POST/PATCH /annual-goals). The metric is
+ * fixed after creation; AMOUNT goals link active savings goals for progress.
  */
-export function GoalFormDialog({
-  year,
-  goal,
-  savingsGoals,
-  onClose,
-  onSubmit,
-}: GoalFormDialogProps) {
-  const [kind, setKind] = useState<AnnualGoalKind>(goal?.kind ?? 'AMOUNT');
+export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogProps) {
+  const queryClient = useQueryClient();
+  const planYear = goal?.planYear ?? year;
+  const initialLinkedIds = goal?.linkedSavingsGoals.map((linked) => linked.id) ?? [];
+  const [metric, setMetric] = useState<AnnualGoalMetric>(goal?.metric ?? 'AMOUNT');
   const [title, setTitle] = useState(goal?.title ?? '');
-  const [category, setCategory] = useState<GoalCategory>(goal?.category ?? 'savings');
-  const [startDate, setStartDate] = useState(goal?.startDate ?? `${year}-01-01`);
-  const [deadline, setDeadline] = useState(goal?.deadline ?? `${year}-12-31`);
-  const [targetDigits, setTargetDigits] = useState(
-    goal?.kind === 'AMOUNT' ? String(goal.targetAmount) : '',
-  );
-  const [overrideDigits, setOverrideDigits] = useState(
-    goal?.kind === 'AMOUNT' && goal.monthlyAllocationOverride
-      ? String(goal.monthlyAllocationOverride)
-      : '',
-  );
-  const [linkedIds, setLinkedIds] = useState<string[]>(
-    goal?.kind === 'AMOUNT' ? [...goal.linkedSavingsGoalIds] : [],
-  );
-  const [targetCount, setTargetCount] = useState(
-    goal?.kind === 'COUNT' ? String(goal.targetCount) : '1',
-  );
-  const [currentCount, setCurrentCount] = useState(
-    goal?.kind === 'COUNT' ? String(goal.currentCount) : '0',
-  );
+  const [description, setDescription] = useState(goal?.description ?? '');
+  const [category, setCategory] = useState<AnnualGoalCategory>(goal?.category ?? 'SAVINGS');
   const [status, setStatus] = useState<AnnualGoalStatus>(goal?.status ?? 'ACTIVE');
-  const [notes, setNotes] = useState(goal?.notes ?? '');
+  const [startDate, setStartDate] = useState(goal?.startDate ?? `${planYear}-01-01`);
+  const [deadline, setDeadline] = useState(goal?.deadline ?? `${planYear}-12-31`);
+  const [targetDigits, setTargetDigits] = useState(
+    goal?.targetAmount ? moneyToWholeDigits(goal.targetAmount) : '',
+  );
+  const [allocationDigits, setAllocationDigits] = useState(
+    goal?.monthlyAllocationAmount ? moneyToWholeDigits(goal.monthlyAllocationAmount) : '',
+  );
+  const [linkedIds, setLinkedIds] = useState<string[]>(initialLinkedIds);
+  const [targetCount, setTargetCount] = useState(String(goal?.targetCount ?? 1));
+  const [currentCount, setCurrentCount] = useState(String(goal?.currentCount ?? 0));
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const savingsQuery = useQuery({
+    queryKey: goalKeys.savingsList(),
+    queryFn: () => fetchSavingsGoals(),
+    enabled: metric === 'AMOUNT',
+  });
+  // Linkable = active and not linked to another annual goal (API rule), plus the current links.
+  const linkableSavingsGoals = (savingsQuery.data?.data ?? []).filter(
+    (savingsGoal) =>
+      initialLinkedIds.includes(savingsGoal.id) ||
+      (savingsGoal.status === 'ACTIVE' &&
+        (!savingsGoal.linkedAnnualGoal || savingsGoal.linkedAnnualGoal.id === goal?.id)),
+  );
 
   const toggleLinked = (id: string) => {
     setLinkedIds((current) =>
@@ -90,112 +108,127 @@ export function GoalFormDialog({
     );
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors: FormErrors = {};
     const trimmedTitle = title.trim();
-    const amountValue = Number(targetDigits);
-    const overrideValue = Number(overrideDigits);
-    const targetCountValue = Number(targetCount);
-    const currentCountValue = Number(currentCount);
+    const targetAmount = digitsToMoneyInput(targetDigits);
+    const allocation = digitsToMoneyInput(allocationDigits);
+    const targetCountValue = integerInRange(targetCount, 1, 1_000_000);
+    const currentCountValue = integerInRange(currentCount, 0, targetCountValue ?? 0);
 
-    if (!trimmedTitle) {
-      nextErrors.title = 'Nhập tên mục tiêu.';
-    }
-
+    if (!trimmedTitle) nextErrors.title = 'Nhập tên mục tiêu.';
     if (!isValidDateKey(startDate)) {
       nextErrors.dates = 'Chọn ngày bắt đầu hợp lệ.';
     } else if (!isValidDateKey(deadline)) {
       nextErrors.dates = 'Chọn hạn chót hợp lệ.';
     } else if (startDate > deadline) {
       nextErrors.dates = 'Hạn chót phải sau hoặc bằng ngày bắt đầu.';
-    } else if (!startDate.startsWith(`${year}-`) || !deadline.startsWith(`${year}-`)) {
-      nextErrors.dates = `Ngày bắt đầu và hạn chót phải nằm trong năm ${year}.`;
+    } else if (!startDate.startsWith(`${planYear}-`) || !deadline.startsWith(`${planYear}-`)) {
+      nextErrors.dates = `Ngày bắt đầu và hạn chót phải nằm trong năm ${planYear}.`;
     }
-
-    if (kind === 'AMOUNT') {
-      if (!targetDigits || !Number.isFinite(amountValue) || amountValue <= 0) {
+    if (metric === 'AMOUNT') {
+      if (!isPositiveMoney(targetAmount)) {
         nextErrors.targetAmount = 'Nhập số tiền mục tiêu lớn hơn 0đ.';
-      } else if (amountValue > MAX_MONEY) {
-        nextErrors.targetAmount = 'Số tiền mục tiêu tối đa là 1.000.000.000.000đ.';
       }
-      if (overrideDigits) {
-        if (!Number.isFinite(overrideValue) || overrideValue <= 0) {
-          nextErrors.monthlyAllocation = 'Phân bổ tháng phải lớn hơn 0đ.';
-        } else if (overrideValue > MAX_MONEY) {
-          nextErrors.monthlyAllocation = 'Phân bổ tháng tối đa là 1.000.000.000.000đ.';
-        }
+      if (allocation && !isPositiveMoney(allocation)) {
+        nextErrors.monthlyAllocation = 'Phân bổ tháng phải lớn hơn 0đ.';
       }
     } else {
-      if (integerFromInput(targetCount) === null || targetCountValue < 1) {
-        nextErrors.targetCount = 'Số lần mục tiêu phải là số nguyên từ 1 trở lên.';
+      if (targetCountValue === null) {
+        nextErrors.targetCount = 'Số lần mục tiêu phải là số nguyên từ 1 đến 1.000.000.';
       }
-      if (integerFromInput(currentCount) === null || currentCountValue < 0) {
-        nextErrors.currentCount = 'Số lần đã đạt phải là số nguyên từ 0 trở lên.';
+      if (goal && currentCountValue === null) {
+        nextErrors.currentCount = 'Số lần đã đạt phải từ 0 đến số lần mục tiêu.';
       }
     }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    const base = {
-      id: goal?.id ?? createPreviewId('goal'),
-      year,
+    const common = {
       title: trimmedTitle,
+      description: description.trim() || null,
       category,
+      status,
       startDate,
       deadline,
-      status,
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
-      createdAt: goal?.createdAt ?? new Date().toISOString(),
+    };
+    const amountFields = {
+      targetAmount,
+      monthlyAllocationAmount: allocation || null,
     };
 
-    if (kind === 'AMOUNT') {
-      onSubmit({
-        ...base,
-        kind: 'AMOUNT',
-        targetAmount: Math.round(amountValue),
-        monthlyAllocationOverride: overrideDigits ? Math.round(overrideValue) : null,
-        linkedSavingsGoalIds: linkedIds,
-      });
-      return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      if (goal) {
+        const body: UpdateAnnualGoalInput =
+          metric === 'AMOUNT'
+            ? { ...common, ...amountFields }
+            : {
+                ...common,
+                targetCount: targetCountValue ?? 1,
+                currentCount: currentCountValue ?? 0,
+              };
+        const linksChanged =
+          linkedIds.length !== initialLinkedIds.length ||
+          linkedIds.some((id) => !initialLinkedIds.includes(id));
+        // Only resend links when they changed: the API re-validates every id as ACTIVE.
+        if (metric === 'AMOUNT' && linksChanged) body.savingsGoalIds = linkedIds;
+        await updateAnnualGoal(goal.id, body);
+      } else {
+        await createAnnualGoal({
+          planYear,
+          metric,
+          ...common,
+          ...(metric === 'AMOUNT'
+            ? { ...amountFields, savingsGoalIds: linkedIds }
+            : { targetCount: targetCountValue ?? 1 }),
+        });
+      }
+      await invalidateGoalQueries(queryClient);
+      onSaved(goal ? 'Đã cập nhật mục tiêu.' : 'Đã thêm mục tiêu mới.');
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error, 'Không thể lưu mục tiêu. Vui lòng thử lại.'));
+      setSubmitting(false);
     }
-
-    onSubmit({
-      ...base,
-      kind: 'COUNT',
-      targetCount: targetCountValue,
-      currentCount: currentCountValue,
-    });
   };
 
   return (
     <Modal
-      title={goal ? 'Sửa mục tiêu năm' : `Thêm mục tiêu năm ${year}`}
-      description="Mục tiêu năm giúp bạn nhìn rõ đích đến và phần còn thiếu mỗi tháng."
+      title={goal ? 'Sửa mục tiêu năm' : `Thêm mục tiêu năm ${planYear}`}
+      description="Mục tiêu năm giúp bạn nhìn rõ đích đến và phần cần để dành mỗi tháng."
       onClose={onClose}
       size="lg"
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+        {submitError ? (
+          <AlertBanner tone="danger" role="alert">
+            {submitError}
+          </AlertBanner>
+        ) : null}
+
         <div className="space-y-1.5">
           <span className="text-sm font-medium leading-5 text-navy-950">Loại mục tiêu</span>
           <div role="group" aria-label="Loại mục tiêu" className="grid grid-cols-2 gap-2">
             {(['AMOUNT', 'COUNT'] as const).map((option) => {
-              const selected = kind === option;
+              const selected = metric === option;
               const Icon = option === 'AMOUNT' ? Wallet : ListChecks;
               return (
                 <button
                   key={option}
                   type="button"
                   aria-pressed={selected}
+                  disabled={Boolean(goal)}
                   onClick={() => {
-                    setKind(option);
+                    setMetric(option);
                   }}
                   className={cn(
-                    'flex items-center gap-2 rounded-inner border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors',
+                    'flex items-center gap-2 rounded-inner border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed',
                     selected
                       ? 'border-primary/40 bg-info-bg text-navy-950'
-                      : 'border-border bg-white text-text-secondary hover:bg-surface-hover',
+                      : 'border-border bg-white text-text-secondary hover:bg-surface-hover disabled:opacity-60',
                   )}
                 >
                   <Icon
@@ -210,6 +243,11 @@ export function GoalFormDialog({
               );
             })}
           </div>
+          {goal ? (
+            <p className="text-xs leading-4 text-text-tertiary">
+              Không thể đổi loại mục tiêu sau khi tạo.
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-1.5">
@@ -222,11 +260,12 @@ export function GoalFormDialog({
           <Input
             id="goal-title"
             value={title}
+            maxLength={120}
             onChange={(event) => {
               setTitle(event.target.value);
             }}
             placeholder={
-              kind === 'AMOUNT' ? 'Ví dụ: Tiết kiệm 120.000.000đ' : 'Ví dụ: Đi du lịch 3 lần'
+              metric === 'AMOUNT' ? 'Ví dụ: Tiết kiệm 120.000.000đ' : 'Ví dụ: Đi du lịch 3 lần'
             }
             autoFocus
             aria-required="true"
@@ -243,12 +282,12 @@ export function GoalFormDialog({
               id="goal-category"
               value={category}
               onChange={(event) => {
-                setCategory(event.target.value as GoalCategory);
+                setCategory(event.target.value as AnnualGoalCategory);
               }}
             >
-              {GOAL_CATEGORY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {ANNUAL_GOAL_CATEGORIES.map((option) => (
+                <option key={option} value={option}>
+                  {ANNUAL_GOAL_CATEGORY_LABELS[option]}
                 </option>
               ))}
             </Select>
@@ -262,9 +301,9 @@ export function GoalFormDialog({
                 setStatus(event.target.value as AnnualGoalStatus);
               }}
             >
-              {ANNUAL_GOAL_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {ANNUAL_GOAL_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {ANNUAL_GOAL_STATUS_LABELS[option]}
                 </option>
               ))}
             </Select>
@@ -277,6 +316,8 @@ export function GoalFormDialog({
             <Input
               id="goal-start-date"
               type="date"
+              min={`${planYear}-01-01`}
+              max={`${planYear}-12-31`}
               value={startDate}
               onChange={(event) => {
                 setStartDate(event.target.value);
@@ -290,6 +331,8 @@ export function GoalFormDialog({
             <Input
               id="goal-deadline"
               type="date"
+              min={`${planYear}-01-01`}
+              max={`${planYear}-12-31`}
               value={deadline}
               onChange={(event) => {
                 setDeadline(event.target.value);
@@ -301,7 +344,7 @@ export function GoalFormDialog({
         </div>
         <FieldError id="goal-dates-error" message={errors.dates} />
 
-        {kind === 'AMOUNT' ? (
+        {metric === 'AMOUNT' ? (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -318,44 +361,24 @@ export function GoalFormDialog({
                   placeholder="120.000.000"
                   aria-required="true"
                   aria-invalid={errors.targetAmount ? true : undefined}
-                  aria-describedby={
-                    errors.targetAmount ? 'goal-target-amount-error' : 'goal-target-amount-helper'
-                  }
+                  aria-describedby={errors.targetAmount ? 'goal-target-amount-error' : undefined}
                 />
                 <FieldError id="goal-target-amount-error" message={errors.targetAmount} />
-                {!errors.targetAmount ? (
-                  <p
-                    id="goal-target-amount-helper"
-                    className="text-xs leading-4 text-text-tertiary"
-                  >
-                    Tổng số tiền bạn muốn đạt được trong năm.
-                  </p>
-                ) : null}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="goal-monthly-override">Phân bổ mỗi tháng (tuỳ chọn)</Label>
+                <Label htmlFor="goal-monthly-allocation">Phân bổ mỗi tháng (tuỳ chọn)</Label>
                 <MoneyInput
-                  id="goal-monthly-override"
-                  value={overrideDigits}
-                  onValueChange={setOverrideDigits}
-                  placeholder="Tự chia đều"
+                  id="goal-monthly-allocation"
+                  value={allocationDigits}
+                  onValueChange={setAllocationDigits}
+                  placeholder="Tự động: mục tiêu ÷ số tháng"
                   aria-invalid={errors.monthlyAllocation ? true : undefined}
                   aria-describedby={
-                    errors.monthlyAllocation
-                      ? 'goal-monthly-override-error'
-                      : 'goal-monthly-override-helper'
+                    errors.monthlyAllocation ? 'goal-monthly-allocation-error' : undefined
                   }
                 />
-                <FieldError id="goal-monthly-override-error" message={errors.monthlyAllocation} />
-                {!errors.monthlyAllocation ? (
-                  <p
-                    id="goal-monthly-override-helper"
-                    className="text-xs leading-4 text-text-tertiary"
-                  >
-                    Để trống để FinMate chia đều theo số tháng của mục tiêu.
-                  </p>
-                ) : null}
+                <FieldError id="goal-monthly-allocation-error" message={errors.monthlyAllocation} />
               </div>
             </div>
 
@@ -365,16 +388,22 @@ export function GoalFormDialog({
               </legend>
               <p className="mt-0.5 text-xs leading-4 text-text-tertiary">
                 Tiến độ mục tiêu = các khoản nạp ròng vào quỹ được chọn, trong khoảng thời gian của
-                mục tiêu.
+                mục tiêu. Chỉ quỹ đang tích luỹ và chưa gắn mục tiêu khác mới liên kết được.
               </p>
-              {savingsGoals.length === 0 ? (
+              {savingsQuery.isLoading ? (
+                <p className="mt-2 text-[12.5px] text-text-secondary">Đang tải quỹ tiết kiệm…</p>
+              ) : savingsQuery.isError ? (
+                <p className="mt-2 text-[12.5px] text-danger-text">
+                  {getApiErrorMessage(savingsQuery.error, 'Không thể tải danh sách quỹ.')}
+                </p>
+              ) : linkableSavingsGoals.length === 0 ? (
                 <p className="mt-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5 text-[12.5px] leading-5 text-text-secondary">
-                  Chưa có quỹ tiết kiệm nào. Bạn có thể tạo quỹ ở mục “Tiết kiệm” rồi quay lại liên
-                  kết.
+                  Chưa có quỹ tiết kiệm nào để liên kết. Bạn có thể tạo quỹ ở mục “Tiết kiệm” rồi
+                  quay lại liên kết.
                 </p>
               ) : (
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {savingsGoals.map((savingsGoal) => {
+                  {linkableSavingsGoals.map((savingsGoal) => {
                     const checked = linkedIds.includes(savingsGoal.id);
                     return (
                       <label
@@ -399,7 +428,8 @@ export function GoalFormDialog({
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{savingsGoal.name}</span>
                           <span className="block text-[11px] text-text-tertiary">
-                            Mục tiêu {formatVnd(savingsGoal.targetAmount)}
+                            {formatVndMoney(savingsGoal.currentBalance)} /{' '}
+                            {formatVndMoney(savingsGoal.targetAmount)}
                           </span>
                         </span>
                       </label>
@@ -433,36 +463,39 @@ export function GoalFormDialog({
               />
               <FieldError id="goal-target-count-error" message={errors.targetCount} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="goal-current-count">Đã đạt</Label>
-              <Input
-                id="goal-current-count"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={currentCount}
-                onChange={(event) => {
-                  setCurrentCount(event.target.value);
-                }}
-                aria-invalid={errors.currentCount ? true : undefined}
-                aria-describedby={errors.currentCount ? 'goal-current-count-error' : undefined}
-              />
-              <FieldError id="goal-current-count-error" message={errors.currentCount} />
-            </div>
+            {goal ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="goal-current-count">Đã đạt</Label>
+                <Input
+                  id="goal-current-count"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={currentCount}
+                  onChange={(event) => {
+                    setCurrentCount(event.target.value);
+                  }}
+                  aria-invalid={errors.currentCount ? true : undefined}
+                  aria-describedby={errors.currentCount ? 'goal-current-count-error' : undefined}
+                />
+                <FieldError id="goal-current-count-error" message={errors.currentCount} />
+              </div>
+            ) : null}
           </div>
         )}
 
         <div className="space-y-1.5">
-          <Label htmlFor="goal-notes">Ghi chú</Label>
+          <Label htmlFor="goal-description">Mô tả</Label>
           <textarea
-            id="goal-notes"
-            value={notes}
+            id="goal-description"
+            value={description}
+            maxLength={2000}
             onChange={(event) => {
-              setNotes(event.target.value);
+              setDescription(event.target.value);
             }}
             rows={3}
             placeholder="Ví dụ: ưu tiên hoàn thành trước tháng 10."
-            className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]"
+            className={TEXTAREA_CLASS}
           />
         </div>
 
@@ -470,9 +503,9 @@ export function GoalFormDialog({
           <Button type="button" variant="secondary" onClick={onClose}>
             Huỷ
           </Button>
-          <Button type="submit" className="sm:min-w-[140px]">
+          <Button type="submit" className="sm:min-w-[140px]" disabled={submitting}>
             <Save className="size-4" aria-hidden="true" />
-            Lưu mục tiêu
+            {submitting ? 'Đang lưu…' : 'Lưu mục tiêu'}
           </Button>
         </div>
       </form>

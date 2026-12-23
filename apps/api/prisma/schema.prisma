@@ -168,6 +168,7 @@ model User {
   recurringOccurrences RecurringOccurrence[]
   aiConversations      AiConversation[]
   aiActionProposals    AiActionProposal[]
+  agentEventDrafts     AgentEventDraft[]
 
   @@map("users")
 }
@@ -203,10 +204,10 @@ model Category {
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user          User           @relation(fields: [userId], references: [id])
-  transactions  Transaction[]
-  eventExpenses EventExpense[]
-  budgetItems   BudgetItem[]
+  user           User                   @relation(fields: [userId], references: [id])
+  transactions   Transaction[]
+  eventExpenses  EventExpense[]
+  budgetItems    BudgetItem[]
   recurringRules RecurringTransaction[]
 
   @@unique([id, userId])
@@ -229,14 +230,14 @@ model Account {
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user            User                   @relation(fields: [userId], references: [id])
-  transactions    Transaction[]
-  transfersOut    Transfer[]             @relation("TransferFrom")
-  transfersIn     Transfer[]             @relation("TransferTo")
-  contributionsOut SavingsContribution[] @relation("ContributionFrom")
-  contributionsIn SavingsContribution[]  @relation("ContributionTo")
-  savingsGoals    SavingsGoal[]
-  recurringRules  RecurringTransaction[]
+  user             User                   @relation(fields: [userId], references: [id])
+  transactions     Transaction[]
+  transfersOut     Transfer[]             @relation("TransferFrom")
+  transfersIn      Transfer[]             @relation("TransferTo")
+  contributionsOut SavingsContribution[]  @relation("ContributionFrom")
+  contributionsIn  SavingsContribution[]  @relation("ContributionTo")
+  savingsGoals     SavingsGoal[]
+  recurringRules   RecurringTransaction[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -259,11 +260,11 @@ model Transaction {
   updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt             DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  user                User          @relation(fields: [userId], references: [id])
-  account             Account       @relation(fields: [accountId], references: [id])
-  category            Category      @relation(fields: [categoryId], references: [id])
-  originalTransaction Transaction?  @relation("RefundOriginal", fields: [originalTransactionId], references: [id])
-  refunds             Transaction[] @relation("RefundOriginal")
+  user                User                 @relation(fields: [userId], references: [id])
+  account             Account              @relation(fields: [accountId], references: [id])
+  category            Category             @relation(fields: [categoryId], references: [id])
+  originalTransaction Transaction?         @relation("RefundOriginal", fields: [originalTransactionId], references: [id])
+  refunds             Transaction[]        @relation("RefundOriginal")
   eventExpense        EventExpense?
   shoppingItem        ShoppingItem?
   recurringOccurrence RecurringOccurrence?
@@ -289,6 +290,8 @@ model Event {
   status                EventStatus   @default(PLANNED)
   reminderMinutesBefore Int?          @map("reminder_minutes_before")
   notes                 String?
+  /// D20 catalog key (`vn-<slug>-<year>`); unique among a user's active events via a partial index in SQL.
+  holidayKey            String?       @map("holiday_key") @db.VarChar(80)
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt             DateTime?     @map("deleted_at") @db.Timestamptz(6)
@@ -298,6 +301,7 @@ model Event {
   scheduleItems  EventScheduleItem[]
   checklistItems EventChecklistItem[]
   shoppingItems  ShoppingItem[]
+  eventDrafts    AgentEventDraft[]
 
   @@unique([id, userId])
   @@index([userId, startAt])
@@ -381,10 +385,10 @@ model ShoppingItem {
   purchasedAt         DateTime?        @map("purchased_at") @db.Timestamptz(6)
   deletedAt           DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  user         User             @relation(fields: [userId], references: [id])
-  event        Event?           @relation(fields: [eventId], references: [id])
-  transaction  Transaction?     @relation(fields: [transactionId], references: [id])
-  savingsGoal  SavingsGoal?     @relation(fields: [savingsGoalId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  event       Event?       @relation(fields: [eventId], references: [id])
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+  savingsGoal SavingsGoal? @relation(fields: [savingsGoalId], references: [id])
 
   @@index([userId, status, plannedPurchaseDate])
   @@index([eventId])
@@ -406,10 +410,10 @@ model Transfer {
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  user            User                  @relation(fields: [userId], references: [id])
-  fromAccount     Account               @relation("TransferFrom", fields: [fromAccountId], references: [id])
-  toAccount       Account               @relation("TransferTo", fields: [toAccountId], references: [id])
-  contribution    SavingsContribution?
+  user         User                 @relation(fields: [userId], references: [id])
+  fromAccount  Account              @relation("TransferFrom", fields: [fromAccountId], references: [id])
+  toAccount    Account              @relation("TransferTo", fields: [toAccountId], references: [id])
+  contribution SavingsContribution?
 
   @@unique([id, userId])
   @@index([userId, transferDate])
@@ -476,26 +480,26 @@ model DailyBudgetConfig {
 }
 
 model AnnualGoal {
-  id                       String             @id @db.Uuid
-  userId                   String             @map("user_id") @db.Uuid
-  planYear                 Int                @map("plan_year") @db.SmallInt
-  title                    String             @db.VarChar(120)
-  description              String?
-  category                 AnnualGoalCategory
-  metric                   AnnualGoalMetric   @default(AMOUNT)
-  targetAmount             Decimal?           @map("target_amount") @db.Decimal(18, 2)
-  targetCount              Int?               @map("target_count")
-  currentCount             Int                @default(0) @map("current_count")
-  startDate                DateTime           @map("start_date") @db.Date
-  deadline                 DateTime           @db.Date
-  monthlyAllocationAmount  Decimal?           @map("monthly_allocation_amount") @db.Decimal(18, 2)
-  status                   GoalStatus         @default(ACTIVE)
-  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt                DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  id                      String             @id @db.Uuid
+  userId                  String             @map("user_id") @db.Uuid
+  planYear                Int                @map("plan_year") @db.SmallInt
+  title                   String             @db.VarChar(120)
+  description             String?
+  category                AnnualGoalCategory
+  metric                  AnnualGoalMetric   @default(AMOUNT)
+  targetAmount            Decimal?           @map("target_amount") @db.Decimal(18, 2)
+  targetCount             Int?               @map("target_count")
+  currentCount            Int                @default(0) @map("current_count")
+  startDate               DateTime           @map("start_date") @db.Date
+  deadline                DateTime           @db.Date
+  monthlyAllocationAmount Decimal?           @map("monthly_allocation_amount") @db.Decimal(18, 2)
+  status                  GoalStatus         @default(ACTIVE)
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt               DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
-  user          User          @relation(fields: [userId], references: [id])
-  savingsGoals  SavingsGoal[]
+  user         User          @relation(fields: [userId], references: [id])
+  savingsGoals SavingsGoal[]
 
   @@unique([id, userId])
   @@index([userId, planYear, status])
@@ -519,11 +523,11 @@ model SavingsGoal {
   updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  user           User                  @relation(fields: [userId], references: [id])
-  annualGoal     AnnualGoal?           @relation(fields: [annualGoalId], references: [id])
-  account        Account               @relation(fields: [accountId], references: [id])
-  contributions  SavingsContribution[]
-  shoppingItems  ShoppingItem[]
+  user          User                  @relation(fields: [userId], references: [id])
+  annualGoal    AnnualGoal?           @relation(fields: [annualGoalId], references: [id])
+  account       Account               @relation(fields: [accountId], references: [id])
+  contributions SavingsContribution[]
+  shoppingItems ShoppingItem[]
 
   @@unique([id, userId])
   @@index([userId, status])
@@ -547,11 +551,11 @@ model SavingsContribution {
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  user        User      @relation(fields: [userId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
   goal        SavingsGoal @relation(fields: [goalId], references: [id])
-  transfer    Transfer  @relation(fields: [transferId], references: [id])
-  fromAccount Account   @relation("ContributionFrom", fields: [fromAccountId], references: [id])
-  toAccount   Account   @relation("ContributionTo", fields: [toAccountId], references: [id])
+  transfer    Transfer    @relation(fields: [transferId], references: [id])
+  fromAccount Account     @relation("ContributionFrom", fields: [fromAccountId], references: [id])
+  toAccount   Account     @relation("ContributionTo", fields: [toAccountId], references: [id])
 
   @@index([userId, goalId, contributionDate])
   @@index([transferId])
@@ -559,24 +563,24 @@ model SavingsContribution {
 }
 
 model RecurringTransaction {
-  id                 String            @id @db.Uuid
-  userId             String            @map("user_id") @db.Uuid
-  accountId          String            @map("account_id") @db.Uuid
-  categoryId         String            @map("category_id") @db.Uuid
+  id                 String             @id @db.Uuid
+  userId             String             @map("user_id") @db.Uuid
+  accountId          String             @map("account_id") @db.Uuid
+  categoryId         String             @map("category_id") @db.Uuid
   type               TransactionType
-  amount             Decimal           @db.Decimal(18, 2)
-  currency           String            @default("VND") @db.Char(3)
-  description        String            @db.VarChar(200)
+  amount             Decimal            @db.Decimal(18, 2)
+  currency           String             @default("VND") @db.Char(3)
+  description        String             @db.VarChar(200)
   notes              String?
   frequency          RecurringFrequency
-  interval           Int               @default(1)
-  startDate          DateTime          @map("start_date") @db.Date
-  endDate            DateTime?         @map("end_date") @db.Date
-  nextOccurrenceDate DateTime          @map("next_occurrence_date") @db.Date
-  isActive           Boolean           @default(true) @map("is_active")
-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  interval           Int                @default(1)
+  startDate          DateTime           @map("start_date") @db.Date
+  endDate            DateTime?          @map("end_date") @db.Date
+  nextOccurrenceDate DateTime           @map("next_occurrence_date") @db.Date
+  isActive           Boolean            @default(true) @map("is_active")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
   user        User                  @relation(fields: [userId], references: [id])
   account     Account               @relation(fields: [accountId], references: [id])
@@ -638,7 +642,7 @@ model AiConversation {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages  AiMessage[]
   proposals AiActionProposal[]
 
@@ -681,4 +685,49 @@ model AiActionProposal {
 
   @@index([userId, status])
   @@map("ai_action_proposals")
+}
+
+enum AgentEventDraftStatus {
+  PENDING
+  CONFIRMED
+  DISCARDED
+  EXPIRED
+
+  @@map("agent_event_draft_status")
+}
+
+/// D20 assistant event draft: a parsed request that becomes one event only on explicit confirm.
+model AgentEventDraft {
+  id                    String                @id @db.Uuid
+  userId                String                @map("user_id") @db.Uuid
+  text                  String
+  status                AgentEventDraftStatus @default(PENDING)
+  provider              String                @map("provider_used") @db.VarChar(20)
+  fallbackUsed          Boolean               @default(false) @map("fallback_used")
+  model                 String?               @db.VarChar(100)
+  title                 String                @db.VarChar(140)
+  description           String?
+  location              String?               @db.VarChar(200)
+  category              EventCategory
+  startAt               DateTime?             @map("start_at") @db.Timestamptz(6)
+  endAt                 DateTime?             @map("end_at") @db.Timestamptz(6)
+  allDay                Boolean               @default(false) @map("all_day")
+  reminderMinutesBefore Int?                  @map("reminder_minutes_before")
+  notes                 String?
+  holidayKey            String?               @map("holiday_key") @db.VarChar(80)
+  warnings              String[]              @default([])
+  needsReview           Boolean               @default(false) @map("needs_review")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  expiresAt             DateTime              @map("expires_at") @db.Timestamptz(6)
+  confirmedAt           DateTime?             @map("confirmed_at") @db.Timestamptz(6)
+  discardedAt           DateTime?             @map("discarded_at") @db.Timestamptz(6)
+  createdEventId        String?               @map("created_event_id") @db.Uuid
+
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdEvent Event? @relation(fields: [createdEventId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, status])
+  @@map("agent_event_drafts")
 }

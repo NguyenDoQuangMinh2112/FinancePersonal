@@ -7,8 +7,9 @@ import {
   resolveVnDateRange,
   resolveVnMonth,
 } from '../../domain/assistant/vn-date-range';
+import { hasVnEventDraftIntent, routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { hasVnAmountLookupIntent, hasVnLookupIntent } from '../../domain/assistant/vn-query-intent';
-import { resolveMessageHints } from './agent-loop';
+import { resolveMessageHints, resolvePreItems } from './agent-loop';
 import type { AssistantLoopEvent, AssistantOutcome } from './assistant-types';
 import { ToolRegistryService } from './tool-registry.service';
 import type { ToolContext, ToolProposalDraft, ToolResult } from './tools/types';
@@ -185,7 +186,10 @@ export class RulesAssistantService {
       parsed.type !== undefined &&
       !isEstimate &&
       !isLookupIntent;
-    const lookupAllowed = !isCapture && !isEstimate;
+    // "ăn trưa 30k, uống nước 35k, mua rau 23k": one proposal per item, never a lookup.
+    const preItems =
+      extracted || isEstimate || isLookupIntent ? null : resolvePreItems(message, ctx.todayLocal);
+    const lookupAllowed = !isCapture && !isEstimate && !preItems;
 
     const makeAnswer = (partial: {
       text: string;
@@ -193,6 +197,7 @@ export class RulesAssistantService {
       toolsUsed: string[];
       uiPayloads?: UiPayload[];
       proposal?: ToolProposalDraft;
+      proposals?: ToolProposalDraft[];
     }): AssistantLoopEvent => ({
       type: 'answer',
       outcome: {
@@ -206,6 +211,7 @@ export class RulesAssistantService {
           ? { uiPayloads: partial.uiPayloads }
           : {}),
         ...(partial.proposal ? { proposal: partial.proposal } : {}),
+        ...(partial.proposals ? { proposals: partial.proposals } : {}),
       } satisfies AssistantOutcome,
     });
 
@@ -222,6 +228,25 @@ export class RulesAssistantService {
         return null;
       }
     };
+
+    // 0) "Nhắc sinh nhật mẹ 12/3…", "thêm Tết 2027 vào lịch": a PENDING event draft (D20),
+    // first so an amount inside a reminder never becomes an expense capture.
+    if (hasVnEventDraftIntent(message)) {
+      yield { type: 'status', message: statusOf('propose_event_draft') };
+      const result = await call('propose_event_draft', { text: message });
+      yield result
+        ? makeAnswer({
+            text: result.fallbackText,
+            mood: result.suggestedMood ?? 'happy',
+            toolsUsed: ['propose_event_draft'],
+          })
+        : makeAnswer({
+            text: 'Milo chưa soạn được bản nháp sự kiện lúc này. Bạn thử lại ở chế độ “Sự kiện” của Trợ lý nhé!',
+            mood: 'thinking',
+            toolsUsed: [],
+          });
+      return;
+    }
 
     // 1) Period comparison ("so sánh với tháng trước", "tuần này với tuần trước").
     if (lookupAllowed) {
@@ -406,7 +431,50 @@ export class RulesAssistantService {
       return;
     }
 
-    // 7) Monthly budget.
+    // 6b) Forecast / what-if: without an LLM only the baseline projection can run,
+    // and a what-if amount must never fall through to the capture branch.
+    if (routeVnIntent(message).domains.includes('forecast')) {
+      yield { type: 'status', message: statusOf('simulate_forecast') };
+      const result = await call('simulate_forecast', {});
+      yield result
+        ? makeAnswer({
+            text:
+              (extracted || hasAnyPhrase(normalized, ['neu', 'gia su', 'what if', 'tang', 'giam'])
+                ? 'Khi không có trợ lý AI, Milo chưa tính được tình huống "nếu…" bạn nêu; đây là dự báo cơ bản, bạn có thể thêm thay đổi ở trang Dự báo.\n'
+                : '') + result.fallbackText,
+            mood: result.suggestedMood ?? 'thinking',
+            toolsUsed: ['simulate_forecast'],
+            uiPayloads: uiPayloadsOf(result),
+          })
+        : makeAnswer({
+            text: 'Milo chưa thể dự báo dòng tiền lúc này. Bạn thử lại sau nhé!',
+            mood: 'thinking',
+            toolsUsed: [],
+          });
+      return;
+    }
+
+    // 7) Daily spending allowance ("hạn mức hôm nay", "mỗi ngày được tiêu bao nhiêu")
+    // before the monthly budget, which also matches "hạn mức".
+    if (
+      lookupAllowed &&
+      hasAnyPhrase(normalized, ['han muc', 'duoc tieu', 'duoc chi']) &&
+      hasAnyPhrase(normalized, ['ngay', 'hom nay'])
+    ) {
+      yield { type: 'status', message: statusOf('get_daily_budget_status') };
+      const result = await call('get_daily_budget_status', {});
+      if (result) {
+        yield makeAnswer({
+          text: result.fallbackText,
+          mood: result.suggestedMood ?? 'encouragement',
+          toolsUsed: ['get_daily_budget_status'],
+          uiPayloads: uiPayloadsOf(result),
+        });
+        return;
+      }
+    }
+
+    // 7b) Monthly budget.
     if (lookupAllowed && hasAnyPhrase(normalized, BUDGET_PHRASES)) {
       const month = resolveVnMonth(message, ctx.todayLocal);
       const monthArg = month ? { month: `${month.year}-${pad2(month.month)}` } : {};
@@ -500,6 +568,33 @@ export class RulesAssistantService {
         });
         return;
       }
+    }
+
+    // 10b) Several items in one message via L2 propose_transactions (never writes directly).
+    if (preItems) {
+      yield { type: 'status', message: statusOf('propose_transactions') };
+      const result = await call('propose_transactions', {
+        items: preItems.map((item) => ({
+          type: item.type,
+          amount: item.amount,
+          transactionDate: item.transactionDate,
+          ...(item.description ? { description: item.description } : {}),
+          ...(item.categoryName ? { categoryName: item.categoryName } : {}),
+        })),
+      });
+      yield result?.proposals
+        ? makeAnswer({
+            text: result.fallbackText,
+            mood: 'saving',
+            toolsUsed: ['propose_transactions'],
+            proposals: result.proposals,
+          })
+        : makeAnswer({
+            text: `Mình đã tách được ${preItems.length} khoản nhưng chưa thể tạo đề xuất vì bạn chưa có tài khoản đang hoạt động hoặc danh mục phù hợp. Hãy tạo tài khoản/danh mục trước rồi nhắn lại nhé!`,
+            mood: 'thinking',
+            toolsUsed: [],
+          });
+      return;
     }
 
     // 11) Transaction capture via L2 propose_transaction (never writes directly).

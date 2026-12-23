@@ -5,19 +5,27 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/auth-context';
 import { OnboardedRoute, ProtectedRoute, PublicOnlyRoute } from '@/features/auth/route-guards';
 import {
+  AccountDetailPage,
+  AccountsPage,
+  ActivityPage,
   AssistantPage,
   BudgetPage,
   CalendarPage,
   DashboardPage,
   EventDetailPage,
+  FinancialPage,
+  ForecastPage,
   GoalsPage,
   LoginPage,
   OnboardingPage,
   RegisterPage,
+  ReportsPage,
   SavingsDetailPage,
   SavingsPage,
   SettingsPage,
   ShoppingPage,
+  TransactionDetailPage,
+  TransactionsPage,
 } from './pages';
 import { createQueryClient } from '@/lib/query-client';
 import { prefetchRoute } from './page-loaders';
@@ -32,7 +40,13 @@ type NetworkInformationLike = {
   effectiveType?: string;
 };
 
-const IDLE_PREFETCH_ROUTES = ['/calendar', '/shopping', '/assistant', '/goals'] as const;
+const IDLE_PREFETCH_ROUTES = [
+  '/transactions',
+  '/calendar',
+  '/shopping',
+  '/assistant',
+  '/goals',
+] as const;
 
 /**
  * Route-level experience helpers: reset scroll on pathname changes and warm
@@ -126,6 +140,70 @@ function AppRoutes() {
         element={
           <OnboardedRoute>
             <AssistantPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/transactions"
+        element={
+          <OnboardedRoute>
+            <TransactionsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/transactions/:id"
+        element={
+          <OnboardedRoute>
+            <TransactionDetailPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/accounts"
+        element={
+          <OnboardedRoute>
+            <AccountsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/accounts/:id"
+        element={
+          <OnboardedRoute>
+            <AccountDetailPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/reports"
+        element={
+          <OnboardedRoute>
+            <ReportsPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/financial"
+        element={
+          <OnboardedRoute>
+            <FinancialPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/forecast"
+        element={
+          <OnboardedRoute>
+            <ForecastPage />
+          </OnboardedRoute>
+        }
+      />
+      <Route
+        path="/activity"
+        element={
+          <OnboardedRoute>
+            <ActivityPage />
           </OnboardedRoute>
         }
       />

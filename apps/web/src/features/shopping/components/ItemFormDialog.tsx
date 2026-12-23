@@ -9,7 +9,6 @@ import { Select } from '@/components/ui/select';
 import { FieldError } from '@/features/goals/components/FieldError';
 import { Modal } from '@/features/goals/components/Modal';
 import type { CalendarEvent } from '@/features/calendar/types';
-import type { SavingsGoal } from '@/features/goals/types';
 import { createPreviewId } from '@/lib/preview-id';
 import { isValidDateKey } from '@/features/calendar/date-utils';
 import { getApiErrorMessage } from '@/lib/api-client';
@@ -24,7 +23,7 @@ import {
 export interface ItemFormDialogProps {
   item: ShoppingItem | null;
   events: CalendarEvent[];
-  savingsGoals: SavingsGoal[];
+  savingsGoals: ReadonlyArray<{ id: string; name: string }>;
   defaultEventId?: string | null;
   onClose: () => void;
   onSubmit: (item: ShoppingItem) => void | Promise<void>;
@@ -269,7 +268,7 @@ export function ItemFormDialog({
             </Select>
             {apiMode ? (
               <p className="text-[11px] leading-4 text-text-tertiary">
-                Liên kết quỹ tiết kiệm sẽ khả dụng khi mô-đun quỹ tiết kiệm hoàn tất.
+                Gắn món đồ với quỹ tiết kiệm sẽ sớm khả dụng.
               </p>
             ) : null}
           </div>

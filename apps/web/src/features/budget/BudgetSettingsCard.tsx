@@ -92,9 +92,9 @@ export function BudgetSettingsCard({
       nextErrors.days = `Số ngày phải là số nguyên từ 1 đến ${MAX_BUDGET_DAYS}.`;
     }
 
-    const orderedCategories = categories.map((category) => category.id).filter((id) =>
-      includedIds.includes(id),
-    );
+    const orderedCategories = categories
+      .map((category) => category.id)
+      .filter((id) => includedIds.includes(id));
     if (orderedCategories.length === 0) {
       nextErrors.categories = 'Chọn ít nhất một danh mục chi tiêu.';
     }

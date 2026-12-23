@@ -83,7 +83,7 @@ export function DailyBudgetDashboardCard() {
         </div>
 
         <Link
-          to="/budgets"
+          to="/budgets?tab=daily"
           className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-white px-3 py-1.5 text-[11.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
         >
           Xem lịch ngân sách

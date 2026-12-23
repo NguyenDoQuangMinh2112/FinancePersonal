@@ -3,6 +3,7 @@ import { ShoppingBag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMillions, formatVnd } from '../format';
 import type { CategoryBreakdown, CategoryColorKey, CategorySpend } from '../types';
+import { CardLink } from './CardLink';
 
 const CATEGORY_FILL: Record<CategoryColorKey, string> = {
   food: 'var(--category-food)',
@@ -48,16 +49,19 @@ export function CategoryDonutCard({ categories }: CategoryDonutCardProps) {
 
   return (
     <section className="flex flex-col rounded-card bg-card p-4 shadow-card sm:p-5">
-      <div className="flex items-center gap-2.5">
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-accent-purple-soft text-accent-purple"
-          aria-hidden="true"
-        >
-          <ShoppingBag className="size-[18px]" strokeWidth={2} />
-        </span>
-        <h2 className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
-          Chi tiêu theo danh mục
-        </h2>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-accent-purple-soft text-accent-purple"
+            aria-hidden="true"
+          >
+            <ShoppingBag className="size-[18px]" strokeWidth={2} />
+          </span>
+          <h2 className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
+            Chi tiêu theo danh mục
+          </h2>
+        </div>
+        <CardLink to="/reports?tab=monthly">Xem báo cáo</CardLink>
       </div>
 
       <div className="mt-2 flex flex-1 items-center gap-3 sm:gap-4">

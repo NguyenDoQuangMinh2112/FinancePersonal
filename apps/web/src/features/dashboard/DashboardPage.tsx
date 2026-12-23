@@ -10,6 +10,8 @@ import { DailyBudgetDashboardCard } from '@/features/budget/DailyBudgetDashboard
 import { AnnualGoalCard } from './components/AnnualGoalCard';
 import { CategoryDonutCard } from './components/CategoryDonutCard';
 import { FinanceChartCard } from './components/FinanceChartCard';
+import { QuickCaptureCard } from './components/QuickCaptureCard';
+import { RecentActivityCard } from './components/RecentActivityCard';
 import { ShoppingPlanCard } from './components/ShoppingPlanCard';
 import { SpendingAlertBanner } from './components/SpendingAlertBanner';
 import { StatCard, type StatCardProps } from './components/StatCard';
@@ -60,6 +62,7 @@ function DashboardView({ data }: DashboardViewProps) {
       value: formatVnd(kpis.income.amount),
       icon: Wallet,
       deltaPct: kpis.income.deltaPct,
+      to: '/transactions?type=INCOME',
     },
     {
       tone: 'expense',
@@ -67,6 +70,7 @@ function DashboardView({ data }: DashboardViewProps) {
       value: formatVnd(kpis.expense.amount),
       icon: ShoppingCart,
       deltaPct: kpis.expense.deltaPct,
+      to: '/transactions?type=EXPENSE',
     },
     {
       tone: 'savings',
@@ -74,6 +78,7 @@ function DashboardView({ data }: DashboardViewProps) {
       value: formatVnd(kpis.savings.amount),
       icon: PiggyBank,
       deltaPct: kpis.savings.deltaPct,
+      to: '/financial',
     },
     kpis.budget
       ? {
@@ -82,8 +87,15 @@ function DashboardView({ data }: DashboardViewProps) {
           value: formatVnd(kpis.budget.remaining),
           icon: Target,
           budgetProgress: { pct: kpis.budget.usedPct },
+          to: '/budgets',
         }
-      : { tone: 'budget', label: 'Ngân sách còn lại', value: 'Chưa đặt', icon: Target },
+      : {
+          tone: 'budget',
+          label: 'Ngân sách còn lại',
+          value: 'Chưa đặt',
+          icon: Target,
+          to: '/budgets',
+        },
   ];
 
   return (
@@ -94,6 +106,8 @@ function DashboardView({ data }: DashboardViewProps) {
       notify={notify}
     >
       <div className="space-y-5">
+        <QuickCaptureCard />
+
         <section
           aria-label="Tóm tắt tài chính tháng này"
           className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -133,9 +147,14 @@ function DashboardView({ data }: DashboardViewProps) {
         {data.alert ? (
           <SpendingAlertBanner
             alert={data.alert}
-            onViewDetail={() => notify('Chi tiết cảnh báo sẽ ra mắt cùng module Ngân sách.')}
+            onViewDetail={() => navigate(data.alert?.linkPath ?? '/budgets')}
           />
         ) : null}
+
+        <RecentActivityCard
+          items={data.recentActivity}
+          timeZone={user?.timezone ?? DEFAULT_TIMEZONE}
+        />
       </div>
 
       {toast && (

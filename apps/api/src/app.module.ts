@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BudgetsModule } from './modules/budgets/budgets.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { DailyBudgetModule } from './modules/daily-budget/daily-budget.module';
+import { EventDraftsModule } from './modules/event-drafts/event-drafts.module';
 import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
 import { RecurringTransactionsModule } from './modules/recurring-transactions/recurring-transactions.module';
@@ -42,6 +43,7 @@ import { TransfersModule } from './modules/transfers/transfers.module';
     BudgetsModule,
     DailyBudgetModule,
     EventsModule,
+    EventDraftsModule,
     ShoppingModule,
     AnnualGoalsModule,
     SavingsGoalsModule,

@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { SseEvent } from '@finmate/contracts';
 import { todayInTimeZone } from '../../common/date';
+import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
@@ -101,20 +102,23 @@ export class AiOrchestratorService {
     };
     const uiPayloads = finalOutcome.uiPayloads ?? [];
 
-    const { proposalDto } = await this.prisma.$transaction(async (tx) => {
+    const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
+    const { proposalDtos } = await this.prisma.$transaction(async (tx) => {
       await tx.aiMessage.create({
         data: { id: randomUUID(), conversationId: conv.id, role: 'user', content: message },
       });
 
-      let createdProposal: ProposalDto | null = null;
-      if (finalOutcome.proposal) {
-        createdProposal = await this.proposals.create(tx, {
-          userId,
-          conversationId: conv.id,
-          actionType: 'create_transaction',
-          summaryVi: finalOutcome.proposal.summaryVi,
-          payload: finalOutcome.proposal.payload,
-        });
+      const createdProposals: ProposalDto[] = [];
+      for (const draft of drafts) {
+        createdProposals.push(
+          await this.proposals.create(tx, {
+            userId,
+            conversationId: conv.id,
+            actionType: 'create_transaction',
+            summaryVi: draft.summaryVi,
+            payload: draft.payload,
+          }),
+        );
       }
 
       const metadata: Record<string, unknown> = {
@@ -122,8 +126,13 @@ export class AiOrchestratorService {
         model: finalOutcome.model,
         toolsUsed: finalOutcome.toolsUsed,
         iterations: finalOutcome.iterations,
+        // Routed domain names only (never the raw message or amounts).
+        domains: routeVnIntent(message).domains,
       };
-      if (createdProposal) metadata.proposalId = createdProposal.proposalId;
+      if (createdProposals[0]) metadata.proposalId = createdProposals[0].proposalId;
+      if (createdProposals.length > 1) {
+        metadata.proposalIds = createdProposals.map((proposal) => proposal.proposalId);
+      }
 
       await tx.aiMessage.create({
         data: {
@@ -137,7 +146,7 @@ export class AiOrchestratorService {
         },
       });
       await tx.aiConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
-      return { proposalDto: createdProposal };
+      return { proposalDtos: createdProposals };
     });
 
     yield { event: 'milo_mood', data: { mood: finalOutcome.mood } };
@@ -145,7 +154,7 @@ export class AiOrchestratorService {
     for (const uiPayload of uiPayloads) {
       yield { event: 'ui_payload', data: uiPayload };
     }
-    if (proposalDto) {
+    for (const proposalDto of proposalDtos) {
       yield { event: 'proposal', data: proposalDto };
     }
     yield { event: 'done', data: { conversationId: conv.id } };

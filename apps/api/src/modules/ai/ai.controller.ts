@@ -39,6 +39,18 @@ function proposalIdFromMetadata(metadata: Prisma.JsonValue | null): string | nul
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
+/** Every proposal of a multi-item turn (`propose_transactions`), else the single one. */
+function proposalIdsFromMetadata(metadata: Prisma.JsonValue | null): string[] {
+  const single = proposalIdFromMetadata(metadata);
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return [];
+  const value = (metadata as Record<string, unknown>).proposalIds;
+  return Array.isArray(value) && value.every((id) => typeof id === 'string')
+    ? (value as string[])
+    : single
+      ? [single]
+      : [];
+}
+
 function hasRenderableUiPayload(payload: UiPayload): boolean {
   return payload.summary_card !== undefined || payload.chart_data !== undefined;
 }
@@ -61,9 +73,7 @@ function uiPayloadsFromMessage(
   }
 
   if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
-    const parsedLegacy = UiPayloadSchema.safeParse(
-      (metadata as Record<string, unknown>).uiPayload,
-    );
+    const parsedLegacy = UiPayloadSchema.safeParse((metadata as Record<string, unknown>).uiPayload);
     if (parsedLegacy.success && hasRenderableUiPayload(parsedLegacy.data)) {
       return [parsedLegacy.data];
     }
@@ -165,6 +175,7 @@ export class AiController {
         miloMood:
           (message.miloMood as ConversationDetailDto['messages'][number]['miloMood']) ?? null,
         proposalId: proposalIdFromMetadata(message.metadata),
+        proposalIds: proposalIdsFromMetadata(message.metadata),
         uiPayloads: uiPayloadsFromMessage(message.uiPayloads, message.metadata),
         createdAt: message.createdAt.toISOString(),
       })),

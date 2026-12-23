@@ -61,7 +61,7 @@ export function onAuthFailure(listener: () => void): () => void {
   };
 }
 
-function notifyAuthFailure(): void {
+export function notifyAuthFailure(): void {
   for (const listener of authFailureListeners) listener();
 }
 
@@ -137,6 +137,11 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   CATEGORY_SYSTEM_PROTECTED: 'Không thể xoá danh mục mặc định của hệ thống.',
   EVENT_TIME_INVALID: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
   EVENT_LINK_INVALID: 'Sự kiện liên kết không hợp lệ.',
+  HOLIDAY_KEY_INVALID: 'Ngày lễ không có trong danh mục cho năm này.',
+  HOLIDAY_ALREADY_ADDED: 'Ngày lễ này đã có trong lịch của bạn.',
+  EVENT_DRAFT_NOT_PENDING: 'Bản nháp đã được xác nhận, huỷ hoặc hết hạn.',
+  EVENT_DRAFT_INVALID: 'Bản nháp còn thiếu thông tin. Hãy kiểm tra tiêu đề và thời gian.',
+  AGENT_UNAVAILABLE: 'Trợ lý đang bận. Vui lòng thử lại sau ít phút.',
   EVENT_EXPENSE_LINKED: 'Khoản chi đang gắn giao dịch nên chưa thể xoá.',
   TRANSACTION_LINKED: 'Giao dịch đang được liên kết nên chưa thể xoá.',
   TRANSACTION_ALREADY_LINKED: 'Giao dịch đã được liên kết với một khoản chi khác.',
@@ -147,6 +152,28 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   SHOPPING_ITEM_NOT_PURCHASED: 'Món đồ này chưa được đánh dấu là đã mua.',
   SHOPPING_ITEM_HAS_REFUNDS:
     'Khoản chi của món đồ đã có hoàn tiền nên không thể hoàn tác việc mua.',
+  UNSUPPORTED_CURRENCY: 'FinMate chỉ hỗ trợ tiền Việt Nam (VND).',
+  REFUND_ORIGINAL_INVALID: 'Chỉ có thể hoàn tiền cho một khoản chi hợp lệ.',
+  REFUND_EXCEEDS_ORIGINAL: 'Số tiền hoàn trả vượt quá số tiền còn có thể hoàn.',
+  TRANSFER_SAME_ACCOUNT: 'Tài khoản nguồn và tài khoản đích phải khác nhau.',
+  TRANSFER_LINKED_TO_SAVINGS:
+    'Giao dịch chuyển khoản này gắn với quỹ tiết kiệm nên không thể sửa hoặc xoá trực tiếp.',
+  BUDGET_EXISTS: 'Tháng này đã có ngân sách. Hãy mở ngân sách hiện có để chỉnh sửa.',
+  SAVINGS_GOAL_HAS_CONTRIBUTIONS: 'Quỹ tiết kiệm đã có giao dịch nạp/rút nên không thể xoá.',
+  SAVINGS_GOAL_ALREADY_LINKED: 'Quỹ tiết kiệm này đã được gắn với một mục tiêu năm khác.',
+  GOAL_BALANCE_CONFLICT: 'Số dư quỹ tiết kiệm đã thay đổi. Vui lòng tải lại và thử lại.',
+  INSUFFICIENT_GOAL_BALANCE: 'Số tiền rút vượt quá số dư hiện tại của quỹ tiết kiệm.',
+  ANNUAL_GOAL_INVALID_DATES:
+    'Ngày bắt đầu và hạn chót phải nằm trong năm kế hoạch, ngày bắt đầu trước hoặc bằng hạn chót.',
+  GOAL_INVALID_COUNT: 'Số lần hiện tại phải nhỏ hơn hoặc bằng mục tiêu.',
+  RECURRING_HAS_OCCURRENCES:
+    'Quy tắc đã phát sinh giao dịch nên không thể xoá. Bạn có thể tạm dừng quy tắc.',
+  RECURRING_ENDED: 'Quy tắc này đã kết thúc nên không thể tiếp tục.',
+  RECURRING_RULE_LOCKED: 'Không thể thay đổi trường này của quy tắc định kỳ.',
+  CONCURRENT_MODIFICATION: 'Dữ liệu vừa được thay đổi ở nơi khác. Vui lòng tải lại và thử lại.',
+  PROPOSAL_EXPIRED: 'Đề xuất này đã hết hạn. Hãy nhờ Milo tạo đề xuất mới.',
+  PROPOSAL_REJECTED: 'Đề xuất này đã bị từ chối.',
+  REFRESH_TOKEN_INVALID: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   INTERNAL_ERROR: 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.',
 };
 
@@ -167,7 +194,9 @@ export function getApiErrorMessage(
       const mapped = API_ERROR_MESSAGES[record.code];
       if (mapped) return mapped;
       if (error instanceof ApiError && error.status >= 500) {
-        return API_ERROR_MESSAGES.INTERNAL_ERROR ?? 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.';
+        return (
+          API_ERROR_MESSAGES.INTERNAL_ERROR ?? 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.'
+        );
       }
       return fallback;
     }
@@ -213,17 +242,8 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshInFlight;
 }
 
-export async function apiRequest<T>(
-  path: string,
-  options: ApiRequestOptions = {},
-): Promise<T> {
-  const {
-    method = 'GET',
-    body,
-    query,
-    auth = true,
-    retryOnAuthFailure = true,
-  } = options;
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, query, auth = true, retryOnAuthFailure = true } = options;
 
   const perform = (token: string | null) => {
     const headers: Record<string, string> = { Accept: 'application/json' };

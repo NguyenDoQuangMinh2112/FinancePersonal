@@ -455,7 +455,7 @@ function createGetAccountBalancesTool(deps: FinanceToolDeps): AnyToolDefinition 
 // get_budget_status
 // ---------------------------------------------------------------------------
 
-const BUDGET_STATUS_LABEL: Record<string, string> = {
+export const BUDGET_STATUS_LABEL: Record<string, string> = {
   OK: 'ổn định',
   WARNING: 'sắp chạm giới hạn',
   OVER: 'vượt ngân sách',

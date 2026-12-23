@@ -35,3 +35,17 @@ export const ShoppingPage = lazyPage(pageLoaders.shopping, {
   fallback: <ShoppingPageSkeleton />,
 });
 export const SettingsPage = lazyPage(pageLoaders.settings, { fallback: <ListPageSkeleton /> });
+export const TransactionsPage = lazyPage(pageLoaders.transactions, {
+  fallback: <ListPageSkeleton />,
+});
+export const TransactionDetailPage = lazyPage(pageLoaders.transactionDetail, {
+  fallback: <ListPageSkeleton />,
+});
+export const AccountsPage = lazyPage(pageLoaders.accounts, { fallback: <ListPageSkeleton /> });
+export const AccountDetailPage = lazyPage(pageLoaders.accountDetail, {
+  fallback: <ListPageSkeleton />,
+});
+export const ReportsPage = lazyPage(pageLoaders.reports, { fallback: <ListPageSkeleton /> });
+export const FinancialPage = lazyPage(pageLoaders.financial, { fallback: <ListPageSkeleton /> });
+export const ForecastPage = lazyPage(pageLoaders.forecast, { fallback: <ListPageSkeleton /> });
+export const ActivityPage = lazyPage(pageLoaders.activity, { fallback: <ListPageSkeleton /> });

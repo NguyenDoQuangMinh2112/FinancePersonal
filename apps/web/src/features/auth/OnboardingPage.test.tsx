@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,7 +111,7 @@ describe('Onboarding screen', () => {
     await user.selectOptions(screen.getByLabelText(/Múi giờ/), 'Asia/Tokyo');
     await user.click(screen.getByRole('button', { name: 'Bỏ qua bước này' }));
 
-    expect(await screen.findByRole('button', { name: /Đang lưu/ })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Đang lưu/ })).toBeDisabled());
     expect(
       await screen.findByRole('heading', { level: 1, name: /Xin chào Lan/ }),
     ).toBeInTheDocument();

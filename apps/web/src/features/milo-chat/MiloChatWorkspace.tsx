@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { SendHorizontal } from 'lucide-react';
+import { Link } from 'react-router';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { MiloMascot } from '@/components/milo/MiloMascot';
@@ -11,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select } from '@/components/ui/select';
 import { FieldError } from '@/features/goals/components/FieldError';
+import { TRANSACTION_INVALIDATION_PREFIXES } from '@/features/transactions/api';
 import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { streamChat } from './sse-client';
@@ -43,7 +45,10 @@ interface ChatMessage {
   text: string;
   mood?: MiloMood;
   uiPayloads?: UiPayload[];
-  proposal?: ChatProposalState;
+  /** One per item: "ăn trưa 30k, nước 35k" proposes each expense separately. */
+  proposals?: ChatProposalState[];
+  /** Ledger entry created by an approved proposal, linked so the user can review it. */
+  transactionId?: string;
 }
 
 const CONVERSATION_STORAGE_KEY = 'finmate.milo-chat.conversationId';
@@ -62,10 +67,7 @@ const SUGGESTIONS = [
 const MILO_CHART_PALETTE = ['#72CDB1', '#A78BFA', '#F5A9C7', '#172541', '#FFF8EC'] as const;
 
 const APPROVE_INVALIDATED_QUERIES: ReadonlyArray<ReadonlyArray<string>> = [
-  ['accounts'],
-  ['dashboard'],
-  ['transactions'],
-  ['daily-budget'],
+  ...TRANSACTION_INVALIDATION_PREFIXES,
   ['daily-budget-config'],
   ['categories'],
 ];
@@ -395,7 +397,7 @@ function ApprovalCard({
   onResolved,
 }: {
   proposal: ActionProposalDto;
-  onResolved: (outcome: 'approved' | 'rejected', message?: string) => void;
+  onResolved: (outcome: 'approved' | 'rejected', message?: string, transactionId?: string) => void;
 }) {
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   // Synchronous guard: setBusy()'s re-render hasn't committed yet when a second
@@ -436,13 +438,20 @@ function ApprovalCard({
               },
             }
           : undefined;
-      await apiRequest(`/ai/proposals/${proposal.proposalId}/${action}`, { method: 'POST', body });
+      const result = await apiRequest<{ transaction?: { id?: string } } | undefined>(
+        `/ai/proposals/${proposal.proposalId}/${action}`,
+        { method: 'POST', body },
+      );
       if (action === 'approve') {
         for (const queryKey of APPROVE_INVALIDATED_QUERIES) {
           void queryClient.invalidateQueries({ queryKey });
         }
       }
-      onResolved(action === 'approve' ? 'approved' : 'rejected');
+      onResolved(
+        action === 'approve' ? 'approved' : 'rejected',
+        undefined,
+        result?.transaction?.id,
+      );
     } catch (error) {
       const message = getApiErrorMessage(error);
       if (action === 'approve' && isEditing) {
@@ -566,7 +575,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
       mood: 'welcome',
     },
   ]);
-  const [pendingProposal, setPendingProposal] = useState<ActionProposalDto | null>(null);
+  const [pendingProposals, setPendingProposals] = useState<ActionProposalDto[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -581,12 +590,18 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, pendingProposal, statusMessage]);
+  }, [messages, pendingProposals, statusMessage]);
 
   // Keeps pending proposal badges accurate when a restored/earlier proposal's
   // 15-minute TTL passes while the page stays open.
   useEffect(() => {
-    if (!messages.some((message) => message.proposal?.status === 'PENDING')) return;
+    if (
+      !messages.some((message) =>
+        message.proposals?.some((proposal) => proposal.status === 'PENDING'),
+      )
+    ) {
+      return;
+    }
     const timer = window.setInterval(() => setClock(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, [messages]);
@@ -609,9 +624,23 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           );
           setMessages(
             conversation.messages.map((message) => {
-              const proposal = message.proposalId
-                ? proposalsById.get(message.proposalId)
-                : undefined;
+              const ids = message.proposalIds?.length
+                ? message.proposalIds
+                : message.proposalId
+                  ? [message.proposalId]
+                  : [];
+              const proposals = ids.flatMap((id) => {
+                const proposal = proposalsById.get(id);
+                return proposal
+                  ? [
+                      {
+                        proposalId: proposal.proposalId,
+                        status: proposal.status,
+                        expiresAt: proposal.expiresAt,
+                      },
+                    ]
+                  : [];
+              });
               return {
                 id: message.id,
                 role: message.role,
@@ -620,23 +649,17 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
                 ...(Array.isArray(message.uiPayloads) && message.uiPayloads.length > 0
                   ? { uiPayloads: message.uiPayloads }
                   : {}),
-                ...(proposal
-                  ? {
-                      proposal: {
-                        proposalId: proposal.proposalId,
-                        status: proposal.status,
-                        expiresAt: proposal.expiresAt,
-                      },
-                    }
-                  : {}),
+                ...(proposals.length > 0 ? { proposals } : {}),
               };
             }),
           );
         }
-        const pending = conversation.proposals.find(
-          (proposal) => proposal.status === 'PENDING' && new Date(proposal.expiresAt) > new Date(),
+        setPendingProposals(
+          conversation.proposals.filter(
+            (proposal) =>
+              proposal.status === 'PENDING' && new Date(proposal.expiresAt) > new Date(),
+          ),
         );
-        if (pending) setPendingProposal(pending);
       } catch {
         sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
         conversationIdRef.current = undefined;
@@ -652,7 +675,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     if (!trimmed || isSending) return;
     setInput('');
     setIsSending(true);
-    setPendingProposal(null);
+    setPendingProposals([]);
     setStatusMessage(null);
     setMessages((current) => [...current, { id: newId(), role: 'user', text: trimmed }]);
 
@@ -662,7 +685,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     // text_delta arrives in the same synchronous event loop turn.
     let currentMood: MiloMood = 'thinking';
     let currentUiPayloads: UiPayload[] = [];
-    let currentProposal: ChatProposalState | undefined;
+    let currentProposals: ChatProposalState[] = [];
 
     const upsertAssistant = () => {
       setMessages((current) => {
@@ -672,7 +695,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           text: assistantText,
           mood: currentMood,
           ...(currentUiPayloads.length > 0 ? { uiPayloads: currentUiPayloads } : {}),
-          ...(currentProposal ? { proposal: currentProposal } : {}),
+          ...(currentProposals.length > 0 ? { proposals: currentProposals } : {}),
         };
         return current.some((message) => message.id === assistantId)
           ? current.map((message) => (message.id === assistantId ? next : message))
@@ -697,12 +720,12 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             currentUiPayloads = [...currentUiPayloads, event.data];
             upsertAssistant();
           } else if (event.event === 'proposal') {
-            setPendingProposal(event.data);
-            currentProposal = {
-              proposalId: event.data.proposalId,
-              status: 'PENDING',
-              expiresAt: event.data.expiresAt,
-            };
+            const proposal = event.data;
+            setPendingProposals((current) => [...current, proposal]);
+            currentProposals = [
+              ...currentProposals,
+              { proposalId: proposal.proposalId, status: 'PENDING', expiresAt: proposal.expiresAt },
+            ];
             upsertAssistant();
           } else if (event.event === 'error') {
             setMessages((current) => [
@@ -736,30 +759,40 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     void send(input);
   };
 
-  const handleProposalResolved = (outcome: 'approved' | 'rejected', errorMessage?: string) => {
-    const proposalId = pendingProposal?.proposalId;
-    if (proposalId) {
-      const locallyExpired = pendingProposal
-        ? new Date(pendingProposal.expiresAt).getTime() <= Date.now()
-        : false;
-      const resolvedStatus: ProposalStatus | null = errorMessage
-        ? locallyExpired || /expired|hết hạn/i.test(errorMessage)
-          ? 'EXPIRED'
-          : null
-        : outcome === 'approved'
-          ? 'APPROVED'
-          : 'REJECTED';
-      if (resolvedStatus) {
-        setMessages((current) =>
-          current.map((message) =>
-            message.proposal?.proposalId === proposalId
-              ? { ...message, proposal: { ...message.proposal, status: resolvedStatus } }
-              : message,
-          ),
-        );
-      }
+  const handleProposalResolved = (
+    resolved: ActionProposalDto,
+    outcome: 'approved' | 'rejected',
+    errorMessage?: string,
+    transactionId?: string,
+  ) => {
+    const proposalId = resolved.proposalId;
+    const locallyExpired = new Date(resolved.expiresAt).getTime() <= Date.now();
+    const resolvedStatus: ProposalStatus | null = errorMessage
+      ? locallyExpired || /expired|hết hạn/i.test(errorMessage)
+        ? 'EXPIRED'
+        : null
+      : outcome === 'approved'
+        ? 'APPROVED'
+        : 'REJECTED';
+    if (resolvedStatus) {
+      setMessages((current) =>
+        current.map((message) =>
+          message.proposals?.some((proposal) => proposal.proposalId === proposalId)
+            ? {
+                ...message,
+                proposals: message.proposals.map((proposal) =>
+                  proposal.proposalId === proposalId
+                    ? { ...proposal, status: resolvedStatus }
+                    : proposal,
+                ),
+              }
+            : message,
+        ),
+      );
     }
-    setPendingProposal(null);
+    setPendingProposals((current) =>
+      current.filter((proposal) => proposal.proposalId !== proposalId),
+    );
     setMessages((current) => [
       ...current,
       {
@@ -769,6 +802,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           errorMessage ??
           (outcome === 'approved' ? 'Đã lưu vào sổ giao dịch!' : 'Đã hủy đề xuất này.'),
         mood: errorMessage ? 'sad' : outcome === 'approved' ? 'celebration' : 'thinking',
+        ...(transactionId && !errorMessage ? { transactionId } : {}),
       },
     ]);
   };
@@ -777,7 +811,10 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-[#fafbff] shadow-card">
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {messages.map((message) => {
-          const badge = message.proposal ? proposalBadge(message.proposal, clock) : null;
+          const badges = (message.proposals ?? []).flatMap((proposal) => {
+            const badge = proposalBadge(proposal, clock);
+            return badge ? [{ ...badge, key: proposal.proposalId }] : [];
+          });
           return (
             <div
               key={message.id}
@@ -798,15 +835,28 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
                       ))}
                     </div>
                   ) : null}
-                  {badge ? (
-                    <span
-                      className={cn(
-                        'ml-0 inline-flex w-fit items-center rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold sm:ml-[74px]',
-                        BADGE_TONES[badge.tone],
-                      )}
+                  {badges.length > 0 ? (
+                    <div className="ml-0 flex flex-wrap gap-1 sm:ml-[74px]">
+                      {badges.map((badge) => (
+                        <span
+                          key={badge.key}
+                          className={cn(
+                            'inline-flex w-fit items-center rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
+                            BADGE_TONES[badge.tone],
+                          )}
+                        >
+                          {badge.label}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {message.transactionId ? (
+                    <Link
+                      to={`/transactions/${message.transactionId}`}
+                      className="ml-0 w-fit text-[12px] font-semibold text-primary hover:underline sm:ml-[74px]"
                     >
-                      {badge.label}
-                    </span>
+                      Xem giao dịch
+                    </Link>
                   ) : null}
                 </div>
               ) : (
@@ -817,10 +867,16 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             </div>
           );
         })}
-        {pendingProposal ? (
-          <ApprovalCard proposal={pendingProposal} onResolved={handleProposalResolved} />
-        ) : null}
-        {isSending && !pendingProposal ? (
+        {pendingProposals.map((proposal) => (
+          <ApprovalCard
+            key={proposal.proposalId}
+            proposal={proposal}
+            onResolved={(outcome, errorMessage, transactionId) =>
+              handleProposalResolved(proposal, outcome, errorMessage, transactionId)
+            }
+          />
+        ))}
+        {isSending && pendingProposals.length === 0 ? (
           <MiloLoader variant="chat" message={statusMessage ?? 'Milo đang soạn câu trả lời...'} />
         ) : null}
       </div>

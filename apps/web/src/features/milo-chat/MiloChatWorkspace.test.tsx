@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setAccessToken } from '@/lib/api-client';
 import { MiloChatWorkspace } from './MiloChatWorkspace';
@@ -54,9 +55,11 @@ function sseResponseFromChunks(chunks: string[]): Response {
 function renderWorkspace() {
   const queryClient = new QueryClient();
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MiloChatWorkspace variant="page" displayName="Minh" />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <MiloChatWorkspace variant="page" displayName="Minh" />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -94,6 +97,10 @@ describe('MiloChatWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Đã lưu vào sổ giao dịch!')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem giao dịch' })).toHaveAttribute(
+      'href',
+      '/transactions/txn-1',
+    );
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining(`/ai/proposals/${PROPOSAL_ID}/approve`),
       expect.objectContaining({ method: 'POST' }),
@@ -101,6 +108,46 @@ describe('MiloChatWorkspace', () => {
     await waitFor(() =>
       expect(sessionStorage.getItem('finmate.milo-chat.conversationId')).toBe(CONVERSATION_ID),
     );
+  });
+
+  it('shows one approval card per item of a multi-item message and resolves them separately', async () => {
+    const LUNCH = '33333333-3333-4333-8333-333333333333';
+    const VEG = '44444444-4444-4444-8444-444444444444';
+    const proposalEvent = (id: string, summary: string) =>
+      `event: proposal\ndata: {"proposalId":"${id}","actionType":"create_transaction","summaryVi":"${summary}","payload":{"amount":"30000.00","transactionDate":"2026-12-22"},"expiresAt":"2999-01-01T00:00:00.000Z"}\n\n`;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/ai/chat/stream')) {
+        return sseResponseFromChunks([
+          'event: text_delta\ndata: {"delta":"Mình đã tách thành 2 khoản."}\n\n',
+          proposalEvent(LUNCH, 'Chi 30.000đ — Ăn trưa (2026-12-22)'),
+          proposalEvent(VEG, 'Chi 23.000đ — Mua rau (2026-12-22)'),
+          `event: done\ndata: {"conversationId":"${CONVERSATION_ID}"}\n\n`,
+        ]);
+      }
+      if (url.includes(`/ai/proposals/${LUNCH}/approve`)) {
+        return new Response(JSON.stringify({ transaction: { id: 'txn-lunch' } }), { status: 200 });
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('jwt-1');
+
+    const user = userEvent.setup();
+    renderWorkspace();
+    await user.type(screen.getByLabelText('Nhắn với Milo'), 'ăn trưa 30k, mua rau hết 23k');
+    await user.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    expect(await screen.findByText(/Chi 30.000đ — Ăn trưa/)).toBeInTheDocument();
+    expect(screen.getByText(/Chi 23.000đ — Mua rau/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Lưu' })).toHaveLength(2);
+
+    await user.click(screen.getAllByRole('button', { name: 'Lưu' })[0]!);
+
+    expect(await screen.findByText('Đã lưu vào sổ giao dịch!')).toBeInTheDocument();
+    expect(screen.queryByText(/Chi 30.000đ — Ăn trưa/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Chi 23.000đ — Mua rau/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Lưu' })).toHaveLength(1);
   });
 
   it('firing Lưu twice back-to-back (double-click) only sends one approve request', async () => {

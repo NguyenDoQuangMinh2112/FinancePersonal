@@ -1,3 +1,5 @@
+import type { EventCostLineDto } from '@finmate/contracts';
+
 /**
  * Preview data model for the Life Planner calendar and event details.
  *
@@ -33,6 +35,8 @@ export interface EventCostLine {
   plannedAmount: number;
   /** Actual amount recorded in the preview (a real API links a transaction). */
   actualAmount: number;
+  /** API mode only: the ledger transaction linked to this line (decimal-string amounts). */
+  transaction?: NonNullable<EventCostLineDto['transaction']>;
 }
 
 export interface EventChecklistItem {

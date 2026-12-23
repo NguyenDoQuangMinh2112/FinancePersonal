@@ -1,0 +1,631 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router';
+import {
+  ArrowLeft,
+  CalendarDays,
+  LoaderCircle,
+  Pencil,
+  ReceiptText,
+  ShoppingBag,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import { DEFAULT_TIMEZONE, type TransactionDetailDto } from '@finmate/contracts';
+import { AppShell } from '@/components/layout/AppShell';
+import { DataLoadState } from '@/components/layout/DataLoadState';
+import { AlertBanner } from '@/components/ui/alert-banner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { MoneyInput } from '@/components/ui/money-input';
+import { useAuth } from '@/features/auth/auth-context';
+import { dateKeyInZone } from '@/features/dashboard/dashboard-api';
+import { shellData } from '@/features/dashboard/shell-data';
+import { FieldError } from '@/features/goals/components/FieldError';
+import { Modal } from '@/features/goals/components/Modal';
+import { Toast } from '@/features/goals/components/Toast';
+import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+import {
+  fetchTransactionDetail,
+  invalidateTransactionQueries,
+  isNotFoundError,
+  shouldRetryTransactionQuery,
+  transactionKeys,
+} from './api';
+import {
+  AMOUNT_TONE,
+  TRANSACTION_TYPE_LABELS,
+  digitsToMoneyInput,
+  formatDateDisplay,
+  formatDateTimeDisplay,
+  formatSignedTransactionAmount,
+  formatVndMoney,
+  isPositiveMoney,
+  isValidDateKey,
+  moneyToWholeDigits,
+  parseMoneyToCents,
+} from './format';
+import { UUID_PATTERN } from './transaction-filters';
+import { TransactionFormDialog } from './TransactionFormDialog';
+
+interface ToastState {
+  id: number;
+  message: string;
+}
+
+type DialogKind = 'edit' | 'refund' | 'delete';
+
+interface RefundDialogProps {
+  transaction: TransactionDetailDto;
+  today: string;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+/** “Thêm hoàn tiền” — the remaining refundable amount comes from the loaded record, never recomputed. */
+function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProps) {
+  const queryClient = useQueryClient();
+  const remaining = transaction.remainingRefundable ?? '0.00';
+  const [amountDigits, setAmountDigits] = useState('');
+  const [date, setDate] = useState(today);
+  const [description, setDescription] = useState(
+    `Hoàn tiền: ${transaction.description}`.slice(0, 200),
+  );
+  const [errors, setErrors] = useState<{ amount?: string; date?: string }>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    const amount = digitsToMoneyInput(amountDigits);
+    const nextErrors: typeof errors = {};
+    if (/^0*$/.test(amountDigits)) {
+      nextErrors.amount = 'Nhập số tiền hoàn lớn hơn 0đ.';
+    } else if ((parseMoneyToCents(amount) ?? 0n) > (parseMoneyToCents(remaining) ?? 0n)) {
+      nextErrors.amount = `Số tiền hoàn tối đa ${formatVndMoney(remaining)}.`;
+    }
+    if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày hợp lệ.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setSubmitting(true);
+    setServerError(null);
+    try {
+      await apiRequest(`/transactions/${transaction.id}/refunds`, {
+        method: 'POST',
+        body: { amount, transactionDate: date, description: description.trim() || null },
+      });
+      void invalidateTransactionQueries(queryClient);
+      onSaved('Đã thêm khoản hoàn tiền.');
+    } catch (error) {
+      setServerError(getApiErrorMessage(error, 'Không thể thêm hoàn tiền. Vui lòng thử lại.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Thêm hoàn tiền"
+      description="Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập."
+      onClose={onClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        {serverError ? (
+          <AlertBanner tone="danger" role="alert">
+            {serverError}
+          </AlertBanner>
+        ) : null}
+
+        <div className="space-y-1.5">
+          <Label htmlFor="refund-amount">Số tiền hoàn</Label>
+          <MoneyInput
+            id="refund-amount"
+            value={amountDigits}
+            onValueChange={(digits) => {
+              setAmountDigits(digits);
+              setErrors((current) => ({ ...current, amount: undefined }));
+            }}
+            placeholder="0"
+            aria-required="true"
+            aria-invalid={errors.amount ? true : undefined}
+            aria-describedby={errors.amount ? 'refund-amount-error' : 'refund-amount-helper'}
+            disabled={submitting}
+          />
+          {errors.amount ? (
+            <FieldError id="refund-amount-error" message={errors.amount} />
+          ) : (
+            <p id="refund-amount-helper" className="text-xs leading-4 text-text-tertiary">
+              Còn có thể hoàn {formatVndMoney(remaining)}.
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto px-0"
+            disabled={submitting}
+            onClick={() => {
+              setAmountDigits(moneyToWholeDigits(remaining));
+              setErrors((current) => ({ ...current, amount: undefined }));
+            }}
+          >
+            Dùng số còn lại {formatVndMoney(remaining)}
+          </Button>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="refund-date">Ngày hoàn</Label>
+          <Input
+            id="refund-date"
+            type="date"
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              setErrors((current) => ({ ...current, date: undefined }));
+            }}
+            aria-invalid={errors.date ? true : undefined}
+            aria-describedby={errors.date ? 'refund-date-error' : undefined}
+            disabled={submitting}
+          />
+          <FieldError id="refund-date-error" message={errors.date} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="refund-description">Mô tả</Label>
+          <Input
+            id="refund-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={200}
+            disabled={submitting}
+          />
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
+            Hủy
+          </Button>
+          <Button type="submit" disabled={submitting} className="sm:min-w-[140px]">
+            {submitting ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Undo2 className="size-4" aria-hidden="true" />
+            )}
+            Lưu hoàn tiền
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function LinkCard({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-navy-950">
+        {icon}
+        {title}
+      </h2>
+      <div className="mt-2 text-[12.5px] leading-5 text-text-secondary">{children}</div>
+    </section>
+  );
+}
+
+/** Why the API would refuse a delete (409), shown before the user tries. */
+function deleteBlocker(transaction: TransactionDetailDto): ReactNode {
+  if (transaction.type === 'EXPENSE' && transaction.refunds.length > 0) {
+    return 'Khoản chi này đã có hoàn tiền. Hãy xoá các khoản hoàn tiền trước.';
+  }
+  if (transaction.links.event) {
+    return (
+      <>
+        Giao dịch đang liên kết với sự kiện “{transaction.links.event.title}”. Hãy bỏ liên kết trong{' '}
+        <Link to={`/events/${transaction.links.event.id}`} className="font-semibold underline">
+          sự kiện
+        </Link>{' '}
+        trước.
+      </>
+    );
+  }
+  if (transaction.links.shoppingItem) {
+    return (
+      <>
+        Giao dịch được tạo từ món mua sắm “{transaction.links.shoppingItem.name}”. Hãy hoàn tác việc
+        mua trong{' '}
+        <Link to="/shopping" className="font-semibold underline">
+          Mua sắm
+        </Link>
+        .
+      </>
+    );
+  }
+  return null;
+}
+
+/**
+ * `/transactions/:id` — one ledger entry with its refunds and links (DESIGN_SYSTEM §9.4).
+ * Edit/refund/delete go through the API; balances and refund totals come from the server.
+ */
+export function TransactionDetailPage() {
+  const { id = '' } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const validId = UUID_PATTERN.test(id);
+  const query = useQuery({
+    queryKey: transactionKeys.detail(id),
+    queryFn: () => fetchTransactionDetail(id),
+    enabled: validId,
+    retry: shouldRetryTransactionQuery,
+  });
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const today = dateKeyInZone(new Date(), user?.timezone ?? DEFAULT_TIMEZONE);
+  const transaction = query.data;
+
+  useEffect(() => {
+    document.title = 'Chi tiết giao dịch · FinMate';
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const notify = (message: string) => {
+    setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
+  };
+
+  const closeDialog = () => {
+    if (deleting) return;
+    setDialog(null);
+    setDeleteError(null);
+  };
+
+  const handleDelete = async () => {
+    if (!transaction) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await apiRequest(`/transactions/${transaction.id}`, { method: 'DELETE' });
+      // Mark stale without refetching: this page is leaving and the record is gone.
+      void invalidateTransactionQueries(queryClient, 'none');
+      navigate('/transactions', { replace: true, state: { flashToast: 'Đã xoá giao dịch.' } });
+    } catch (error) {
+      setDeleteError(getApiErrorMessage(error, 'Không thể xoá giao dịch. Vui lòng thử lại.'));
+      setDeleting(false);
+    }
+  };
+
+  let content: ReactNode;
+  if (!validId || isNotFoundError(query.error)) {
+    content = (
+      <section className="rounded-card border border-border bg-card px-5 py-10 text-center shadow-card">
+        <h1 className="font-display text-[20px] font-bold text-navy-950">
+          Không tìm thấy giao dịch
+        </h1>
+        <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
+          Giao dịch có thể đã bị xoá hoặc không tồn tại.
+        </p>
+        <Button asChild variant="secondary" size="sm" className="mt-4">
+          <Link to="/transactions">Về danh sách giao dịch</Link>
+        </Button>
+      </section>
+    );
+  } else if (query.isLoading) {
+    content = <DataLoadState loading label="Đang tải giao dịch…" />;
+  } else if (query.isError || !transaction) {
+    content = (
+      <DataLoadState
+        error={getApiErrorMessage(query.error, 'Không thể tải giao dịch.')}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  } else {
+    const canRefund =
+      transaction.type === 'EXPENSE' && isPositiveMoney(transaction.remainingRefundable);
+    const blocker = deleteBlocker(transaction);
+    content = (
+      <>
+        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="flex size-14 shrink-0 items-center justify-center rounded-inner border border-border text-2xl"
+                style={{
+                  backgroundColor: transaction.category.color
+                    ? `${transaction.category.color}1f`
+                    : undefined,
+                }}
+              >
+                {transaction.category.icon ?? <ReceiptText className="size-6 text-primary" />}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="rounded-pill bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+                    {TRANSACTION_TYPE_LABELS[transaction.type]}
+                  </span>
+                  <span className="rounded-pill bg-info-bg px-2 py-0.5 text-[11px] font-semibold text-info-text">
+                    {transaction.category.name}
+                  </span>
+                </div>
+                <h1 className="mt-1.5 break-words font-display text-[22px] font-bold leading-8 tracking-[-0.015em] text-navy-950 sm:text-[26px]">
+                  {transaction.description}
+                </h1>
+                <p
+                  className={cn(
+                    'mt-1 font-display text-[26px] font-bold tabular-nums',
+                    AMOUNT_TONE[transaction.type],
+                  )}
+                >
+                  {formatSignedTransactionAmount(transaction.type, transaction.amount)}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
+                <Pencil className="size-4" aria-hidden="true" />
+                Sửa
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-danger-text hover:bg-danger-bg"
+                onClick={() => setDialog('delete')}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Xoá
+              </Button>
+              {canRefund ? (
+                <Button type="button" onClick={() => setDialog('refund')}>
+                  <Undo2 className="size-4" aria-hidden="true" />
+                  Thêm hoàn tiền
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          <dl className="mt-5 grid gap-x-6 gap-y-3 border-t border-border pt-4 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-text-tertiary">Ngày</dt>
+              <dd className="font-medium text-navy-950">
+                {formatDateDisplay(transaction.transactionDate)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-text-tertiary">Tài khoản</dt>
+              <dd className="font-medium">
+                <Link
+                  to={`/accounts/${transaction.account.id}`}
+                  className="text-primary hover:underline"
+                >
+                  {transaction.account.name}
+                </Link>
+                {transaction.account.isArchived ? (
+                  <span className="text-text-tertiary"> (đã lưu trữ)</span>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-text-tertiary">Tạo lúc</dt>
+              <dd className="font-medium text-navy-950">
+                {formatDateTimeDisplay(transaction.createdAt)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-text-tertiary">Cập nhật lúc</dt>
+              <dd className="font-medium text-navy-950">
+                {formatDateTimeDisplay(transaction.updatedAt)}
+              </dd>
+            </div>
+          </dl>
+
+          {transaction.notes ? (
+            <p className="mt-4 whitespace-pre-line rounded-inner bg-surface-subtle p-3 text-[12.5px] leading-5 text-text-secondary">
+              {transaction.notes}
+            </p>
+          ) : null}
+        </section>
+
+        {transaction.type === 'EXPENSE' && transaction.refunds.length > 0 ? (
+          <section
+            aria-labelledby="transaction-refunds-heading"
+            className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+          >
+            <h2 id="transaction-refunds-heading" className="text-sm font-semibold text-navy-950">
+              Hoàn tiền
+            </h2>
+            <dl className="mt-2 grid grid-cols-2 gap-3 text-[12.5px]">
+              <div className="rounded-inner bg-info-bg p-3">
+                <dt className="text-info-text">Đã hoàn</dt>
+                <dd className="font-semibold tabular-nums text-navy-950">
+                  {formatVndMoney(transaction.refundedAmount)}
+                </dd>
+              </div>
+              <div className="rounded-inner bg-surface-subtle p-3">
+                <dt className="text-text-tertiary">Còn có thể hoàn</dt>
+                <dd className="font-semibold tabular-nums text-navy-950">
+                  {formatVndMoney(transaction.remainingRefundable)}
+                </dd>
+              </div>
+            </dl>
+            <ul className="mt-3 divide-y divide-border">
+              {transaction.refunds.map((refund) => (
+                <li key={refund.id}>
+                  <Link
+                    to={`/transactions/${refund.id}`}
+                    className="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-hover"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-medium text-navy-950">
+                        {refund.description}
+                      </span>
+                      <span className="text-[11.5px] text-text-tertiary">
+                        {formatDateDisplay(refund.transactionDate)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[13px] font-semibold tabular-nums text-info-text">
+                      +{formatVndMoney(refund.amount)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[11.5px] text-text-tertiary">
+              Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.
+            </p>
+          </section>
+        ) : null}
+
+        {transaction.links.originalTransaction ? (
+          <LinkCard
+            icon={<Undo2 className="size-4 text-info-text" aria-hidden="true" />}
+            title="Hoàn tiền cho khoản chi"
+          >
+            <Link
+              to={`/transactions/${transaction.links.originalTransaction.id}`}
+              className="font-semibold text-primary hover:underline"
+            >
+              {transaction.links.originalTransaction.description}
+            </Link>{' '}
+            · {formatVndMoney(transaction.links.originalTransaction.amount)} ·{' '}
+            {formatDateDisplay(transaction.links.originalTransaction.transactionDate)}
+          </LinkCard>
+        ) : null}
+
+        {transaction.links.event ? (
+          <LinkCard
+            icon={<CalendarDays className="size-4 text-primary" aria-hidden="true" />}
+            title="Sự kiện liên kết"
+          >
+            <Link
+              to={`/events/${transaction.links.event.id}`}
+              className="font-semibold text-primary hover:underline"
+            >
+              {transaction.links.event.title}
+            </Link>
+            <p className="mt-1">
+              Hoàn tiền của chi tiêu này cũng làm giảm chi phí thực tế của sự kiện.
+            </p>
+          </LinkCard>
+        ) : null}
+
+        {transaction.links.shoppingItem ? (
+          <LinkCard
+            icon={<ShoppingBag className="size-4 text-primary" aria-hidden="true" />}
+            title="Món mua sắm"
+          >
+            <Link to="/shopping" className="font-semibold text-primary hover:underline">
+              {transaction.links.shoppingItem.name}
+            </Link>
+            <p className="mt-1">Giao dịch được tạo khi đánh dấu món này là đã mua.</p>
+          </LinkCard>
+        ) : null}
+
+        {dialog === 'edit' ? (
+          <TransactionFormDialog
+            transaction={transaction}
+            onClose={closeDialog}
+            onSaved={(message) => {
+              setDialog(null);
+              notify(message);
+            }}
+          />
+        ) : null}
+
+        {dialog === 'refund' ? (
+          <RefundDialog
+            transaction={transaction}
+            today={today}
+            onClose={closeDialog}
+            onSaved={(message) => {
+              setDialog(null);
+              notify(message);
+            }}
+          />
+        ) : null}
+
+        {dialog === 'delete' ? (
+          <Modal title="Xoá giao dịch?" onClose={closeDialog}>
+            {blocker ? (
+              <AlertBanner tone="warning" title="Chưa thể xoá giao dịch này">
+                {blocker}
+              </AlertBanner>
+            ) : (
+              <p className="text-sm leading-6 text-text-secondary">
+                Bạn có chắc muốn xoá{' '}
+                <span className="font-semibold text-navy-950">“{transaction.description}”</span>? Số
+                dư tài khoản sẽ được cập nhật lại.
+              </p>
+            )}
+            {deleteError ? (
+              <div className="mt-3">
+                <AlertBanner tone="danger" role="alert">
+                  {deleteError}
+                </AlertBanner>
+              </div>
+            ) : null}
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="secondary" onClick={closeDialog} disabled={deleting}>
+                Giữ lại
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deleting || Boolean(blocker)}
+                onClick={() => void handleDelete()}
+              >
+                {deleting ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="size-4" aria-hidden="true" />
+                )}
+                Xoá giao dịch
+              </Button>
+            </div>
+          </Modal>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <AppShell
+      profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
+      asOfDate={shellData.asOfDate}
+      notifications={shellData.notifications}
+      notify={notify}
+    >
+      <div className="mx-auto max-w-4xl space-y-5">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px]">
+          <Link
+            to="/transactions"
+            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Giao dịch
+          </Link>
+          <span className="text-text-tertiary">/ Chi tiết</span>
+        </nav>
+        {content}
+      </div>
+      <Toast message={toast?.message ?? null} />
+    </AppShell>
+  );
+}

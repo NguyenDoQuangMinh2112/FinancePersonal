@@ -9,6 +9,8 @@ export const AiMessageDtoSchema = z.object({
   content: z.string(),
   miloMood: MiloMoodSchema.nullable(),
   proposalId: z.uuid().nullable().optional(),
+  /** All proposals of the turn (several when one message listed several items). */
+  proposalIds: z.array(z.uuid()).optional(),
   uiPayloads: z.array(UiPayloadSchema).default([]),
   createdAt: z.string(),
 });

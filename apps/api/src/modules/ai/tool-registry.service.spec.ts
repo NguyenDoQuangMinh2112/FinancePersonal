@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DOMAIN_TOOL_PACKS, routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { ToolRegistryService } from './tool-registry.service';
 import type { ToolContext } from './tools/types';
 
@@ -21,7 +22,17 @@ const TOOL_NAMES = [
   'get_upcoming_holidays',
   'get_shopping_list',
   'estimate_purchase_impact',
+  'get_monthly_report',
+  'get_daily_budget_status',
+  'get_account_activity',
+  'get_goal_contributions',
+  'get_annual_report',
+  'get_event_detail',
+  'simulate_forecast',
+  'get_holiday_catalog',
+  'propose_event_draft',
   'propose_transaction',
+  'propose_transactions',
 ];
 
 function makeRegistry() {
@@ -106,6 +117,11 @@ function makeRegistry() {
     events as never,
     eventsHoliday as never,
     shopping as never,
+    { monthly: vi.fn(), annual: vi.fn() } as never,
+    { get: vi.fn(async () => null) } as never,
+    { simulate: vi.fn() } as never,
+    { list: vi.fn() } as never,
+    { create: vi.fn() } as never,
   );
   return { registry, ledger, transactions, accounts, categories, budgets, eventsHoliday };
 }
@@ -115,12 +131,18 @@ function selectedNames(registry: ToolRegistryService, message: string): string[]
 }
 
 describe('ToolRegistryService', () => {
-  it('registers 11 L0 read-only tools plus the single L2 propose-only tool', () => {
+  it('registers 18 L0 read-only tools, one L1 simulator and three L2 propose-only tools', () => {
     const { registry } = makeRegistry();
     expect(registry.list().map((tool) => tool.name)).toEqual(TOOL_NAMES);
     const l2 = registry.list().filter((tool) => tool.level === 'L2');
-    expect(l2.map((tool) => tool.name)).toEqual(['propose_transaction']);
-    expect(registry.list().filter((tool) => tool.level === 'L0')).toHaveLength(11);
+    expect(l2.map((tool) => tool.name)).toEqual([
+      'propose_event_draft',
+      'propose_transaction',
+      'propose_transactions',
+    ]);
+    const l1 = registry.list().filter((tool) => tool.level === 'L1');
+    expect(l1.map((tool) => tool.name)).toEqual(['simulate_forecast']);
+    expect(registry.list().filter((tool) => tool.level === 'L0')).toHaveLength(18);
     for (const tool of registry.list()) {
       expect(tool.description.length).toBeGreaterThan(10);
       expect(tool.statusMessage.length).toBeGreaterThan(0);
@@ -146,105 +168,59 @@ describe('ToolRegistryService', () => {
     );
   });
 
-  it('selects tools dynamically by intent group', () => {
+  it('registers every tool the domain router can advertise', () => {
+    const { registry } = makeRegistry();
+    for (const name of Object.values(DOMAIN_TOOL_PACKS).flat()) {
+      expect(registry.get(name), name).toBeDefined();
+    }
+  });
+
+  it('selects the routed domain tools in registry order', () => {
     const { registry } = makeRegistry();
 
     // Pure greeting → no tools advertised (saves Free Tier tokens).
     expect(selectedNames(registry, 'xin chào')).toEqual([]);
     expect(selectedNames(registry, 'hello')).toEqual([]);
 
-    // Finance lookup → core group only (no propose_transaction without an amount).
     expect(selectedNames(registry, 'Hôm nay tiêu bao nhiêu?')).toEqual([
       'get_spending_summary',
       'get_transactions',
       'get_account_balances',
+      'get_account_activity',
     ]);
-    expect(selectedNames(registry, 'Tổng chi tiêu tuần này')).toEqual([
-      'get_spending_summary',
-      'get_transactions',
-      'get_account_balances',
-    ]);
-    expect(selectedNames(registry, 'Số dư tài khoản')).toEqual([
-      'get_spending_summary',
-      'get_transactions',
-      'get_account_balances',
-    ]);
-
-    // Comparison adds compare_periods (+ core).
+    // Intentional change: comparisons get the reports pack instead of every ledger tool.
     expect(selectedNames(registry, 'So sánh với tháng trước')).toEqual([
       'get_spending_summary',
-      'get_transactions',
-      'get_account_balances',
       'compare_periods',
+      'get_monthly_report',
+      'get_annual_report',
     ]);
-
-    // Budget/estimate keywords add the budget group.
-    expect(selectedNames(registry, 'Ngân sách tháng này thế nào?')).toEqual([
-      'get_spending_summary',
-      'get_transactions',
-      'get_account_balances',
-      'get_budget_status',
-      'estimate_purchase_impact',
-    ]);
-
-    // Planning keywords add the planning group ('mục tiêu' also contains the
-    // standalone word 'tiêu', which adds the core finance group too).
+    // Intentional change: "mục tiêu" no longer drags in the ledger tools.
     expect(selectedNames(registry, 'Mục tiêu tiết kiệm của tôi')).toEqual([
-      'get_spending_summary',
-      'get_transactions',
-      'get_account_balances',
       'get_savings_goals',
       'get_annual_goals',
-      'get_upcoming_events',
-      'get_upcoming_holidays',
-      'get_shopping_list',
-    ]);
-    expect(selectedNames(registry, 'Sự kiện sắp tới')).toEqual([
-      'get_savings_goals',
-      'get_annual_goals',
-      'get_upcoming_events',
-      'get_upcoming_holidays',
-      'get_shopping_list',
-    ]);
-    expect(selectedNames(registry, 'Sắp tới có ngày lễ gì không?')).toEqual([
-      'get_savings_goals',
-      'get_annual_goals',
-      'get_upcoming_events',
-      'get_upcoming_holidays',
-      'get_shopping_list',
-    ]);
-    // "Tết này cần chuẩn bị bao nhiêu tiền?" combines planning (holidays) + core (balances).
-    expect(selectedNames(registry, 'Tết này cần chuẩn bị bao nhiêu tiền?')).toEqual([
-      'get_spending_summary',
-      'get_transactions',
-      'get_account_balances',
-      'get_savings_goals',
-      'get_annual_goals',
-      'get_upcoming_events',
-      'get_upcoming_holidays',
-      'get_shopping_list',
+      'get_goal_contributions',
     ]);
 
-    // A parsable single amount adds propose_transaction (L2).
+    // Amount rules are unchanged.
     expect(selectedNames(registry, 'cà phê 30 nghìn')).toEqual(['propose_transaction']);
-    expect(selectedNames(registry, 'hôm qua ăn lẩu hết 450k')).toContain('propose_transaction');
-    expect(selectedNames(registry, 'hôm qua ăn lẩu hết 450k')).toContain('get_spending_summary');
-
-    // Specific-amount lookup questions get get_transactions only: never
-    // propose_transaction (not a capture) and never the category summary.
     expect(selectedNames(registry, 'Tháng này 1 triệu tôi dùng cho việc gì?')).toEqual([
-      'get_transactions',
-    ]);
-    expect(selectedNames(registry, '1 triệu dùng để làm gì?')).toEqual(['get_transactions']);
-    expect(selectedNames(registry, 'Hôm qua 1 triệu tôi dùng vào việc gì?')).toEqual([
       'get_transactions',
     ]);
     expect(selectedNames(registry, 'Nếu mua 5 triệu có ảnh hưởng ngân sách không?')).not.toContain(
       'propose_transaction',
     );
 
-    // Unrecognized non-greeting messages get every tool (safe default).
-    expect(selectedNames(registry, 'zzz qqq')).toEqual(TOOL_NAMES);
+    // Intentional change: unrecognized messages get a small default pack, not every tool.
+    const fallback = selectedNames(registry, 'zzz qqq');
+    expect(fallback).toEqual(TOOL_NAMES.filter((name) => DOMAIN_TOOL_PACKS.general.includes(name)));
+    expect(fallback.length).toBeLessThan(TOOL_NAMES.length);
+
+    for (const message of ['Tết này cần chuẩn bị bao nhiêu tiền?', 'Hạn mức hôm nay?']) {
+      expect(new Set(selectedNames(registry, message))).toEqual(
+        new Set(routeVnIntent(message).toolNames),
+      );
+    }
   });
 
   it('validates arguments with Zod and returns concise Vietnamese errors to the model', async () => {

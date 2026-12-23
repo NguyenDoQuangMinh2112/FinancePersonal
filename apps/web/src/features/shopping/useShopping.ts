@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE, type ShoppingItemDto } from '@finmate/contracts';
 import { loadCalendarData } from '@/features/calendar/calendar-storage';
 import { writePreviewCalendarData } from '@/features/calendar/useCalendar';
 import { useAuth } from '@/features/auth/auth-context';
+import { TRANSACTION_INVALIDATION_PREFIXES } from '@/features/transactions/api';
 import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { createPreviewId } from '@/lib/preview-id';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
@@ -16,6 +17,13 @@ import {
   shoppingStorageKey,
 } from './shopping-storage';
 import type { ShoppingData, ShoppingItem } from './types';
+
+/** Purchases create/delete an expense; shopping itself was just refreshed by the queue. */
+function invalidatePurchaseQueries(queryClient: QueryClient): void {
+  for (const queryKey of TRANSACTION_INVALIDATION_PREFIXES) {
+    if (queryKey[0] !== 'shopping') void queryClient.invalidateQueries({ queryKey: [...queryKey] });
+  }
+}
 
 interface CachedSnapshot {
   raw: string | null;
@@ -147,10 +155,6 @@ export function useShopping(): UseShoppingResult {
   );
 
   const queryKey = useMemo(() => ['shopping', userId, timeZone] as const, [timeZone, userId]);
-  const calendarQueryKey = useMemo(
-    () => ['calendar', userId, timeZone] as const,
-    [timeZone, userId],
-  );
   const query = useQuery({
     queryKey,
     queryFn: () => fetchShoppingData(timeZone),
@@ -165,7 +169,7 @@ export function useShopping(): UseShoppingResult {
   }, [query.data, userId]);
 
   const runQueued = useCallback(
-    <T,>(
+    <T>(
       userIdAtCall: string,
       run: () => Promise<{ canonical: ShoppingData; result: T }>,
       optimistic?: ShoppingData,
@@ -268,11 +272,10 @@ export function useShopping(): UseShoppingResult {
         const canonical = await fetchShoppingData(timeZone);
         return { canonical, result: canonical };
       });
-      void queryClient.invalidateQueries({ queryKey: calendarQueryKey });
-      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      invalidatePurchaseQueries(queryClient);
       return result;
     },
-    [calendarQueryKey, queryClient, runQueued, timeZone, userId],
+    [queryClient, runQueued, timeZone, userId],
   );
 
   const revertPurchase = useCallback(
@@ -287,11 +290,10 @@ export function useShopping(): UseShoppingResult {
         const canonical = await fetchShoppingData(timeZone);
         return { canonical, result: canonical };
       });
-      void queryClient.invalidateQueries({ queryKey: calendarQueryKey });
-      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      invalidatePurchaseQueries(queryClient);
       return result;
     },
-    [calendarQueryKey, queryClient, runQueued, timeZone, userId],
+    [queryClient, runQueued, timeZone, userId],
   );
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -335,7 +337,17 @@ export function useShopping(): UseShoppingResult {
       ? getApiErrorMessage(query.error, 'Không thể tải kế hoạch mua sắm. Vui lòng thử lại.')
       : null;
 
-  return { data, userId, isLoading, loadError, retry, save, markPurchased, revertPurchase, refresh };
+  return {
+    data,
+    userId,
+    isLoading,
+    loadError,
+    retry,
+    save,
+    markPurchased,
+    revertPurchase,
+    refresh,
+  };
 }
 
 /** Preview-only purchase: updates the item and adds a local event cost line. */

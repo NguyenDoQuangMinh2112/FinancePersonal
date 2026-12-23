@@ -48,7 +48,6 @@ function prefetchHandlers(to: string) {
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
-  notify: (message: string) => void;
 }
 
 type GroupKey = 'finance' | 'plan' | 'goals' | 'other';
@@ -99,7 +98,7 @@ function SidebarArt() {
   );
 }
 
-export function Sidebar({ open, onClose, notify }: SidebarProps) {
+export function Sidebar({ open, onClose }: SidebarProps) {
   const [openGroups, setOpenGroups] = useState<Record<GroupKey, boolean>>({
     finance: true,
     plan: true,
@@ -110,26 +109,10 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
   const toggleGroup = (key: GroupKey) =>
     setOpenGroups((current) => ({ ...current, [key]: !current[key] }));
 
-  const comingSoon = (label: string) => notify(`Màn hình ${label} sẽ ra mắt ở bước tiếp theo.`);
-
   const itemClass =
     'group flex h-10 w-full items-center gap-2.5 rounded-inner px-2.5 text-[13px] font-medium transition-colors';
   const idleClass = 'text-sidebar-text hover:bg-sidebar-hover hover:text-white';
   const iconSlotClass = 'flex size-7 shrink-0 items-center justify-center rounded-control';
-
-  const renderLink = (label: string, Icon: LucideIcon) => (
-    <button
-      key={label}
-      type="button"
-      onClick={() => comingSoon(label)}
-      className={cn(itemClass, idleClass)}
-    >
-      <span className={iconSlotClass}>
-        <Icon className="size-[18px]" strokeWidth={1.9} aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-    </button>
-  );
 
   const renderNavLink = (to: string, label: string, Icon: LucideIcon, end = true) => (
     <NavLink
@@ -270,7 +253,7 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
             {renderGroupHeader('finance', 'Tài chính', Wallet)}
             {openGroups.finance && (
               <div className="mt-0.5 space-y-0.5 pl-3">
-                {renderLink('Giao dịch', ArrowLeftRight)}
+                {renderNavLink('/transactions', 'Giao dịch', ArrowLeftRight, false)}
                 <NavLink
                   to="/budgets"
                   end
@@ -293,8 +276,8 @@ export function Sidebar({ open, onClose, notify }: SidebarProps) {
                     </>
                   )}
                 </NavLink>
-                {renderLink('Tài khoản', Landmark)}
-                {renderLink('Báo cáo', ChartColumn)}
+                {renderNavLink('/accounts', 'Tài khoản', Landmark, false)}
+                {renderNavLink('/reports', 'Báo cáo', ChartColumn, false)}
               </div>
             )}
           </div>

@@ -24,7 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import type { CategoryDto } from '@finmate/contracts';
+import { DEFAULT_TIMEZONE, type CategoryDto } from '@finmate/contracts';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
@@ -48,6 +48,7 @@ import { intentPrefetch } from '@/lib/lazy-component';
 import { createPreviewId } from '@/lib/preview-id';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
+import { CostLineTransactionActions } from './components/CostLineTransactionActions';
 import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
 import {
   formatDateVi,
@@ -274,9 +275,7 @@ export function EventDetailPage() {
         if (USE_PREVIEW_STORES) {
           await saveShopping({
             items: shoppingData.items.map((item) =>
-              item.eventId === event.id
-                ? { ...item, eventId: null, eventCostLineId: null }
-                : item,
+              item.eventId === event.id ? { ...item, eventId: null, eventCostLineId: null } : item,
             ),
           });
         } else {
@@ -313,7 +312,10 @@ export function EventDetailPage() {
         ? { category: costCategory.trim() }
         : {}
       : costCategoryId
-        ? { categoryId: costCategoryId, ...(selectedCategory ? { category: selectedCategory.label } : {}) }
+        ? {
+            categoryId: costCategoryId,
+            ...(selectedCategory ? { category: selectedCategory.label } : {}),
+          }
         : {};
     const saved = await persist(
       {
@@ -768,10 +770,21 @@ export function EventDetailPage() {
                           handleDeleteCost(line.id, line.title);
                         }}
                         aria-label={`Xoá chi phí ${line.title}`}
-                        className="flex size-8 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text"
+                        // The API refuses to delete a linked line (EVENT_EXPENSE_LINKED): unlink first.
+                        disabled={Boolean(line.transaction)}
+                        title={line.transaction ? 'Bỏ liên kết giao dịch trước khi xoá' : undefined}
+                        className="flex size-8 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                       </button>
+                      {/* The preview store has no ledger, so these actions are API-only. */}
+                      {USE_PREVIEW_STORES ? null : (
+                        <CostLineTransactionActions
+                          line={line}
+                          timeZone={user?.timezone ?? DEFAULT_TIMEZONE}
+                          onDone={notify}
+                        />
+                      )}
                     </li>
                   );
                 })}

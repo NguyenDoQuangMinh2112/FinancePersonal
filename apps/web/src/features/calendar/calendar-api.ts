@@ -8,6 +8,7 @@ import type {
   UpcomingHolidaysResponse,
 } from '@finmate/contracts';
 import { apiRequest } from '@/lib/api-client';
+import { addDays } from './date-utils';
 import type {
   CalendarData,
   CalendarEvent,
@@ -116,7 +117,10 @@ export function mapEventDetailToCalendarEvent(
 ): CalendarEvent {
   const start = localParts(dto.startAt, timeZone);
   const end = localParts(dto.endAt, timeZone);
-  const endDate = end.date < start.date ? start.date : end.date;
+  // All-day events from the holiday catalog and drafts end at the next local midnight (exclusive).
+  const lastDate =
+    dto.allDay && end.time === '00:00' && end.date > start.date ? addDays(end.date, -1) : end.date;
+  const endDate = lastDate < start.date ? start.date : lastDate;
   const reminder: EventReminder =
     dto.reminderMinutesBefore === null
       ? 'NONE'
@@ -139,11 +143,10 @@ export function mapEventDetailToCalendarEvent(
     costLines: dto.costLines.map((line) => ({
       id: line.id,
       title: line.title,
-      ...(line.category
-        ? { category: line.category.name, categoryId: line.category.id }
-        : {}),
+      ...(line.category ? { category: line.category.name, categoryId: line.category.id } : {}),
       plannedAmount: moneyStringToNumber(line.plannedAmount),
       actualAmount: moneyStringToNumber(line.actualAmount),
+      ...(line.transaction ? { transaction: line.transaction } : {}),
     })),
     checklist: dto.checklistItems.map((item) => ({
       id: item.id,

@@ -111,11 +111,14 @@ export class CategoriesService {
       );
     }
 
-    const [transactionCount, eventExpenseCount] = await Promise.all([
+    // Every FK to categories is ON DELETE RESTRICT, so any reference must block the delete here.
+    const counts = await Promise.all([
       this.prisma.transaction.count({ where: { userId, categoryId: id } }),
       this.prisma.eventExpense.count({ where: { userId, categoryId: id } }),
+      this.prisma.budgetItem.count({ where: { userId, categoryId: id } }),
+      this.prisma.recurringTransaction.count({ where: { userId, categoryId: id } }),
     ]);
-    if (transactionCount > 0 || eventExpenseCount > 0) {
+    if (counts.some((count) => count > 0)) {
       throw conflict(
         API_ERROR_CODES.CATEGORY_IN_USE,
         'Category is referenced by existing records; archive it instead.',

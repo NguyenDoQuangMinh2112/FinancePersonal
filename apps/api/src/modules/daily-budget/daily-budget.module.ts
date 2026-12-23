@@ -5,5 +5,6 @@ import { DailyBudgetService } from './daily-budget.service';
 @Module({
   controllers: [DailyBudgetController],
   providers: [DailyBudgetService],
+  exports: [DailyBudgetService],
 })
 export class DailyBudgetModule {}

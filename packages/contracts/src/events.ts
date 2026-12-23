@@ -193,6 +193,8 @@ export interface EventDto {
   status: EventStatus;
   reminderMinutesBefore: number | null;
   notes: string | null;
+  /** D20 catalog key for imported/confirmed holidays; read-only, `null` otherwise. */
+  holidayKey: string | null;
   createdAt: string;
   updatedAt: string;
 }

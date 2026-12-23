@@ -215,6 +215,10 @@ export function useCalendar(): UseCalendarResult {
       );
       return result.finally(() => {
         state.pending = Math.max(0, state.pending - 1);
+        // Adding/removing events changes which holidays show as already added.
+        for (const key of [['calendar-holidays'], ['upcoming-holidays']]) {
+          void queryClient.invalidateQueries({ queryKey: key });
+        }
       });
     },
     [queryClient, queryKey, timeZone, userId],
