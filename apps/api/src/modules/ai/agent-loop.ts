@@ -1,6 +1,14 @@
 import { birthdayInYear, type MiloMood, type UiPayload } from '@finmate/contracts';
 import {
+  correctionMessage,
+  evidenceFromToolContent,
+  evidenceNumbers,
+  verifyAnswer,
+  type AnswerIssueCode,
+} from '../../domain/assistant/answer-verifier';
+import {
   extractAmountAndDate,
+  extractVnAmounts,
   parseVnExpenseItems,
 } from '../../domain/assistant/vn-expense-parser';
 import { daysBetweenSolarDates } from '../../domain/events/lunar-calendar';
@@ -16,7 +24,12 @@ import {
 } from '../../domain/assistant/vn-date-range';
 import { hasVnAmountLookupIntent } from '../../domain/assistant/vn-query-intent';
 import { routeVnIntent, type AssistantDomain } from '../../domain/assistant/vn-intent-router';
-import type { AssistantLoopEvent, AssistantOutcome } from './assistant-types';
+import type {
+  AnswerVerification,
+  AssistantLoopEvent,
+  AssistantOutcome,
+  AssistantUsage,
+} from './assistant-types';
 import type { LlmChatRequest, LlmGenerateOutcome, LlmMessage, LlmProviderName } from './llm/types';
 import { normalizeFinalAnswer } from './llm/types';
 import type { AnyToolDefinition, ToolContext, ToolResult } from './tools/types';
@@ -345,6 +358,9 @@ function finalMood(toolMood: MiloMood | undefined, parsedMood: MiloMood | undefi
  * - Invalid JSON / Zod errors / unknown or unselected tools are fed back as tool
  *   messages so the model can self-correct.
  * - L2 propose_transaction stops the loop immediately with a proposal draft.
+ * - The final answer passes `verifyAnswer` (amounts grounded in this turn's tool data, no
+ *   false "saved" claim, no internal names) or gets one retry with the findings; still
+ *   failing, the last tool's deterministic text is shown instead (or the rules fallback).
  * - If every LLM provider fails, yields `fallback` so the orchestrator can run
  *   the zero-cost rules fallback; at max iterations it answers with the last
  *   successful tool's deterministic Vietnamese fallback text.
@@ -377,6 +393,12 @@ export async function* runAgentLoop(
     model: null,
   };
   let iterations = 0;
+  const usage: AssistantUsage = { llmCalls: 0, inputTokens: 0, outputTokens: 0 };
+  const usageSoFar = () => (usage.llmCalls > 0 ? { usage: { ...usage } } : {});
+  // Numbers the answer may cite: the user's own amounts, then every tool result of the turn.
+  const evidence = extractVnAmounts(input.message);
+  const flagged = new Set<AnswerIssueCode>();
+  let corrected = false;
 
   const errorToolMessage = (toolCallId: string, name: string, error: string): LlmMessage => ({
     role: 'tool',
@@ -392,22 +414,48 @@ export async function* runAgentLoop(
       input.requestId,
     );
     if (outcome.provider === 'rules' || !outcome.turn) {
-      yield { type: 'fallback' };
+      yield { type: 'fallback', ...usageSoFar() };
       return;
     }
     lastMeta = { provider: outcome.provider, model: outcome.model };
     const turn = outcome.turn;
+    usage.llmCalls += 1;
+    usage.inputTokens += turn.usage?.inputTokens ?? 0;
+    usage.outputTokens += turn.usage?.outputTokens ?? 0;
 
     if (turn.toolCalls.length === 0) {
       const final = normalizeFinalAnswer(turn.text);
+      const issues = final.text ? verifyAnswer(final.text, evidence) : [];
+      for (const issue of issues) flagged.add(issue.code);
+      if (issues.length > 0 && !corrected && iteration < MAX_TOOL_ITERATIONS - 1) {
+        // One retry with the findings; the rejected answer never reaches the user.
+        corrected = true;
+        messages.push({ role: 'assistant', content: turn.text });
+        messages.push({ role: 'user', content: correctionMessage(issues) });
+        yield { type: 'status', message: 'Milo đang kiểm tra lại số liệu...' };
+        continue;
+      }
+      const verification: AnswerVerification = {
+        status: issues.length > 0 ? 'replaced' : corrected ? 'corrected' : 'passed',
+        issues: [...flagged],
+      };
+      const replacement = issues.length > 0 ? lastResult?.fallbackText : undefined;
+      if (issues.length > 0 && replacement === undefined) {
+        yield { type: 'fallback', ...usageSoFar(), verification };
+        return;
+      }
       const answer: AssistantOutcome = {
-        text: final.text || lastResult?.fallbackText || 'Mình đã xem xong thông tin của bạn.',
+        text:
+          replacement ??
+          (final.text || lastResult?.fallbackText || 'Mình đã xem xong thông tin của bạn.'),
         mood: finalMood(lastResult?.suggestedMood, final.mood),
         provider: outcome.provider,
         model: outcome.model,
         toolsUsed: [...toolsUsed],
         iterations,
         ...(uiPayloads.length > 0 ? { uiPayloads: [...uiPayloads] } : {}),
+        usage: { ...usage },
+        verification,
       };
       yield { type: 'answer', outcome: answer };
       return;
@@ -448,6 +496,9 @@ export async function* runAgentLoop(
       try {
         const result = await deps.registry.execute(call.name, args, input.ctx);
         lastResult = result;
+        evidenceFromToolContent(result.content, evidence);
+        evidenceNumbers(result.fallbackText, evidence);
+        evidenceNumbers(result.uiPayload, evidence);
         if (result.uiPayload) {
           const key = JSON.stringify(result.uiPayload);
           if (!seenUiPayloads.has(key)) {
@@ -468,6 +519,7 @@ export async function* runAgentLoop(
             ...(uiPayloads.length > 0 ? { uiPayloads: [...uiPayloads] } : {}),
             ...(result.proposal ? { proposal: result.proposal } : {}),
             ...(result.proposals ? { proposals: result.proposals } : {}),
+            usage: { ...usage },
           };
           yield { type: 'answer', outcome: answer };
           return;
@@ -496,9 +548,10 @@ export async function* runAgentLoop(
       toolsUsed: [...toolsUsed],
       iterations,
       ...(uiPayloads.length > 0 ? { uiPayloads: [...uiPayloads] } : {}),
+      ...usageSoFar(),
     };
     yield { type: 'answer', outcome: answer };
     return;
   }
-  yield { type: 'fallback' };
+  yield { type: 'fallback', ...usageSoFar() };
 }

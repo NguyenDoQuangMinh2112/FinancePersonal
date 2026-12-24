@@ -134,6 +134,39 @@ describe('LlmGatewayService (tool calling)', () => {
     expect(outcome.turn).toEqual({ text: 'Hôm nay bạn chưa chi gì.', toolCalls: [] });
   });
 
+  it('reports the token usage Groq and Gemini return (Gemini thinking counts as output)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          choices: [{ message: { content: 'Xin chào!' } }],
+          usage: { prompt_tokens: 1200, completion_tokens: 85, total_tokens: 1285 },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({}, false, 400))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidates: [{ content: { parts: [{ text: 'Xin chào!' }] } }],
+          usageMetadata: {
+            promptTokenCount: 900,
+            candidatesTokenCount: 20,
+            thoughtsTokenCount: 60,
+          },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ GROQ_CLOUD_API_KEY: 'test-groq-key', GEMINI_API_KEY: 'test-gemini-key' }),
+    );
+
+    const groq = await gateway.generate(REQUEST, REQUEST_ID);
+    const gemini = await gateway.generate(REQUEST, REQUEST_ID);
+
+    expect(groq.turn?.usage).toEqual({ inputTokens: 1200, outputTokens: 85 });
+    expect(gemini.provider).toBe('gemini');
+    expect(gemini.turn?.usage).toEqual({ inputTokens: 900, outputTokens: 80 });
+  });
+
   it('falls back to Gemini with functionDeclarations and skips thought parts', async () => {
     const fetchMock = vi
       .fn()
@@ -165,7 +198,7 @@ describe('LlmGatewayService (tool calling)', () => {
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
     expect(outcome.provider).toBe('gemini');
-    expect(outcome.model).toBe('gemini-2.5-flash');
+    expect(outcome.model).toBe('gemini-3.5-flash-lite');
     expect(outcome.turn?.text).toBe('');
     expect(outcome.turn?.toolCalls).toEqual([
       {
@@ -176,7 +209,7 @@ describe('LlmGatewayService (tool calling)', () => {
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const geminiCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
-    expect(geminiCall[0]).toContain('gemini-2.5-flash:generateContent');
+    expect(geminiCall[0]).toContain('gemini-3.5-flash-lite:generateContent');
     const geminiBody = JSON.parse(String(geminiCall[1].body)) as Record<string, unknown>;
     expect(geminiBody.systemInstruction).toEqual({ parts: [{ text: REQUEST.system }] });
     // Gemini receives the sanitized OpenAPI-subset schema (uppercase types, no additionalProperties).
@@ -249,12 +282,14 @@ describe('LlmGatewayService (tool calling)', () => {
       contents: Array<{ role: string; parts: Array<Record<string, unknown>> }>;
     };
     expect(body.contents.map((item) => item.role)).toEqual(['user', 'model', 'user']);
+    // These calls came from another provider (no signature), so the first gets Google's skip value.
     expect(body.contents[1]?.parts).toEqual([
       {
         functionCall: {
           name: 'get_spending_summary',
           args: { fromDate: '2026-12-21', toDate: '2026-12-21' },
         },
+        thoughtSignature: 'skip_thought_signature_validator',
       },
       { functionCall: { name: 'get_transactions', args: {} } },
     ]);
@@ -272,6 +307,68 @@ describe('LlmGatewayService (tool calling)', () => {
           response: { content: '{"transactions":[]}' },
         },
       },
+    ]);
+  });
+
+  it("sends Gemini's thought signature back with its own tool call (Gemini 3 answers 400 without it)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: { name: 'get_spending_summary', args: {} },
+                    thoughtSignature: 'sig-from-gemini',
+                  },
+                  { functionCall: { name: 'get_transactions', args: {} } },
+                ],
+              },
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ candidates: [{ content: { parts: [{ text: 'Xong rồi.' }] } }] }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ GEMINI_API_KEY: 'test-gemini-key', MILO_LLM_PROVIDER: 'gemini' }),
+    );
+
+    const first = await gateway.generate(REQUEST, REQUEST_ID);
+    const calls = first.turn?.toolCalls ?? [];
+    expect(calls.map((call) => call.thoughtSignature)).toEqual(['sig-from-gemini', undefined]);
+
+    await gateway.generate(
+      {
+        ...REQUEST,
+        messages: [
+          ...REQUEST.messages,
+          { role: 'assistant', content: '', toolCalls: calls },
+          ...calls.map((call) => ({
+            role: 'tool' as const,
+            toolCallId: call.id,
+            name: call.name,
+            content: '{}',
+          })),
+        ],
+      },
+      REQUEST_ID,
+    );
+
+    const body = JSON.parse(
+      String((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body),
+    ) as { contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> };
+    // Gemini's own step goes back exactly as it came: signature on the first call only.
+    expect(body.contents[1]?.parts).toEqual([
+      {
+        functionCall: { name: 'get_spending_summary', args: {} },
+        thoughtSignature: 'sig-from-gemini',
+      },
+      { functionCall: { name: 'get_transactions', args: {} } },
     ]);
   });
 
@@ -306,7 +403,7 @@ describe('LlmGatewayService (tool calling)', () => {
     expect(outcome).toEqual({ provider: 'rules', model: null, turn: null });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(requestBody(fetchMock, 0)).toMatchObject({ model: 'openai/gpt-oss-120b' });
-    expect(requestUrl(fetchMock, 1)).toContain('gemini-2.5-flash:generateContent');
+    expect(requestUrl(fetchMock, 1)).toContain('gemini-3.5-flash-lite:generateContent');
     expect(requestUrl(fetchMock, 2)).toBe('https://openrouter.ai/api/v1/chat/completions');
     expect(requestBody(fetchMock, 2)).toMatchObject({ model: OPENROUTER_DEFAULT_MODEL });
   });
@@ -406,7 +503,7 @@ describe('LlmGatewayService (tool calling)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('can force a single provider (gemini only)', async () => {
+  it('can force a single provider (gemini only) and take its model from GEMINI_MODEL', async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({ candidates: [{ content: { parts: [{ text: 'Chỉ Gemini.' }] } }] }),
     );
@@ -415,15 +512,16 @@ describe('LlmGatewayService (tool calling)', () => {
       configWith({
         GROQ_CLOUD_API_KEY: 'test-groq-key',
         GEMINI_API_KEY: 'test-gemini-key',
+        GEMINI_MODEL: 'gemini-flash-latest',
         MILO_LLM_PROVIDER: 'gemini',
       }),
     );
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(outcome.provider).toBe('gemini');
+    expect(outcome).toMatchObject({ provider: 'gemini', model: 'gemini-flash-latest' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toContain('gemini-2.5-flash');
+    expect(requestUrl(fetchMock, 0)).toContain('/models/gemini-flash-latest:generateContent');
   });
 
   it('can force OpenRouter only and accepts the legacy OPEN_ROUTER env alias', async () => {

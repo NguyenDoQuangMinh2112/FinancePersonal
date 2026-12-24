@@ -1,5 +1,11 @@
 import { TransientLlmError } from './llm-errors';
-import type { LlmChatRequest, LlmMessage, LlmToolCall, LlmTurnResult } from './types';
+import {
+  usageField,
+  type LlmChatRequest,
+  type LlmMessage,
+  type LlmToolCall,
+  type LlmTurnResult,
+} from './types';
 
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 // gpt-oss spends part of this budget on (hidden) reasoning tokens before the
@@ -58,6 +64,7 @@ interface GroqResponseBody {
       }>;
     };
   }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
 /**
@@ -125,5 +132,9 @@ export async function callGroq(
   if (toolCalls.length === 0 && !text.trim()) {
     throw new Error('Groq response had no message content');
   }
-  return { text, toolCalls };
+  return {
+    text,
+    toolCalls,
+    ...usageField(parsed.usage?.prompt_tokens, parsed.usage?.completion_tokens),
+  };
 }

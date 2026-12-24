@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppEnv } from '../../../config/env';
-import { callGemini, GEMINI_MODEL } from './gemini.provider';
+import { callGemini, GEMINI_DEFAULT_MODEL } from './gemini.provider';
 import { callGroq } from './groq.provider';
 import { TransientLlmError } from './llm-errors';
 import { callOpenRouter, OPENROUTER_DEFAULT_MODEL } from './openrouter.provider';
@@ -24,7 +24,7 @@ function isTransient(error: unknown): boolean {
 }
 
 /**
- * Free-First LLM chain per turn: Groq (gpt-oss-120b) -> Gemini (2.5 Flash) ->
+ * Free-First LLM chain per turn: Groq (gpt-oss-120b) -> Gemini (Flash-Lite, GEMINI_MODEL) ->
  * OpenRouter (free-tier model, configurable) -> caller runs the deterministic
  * rules fallback. `MILO_LLM_PROVIDER` can force a single provider for
  * demos/tests. A transient failure (429/5xx/timeout) gets one retry before the
@@ -38,6 +38,7 @@ export class LlmGatewayService {
   private readonly geminiApiKey?: string;
   private readonly openRouterApiKey?: string;
   private readonly groqModel: string;
+  private readonly geminiModel: string;
   private readonly openRouterModel: string;
   private readonly provider: AppEnv['MILO_LLM_PROVIDER'];
   private readonly timeoutMs: number;
@@ -49,6 +50,7 @@ export class LlmGatewayService {
       config.get('OPENROUTER_API_KEY', { infer: true }) ??
       config.get('OPEN_ROUTER', { infer: true });
     this.groqModel = config.get('GROQ_MODEL', { infer: true });
+    this.geminiModel = config.get('GEMINI_MODEL', { infer: true }) ?? GEMINI_DEFAULT_MODEL;
     this.openRouterModel =
       config.get('OPENROUTER_MODEL', { infer: true }) ?? OPENROUTER_DEFAULT_MODEL;
     this.provider = config.get('MILO_LLM_PROVIDER', { infer: true });
@@ -70,11 +72,18 @@ export class LlmGatewayService {
     }
 
     if (this.geminiApiKey && allow('gemini')) {
-      const turn = await this.tryProvider('gemini', GEMINI_MODEL, fallbackReasons, (signal) =>
-        callGemini(this.geminiApiKey as string, request, signal),
+      const turn = await this.tryProvider('gemini', this.geminiModel, fallbackReasons, (signal) =>
+        callGemini(this.geminiApiKey as string, this.geminiModel, request, signal),
       );
       if (turn) {
-        return this.resolved('gemini', GEMINI_MODEL, turn, requestId, startedAt, fallbackReasons);
+        return this.resolved(
+          'gemini',
+          this.geminiModel,
+          turn,
+          requestId,
+          startedAt,
+          fallbackReasons,
+        );
       }
     }
 
@@ -117,6 +126,8 @@ export class LlmGatewayService {
         model,
         toolCalls: turn ? turn.toolCalls.map((call) => call.name) : [],
         hasFinalText: Boolean(turn?.text.trim()),
+        inputTokens: turn?.usage?.inputTokens ?? null,
+        outputTokens: turn?.usage?.outputTokens ?? null,
         latencyMs: Date.now() - startedAt,
         fallbackReason: fallbackReasons.length ? fallbackReasons.join('; ') : null,
       }),

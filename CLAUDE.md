@@ -110,6 +110,14 @@ and every 24 h it adds each user's Vietnamese holidays (D20 catalog + planner ex
 "Sinh nhật của bạn" (from `users.birth_date`) for the next 365 days, keyed by `events.holiday_key`.
 A user-deleted event keeps its key, so it is never re-added. Registration and birth-date changes
 also trigger it; under `NODE_ENV=test` only the explicit calls run.
+Milo's final LLM answer goes through `domain/assistant/answer-verifier.ts` before it is sent: every
+VND amount must appear in that turn's tool results or the user's own message, the answer must not
+claim Milo saved or changed anything (only proposals do), and it must not leak tool names or JSON.
+A failing answer gets one correction round, then the tool's deterministic text or the `rules`
+fallback replaces it. A new tool whose figures users should see must return them in its
+`content`/`fallbackText`/`uiPayload`, or correct answers get replaced. Each turn stores `usage`
+(LLM calls, tokens), `verification` and `requestId` in `ai_messages.metadata` and logs one PII-free
+`milo_turn` line.
 **`docs/BACKEND.md` lists several of these as "deferred" — that doc is stale; trust
 `apps/api/src/modules/*` and `apps/api/prisma/schema.prisma` over the prose docs for what is
 actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout status.**
@@ -177,7 +185,8 @@ See `.env.example`. Required at API boot (fails fast if missing/invalid): `DATAB
 `JWT_ACCESS_SECRET` (≥32 chars), `WEB_ORIGIN`. `COOKIE_SECURE=true` is required in production
 (HTTPS). `GROQ_CLOUD_API_KEY`/`GEMINI_API_KEY`/`OPENROUTER_API_KEY` are optional and consumed by
 the Milo AI agent's `LlmGatewayService` (`apps/api/src/modules/ai/llm/`) — absent, it falls
-straight to the deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-oss-120b`) and
+straight to the deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-oss-120b`),
+`GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-2.5-flash` is closed to new keys) and
 `OPENROUTER_MODEL` (default `openai/gpt-oss-120b:free`) pin model names, since free-tier lineups
 change over time. `MILO_LLM_PROVIDER` (`auto|groq|gemini|openrouter|rules`, default `auto`) forces a
 single step instead of the normal Groq → Gemini → OpenRouter → rules cascade (e2e tests force

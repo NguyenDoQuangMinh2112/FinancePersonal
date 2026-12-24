@@ -1,5 +1,11 @@
 import { TransientLlmError } from './llm-errors';
-import type { LlmChatRequest, LlmMessage, LlmToolCall, LlmTurnResult } from './types';
+import {
+  usageField,
+  type LlmChatRequest,
+  type LlmMessage,
+  type LlmToolCall,
+  type LlmTurnResult,
+} from './types';
 
 export const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 export const OPENROUTER_DEFAULT_MODEL = 'openai/gpt-oss-120b:free';
@@ -59,6 +65,7 @@ interface OpenRouterResponseBody {
     finish_reason?: string | null;
   }>;
   error?: { message?: string };
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
 /**
@@ -126,5 +133,9 @@ export async function callOpenRouter(
   if (toolCalls.length === 0 && !text.trim()) {
     throw new Error('OpenRouter response had no message content');
   }
-  return { text, toolCalls };
+  return {
+    text,
+    toolCalls,
+    ...usageField(parsed.usage?.prompt_tokens, parsed.usage?.completion_tokens),
+  };
 }

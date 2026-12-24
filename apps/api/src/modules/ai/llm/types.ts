@@ -17,6 +17,8 @@ export interface LlmToolCall {
   name: string;
   /** Raw JSON string as produced by the model (may be invalid JSON — the loop feeds that error back). */
   argumentsRaw: string;
+  /** Gemini 3 opaque signature: it must go back with the call, or the next Gemini request is a 400. */
+  thoughtSignature?: string;
 }
 
 /** Provider-agnostic chat history turn (system prompt is passed separately). */
@@ -31,10 +33,27 @@ export interface LlmChatRequest {
   tools: LlmToolSpec[];
 }
 
+/** Tokens one provider call used, as the provider reported them (reasoning counts as output). */
+export interface LlmUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 /** One model turn: either tool calls to execute, or a final text answer (`toolCalls` empty). */
 export interface LlmTurnResult {
   text: string;
   toolCalls: LlmToolCall[];
+  /** Absent when the provider reported no usage. */
+  usage?: LlmUsage;
+}
+
+/** `{ usage }` to spread into a turn result, or nothing when the provider sent no counts. */
+export function usageField(
+  inputTokens: number | undefined,
+  outputTokens: number | undefined,
+): { usage?: LlmUsage } {
+  if (typeof inputTokens !== 'number' && typeof outputTokens !== 'number') return {};
+  return { usage: { inputTokens: inputTokens ?? 0, outputTokens: outputTokens ?? 0 } };
 }
 
 /** Gateway result: `rules` / `turn: null` means every LLM failed and the caller must run the rules fallback. */

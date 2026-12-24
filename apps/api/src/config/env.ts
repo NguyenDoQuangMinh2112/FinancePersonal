@@ -68,6 +68,9 @@ export const envSchema = z.object({
   GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
   // OpenRouter model slug (free-tier variants usually end with `:free`).
   OPENROUTER_MODEL: z.string().min(1).default('openai/gpt-oss-120b:free'),
+  // Google retires Gemini models for new keys (gemini-2.5-flash now answers 404 "no longer
+  // available to new users"); unset means GEMINI_DEFAULT_MODEL in gemini.provider.ts.
+  GEMINI_MODEL: z.string().min(1).optional(),
   // "auto" is the normal Groq -> Gemini -> OpenRouter -> rules cascade; force a single step
   // for cost control, demos, or when a provider's quota is temporarily exhausted.
   MILO_LLM_PROVIDER: z.enum(['auto', 'groq', 'gemini', 'openrouter', 'rules']).default('auto'),

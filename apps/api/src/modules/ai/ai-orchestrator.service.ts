@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { SseEvent } from '@finmate/contracts';
 import { formatDateOnly, todayInTimeZone } from '../../common/date';
@@ -8,7 +8,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { runAgentLoop } from './agent-loop';
-import type { AssistantOutcome } from './assistant-types';
+import type { AnswerVerification, AssistantOutcome, AssistantUsage } from './assistant-types';
 import { LlmGatewayService } from './llm/llm-gateway.service';
 import { ProposalService, type ProposalDto } from './proposal.service';
 import { RulesAssistantService } from './rules-assistant.service';
@@ -41,6 +41,8 @@ export function stripNul<T>(value: T): T {
  */
 @Injectable()
 export class AiOrchestratorService {
+  private readonly logger = new Logger(AiOrchestratorService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: LlmGatewayService,
@@ -72,6 +74,7 @@ export class AiOrchestratorService {
 
     yield { event: 'status', data: { message: 'Milo đang đọc tin nhắn của bạn...' } };
 
+    const startedAt = Date.now();
     const now = new Date();
     const [timezone, profile] = await Promise.all([
       this.transactions.requireUserTimezone(userId),
@@ -83,6 +86,9 @@ export class AiOrchestratorService {
     const { data: categories } = await this.categories.list(userId, { includeArchived: false });
 
     let outcome: AssistantOutcome | null = null;
+    // What the LLM used before the turn fell back to rules (the rules outcome has neither).
+    let fallbackUsage: AssistantUsage | undefined;
+    let fallbackVerification: AnswerVerification | undefined;
 
     for await (const event of runAgentLoop(
       {
@@ -99,8 +105,10 @@ export class AiOrchestratorService {
       } else if (event.type === 'answer') {
         outcome = event.outcome;
       } else {
-        // Every LLM provider failed (or was forced to rules): zero-cost
-        // deterministic fallback that still executes the same L0 tools.
+        // Every LLM provider failed (or was forced to rules), or its answer failed the check:
+        // zero-cost deterministic fallback that still executes the same L0 tools.
+        fallbackUsage = event.usage;
+        fallbackVerification = event.verification;
         for await (const fallbackEvent of this.rules.respond({ message, ctx })) {
           if (fallbackEvent.type === 'status') {
             yield { event: 'status', data: { message: fallbackEvent.message } };
@@ -122,6 +130,8 @@ export class AiOrchestratorService {
       },
     );
     const uiPayloads = finalOutcome.uiPayloads ?? [];
+    const usage = finalOutcome.usage ?? fallbackUsage;
+    const verification = finalOutcome.verification ?? fallbackVerification;
 
     const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
     const { proposalDtos } = await this.prisma.$transaction(async (tx) => {
@@ -165,6 +175,10 @@ export class AiOrchestratorService {
         iterations: finalOutcome.iterations,
         // Routed domain names only (never the raw message or amounts).
         domains: routeVnIntent(message).domains,
+        // Ties this message to its LLM/turn log lines.
+        requestId,
+        ...(usage ? { usage } : {}),
+        ...(verification ? { verification } : {}),
       };
       if (createdProposals[0]) metadata.proposalId = createdProposals[0].proposalId;
       if (createdProposals.length > 1) {
@@ -185,6 +199,24 @@ export class AiOrchestratorService {
       await tx.aiConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
       return { proposalDtos: createdProposals };
     });
+
+    // One PII-free line per turn; the per-call gateway lines share its requestId.
+    this.logger.log(
+      JSON.stringify({
+        requestId,
+        event: 'milo_turn',
+        provider: finalOutcome.provider,
+        model: finalOutcome.model,
+        iterations: finalOutcome.iterations,
+        toolsUsed: finalOutcome.toolsUsed,
+        llmCalls: usage?.llmCalls ?? 0,
+        inputTokens: usage?.inputTokens ?? 0,
+        outputTokens: usage?.outputTokens ?? 0,
+        verification: verification?.status ?? null,
+        issues: verification?.issues ?? [],
+        latencyMs: Date.now() - startedAt,
+      }),
+    );
 
     yield { event: 'milo_mood', data: { mood: finalOutcome.mood } };
     yield { event: 'text_delta', data: { delta: finalOutcome.text } };

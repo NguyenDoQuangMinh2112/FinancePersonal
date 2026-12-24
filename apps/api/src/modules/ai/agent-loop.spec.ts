@@ -10,7 +10,7 @@ import {
   type AgentLoopInput,
 } from './agent-loop';
 import type { AssistantLoopEvent, AssistantOutcome } from './assistant-types';
-import type { LlmChatRequest, LlmGenerateOutcome, LlmToolCall } from './llm/types';
+import type { LlmChatRequest, LlmGenerateOutcome, LlmToolCall, LlmUsage } from './llm/types';
 import {
   ToolError,
   type AnyToolDefinition,
@@ -91,11 +91,15 @@ function call(id: string, name: string, args: unknown): LlmToolCall {
   };
 }
 
-function groqTurn(text: string, toolCalls: LlmToolCall[] = []): LlmGenerateOutcome {
+function groqTurn(
+  text: string,
+  toolCalls: LlmToolCall[] = [],
+  usage?: LlmUsage,
+): LlmGenerateOutcome {
   return {
     provider: 'groq',
     model: 'openai/gpt-oss-120b',
-    turn: { text, toolCalls },
+    turn: { text, toolCalls, ...(usage ? { usage } : {}) },
   };
 }
 
@@ -547,6 +551,88 @@ describe('runAgentLoop (tool calling)', () => {
     });
   });
 
+  describe('answer check', () => {
+    const summary = async (): Promise<ToolResult> => ({
+      content: JSON.stringify({ totalExpense: '50000.00' }),
+      fallbackText: 'Hôm nay bạn đã chi 50.000đ.',
+      suggestedMood: 'encouragement',
+    });
+    const summaryCall = call('c1', 'get_spending_summary', { fromDate: TODAY, toDate: TODAY });
+
+    it('sends an answer with an ungrounded amount back once and keeps the fixed one', async () => {
+      const { registry } = makeRegistry([SUMMARY_TOOL], summary);
+      const { gateway, requests } = makeGateway([
+        groqTurn('', [summaryCall], { inputTokens: 900, outputTokens: 40 }),
+        groqTurn('Hôm nay bạn chi 75.000đ.', [], { inputTokens: 1000, outputTokens: 20 }),
+        groqTurn('Hôm nay bạn chi 50.000đ.', [], { inputTokens: 1100, outputTokens: 15 }),
+      ]);
+
+      const events = await collect(
+        run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry }),
+      );
+
+      expect(events.flatMap((event) => (event.type === 'status' ? [event.message] : []))).toEqual([
+        SUMMARY_TOOL.statusMessage,
+        'Milo đang kiểm tra lại số liệu...',
+      ]);
+      expect(outcomeOf(events)).toMatchObject({
+        text: 'Hôm nay bạn chi 50.000đ.',
+        iterations: 3,
+        usage: { llmCalls: 3, inputTokens: 3000, outputTokens: 75 },
+        verification: { status: 'corrected', issues: ['UNGROUNDED_AMOUNT'] },
+      });
+      // The rejected answer and the findings go back to the model, never to the user.
+      const retry = requests[2]!.messages;
+      expect(retry.at(-2)).toEqual({ role: 'assistant', content: 'Hôm nay bạn chi 75.000đ.' });
+      const feedback = retry.at(-1);
+      expect(feedback?.role).toBe('user');
+      expect(feedback?.content).toContain('Số tiền “75.000đ” không có trong dữ liệu công cụ');
+    });
+
+    it("shows the tool's own text when the answer is still wrong after the retry", async () => {
+      const { registry } = makeRegistry([SUMMARY_TOOL], summary);
+      const { gateway } = makeGateway([
+        groqTurn('', [summaryCall]),
+        groqTurn('Hôm nay bạn chi 75.000đ.'),
+        groqTurn('Mình đã ghi lại khoản chi 75.000đ cho bạn.'),
+      ]);
+
+      const outcome = outcomeOf(
+        await collect(run({ message: 'Hôm nay tiêu bao nhiêu?' }, { gateway, registry })),
+      );
+
+      expect(outcome).toMatchObject({
+        text: 'Hôm nay bạn đã chi 50.000đ.',
+        mood: 'encouragement',
+        iterations: 3,
+        verification: { status: 'replaced', issues: ['UNGROUNDED_AMOUNT', 'FALSE_WRITE_CLAIM'] },
+      });
+    });
+
+    it('hands a false "saved" claim with no tool data to the rules fallback', async () => {
+      const { registry, execute } = makeRegistry([PROPOSE_TOOL], async () => {
+        throw new Error('unused');
+      });
+      const { gateway, generate } = makeGateway([
+        groqTurn('Mình đã ghi lại khoản chi 50.000đ cho bạn.', [], {
+          inputTokens: 500,
+          outputTokens: 30,
+        }),
+      ]);
+
+      const events = await collect(run({ message: 'ăn sáng 50k' }, { gateway, registry }));
+
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(execute).not.toHaveBeenCalled();
+      expect(events.some((event) => event.type === 'answer')).toBe(false);
+      expect(events.at(-1)).toEqual({
+        type: 'fallback',
+        usage: { llmCalls: 2, inputTokens: 1000, outputTokens: 60 },
+        verification: { status: 'replaced', issues: ['FALSE_WRITE_CLAIM'] },
+      });
+    });
+  });
+
   it('yields fallback when MAX_TOOL_ITERATIONS is exhausted without any successful tool result', async () => {
     const { registry } = makeRegistry([SUMMARY_TOOL], async () => {
       throw new ToolError('Công cụ lỗi tạm thời.');
@@ -561,7 +647,10 @@ describe('runAgentLoop (tool calling)', () => {
 
     expect(generate).toHaveBeenCalledTimes(4);
     expect(events.some((event) => event.type === 'answer')).toBe(false);
-    expect(events.at(-1)).toEqual({ type: 'fallback' });
+    expect(events.at(-1)).toEqual({
+      type: 'fallback',
+      usage: { llmCalls: 4, inputTokens: 0, outputTokens: 0 },
+    });
   });
 
   it('yields fallback immediately when the gateway has no LLM provider available', async () => {
