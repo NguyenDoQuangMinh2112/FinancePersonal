@@ -607,9 +607,7 @@ function EventApprovalCard({
 
   return (
     <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
-      <p className="text-[12.5px] font-semibold text-navy-950">
-        {payload.title ?? 'Sự kiện'}
-      </p>
+      <p className="text-[12.5px] font-semibold text-navy-950">{payload.title ?? 'Sự kiện'}</p>
       {!isEditing && subtitle ? (
         <p className="mt-1 text-[12px] text-text-secondary">{subtitle}</p>
       ) : null}
@@ -975,7 +973,9 @@ function ProposalGroup({
       failures.length === 0
         ? { text: `Đã lưu ${saved} ${noun} vào sổ giao dịch!`, mood: 'celebration' }
         : {
-            text: [`Đã lưu ${saved}/${batch.length} ${noun}. Chưa lưu được:`, ...failures].join('\n'),
+            text: [`Đã lưu ${saved}/${batch.length} ${noun}. Chưa lưu được:`, ...failures].join(
+              '\n',
+            ),
             mood: 'sad',
           },
     );
@@ -1258,7 +1258,9 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
 
   /** Maps a persisted conversation into chat messages (proposals + uiPayloads hydrated). */
   const toChatMessages = (conversation: ConversationDetailDto): ChatMessage[] => {
-    const unlinked = new Map(conversation.proposals.map((proposal) => [proposal.proposalId, proposal]));
+    const unlinked = new Map(
+      conversation.proposals.map((proposal) => [proposal.proposalId, proposal]),
+    );
     const restored: ChatMessage[] = conversation.messages.map((message) => {
       const ids = message.proposalIds?.length
         ? message.proposalIds
@@ -1347,7 +1349,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     Boolean(
       (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown })
         .SpeechRecognition ||
-        (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition,
+      (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition,
     );
 
   const toggleVoice = () => {

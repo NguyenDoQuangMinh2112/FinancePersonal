@@ -1,0 +1,176 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AiInsightsService } from './ai-insights.service';
+
+const USER = 'user-1';
+const NOW = new Date('2026-12-23T03:00:00.000Z');
+
+function summary(overrides: Record<string, unknown> = {}) {
+  return {
+    income: 2_000_000_000n,
+    grossExpenses: 800_000_000n,
+    refunds: 0n,
+    netExpenses: 800_000_000n,
+    netCashFlow: 1_200_000_000n,
+    transactionCount: 30,
+    ...overrides,
+  };
+}
+
+function breakdown(rows: Array<{ id: string; name: string; cents: bigint }>) {
+  return rows.map((row) => ({
+    category: { id: row.id, name: row.name, icon: null, color: null },
+    grossExpenses: row.cents,
+    refunds: 0n,
+    netExpenses: row.cents,
+  }));
+}
+
+function makeService(
+  options: {
+    llmText?: string;
+    cached?: unknown;
+  } = {},
+) {
+  const cacheStore = new Map<string, unknown>();
+  if (options.cached) cacheStore.set('hit', options.cached);
+
+  const prisma = {
+    user: { findFirst: vi.fn(async () => ({ timezone: 'Asia/Ho_Chi_Minh' })) },
+    aiInsightCache: {
+      findUnique: vi.fn(
+        async ({ where }: { where: { userId_kind_scopeKey_dataHash: { dataHash: string } } }) => {
+          const key = where.userId_kind_scopeKey_dataHash.dataHash;
+          const payload = cacheStore.get(key) ?? cacheStore.get('hit');
+          return payload ? { payload } : null;
+        },
+      ),
+      upsert: vi.fn(
+        async ({
+          where,
+          create,
+        }: {
+          where: { userId_kind_scopeKey_dataHash: { dataHash: string } };
+          create: { payload: unknown };
+        }) => {
+          cacheStore.set(where.userId_kind_scopeKey_dataHash.dataHash, create.payload);
+          return create;
+        },
+      ),
+    },
+  };
+
+  const ledger = {
+    summary: vi.fn(async () => summary()),
+    categoryBreakdown: vi.fn(async () =>
+      breakdown([{ id: 'c1', name: 'Ăn uống', cents: 500_000_000n }]),
+    ),
+  };
+
+  const llm = {
+    generate: vi.fn(async () => ({
+      provider: options.llmText ? 'groq' : 'rules',
+      model: options.llmText ? 'gpt-oss-120b' : null,
+      turn: options.llmText ? { text: options.llmText, toolCalls: [] } : null,
+    })),
+  };
+
+  const service = new AiInsightsService(prisma as never, ledger as never, llm as never);
+  return { service, prisma, ledger, llm, cacheStore };
+}
+
+describe('AiInsightsService', () => {
+  it('computes deterministic metrics and uses the LLM narrative when valid', async () => {
+    const llmText = JSON.stringify({
+      headline: 'Tháng 12 tiết kiệm tốt',
+      highlights: ['Thu 20 triệu', 'Chi 8 triệu', 'Tiết kiệm 12 triệu'],
+      actionableTips: ['Duy trì nhịp chi', 'Đặt hạn mức ăn uống'],
+      miloMood: 'happy',
+    });
+    const { service, llm } = makeService({ llmText });
+    const result = await service.monthly(USER, { month: '2026-12' }, 'req-1', NOW);
+
+    expect(llm.generate).toHaveBeenCalledTimes(1);
+    expect(result.cached).toBe(false);
+    expect(result.headline).toBe('Tháng 12 tiết kiệm tốt');
+    expect(result.metrics.totalIncome).toBe('20000000.00');
+    expect(result.metrics.totalExpense).toBe('8000000.00');
+    expect(result.metrics.netSavings).toBe('12000000.00');
+    expect(result.metrics.savingsRatePercent).toBe('60.0');
+    expect(result.metrics.daysElapsed).toBe(23);
+    expect(result.metrics.daysInMonth).toBe(31);
+    // burn rate = 8,000,000 / 23 days; projection = burn * 31
+    expect(result.metrics.burnRatePerDay).toBe('347826.08');
+    expect(result.metrics.projectedMonthEndExpense).toBe('10782608.48');
+    expect(result.metrics.topCategories[0]).toMatchObject({
+      name: 'Ăn uống',
+      amount: '5000000.00',
+    });
+    expect(result.dataHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('serves the cached narrative on the second call without calling the LLM again', async () => {
+    const llmText = JSON.stringify({
+      headline: 'Tiết kiệm tốt',
+      highlights: ['a', 'b', 'c'],
+      actionableTips: ['x', 'y'],
+      miloMood: 'happy',
+    });
+    const { service, llm } = makeService({ llmText });
+    const first = await service.monthly(USER, { month: '2026-12' }, 'req-1', NOW);
+    const second = await service.monthly(USER, { month: '2026-12' }, 'req-2', NOW);
+
+    expect(first.cached).toBe(false);
+    expect(second.cached).toBe(true);
+    expect(second.dataHash).toBe(first.dataHash);
+    expect(llm.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the deterministic narrative when every LLM provider fails', async () => {
+    const { service, llm } = makeService();
+    const result = await service.monthly(USER, { month: '2026-12' }, 'req-1', NOW);
+
+    expect(llm.generate).toHaveBeenCalledTimes(1);
+    expect(result.cached).toBe(false);
+    expect(result.headline).toContain('Tháng 2026-12');
+    expect(result.highlights.length).toBeGreaterThanOrEqual(3);
+    expect(result.actionableTips.length).toBeGreaterThanOrEqual(2);
+    expect(result.miloMood).toBe('happy');
+  });
+
+  it('flags a category spending spike of >= 30% over the trailing 3-month average', async () => {
+    const { service, ledger } = makeService();
+    // Current month 5,000,000; trailing months average 2,000,000 → +150%.
+    ledger.categoryBreakdown.mockImplementation(async () =>
+      breakdown([{ id: 'c1', name: 'Ăn uống', cents: 500_000_000n }]),
+    );
+    // Make trailing months cheaper by returning a smaller amount for non-current months.
+    let call = 0;
+    ledger.categoryBreakdown.mockImplementation(async () => {
+      call += 1;
+      const cents = call === 1 ? 500_000_000n : 200_000_000n;
+      return breakdown([{ id: 'c1', name: 'Ăn uống', cents }]);
+    });
+
+    const result = await service.monthly(USER, { month: '2026-12' }, 'req-1', NOW);
+    expect(result.metrics.spikes).toHaveLength(1);
+    expect(result.metrics.spikes[0]).toMatchObject({
+      name: 'Ăn uống',
+      amount: '5000000.00',
+      average3m: '2000000.00',
+    });
+    expect(Number(result.metrics.spikes[0]!.increasePercent)).toBeGreaterThanOrEqual(30);
+  });
+
+  it('handles an empty month without crashing and returns an encouraging mood', async () => {
+    const { service, ledger } = makeService();
+    ledger.summary.mockResolvedValue(
+      summary({ income: 0n, netExpenses: 0n, netCashFlow: 0n, transactionCount: 0 }),
+    );
+    ledger.categoryBreakdown.mockResolvedValue([]);
+    const result = await service.monthly(USER, { month: '2026-12' }, 'req-1', NOW);
+    expect(result.metrics.totalExpense).toBe('0.00');
+    expect(result.metrics.topCategories).toEqual([]);
+    expect(result.metrics.spikes).toEqual([]);
+    expect(result.miloMood).toBe('happy');
+  });
+});

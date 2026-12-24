@@ -37,6 +37,7 @@ import { EMAIL_DIGEST_SETTINGS_PATH } from '@/features/notifications/labels';
 import { formatDateDisplay, formatVndMoney } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { MiloInsightCard } from './MiloInsightCard';
 import { CategoryTable, NetCashFlowBars, PeriodControls, ReportCard } from './report-components';
 import { formatSignedMoney, isNegativeMoney, isZeroMoney, signedMoneyTone } from './report-format';
 import { CATEGORY_TABLE_INFO, KPI_INFO, NET_CASH_FLOW_BARS_INFO } from './report-info';
@@ -245,7 +246,10 @@ export function ReportsPage() {
 
         <div role="tabpanel" aria-label={tab === 'monthly' ? 'Báo cáo tháng' : 'Báo cáo năm'}>
           {tab === 'monthly' ? (
-            <MonthlyReportView year={year} month={month} enabled={Boolean(user)} />
+            <>
+              <MiloInsightCard month={`${year}-${String(month).padStart(2, '0')}`} />
+              <MonthlyReportView year={year} month={month} enabled={Boolean(user)} />
+            </>
           ) : (
             <AnnualReportView
               year={year}

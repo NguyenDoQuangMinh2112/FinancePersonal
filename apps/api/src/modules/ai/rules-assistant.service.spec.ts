@@ -51,7 +51,15 @@ function makeFakeRegistry(options: FakeOptions = {}) {
         const { title, date, category, estimatedCost } = args as {
           title: string;
           date: string;
-          category?: 'BIRTHDAY' | 'ANNIVERSARY' | 'TRAVEL' | 'APPOINTMENT' | 'DEADLINE' | 'HOLIDAY' | 'PERSONAL' | 'OTHER';
+          category?:
+            | 'BIRTHDAY'
+            | 'ANNIVERSARY'
+            | 'TRAVEL'
+            | 'APPOINTMENT'
+            | 'DEADLINE'
+            | 'HOLIDAY'
+            | 'PERSONAL'
+            | 'OTHER';
           estimatedCost?: string;
         };
         return {
@@ -528,9 +536,7 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
     expect(run.outcome.proposal).toBeUndefined();
 
     const monthly = await runRules('tình hình tài chính tháng 11');
-    expect(monthly.calls).toEqual([
-      { name: 'get_financial_overview', args: { month: '2026-11' } },
-    ]);
+    expect(monthly.calls).toEqual([{ name: 'get_financial_overview', args: { month: '2026-11' } }]);
   });
 
   it('proposes a dated event declaration through L2 propose_event', async () => {

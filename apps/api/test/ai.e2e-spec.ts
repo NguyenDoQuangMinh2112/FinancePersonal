@@ -824,8 +824,7 @@ describe('Milo AI agent (e2e)', () => {
     expect(text).not.toContain('chưa có giao dịch nào được ghi nhận');
     expect(events.find((frame) => frame.event === 'proposal')).toBeUndefined();
     const uiPayload = events.find((frame) => frame.event === 'ui_payload')?.data as
-      | { summary_card?: { title?: string }; chart_data?: { type?: string } }
-      | undefined;
+      { summary_card?: { title?: string }; chart_data?: { type?: string } } | undefined;
     expect(uiPayload?.summary_card?.title).toContain('Tổng quan tài chính tháng');
     expect(uiPayload?.chart_data?.type).toBe('pie');
   });
@@ -861,21 +860,27 @@ describe('Milo AI agent (e2e)', () => {
     // Asking again finds the existing event and creates no second proposal.
     const repeat = await streamChat(user.token, 'sinh nhật người yêu vào ngày 18 tháng 6 2027');
     expect(repeat.find((frame) => frame.event === 'proposal')).toBeUndefined();
-    expect(String(repeat.find((frame) => frame.event === 'text_delta')?.data.delta ?? '')).toContain(
-      'đã có',
-    );
+    expect(
+      String(repeat.find((frame) => frame.event === 'text_delta')?.data.delta ?? ''),
+    ).toContain('đã có');
 
     const list = await request(server())
       .get(`${API}/events?from=2027-06-01T00:00:00.000Z&to=2027-07-01T00:00:00.000Z`)
       .set(auth(user.token))
       .expect(200);
-    expect((list.body.data as Array<{ title: string }>).filter((e) => e.title === 'Sinh nhật người yêu')).toHaveLength(1);
+    expect(
+      (list.body.data as Array<{ title: string }>).filter((e) => e.title === 'Sinh nhật người yêu'),
+    ).toHaveLength(1);
   });
 
   it('returns 429 with a friendly Vietnamese message once the AI rate limit is exceeded', async () => {
     const user = await registerUser();
     // The default limit is 30 requests / 15 minutes per user; exhaust it.
-    let limited: { status: number; body: { error: { code: string; message: string } }; headers: Record<string, string> } | null = null;
+    let limited: {
+      status: number;
+      body: { error: { code: string; message: string } };
+      headers: Record<string, string>;
+    } | null = null;
     for (let i = 0; i < 40; i += 1) {
       const res = await request(server())
         .post(`${API}/ai/chat/stream`)
@@ -890,5 +895,117 @@ describe('Milo AI agent (e2e)', () => {
     expect(limited!.body.error.code).toBe('RATE_LIMITED');
     expect(limited!.body.error.message).toContain('Milo');
     expect(limited!.headers['retry-after']).toBeTruthy();
+  });
+
+  it('POST /reports/ai-insights caches by dataHash and serves the second call with 0 LLM calls', async () => {
+    const user = await registerUser();
+    const account = await createAccountWithId(user.token, '5000000');
+    await createExpense(user.token, {
+      accountId: account.id,
+      categoryId: await firstExpenseCategoryId(user.token),
+      amount: '120000',
+      transactionDate: todayInTimeZone('Asia/Ho_Chi_Minh'),
+      description: 'Bữa trưa',
+    });
+    const month = todayInTimeZone('Asia/Ho_Chi_Minh').slice(0, 7);
+
+    const first = await request(server())
+      .post(`${API}/reports/ai-insights`)
+      .set(auth(user.token))
+      .send({ month })
+      .expect(200);
+    expect(first.body.month).toBe(month);
+    expect(first.body.cached).toBe(false);
+    expect(first.body.dataHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.body.metrics.totalExpense).toBe('120000.00');
+    expect(first.body.headline).toEqual(expect.any(String));
+    expect(first.body.highlights.length).toBeGreaterThanOrEqual(3);
+    expect(first.body.actionableTips.length).toBeGreaterThanOrEqual(2);
+
+    const second = await request(server())
+      .post(`${API}/reports/ai-insights`)
+      .set(auth(user.token))
+      .send({ month })
+      .expect(200);
+    expect(second.body.cached).toBe(true);
+    expect(second.body.dataHash).toBe(first.body.dataHash);
+    expect(second.body.headline).toBe(first.body.headline);
+
+    // Another user's cache is isolated: same month, different dataHash, not cached.
+    const stranger = await registerUser();
+    const strangerRes = await request(server())
+      .post(`${API}/reports/ai-insights`)
+      .set(auth(stranger.token))
+      .send({ month })
+      .expect(200);
+    expect(strangerRes.body.cached).toBe(false);
+    expect(strangerRes.body.dataHash).not.toBe(first.body.dataHash);
+  });
+
+  it('POST /budgets/ai-suggest suggests tidy limits from real spend, never writes a budget', async () => {
+    const user = await registerUser();
+    const account = await createAccountWithId(user.token, '5000000');
+    const categoryId = await firstExpenseCategoryId(user.token);
+    const today = todayInTimeZone('Asia/Ho_Chi_Minh');
+    const month = today.slice(0, 7);
+    await createExpense(user.token, {
+      accountId: account.id,
+      categoryId,
+      amount: '3000000',
+      transactionDate: today,
+      description: 'Ăn uống',
+    });
+
+    const res = await request(server())
+      .post(`${API}/budgets/ai-suggest`)
+      .set(auth(user.token))
+      .send({ month })
+      .expect(200);
+    expect(res.body.month).toBe(month);
+    expect(res.body.cached).toBe(false);
+    expect(res.body.items.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.items[0].suggestedAmount).toBe('3000000.00');
+    expect(res.body.summary).toEqual(expect.any(String));
+
+    // Nothing was written: the month still has no budget.
+    const budgets = await request(server())
+      .get(`${API}/budgets`)
+      .query({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })
+      .set(auth(user.token))
+      .expect(200);
+    expect(budgets.body.data).toEqual([]);
+
+    const second = await request(server())
+      .post(`${API}/budgets/ai-suggest`)
+      .set(auth(user.token))
+      .send({ month })
+      .expect(200);
+    expect(second.body.cached).toBe(true);
+  });
+
+  it('POST /shopping-items/:id/ai-evaluate returns a deterministic verdict and isolates users', async () => {
+    const user = await registerUser();
+    await createAccountWithId(user.token, '5000000');
+    const item = await request(server())
+      .post(`${API}/shopping-items`)
+      .set(auth(user.token))
+      .send({ name: 'Tai nghe', estimatedPrice: '2000000' })
+      .expect(201);
+
+    const res = await request(server())
+      .post(`${API}/shopping-items/${item.body.id}/ai-evaluate`)
+      .set(auth(user.token))
+      .expect(200);
+    expect(res.body.verdict).toBe('BUY_NOW');
+    expect(res.body.impactSummary.price).toBe('2000000.00');
+    expect(res.body.impactSummary.balanceAfterPurchase).toBe('3000000.00');
+    expect(res.body.miloAdvice).toEqual(expect.any(String));
+
+    // Another user gets 404 (indistinguishable from missing).
+    const stranger = await registerUser();
+    await request(server())
+      .post(`${API}/shopping-items/${item.body.id}/ai-evaluate`)
+      .set(auth(stranger.token))
+      .expect(404);
   });
 });

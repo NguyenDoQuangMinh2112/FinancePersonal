@@ -742,6 +742,7 @@ limit AI theo env, và đánh bóng UI `/assistant`. Các phần đã có từ t
 multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ nguyên và bổ sung test.
 
 ### 1. L0 `get_financial_overview`
+
 - `apps/api/src/modules/ai/tools/insight-tools.ts`: tool mới `get_financial_overview({ month? })` —
   tổng thu, tổng chi, tiết kiệm ròng, tỷ lệ tiết kiệm %, tổng số dư tài khoản, top 3 danh mục chi,
   tình trạng ngân sách; trả `ui_payload` (`summary_card` + `chart_data` pie).
@@ -752,6 +753,7 @@ multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ
 - `apps/api/src/modules/ai/tool-registry.service.ts`: đăng ký tool.
 
 ### 2. L2 `propose_event` + parser ngày tiếng Việt
+
 - `apps/api/src/domain/assistant/vn-event-date.ts` (mới): `parseVnEventRequest`, `hasVnEventDate` —
   "ngày 18 tháng 6 2027", "18/6/2027", "14/2" (năm tương lai gần nhất), loại sự kiện + mood.
 - `apps/api/src/modules/ai/tools/propose-event.ts` (mới): L2, quét toàn bộ `events` của `userId`
@@ -770,6 +772,7 @@ multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ
   kiện có ngày → `propose_event`), tách khỏi hỏi lịch và luồng D20 `propose_event_draft`.
 
 ### 3. Rate limit AI theo env
+
 - `apps/api/src/config/env.ts`: `AI_RATE_LIMIT_MAX` (mặc định 30), `AI_RATE_LIMIT_WINDOW_MINUTES`
   (mặc định 15); `.env.example` cập nhật.
 - `apps/api/src/modules/auth/ai-rate-limit.ts` (mới): `aiRateLimitRules`, `AI_RATE_LIMIT_MESSAGE`.
@@ -779,6 +782,7 @@ multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ
   `POST /events/ai-plan-holiday` (import `AuthModule`).
 
 ### 4. UI `/assistant`
+
 - `apps/web/src/features/milo-chat/MiloChatWorkspace.tsx`: `EventApprovalCard` + dispatcher
   `ApprovalCard`; nút "Cuộc trò chuyện mới" + popover "Lịch sử" (`GET/DELETE /ai/conversations`);
   nút micro Web Speech `vi-VN`; invalidate thêm `events`, `upcoming-holidays`, `reporting`; nhãn
@@ -787,6 +791,7 @@ multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ
   mô tả Milo hỗ trợ thu chi/báo cáo/sự kiện.
 
 ### 5. Kiểm thử
+
 - `apps/api/src/modules/ai/tools/insight-tools.spec.ts`: 2 test `get_financial_overview`.
 - `apps/api/src/domain/assistant/vn-event-date.spec.ts` (mới): 5 test parser ngày.
 - `apps/api/src/modules/ai/tools/propose-event.spec.ts` (mới): 3 test (tạo proposal, chống trùng,
@@ -803,8 +808,85 @@ multi-proposal, "Lưu tất cả", DD/MM/YYYY, ẩn ngày trùng) được giữ
   cuộc trò chuyện mới).
 
 ### 6. Kết quả chạy
+
 - `pnpm --filter @finmate/contracts build` — thành công.
 - `pnpm --filter @finmate/api typecheck` / `@finmate/web typecheck` — sạch.
 - `pnpm --filter @finmate/api test` — **446/446 pass**.
 - `pnpm --filter @finmate/api test:e2e` — **56/56 pass** (cần `DATABASE_URL`).
 - `pnpm --filter @finmate/web test` — **427/427 pass**.
+
+---
+
+## Gói hoàn thiện cuối — phủ AI xuyên sidebar, thông báo chủ động & tối ưu Milo assets (2026-12-23)
+
+### 1. Milo phân tích tháng (`POST /reports/ai-insights`)
+
+- `apps/api/src/modules/reporting/ai-insights.service.ts` (mới): tính tất định tổng thu/chi, tiết
+  kiệm ròng, tỷ lệ tiết kiệm, burn rate, dự phóng cuối tháng (tuyến tính), so sánh tháng trước,
+  danh mục tăng đột biến ≥30% so với trung bình 3 tháng; `dataHash` SHA-256; cache
+  `ai_insight_cache`; LLM chỉ viết headline/highlights/actionableTips/miloMood (Zod), fallback
+  rules tất định.
+- `reports.controller.ts`: `POST /reports/ai-insights` (AI rate limit).
+- `reporting.module.ts`: import `AuthModule`, `LlmModule`, provider `AiInsightsService`.
+- `packages/contracts/src/reporting.ts`: `aiInsightsRequestSchema`, `aiInsightsAiResponseSchema`,
+  `AiInsightsResponse`.
+- `apps/web/src/features/reports/MiloInsightCard.tsx` (mới) + gắn vào `ReportsPage.tsx` (tab
+  Tháng) và `ForecastPage.tsx`.
+
+### 2. Milo gợi ý ngân sách (`POST /budgets/ai-suggest`)
+
+- `apps/api/src/modules/budgets/budget-ai-suggest.service.ts` (mới): trung bình 3 tháng gần nhất
+  (tháng đích + 2 trước), làm tròn đẹp (10k/50k/100k), trừ hao 10% khi chi vượt thu; LLM chỉ viết
+  lý do; không ghi DB; cache + AI rate limit.
+- `budgets.controller.ts` / `budgets.module.ts`: endpoint + wiring.
+- `packages/contracts/src/budgets.ts`: `aiBudgetSuggestRequestSchema`, `AiBudgetSuggestionItem`,
+  `AiBudgetSuggestResponse`.
+- `apps/web/src/features/budget/BudgetAiSuggestModal.tsx` (mới) + nút "Milo gợi ý ngân sách" trong
+  `MonthlyBudgetTab.tsx` (preview sửa/bỏ chọn → Áp dụng mở form ngân sách hiện có).
+
+### 3. Hỏi Milo mua sắm (`POST /shopping-items/:id/ai-evaluate`)
+
+- `apps/api/src/modules/shopping/shopping-ai-evaluate.service.ts` (mới): verdict tất định
+  `BUY_NOW | WAIT_NEXT_MONTH | SAVE_WEEKLY`, `weeklySavingTarget`, impactSummary; LLM chỉ viết 2
+  câu khuyên; 404 cho item user khác; cache + AI rate limit.
+- `shopping.controller.ts` / `shopping.module.ts`: endpoint + wiring (Accounts/Budgets/Events/
+  Auth/Llm modules).
+- `packages/contracts/src/shopping.ts`: `SHOPPING_VERDICTS`, `ShoppingAiEvaluateResponse`.
+- `apps/web/src/features/shopping/ShoppingMiloAdvice.tsx` (mới) + gắn nút "Hỏi Milo" vào từng món
+  trong `ShoppingPage.tsx`.
+
+### 4. Thông báo chủ động (0 LLM)
+
+- `apps/api/prisma/schema.prisma`: `Notification.miloMood`, model `AiInsightCache`; migration
+  `20261223030000_add_notification_milo_mood_and_ai_insights`.
+- `notification-engine.service.ts`: `CreateNotificationInput.miloMood`, mood cho các rule cũ, 2
+  rule mới `runUpcomingEvents` (3–7 ngày) + `runSavingsMilestones` (50/100%), `eventMood` helper,
+  `ScheduledJobSummary` thêm `upcomingEvents`/`savingsMilestones`.
+- `notifications.service.ts`: `toNotificationDto` trả `miloMood` (default `happy`).
+- `packages/contracts/src/notifications.ts`: `NotificationDto.miloMood`.
+- `apps/web/src/components/layout/NotificationBell.tsx`: hiển thị `<MiloMascot mood size="sm" />`
+  (aria-hidden), bỏ tone dot.
+
+### 5. Milo assets
+
+- Nén 14 PNG 2048² (46.5 MB) → WebP 512px giữ alpha (348 KB, 19–48 KB/ảnh) bằng Pillow.
+- Cập nhật `milo-images.ts`, `MiloLoader.tsx`, `CalendarPage.tsx`, `MiloMascot.test.tsx`,
+  `MiloExamples.test.tsx` sang `.webp`; xoá `.png` gốc.
+- `Sidebar.tsx`: icon "Trợ lý AI" dùng `/milo/AVATAR.webp` bo tròn nền `#FFF8EC` viền `#72CDB1`/30.
+
+### 6. Kiểm thử
+
+- API unit: `ai-insights.service.spec.ts` (5), `budget-ai-suggest.service.spec.ts` (6),
+  `shopping-ai-evaluate.service.spec.ts` (7), notification engine (+2 rule).
+- API e2e: `ai.e2e-spec.ts` (+3: insights cache, budget suggest, shopping evaluate + IDOR);
+  `notifications.e2e-spec.ts` (+1: miloMood, dedupe, read, IDOR).
+- Web: `ShoppingMiloAdvice.test.tsx` (3), `BudgetAiSuggestModal.test.tsx` (2), ReportsPage test
+  "Milo phân tích", MiloMascot test kiểm tra file `.webp` tồn tại.
+
+### 7. Kết quả chạy
+
+- `@finmate/contracts test` 95/95; `@finmate/api test` **466/466**; `@finmate/api test:e2e`
+  **60/60** (cần `DATABASE_URL`); `@finmate/web test` **434/434**.
+- typecheck 3 package sạch; eslint sạch; contracts/web build + `nest build` thành công.
+- `prisma generate` báo EPERM rename DLL do dev server đang giữ file (môi trường Windows), client
+  vẫn được cập nhật (`aiInsightCache`, `miloMood` có trong index.d.ts).

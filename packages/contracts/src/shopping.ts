@@ -108,3 +108,28 @@ export interface ShoppingListResponse {
   meta: { page: number; pageSize: number; total: number; totalPages: number };
   summary: ShoppingSummaryDto;
 }
+
+// ---------------------------------------------------------------------------
+// Milo purchase evaluation (POST /shopping-items/:id/ai-evaluate)
+// ---------------------------------------------------------------------------
+
+export const SHOPPING_VERDICTS = ['BUY_NOW', 'WAIT_NEXT_MONTH', 'SAVE_WEEKLY'] as const;
+export type ShoppingVerdict = (typeof SHOPPING_VERDICTS)[number];
+
+export interface ShoppingAiEvaluateResponse {
+  itemId: string;
+  verdict: ShoppingVerdict;
+  /** Canonical money string when the verdict is SAVE_WEEKLY. */
+  weeklySavingTarget?: string;
+  impactSummary: {
+    price: string;
+    balanceAfterPurchase: string;
+    balanceImpactPercent: string | null;
+    budgetRemainingAfter: string | null;
+    budgetImpactPercent: string | null;
+    upcomingHoliday: { title: string; daysUntil: number } | null;
+  };
+  miloAdvice: string;
+  miloMood: 'happy' | 'encouragement' | 'warning' | 'sad';
+  cached: boolean;
+}

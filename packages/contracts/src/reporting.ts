@@ -339,3 +339,53 @@ export interface ForecastResponseDto {
   unscheduledShoppingTotal: string;
   warnings: ForecastWarningDto[];
 }
+
+// ---------------------------------------------------------------------------
+// Milo AI insights (POST /reports/ai-insights) — deterministic numbers, LLM
+// only writes the narrative; cached per (userId, month, dataHash).
+// ---------------------------------------------------------------------------
+
+/** Body of `POST /reports/ai-insights`: month `YYYY-MM`, default current month. */
+export const aiInsightsRequestSchema = z.object({
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected a month in YYYY-MM format')
+    .optional(),
+});
+export type AiInsightsRequest = z.infer<typeof aiInsightsRequestSchema>;
+
+/** Zod shape of the JSON the LLM returns for a monthly insight. */
+export const aiInsightsAiResponseSchema = z.object({
+  headline: z.string().trim().min(1).max(300),
+  highlights: z.array(z.string().trim().min(1).max(300)).min(3).max(4),
+  actionableTips: z.array(z.string().trim().min(1).max(300)).min(2).max(3),
+  miloMood: z.enum(['happy', 'encouragement', 'warning', 'sad']),
+});
+export type AiInsightsAiResponse = z.infer<typeof aiInsightsAiResponseSchema>;
+
+export interface AiInsightsResponse {
+  month: string;
+  /** SHA-256 of the deterministic numbers the narrative was written from. */
+  dataHash: string;
+  /** True when served from the cache (no LLM call this request). */
+  cached: boolean;
+  headline: string;
+  highlights: string[];
+  actionableTips: string[];
+  miloMood: 'happy' | 'encouragement' | 'warning' | 'sad';
+  /** Deterministic numbers behind the narrative (never LLM-generated). */
+  metrics: {
+    totalIncome: string;
+    totalExpense: string;
+    netSavings: string;
+    savingsRatePercent: string | null;
+    burnRatePerDay: string;
+    projectedMonthEndExpense: string;
+    daysElapsed: number;
+    daysInMonth: number;
+    previousMonthExpense: string | null;
+    expenseChangePercent: string | null;
+    topCategories: Array<{ name: string; amount: string; sharePercent: string | null }>;
+    spikes: Array<{ name: string; amount: string; average3m: string; increasePercent: string }>;
+  };
+}

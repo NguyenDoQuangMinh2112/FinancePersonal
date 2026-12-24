@@ -9,23 +9,52 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Request } from 'express';
 import {
   createShoppingItemSchema,
   markPurchasedSchema,
   shoppingListQuerySchema,
   updateShoppingItemSchema,
+  type ShoppingAiEvaluateResponse,
   type ShoppingItemDto,
   type ShoppingListResponse,
   type TransactionDetailDto,
 } from '@finmate/contracts';
+import type { AppEnv } from '../../config/env';
+import { requestIdFor } from '../../common/error.filter';
 import { parseInput, parseUuid } from '../../common/zod';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
+import { aiRateLimitRules } from '../auth/ai-rate-limit';
+import { RateLimitService } from '../auth/rate-limit.service';
+import { ShoppingAiEvaluateService } from './shopping-ai-evaluate.service';
 import { ShoppingService } from './shopping.service';
 
 @Controller('shopping-items')
 export class ShoppingController {
-  constructor(private readonly shopping: ShoppingService) {}
+  constructor(
+    private readonly shopping: ShoppingService,
+    private readonly aiEvaluate: ShoppingAiEvaluateService,
+    private readonly rateLimits: RateLimitService,
+    private readonly config: ConfigService<AppEnv, true>,
+  ) {}
+
+  /** Milo's "should I buy this now?" verdict: deterministic numbers, LLM only writes the advice. */
+  @Post(':id/ai-evaluate')
+  @HttpCode(HttpStatus.OK)
+  async evaluate(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ): Promise<ShoppingAiEvaluateResponse> {
+    this.rateLimits.consumeRules(
+      user.userId,
+      aiRateLimitRules(this.config, 'ai:shopping-evaluate'),
+    );
+    return this.aiEvaluate.evaluate(user.userId, parseUuid(id, 'id'), requestIdFor(req));
+  }
 
   @Get()
   async list(

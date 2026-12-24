@@ -170,6 +170,7 @@ model User {
   aiActionProposals    AiActionProposal[]
   agentEventDrafts     AgentEventDraft[]
   notifications        Notification[]
+  aiInsightCache       AiInsightCache[]
   notificationPreference NotificationPreference?
   webPushSubscriptions WebPushSubscription[]
   zaloLinkStates       ZaloLinkState[]
@@ -697,6 +698,23 @@ model AiMessage {
   @@map("ai_messages")
 }
 
+/// Cached Milo AI narrative per (user, kind, scope, dataHash): a cache hit costs 0 LLM calls.
+model AiInsightCache {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  kind      String   @db.VarChar(40)
+  scopeKey  String   @map("scope_key") @db.VarChar(80)
+  dataHash  String   @map("data_hash") @db.Char(64)
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, scopeKey, dataHash])
+  @@index([userId, kind, scopeKey])
+  @@map("ai_insight_cache")
+}
+
 model AiActionProposal {
   id             String         @id @db.Uuid
   userId         String         @map("user_id") @db.Uuid
@@ -781,6 +799,7 @@ model Notification {
   type      NotificationType
   title     String           @db.VarChar(160)
   body      String           @db.VarChar(500)
+  miloMood  String?          @map("milo_mood") @db.VarChar(20)
   linkPath  String?          @map("link_path") @db.VarChar(200)
   dedupeKey String?          @map("dedupe_key") @db.VarChar(200)
   readAt    DateTime?        @map("read_at") @db.Timestamptz(6)

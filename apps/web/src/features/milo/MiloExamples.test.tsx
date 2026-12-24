@@ -97,7 +97,7 @@ describe('Milo integration examples', () => {
 
     expect(screen.getByRole('img', { name: 'Milo đang ngủ' })).toHaveAttribute(
       'src',
-      '/milo/SLEEPING.png',
+      '/milo/SLEEPING.webp',
     );
     expect(screen.getByText('Chưa có giao dịch nào')).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe('Milo integration examples', () => {
     const banner = screen.getByRole('region', { name: 'Cảnh báo vượt ngân sách' });
     expect(within(banner).getByRole('img', { name: 'Milo cảnh báo' })).toHaveAttribute(
       'src',
-      '/milo/WARNING.png',
+      '/milo/WARNING.webp',
     );
     expect(within(banner).getByText('Vượt hạn mức rồi!')).toBeInTheDocument();
   });
@@ -127,7 +127,7 @@ describe('Milo integration examples', () => {
     });
     expect(within(dialog).getByRole('img', { name: 'Milo đang ăn mừng' })).toHaveAttribute(
       'src',
-      '/milo/CELEBRATION.png',
+      '/milo/CELEBRATION.webp',
     );
     expect(dialog).toHaveTextContent('Du lịch Đà Lạt');
     expect(dialog).toHaveTextContent('20.000.000');
@@ -152,7 +152,7 @@ describe('Milo real screen integrations', () => {
     expect(await screen.findByText('Chưa có giao dịch nào')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Milo đang ngủ' })).toHaveAttribute(
       'src',
-      '/milo/SLEEPING.png',
+      '/milo/SLEEPING.webp',
     );
     expect(screen.getByRole('button', { name: 'Nạp khoản đầu tiên' })).toBeInTheDocument();
   });
@@ -165,7 +165,7 @@ describe('Milo real screen integrations', () => {
     const reminder = await screen.findByRole('region', { name: 'Nhắc nhở hạn mức ngày' });
     expect(within(reminder).getByRole('img', { name: 'Milo cảnh báo' })).toHaveAttribute(
       'src',
-      '/milo/WARNING.png',
+      '/milo/WARNING.webp',
     );
     expect(within(reminder).getByText(/Hôm nay mình vượt .*20\.000/)).toBeInTheDocument();
   });
@@ -190,7 +190,7 @@ describe('Milo real screen integrations', () => {
     });
     expect(within(celebration).getByRole('img', { name: 'Milo đang ăn mừng' })).toHaveAttribute(
       'src',
-      '/milo/CELEBRATION.png',
+      '/milo/CELEBRATION.webp',
     );
     expect(within(celebration).getByText(/Quỹ khẩn cấp/)).toBeInTheDocument();
 

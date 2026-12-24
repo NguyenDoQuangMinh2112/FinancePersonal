@@ -596,13 +596,55 @@ checklist..." />`, rồi preview lời khuyên/ngân sách/tuần/ngày/checklis
   `POST /events/ai-plan-holiday`; HTTP 429 `RATE_LIMITED` với thông điệp tiếng Việt thân thiện
   (`AI_RATE_LIMIT_MESSAGE`) — áp cho cả bucket phút/ngày của chat để UI luôn hiển thị gọn.
 
+**Gói hoàn thiện cuối — phủ AI xuyên sidebar, thông báo chủ động, tối ưu Milo assets (2026-12-23)**
+
+- **AI insights theo tháng** (`POST /reports/ai-insights`, `modules/reporting/ai-insights.service.ts`):
+  code/Prisma tính tất định tổng thu, tổng chi, tiết kiệm ròng, tỷ lệ tiết kiệm, burn rate
+  (chi/ngày), dự phóng cuối tháng (tuyến tính), biến động so với tháng trước và danh mục tăng
+  đột biến ≥ 30% so với trung bình 3 tháng; `dataHash` SHA-256 của toàn bộ số liệu; cache
+  `ai_insight_cache (userId, kind, scopeKey, dataHash)` → lần gọi thứ hai trả `cached: true`
+  với **0 LLM call**. LLM chỉ viết `headline`/`highlights`/`actionableTips`/`miloMood` (Zod
+  validate), fallback `rules` tất định khi cả 3 provider lỗi. Có AI rate limit.
+- **Gợi ý ngân sách** (`POST /budgets/ai-suggest`, `budgets/budget-ai-suggest.service.ts`):
+  trung bình chi 3 tháng gần nhất (tháng đích + 2 tháng trước), làm tròn đẹp (10k/50k/100k),
+  trừ hao 10% khi tháng gần nhất chi vượt thu; LLM chỉ viết lý do từng danh mục + tổng lời
+  khuyên; **không ghi DB** — UI mở form ngân sách để user sửa/bỏ chọn rồi bấm Áp dụng. Có cache
+  và AI rate limit.
+- **Đánh giá mua sắm** (`POST /shopping-items/:id/ai-evaluate`,
+  `shopping/shopping-ai-evaluate.service.ts`): tái dùng số liệu của `estimate_purchase_impact` /
+  `get_account_balances` / `get_budget_status` / `get_upcoming_holidays(30 ngày)`; verdict tất
+  định `BUY_NOW | WAIT_NEXT_MONTH | SAVE_WEEKLY` + `weeklySavingTarget`; LLM chỉ viết 2 câu
+  khuyên; 404 cho item của user khác (IDOR). Có cache và AI rate limit.
+- **Thông báo chủ động** (`notifications`): thêm cột `notifications.milo_mood`; rule engine tất
+  định (0 LLM) thêm 2 rule: sự kiện 3–7 ngày tới (`EVENT_REMINDER`, mood theo category:
+  love/travel/reminder) và mốc quỹ tiết kiệm 50%/100% (`GOAL_DEADLINE`, mood `celebration`,
+  chỉ với goal có thật trong Postgres); các rule cũ gắn mood (budget near=warning, exceeded=sad,
+  shopping/goal deadline=reminder). Chống trùng bằng `dedupeKey`; bell hiển thị
+  `<MiloMascot mood={item.miloMood} size="sm" />` (aria-hidden) và badge đỏ số chưa đọc.
+- **Milo assets**: 14 ảnh PNG 2048² (46.5 MB) nén sang WebP 512px giữ alpha (348 KB, mỗi ảnh
+  19–48 KB); `MILO_IMAGES`, `MiloLoader`, `CalendarPage`, test đều trỏ `.webp`; xoá `.png` gốc;
+  icon mục "Trợ lý AI" ở sidebar đổi sang `/milo/AVATAR.webp` bo tròn nền `#FFF8EC` viền
+  `#72CDB1`/30.
+- **Migration**: `20261223030000_add_notification_milo_mood_and_ai_insights` (cột `milo_mood`,
+  bảng `ai_insight_cache` + unique `(user_id, kind, scope_key, data_hash)` + FK user cascade).
+
 ### 11.2 Kết quả kiểm thử thật (lần chạy cuối)
 
 - `pnpm --filter @finmate/contracts typecheck` / `@finmate/api typecheck` / `@finmate/web typecheck`
   — sạch cả 3.
 - `pnpm --filter @finmate/contracts test` — **95/95 pass** (5 file, gồm `test/ai.spec.ts` và
   `test/events.spec.ts` mới; có test `uiPayloads` default `[]` + parse array payload).
-- `pnpm --filter @finmate/api test` — **446/446 pass** (44 file; gồm `get_financial_overview`,
+- `pnpm --filter @finmate/api test` — **466/466 pass** (47 file; thêm `ai-insights.service.spec`
+  (5 test: metrics/cache/fallback/spike/empty), `budget-ai-suggest.service.spec` (6),
+  `shopping-ai-evaluate.service.spec` (7), notification engine (2 rule mới: upcoming events,
+  savings milestones)); `@finmate/contracts test` 95/95; `@finmate/web test` **434/434** (67 file;
+  thêm `ShoppingMiloAdvice.test.tsx` 3 test, `BudgetAiSuggestModal.test.tsx` 2 test, ReportsPage
+  test "Milo phân tích", MiloMascot test kiểm tra file `.webp` tồn tại).
+- `pnpm --filter @finmate/api test:e2e` — **60/60 pass** (10 file; thêm 4 test: `POST
+/reports/ai-insights` cache hit 0 LLM call + cô lập user; `POST /budgets/ai-suggest` không ghi
+  DB + cache; `POST /shopping-items/:id/ai-evaluate` verdict + 404 IDOR; notification `miloMood`
+  - dedupe + read + IDOR).
+- (Lần chạy 2026-12-23, Gói A) `pnpm --filter @finmate/api test` — **446/446 pass** (44 file; gồm `get_financial_overview`,
   `vn-event-date` (5 test), `propose-event` (3 test), router (overview + dated event declaration),
   rules fallback (overview + propose_event), registry (23 L0 + 4 L2), cùng toàn bộ bộ cũ).
 - (Lần chạy 2026-12-22, giữ lại để đối chiếu) `pnpm --filter @finmate/api test` — **145/145 pass** (13 file; gồm parser tiếng Việt, date-range,
@@ -678,6 +720,16 @@ nest build` compile thành công. Dừng dev server API rồi chạy lại sẽ 
   hydrate lại card/biểu đồ sau reload; API đọc `safeParse` + fallback legacy `metadata.uiPayload`
   - lọc payload rỗng. `ToolResult` vẫn mang 1 `uiPayload?`; agent-loop/rules gom nhiều tool thành
     mảng, dedupe payload giống hệt trong loop.
+
+- **AI chỉ chạy khi người dùng bấm (zero LLM nền)**: cả 3 endpoint AI mới (`/reports/ai-insights`,
+  `/budgets/ai-suggest`, `/shopping-items/:id/ai-evaluate`) đều là POST do người dùng chủ động gọi,
+  cache theo `dataHash` trong bảng `ai_insight_cache` (lần gọi lại cùng dữ liệu = 0 LLM call), và
+  chỉ truyền số liệu tổng hợp bọc `<user_data>` — không gửi ghi chú giao dịch thô/PII. Mọi con số
+  (burn rate, dự phóng, spike, hạn mức gợi ý, verdict mua sắm, weeklySavingTarget) do code tính;
+  LLM chỉ viết chữ.
+- **Thông báo proactive là rule engine tất định** (không LLM): thêm 2 rule sự kiện 3–7 ngày và mốc
+  quỹ 50/100%, mood lưu ở cột `notifications.milo_mood`; rule quỹ chỉ chạy khi goal có thật trong
+  Postgres (UI mục tiêu tiết kiệm vẫn dùng localStorage nên bảng có thể trống — engine bỏ qua êm).
 
 ### 11.4 Chưa làm — Phase 3 mở rộng, Phase 4 và các hạng mục khác
 

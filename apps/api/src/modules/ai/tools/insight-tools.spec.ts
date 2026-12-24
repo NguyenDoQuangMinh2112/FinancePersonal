@@ -747,7 +747,9 @@ describe('get_financial_overview', () => {
     expect(result.fallbackText).toContain('tỷ lệ tiết kiệm 60.0%');
     expect(result.fallbackText).toContain('Tổng số dư tài khoản hiện tại: 9.150.000đ');
     expect(result.fallbackText).toContain('Ăn uống 5.000.000đ (62.5%)');
-    expect(result.fallbackText).toContain('Ngân sách tháng: đã dùng 8.000.000đ / 10.000.000đ (80.0%)');
+    expect(result.fallbackText).toContain(
+      'Ngân sách tháng: đã dùng 8.000.000đ / 10.000.000đ (80.0%)',
+    );
     expect(result.uiPayload?.summary_card?.title).toBe('Tổng quan tài chính tháng 12/2026');
     expect(result.uiPayload?.summary_card?.net).toBe('12000000.00');
     expect(result.uiPayload?.chart_data?.type).toBe('pie');
@@ -761,7 +763,13 @@ describe('get_financial_overview', () => {
   it('defaults to the current month and handles an empty month without numbers', async () => {
     const empty = {
       ...report,
-      summary: { ...report.summary, transactionCount: 0, income: '0.00', netExpenses: '0.00', netCashFlow: '0.00' },
+      summary: {
+        ...report.summary,
+        transactionCount: 0,
+        income: '0.00',
+        netExpenses: '0.00',
+        netCashFlow: '0.00',
+      },
       budgetTotals: null,
       categories: [],
     };

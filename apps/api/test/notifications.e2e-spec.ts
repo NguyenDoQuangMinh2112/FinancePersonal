@@ -268,6 +268,42 @@ describe('Notifications (e2e)', () => {
     expect(retry.body.error.code).toBe('NOTIFICATION_CHANNEL_UNAVAILABLE');
   });
 
+  it('carries a Milo mood on notifications, dedupes by key and isolates users', async () => {
+    const owner = await registerUser();
+    const month = await budgetedMonth(owner);
+    await month.spend('1200000'); // 120% → near + exceeded
+
+    const ownerList = await list(owner);
+    expect(ownerList.data.every((n) => typeof n.miloMood === 'string')).toBe(true);
+    const byType = Object.fromEntries(ownerList.data.map((n) => [n.type, n.miloMood]));
+    expect(byType.BUDGET_NEAR_LIMIT).toBe('warning');
+    expect(byType.BUDGET_EXCEEDED).toBe('sad');
+
+    // A second write in the same month must not create a duplicate notification.
+    await month.spend('10000');
+    expect((await list(owner)).data).toHaveLength(2);
+
+    // Another user never sees the owner's notifications and cannot mark them read.
+    const stranger = await registerUser();
+    expect((await list(stranger)).data).toEqual([]);
+    await request(server())
+      .post(`${API}/notifications/${ownerList.data[0]!.id}/read`)
+      .set(auth(stranger))
+      .expect(404);
+
+    // The owner can mark one read, then all.
+    const read = await request(server())
+      .post(`${API}/notifications/${ownerList.data[0]!.id}/read`)
+      .set(auth(owner))
+      .expect(200);
+    expect(read.body.readAt).toEqual(expect.any(String));
+    const readAll = await request(server())
+      .post(`${API}/notifications/read-all`)
+      .set(auth(owner))
+      .expect(200);
+    expect(readAll.body).toEqual({ updated: 1 });
+  });
+
   it('rate-limits the test endpoint to 5 calls per minute', async () => {
     const user = await registerUser();
     for (let call = 0; call < 5; call += 1) {

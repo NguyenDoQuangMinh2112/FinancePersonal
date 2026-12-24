@@ -94,7 +94,11 @@ function preferenceRow(overrides: Partial<NotificationPreference>): Notification
 }
 
 function makeEngine(
-  options: { preference?: Partial<NotificationPreference>; subscriptions?: WebPushTarget[] } = {},
+  options: {
+    preference?: Partial<NotificationPreference>;
+    subscriptions?: WebPushTarget[];
+    config?: Record<string, unknown>;
+  } = {},
 ) {
   const notifications: Notification[] = [];
   const deliveries: NotificationDelivery[] = [];
@@ -230,7 +234,8 @@ function makeEngine(
     ),
     sendZaloZns: vi.fn(async (): Promise<ProviderResult> => ({ ok: true })),
   };
-  const config = { get: (key: string) => SERVER_CONFIG[key] };
+  const serverConfig = { ...SERVER_CONFIG, ...options.config };
+  const config = { get: (key: string) => serverConfig[key] };
   const engine = new NotificationEngineService(
     prisma as never,
     config as never,
@@ -258,6 +263,7 @@ function seedDelivery(
     userId: USER_ID,
     type: 'BUDGET_EXCEEDED',
     ...BUDGET_IN_APP,
+    miloMood: 'sad',
     dedupeKey: null,
     readAt: null,
     createdAt: NOW,
@@ -449,6 +455,29 @@ describe('NotificationEngineService', () => {
       );
     });
 
+    it('looks back one full tick when SCHEDULER_INTERVAL_MINUTES stretches the tick', async () => {
+      const fake = makeEngine({ config: { SCHEDULER_INTERVAL_MINUTES: 20 } });
+      const started = {
+        id: 'event-4',
+        userId: USER_ID,
+        title: 'Họp lớp',
+        startAt: new Date(NOW.getTime() - 15 * 60_000),
+        reminderMinutesBefore: 0,
+      };
+      fake.prisma.event.findMany.mockResolvedValue([started]);
+
+      expect(fake.engine.schedulerIntervalMs()).toBe(20 * 60_000);
+      expect((await fake.engine.runScheduledJobs(NOW)).eventReminders).toBe(1);
+      // With the old fixed 5-minute look-back, an event that began 15 minutes ago was never reminded.
+      expect(fake.prisma.event.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            startAt: expect.objectContaining({ gt: new Date(NOW.getTime() - 20 * 60_000) }),
+          }),
+        }),
+      );
+    });
+
     it("notifies shopping items due today in the owner's timezone, with a bounded look-back", async () => {
       const fake = makeEngine();
       const evening = new Date('2026-12-23T20:00:00.000Z'); // already 24/12 03:00 in Hồ Chí Minh City
@@ -510,6 +539,64 @@ describe('NotificationEngineService', () => {
       ]);
     });
 
+    it('reminds about events 3–7 days ahead with the mood matching the event category', async () => {
+      const fake = makeEngine();
+      const event = (id: string, category: string, days: number) => ({
+        id,
+        userId: USER_ID,
+        title: `Sự kiện ${id}`,
+        category,
+        startAt: new Date(NOW.getTime() + days * DAY_MS),
+        user: { timezone: 'Asia/Ho_Chi_Minh' },
+      });
+      fake.prisma.event.findMany.mockResolvedValue([
+        event('e-bday', 'BIRTHDAY', 4),
+        event('e-trip', 'TRAVEL', 5),
+        event('e-other', 'APPOINTMENT', 6),
+        event('e-too-far', 'BIRTHDAY', 20),
+      ]);
+
+      expect((await fake.engine.runScheduledJobs(NOW)).upcomingEvents).toBe(3);
+      expect(
+        fake.notifications
+          .filter((row) => row.dedupeKey?.startsWith('event-upcoming:'))
+          .map((row) => [row.dedupeKey, row.miloMood]),
+      ).toEqual([
+        ['event-upcoming:e-bday:' + new Date(NOW.getTime() + 4 * DAY_MS).toISOString(), 'love'],
+        ['event-upcoming:e-trip:' + new Date(NOW.getTime() + 5 * DAY_MS).toISOString(), 'travel'],
+        [
+          'event-upcoming:e-other:' + new Date(NOW.getTime() + 6 * DAY_MS).toISOString(),
+          'reminder',
+        ],
+      ]);
+      // Second tick: deduped, nothing new.
+      expect((await fake.engine.runScheduledJobs(NOW)).upcomingEvents).toBe(0);
+    });
+
+    it('celebrates savings goals that reach 50% and 100% of their target', async () => {
+      const fake = makeEngine();
+      const goal = (id: string, target: string, contributions: Array<[string, string]>) => ({
+        id,
+        userId: USER_ID,
+        name: `Quỹ ${id}`,
+        targetAmount: target,
+        contributions: contributions.map(([amount, direction]) => ({ amount, direction })),
+      });
+      fake.prisma.savingsGoal.findMany.mockResolvedValue([
+        goal('g-50', '10000000.00', [['5000000.00', 'DEPOSIT']]),
+        goal('g-100', '10000000.00', [['10000000.00', 'DEPOSIT']]),
+        goal('g-low', '10000000.00', [['1000000.00', 'DEPOSIT']]),
+      ]);
+
+      expect((await fake.engine.runScheduledJobs(NOW)).savingsMilestones).toBe(3);
+      expect(fake.notifications.map((row) => [row.dedupeKey, row.miloMood])).toEqual([
+        ['savings-milestone:g-50:50', 'celebration'],
+        ['savings-milestone:g-100:50', 'celebration'],
+        ['savings-milestone:g-100:100', 'celebration'],
+      ]);
+      expect((await fake.engine.runScheduledJobs(NOW)).savingsMilestones).toBe(0);
+    });
+
     it('retries pending deliveries only after their backoff and fails exhausted ones', async () => {
       const fake = makeEngine({ subscriptions: [SUB_A] });
       const waiting = seedDelivery(fake, {
@@ -540,6 +627,8 @@ describe('NotificationEngineService', () => {
 
       await expect(fake.engine.runScheduledJobs(NOW)).resolves.toEqual({
         eventReminders: 0,
+        upcomingEvents: 0,
+        savingsMilestones: 0,
         shoppingDue: 0,
         goalDeadlines: 0,
         retriedDeliveries: 0,
@@ -752,9 +841,12 @@ describe('NotificationSchedulerService', () => {
     vi.useRealTimers();
   });
 
-  it('ticks every 5 minutes outside tests and clears the timer on shutdown', () => {
+  it("ticks on the engine's scheduler interval outside tests and clears the timer on shutdown", () => {
     vi.useFakeTimers();
-    const engine = { runScheduledJobs: vi.fn(async () => undefined) };
+    const engine = {
+      runScheduledJobs: vi.fn(async () => undefined),
+      schedulerIntervalMs: () => 20 * 60_000,
+    };
     const scheduler = new NotificationSchedulerService(
       engine as never,
       { get: () => 'production' } as never,
@@ -762,6 +854,8 @@ describe('NotificationSchedulerService', () => {
 
     scheduler.onModuleInit();
     vi.advanceTimersByTime(5 * 60_000);
+    expect(engine.runScheduledJobs).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(15 * 60_000);
     expect(engine.runScheduledJobs).toHaveBeenCalledTimes(1);
     scheduler.onModuleDestroy();
     expect(vi.getTimerCount()).toBe(0);

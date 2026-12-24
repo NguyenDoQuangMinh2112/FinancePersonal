@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MiloMood } from './ai/milo';
 import { paginationQueryShape, type PaginationMeta } from './common';
 
 /** Notifications, preferences and D21 external delivery contracts (API §16). */
@@ -75,6 +76,8 @@ export interface NotificationDto {
   type: NotificationType;
   title: string;
   body: string;
+  /** Milo mascot mood that fits this notification (defaults to `happy`). */
+  miloMood: MiloMood;
   linkPath: string | null;
   readAt: string | null;
   createdAt: string;

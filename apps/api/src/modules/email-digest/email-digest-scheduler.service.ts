@@ -2,9 +2,10 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { EmailDigestService } from './email-digest.service';
 
-const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
-
-/** 15-minute Email Digest job (same shape as the notification scheduler); off under NODE_ENV=test. */
+/**
+ * Email Digest job every SCHEDULER_INTERVAL_MINUTES (default 15), same shape as the notification
+ * scheduler; off under NODE_ENV=test. Late ticks only delay a digest: every due period is sent.
+ */
 @Injectable()
 export class EmailDigestSchedulerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EmailDigestSchedulerService.name);
@@ -18,7 +19,8 @@ export class EmailDigestSchedulerService implements OnModuleInit, OnModuleDestro
 
   onModuleInit(): void {
     if (this.config.get<string>('NODE_ENV') === 'test') return;
-    this.timer = setInterval(() => void this.tick(), FIFTEEN_MINUTES_MS);
+    const minutes = this.config.get<number>('SCHEDULER_INTERVAL_MINUTES') ?? 15;
+    this.timer = setInterval(() => void this.tick(), minutes * 60_000);
     this.timer.unref?.();
   }
 

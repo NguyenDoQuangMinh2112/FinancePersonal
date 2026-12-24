@@ -101,3 +101,43 @@ export interface BudgetListResponse {
   data: BudgetDto[];
   summary: BudgetMonthSummaryDto | null;
 }
+
+// ---------------------------------------------------------------------------
+// Milo AI budget suggestion (POST /budgets/ai-suggest) — deterministic
+// averages per category, LLM only explains the allocation. Never writes.
+// ---------------------------------------------------------------------------
+
+export const aiBudgetSuggestRequestSchema = z.object({
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected a month in YYYY-MM format')
+    .optional(),
+});
+export type AiBudgetSuggestRequest = z.infer<typeof aiBudgetSuggestRequestSchema>;
+
+export interface AiBudgetSuggestionItem {
+  categoryId: string;
+  categoryName: string;
+  /** Average monthly spend over the trailing months (canonical money). */
+  averageSpend: string;
+  /** Suggested limit, rounded to a tidy VND amount (canonical money). */
+  suggestedAmount: string;
+  /** 1–2 sentence explanation from Milo (or the deterministic fallback). */
+  reason: string;
+}
+
+export interface AiBudgetSuggestResponse {
+  month: string;
+  /** True when served from the cache (no LLM call this request). */
+  cached: boolean;
+  items: AiBudgetSuggestionItem[];
+  summary: string;
+  miloMood: 'happy' | 'encouragement' | 'warning' | 'sad';
+  /** Deterministic context behind the suggestion. */
+  context: {
+    monthsUsed: string[];
+    totalIncome: string | null;
+    totalSuggested: string;
+    trimmed: boolean;
+  };
+}

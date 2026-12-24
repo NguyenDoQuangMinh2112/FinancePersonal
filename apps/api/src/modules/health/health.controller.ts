@@ -15,4 +15,11 @@ export class HealthController {
     res.status(result.status === 'ok' ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
     return result;
   }
+
+  /** DB-free liveness probe for uptime pings and Render's health check, so Neon can scale to zero. */
+  @Public()
+  @Get('live')
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
 }

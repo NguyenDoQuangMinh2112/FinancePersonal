@@ -16,7 +16,7 @@ function ChatLoader({ message, className }: { message: string; className?: strin
       <span className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#FFF8EC]">
         <span className="absolute inset-0 animate-spin rounded-full border-2 border-[#72CDB1] border-t-transparent motion-reduce:animate-none" />
         <img
-          src="/milo/AVATAR.png"
+          src="/milo/AVATAR.webp"
           alt="Milo"
           draggable={false}
           decoding="async"
@@ -52,7 +52,7 @@ function RunningLoader({
     >
       <div className="flex flex-col items-center">
         <img
-          src="/milo/RUNNING.png"
+          src="/milo/RUNNING.webp"
           alt="Milo"
           draggable={false}
           decoding="async"

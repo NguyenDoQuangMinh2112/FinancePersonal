@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma, type Notification, type NotificationDelivery } from '@prisma/client';
 import {
   type ExternalNotificationType,
+  type MiloMood,
   type NotificationChannel,
   type NotificationDeliveryErrorCode,
   type NotificationType,
@@ -13,6 +14,7 @@ import {
   dateOnlyToUtc,
   formatDateOnly,
   isInQuietHours,
+  localDateOf,
   localTimeOf,
   monthDateBounds,
   todayInTimeZone,
@@ -70,6 +72,8 @@ export interface CreateNotificationInput {
   type: NotificationType;
   title: string;
   body: string;
+  /** Milo mascot mood shown next to the notification (defaults to `happy`). */
+  miloMood?: MiloMood;
   linkPath?: string | null;
   dedupeKey?: string | null;
   now?: Date;
@@ -84,6 +88,8 @@ export interface CreateNotificationResult {
 
 export interface ScheduledJobSummary {
   eventReminders: number;
+  upcomingEvents: number;
+  savingsMilestones: number;
   shoppingDue: number;
   goalDeadlines: number;
   retriedDeliveries: number;
@@ -101,8 +107,6 @@ const GOAL_DEADLINE_WINDOW_DAYS = 3;
 // Dedupe rows live as long as notifications (60 days); 2 days of margin covers timezone offsets.
 const DEDUPE_SAFE_WINDOW_DAYS = NOTIFICATION_RETENTION_DAYS - 2;
 const EVENT_REMINDER_LOOKAHEAD_MS = 7 * DAY_MS + 5 * 60 * 1000;
-// One scheduler tick of look-back, so a reminder due at the start itself ("Khi bắt đầu") still fires.
-const EVENT_REMINDER_LOOKBACK_MS = 5 * 60 * 1000;
 
 const EXTERNAL_TYPE_VALUES: ReadonlySet<string> = new Set([
   'EVENT_REMINDER',
@@ -182,6 +186,11 @@ export class NotificationEngineService {
     return notificationAvailability(this.config);
   }
 
+  /** Scheduler tick: SCHEDULER_INTERVAL_MINUTES (default 5). Event reminders look back one tick. */
+  schedulerIntervalMs(): number {
+    return (this.config.get('SCHEDULER_INTERVAL_MINUTES', { infer: true }) ?? 5) * 60_000;
+  }
+
   async loadPreferences(userId: string): Promise<EffectiveNotificationPreferences> {
     const row = await this.prisma.notificationPreference.findUnique({ where: { userId } });
     if (!row) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
@@ -209,6 +218,7 @@ export class NotificationEngineService {
       type: input.type,
       title: input.title.slice(0, 160),
       body: input.body.slice(0, 500),
+      miloMood: input.miloMood ?? 'happy',
       linkPath: input.linkPath ? input.linkPath.slice(0, 200) : null,
       dedupeKey: input.dedupeKey ? input.dedupeKey.slice(0, 200) : null,
       createdAt: now,
@@ -596,6 +606,7 @@ export class NotificationEngineService {
         const result = await this.createNotification({
           userId,
           type: 'BUDGET_NEAR_LIMIT',
+          miloMood: 'warning',
           title: `${item.category.name} đã dùng ${pct}% ngân sách`,
           body: `${formatVnd(actual)} / ${formatVnd(planned)} đã sử dụng trong tháng ${month}/${year}.`,
           linkPath: `/budgets?year=${year}&month=${month}`,
@@ -608,6 +619,7 @@ export class NotificationEngineService {
         const result = await this.createNotification({
           userId,
           type: 'BUDGET_EXCEEDED',
+          miloMood: 'sad',
           title: `${item.category.name} đã vượt ngân sách`,
           body: `${formatVnd(actual)} / ${formatVnd(planned)} đã sử dụng trong tháng ${month}/${year}.`,
           linkPath: `/budgets?year=${year}&month=${month}`,
@@ -621,12 +633,14 @@ export class NotificationEngineService {
   }
 
   // ---------------------------------------------------------------------------
-  // Deterministic scheduled jobs (5-minute tick + daily clean-up)
+  // Deterministic scheduled jobs, run once per scheduler tick (see schedulerIntervalMs)
   // ---------------------------------------------------------------------------
 
   async runScheduledJobs(now = new Date()): Promise<ScheduledJobSummary> {
     const summary: ScheduledJobSummary = {
       eventReminders: 0,
+      upcomingEvents: 0,
+      savingsMilestones: 0,
       shoppingDue: 0,
       goalDeadlines: 0,
       retriedDeliveries: 0,
@@ -650,6 +664,10 @@ export class NotificationEngineService {
       (await step('event-reminders', () => this.runEventReminders(now))) ?? 0;
     summary.shoppingDue = (await step('shopping-due', () => this.runShoppingDue(now))) ?? 0;
     summary.goalDeadlines = (await step('goal-deadlines', () => this.runGoalDeadlines(now))) ?? 0;
+    summary.upcomingEvents =
+      (await step('upcoming-events', () => this.runUpcomingEvents(now))) ?? 0;
+    summary.savingsMilestones =
+      (await step('savings-milestones', () => this.runSavingsMilestones(now))) ?? 0;
     summary.retriedDeliveries =
       (await step('delivery-retries', () => this.runPendingDeliveryRetries(now))) ?? 0;
     const cleanup = await step('cleanup', () => this.runCleanup(now));
@@ -664,7 +682,8 @@ export class NotificationEngineService {
         reminderMinutesBefore: { not: null },
         status: { notIn: ['CANCELLED', 'COMPLETED'] },
         startAt: {
-          gt: new Date(now.getTime() - EVENT_REMINDER_LOOKBACK_MS),
+          // One tick of look-back, so an at-start ("Khi bắt đầu") reminder still fires.
+          gt: new Date(now.getTime() - this.schedulerIntervalMs()),
           lte: new Date(now.getTime() + EVENT_REMINDER_LOOKAHEAD_MS),
         },
       },
@@ -672,6 +691,7 @@ export class NotificationEngineService {
         id: true,
         userId: true,
         title: true,
+        category: true,
         startAt: true,
         reminderMinutesBefore: true,
       },
@@ -686,6 +706,7 @@ export class NotificationEngineService {
       const result = await this.createNotification({
         userId: event.userId,
         type: 'EVENT_REMINDER',
+        miloMood: eventMood(event.category),
         title: 'Sự kiện sắp tới',
         body: `Sự kiện "${event.title}" sắp diễn ra.`,
         linkPath: `/events/${event.id}`,
@@ -726,6 +747,7 @@ export class NotificationEngineService {
       const result = await this.createNotification({
         userId: item.userId,
         type: 'SHOPPING_DUE',
+        miloMood: 'reminder',
         title: 'Mua sắm đến hạn',
         body: `Mục "${item.name}" đã đến ngày mua dự kiến (${plannedDate.split('-').reverse().join('/')}).`,
         linkPath: '/shopping',
@@ -766,6 +788,7 @@ export class NotificationEngineService {
       const result = await this.createNotification({
         userId: goal.userId,
         type: 'GOAL_DEADLINE',
+        miloMood: 'reminder',
         title: 'Mục tiêu đến hạn',
         body: `Mục tiêu "${goal.title}" sẽ đến hạn vào ${deadline.split('-').reverse().join('/')}.`,
         linkPath: '/goals',
@@ -798,6 +821,7 @@ export class NotificationEngineService {
       const result = await this.createNotification({
         userId: goal.userId,
         type: 'GOAL_DEADLINE',
+        miloMood: 'reminder',
         title: 'Mục tiêu đến hạn',
         body: `Quỹ tiết kiệm "${goal.name}" sẽ đến hạn vào ${deadline.split('-').reverse().join('/')}.`,
         linkPath: `/savings/${goal.id}`,
@@ -805,6 +829,107 @@ export class NotificationEngineService {
         now,
       });
       if (result.created) created += 1;
+    }
+    return created;
+  }
+
+  /**
+   * Proactive "event is coming up" reminder: events 3–7 days ahead (the
+   * per-event `reminderMinutesBefore` job covers the near term). Deterministic,
+   * deduped per event + start instant.
+   */
+  private async runUpcomingEvents(now: Date): Promise<number> {
+    const from = new Date(now.getTime() + 3 * DAY_MS);
+    const to = new Date(now.getTime() + 7 * DAY_MS);
+    const events = await this.prisma.event.findMany({
+      where: {
+        deletedAt: null,
+        status: { notIn: ['CANCELLED', 'COMPLETED'] },
+        startAt: { gte: from, lte: to },
+      },
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        category: true,
+        startAt: true,
+        user: { select: { timezone: true } },
+      },
+      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+    });
+    let created = 0;
+    for (const event of events) {
+      const timezone = event.user.timezone ?? 'Asia/Ho_Chi_Minh';
+      const today = todayInTimeZone(timezone, now);
+      const eventDate = localDateOf(event.startAt, timezone);
+      const daysUntil = daysBetween(today, eventDate);
+      if (daysUntil < 3 || daysUntil > 7) continue;
+      const result = await this.createNotification({
+        userId: event.userId,
+        type: 'EVENT_REMINDER',
+        miloMood: eventMood(event.category),
+        title: `Sắp tới: ${event.title}`,
+        body: `Sự kiện "${event.title}" diễn ra sau ${daysUntil} ngày (${eventDate.split('-').reverse().join('/')}).`,
+        linkPath: `/events/${event.id}`,
+        dedupeKey: `event-upcoming:${event.id}:${event.startAt.toISOString()}`,
+        now,
+      });
+      if (result.created) created += 1;
+    }
+    return created;
+  }
+
+  /**
+   * Savings goal milestones: 50% and 100% of the target reached. Only goals
+   * that actually exist in Postgres (the savings UI still keeps some data in
+   * localStorage), so an empty table simply produces nothing.
+   */
+  private async runSavingsMilestones(now: Date): Promise<number> {
+    const goals = await this.prisma.savingsGoal.findMany({
+      where: { deletedAt: null, status: 'ACTIVE' },
+      select: {
+        id: true,
+        userId: true,
+        name: true,
+        targetAmount: true,
+        contributions: { where: { deletedAt: null }, select: { amount: true, direction: true } },
+      },
+    });
+    let created = 0;
+    for (const goal of goals) {
+      if (!goal.targetAmount) continue;
+      const target = toCents(goal.targetAmount);
+      if (target <= 0n) continue;
+      let saved = 0n;
+      for (const contribution of goal.contributions ?? []) {
+        const cents = toCents(contribution.amount);
+        saved += contribution.direction === 'WITHDRAW' ? -cents : cents;
+      }
+      if (saved <= 0n) continue;
+      const milestones: Array<{ key: '50' | '100'; reached: boolean; label: string }> = [
+        { key: '50', reached: saved * 100n >= target * 50n, label: '50%' },
+        { key: '100', reached: saved * 100n >= target * 100n, label: '100%' },
+      ];
+      for (const milestone of milestones) {
+        if (!milestone.reached) continue;
+        const result = await this.createNotification({
+          userId: goal.userId,
+          type: 'GOAL_DEADLINE',
+          miloMood: 'celebration',
+          title:
+            milestone.key === '100'
+              ? `Hoàn thành mục tiêu "${goal.name}"!`
+              : `Quỹ "${goal.name}" đã đạt ${milestone.label}`,
+          body:
+            milestone.key === '100'
+              ? `Bạn đã tích đủ ${formatVnd(target)} cho "${goal.name}". Tuyệt vời!`
+              : `Bạn đã tích được ${formatVnd(saved)} / ${formatVnd(target)} cho "${goal.name}".`,
+          linkPath: `/savings/${goal.id}`,
+          dedupeKey: `savings-milestone:${goal.id}:${milestone.key}`,
+          now,
+        });
+        if (result.created) created += 1;
+      }
     }
     return created;
   }
@@ -875,4 +1000,11 @@ function daysBetween(fromDate: string, toDate: string): number {
   const from = Date.parse(`${fromDate}T00:00:00.000Z`);
   const to = Date.parse(`${toDate}T00:00:00.000Z`);
   return Math.round((to - from) / DAY_MS);
+}
+
+/** Milo mood for an event reminder, by the event's category. */
+export function eventMood(category: string): MiloMood {
+  if (category === 'BIRTHDAY' || category === 'ANNIVERSARY') return 'love';
+  if (category === 'TRAVEL') return 'travel';
+  return 'reminder';
 }
