@@ -6,6 +6,7 @@ import {
   apiLogin,
   apiRegister,
   apiRestoreSession,
+  apiUpdateProfile,
 } from './api-auth';
 import { AuthError } from './errors';
 import type { AuthUser } from './types';
@@ -16,6 +17,7 @@ const USER_DTO = {
   displayName: 'Minh',
   timezone: 'Asia/Ho_Chi_Minh',
   locale: 'vi',
+  birthDate: '1995-03-15',
   createdAt: '2026-12-20T00:00:00.000Z',
   updatedAt: '2026-12-20T00:00:00.000Z',
 };
@@ -54,6 +56,7 @@ describe('api-auth', () => {
       displayName: 'Minh',
       timezone: 'Asia/Ho_Chi_Minh',
       locale: 'vi',
+      birthDate: '1995-03-15',
       onboarded: true,
     });
     expect(getAccessToken()).toBe('jwt-1');
@@ -165,6 +168,40 @@ describe('api-auth', () => {
       type: 'E_WALLET',
       openingBalance: '2000000',
     });
+  });
+
+  it('sends the birth date only when the form sets or clears it', async () => {
+    const current: AuthUser = {
+      id: USER_DTO.id,
+      email: USER_DTO.email,
+      displayName: 'Minh',
+      timezone: 'Asia/Ho_Chi_Minh',
+      locale: 'vi',
+      onboarded: true,
+    };
+    setAccessToken('jwt-5');
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ user: USER_DTO }))
+      .mockResolvedValueOnce(jsonResponse({ user: { ...USER_DTO, birthDate: null } }));
+
+    const saved = await apiUpdateProfile(current, {
+      displayName: 'Minh',
+      timezone: 'Asia/Ho_Chi_Minh',
+      birthDate: '1995-03-15',
+    });
+    expect(saved.birthDate).toBe('1995-03-15');
+    const cleared = await apiUpdateProfile(current, {
+      displayName: 'Minh',
+      timezone: 'Asia/Ho_Chi_Minh',
+      birthDate: null,
+    });
+    expect(cleared.birthDate).toBeNull();
+
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([
+      { displayName: 'Minh', timezone: 'Asia/Ho_Chi_Minh', birthDate: '1995-03-15' },
+      { displayName: 'Minh', timezone: 'Asia/Ho_Chi_Minh', birthDate: null },
+    ]);
   });
 
   it('surfaces server validation failures as UNKNOWN AuthError', async () => {

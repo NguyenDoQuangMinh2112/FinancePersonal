@@ -55,6 +55,7 @@ export function readStoredSession(): AuthUser | null {
       displayName: parsed.displayName,
       timezone: typeof parsed.timezone === 'string' ? parsed.timezone : DEFAULT_TIMEZONE,
       locale: typeof parsed.locale === 'string' ? parsed.locale : 'vi',
+      birthDate: typeof parsed.birthDate === 'string' ? parsed.birthDate : null,
       // Sessions saved before onboarding existed belong to signed-in preview users.
       onboarded: typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
     };
@@ -149,6 +150,7 @@ export async function demoUpdateProfile(
     ...user,
     displayName: input.displayName.trim(),
     timezone: input.timezone,
+    ...(input.birthDate !== undefined ? { birthDate: input.birthDate } : {}),
   };
 }
 

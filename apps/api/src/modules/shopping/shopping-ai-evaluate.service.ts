@@ -144,9 +144,8 @@ export class ShoppingAiEvaluateService {
         plannedCents > 0n ? percentOneDecimal(actualCents + priceCents, plannedCents) : null;
     }
 
-    const upcoming = holidays.data
-      .filter((holiday) => !holiday.isAdded)
-      .sort((a, b) => a.daysUntil - b.daysUntil)[0];
+    // Milo auto-adds holidays to the calendar, so being there says nothing about their cost.
+    const upcoming = holidays.data.slice().sort((a, b) => a.daysUntil - b.daysUntil)[0];
     const upcomingHoliday = upcoming
       ? { title: upcoming.title, daysUntil: upcoming.daysUntil }
       : null;

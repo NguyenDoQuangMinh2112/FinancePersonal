@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router';
+import { BIRTH_DATE_MAX_AGE, BIRTH_DATE_MIN_AGE, birthDateBounds } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
+import { todayDateKey } from '@/features/calendar/date-utils';
 import { shellData } from '@/features/dashboard/shell-data';
 import { CategoriesTab } from '@/features/settings/CategoriesTab';
 import { NotificationsTab } from '@/features/settings/NotificationsTab';
@@ -47,7 +49,7 @@ const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
 ];
 
 const SETTINGS_GUIDE_STEPS = [
-  'Hồ sơ: tên hiển thị và múi giờ. Múi giờ quyết định “hôm nay” khi FinMate tính số liệu tháng và ngày đến hạn.',
+  'Hồ sơ: tên hiển thị, ngày sinh và múi giờ. Có ngày sinh, Milo tự thêm sinh nhật vào lịch. Múi giờ quyết định “hôm nay” khi FinMate tính số liệu tháng và ngày đến hạn.',
   'Bảo mật: đổi mật khẩu, hoặc đăng xuất khỏi mọi thiết bị nếu nghi tài khoản bị người khác dùng.',
   'Danh mục: các nhóm thu và chi để phân loại giao dịch, lập ngân sách và xem báo cáo theo danh mục.',
   'Giao dịch định kỳ: khoản lặp lại như lương, tiền nhà; FinMate tự ghi giao dịch vào ngày đến hạn.',
@@ -75,6 +77,7 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
     defaultValues: {
       displayName: user?.displayName ?? '',
       timezone: user?.timezone ?? 'Asia/Ho_Chi_Minh',
+      birthDate: user?.birthDate ?? '',
     },
   });
 
@@ -85,8 +88,12 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
     try {
-      const updated = await updateProfile(values);
-      reset({ displayName: updated.displayName, timezone: updated.timezone });
+      const updated = await updateProfile({ ...values, birthDate: values.birthDate || null });
+      reset({
+        displayName: updated.displayName,
+        timezone: updated.timezone,
+        birthDate: updated.birthDate ?? '',
+      });
       onSaved('Đã cập nhật hồ sơ.');
     } catch {
       setServerError('Không thể lưu thay đổi. Vui lòng thử lại.');
@@ -94,6 +101,7 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
   });
 
   const timezoneOptions = timezoneOptionsWith(user?.timezone ?? 'Asia/Ho_Chi_Minh');
+  const birthDateRange = birthDateBounds(todayDateKey());
 
   return (
     <section
@@ -115,7 +123,7 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
             Thông tin cá nhân
           </h2>
           <p className="text-[12px] leading-4 text-text-secondary">
-            Tên hiển thị và múi giờ dùng cho toàn bộ ứng dụng.
+            Tên hiển thị, ngày sinh và múi giờ dùng cho toàn bộ ứng dụng.
           </p>
         </div>
       </div>
@@ -144,6 +152,27 @@ function ProfileForm({ onSaved }: { onSaved: (message: string) => void }) {
               placeholder="Ví dụ: Minh"
               disabled={isSubmitting}
               {...register('displayName')}
+            />
+          )}
+        </FormField>
+
+        <FormField
+          id="settings-birth-date"
+          label="Ngày sinh"
+          hint="Không bắt buộc. Milo tự thêm sinh nhật của bạn vào lịch và nhắc bạn trước 1 ngày."
+          info={`Tuổi từ ${BIRTH_DATE_MIN_AGE} đến ${BIRTH_DATE_MAX_AGE}. Khi trò chuyện, Milo chỉ biết ngày và tháng sinh, không biết năm sinh. Xoá trống ô này để bỏ ngày sinh.`}
+          error={errors.birthDate?.message}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="date"
+              autoComplete="bday"
+              min={birthDateRange.min}
+              max={birthDateRange.max}
+              disabled={isSubmitting}
+              className="sm:max-w-[calc(50%-0.5rem)]"
+              {...register('birthDate')}
             />
           )}
         </FormField>

@@ -17,7 +17,7 @@ Trình duyệt
 Cloudflare Pages ── file tĩnh apps/web/dist (SPA)
    │  /api/*  →  Pages Function functions/api/[[path]].ts (proxy)
    ▼
-Render Free (Docker, apps/api/Dockerfile) ── NestJS API + 4 job định kỳ chạy trong process
+Render Free (Docker, apps/api/Dockerfile) ── NestJS API + 5 job định kỳ chạy trong process
    │  DATABASE_URL (kết nối trực tiếp, TLS)
    ▼
 Neon Free (Postgres 16, 0,25 CU, tự ngủ sau 5 phút không có truy vấn)
@@ -63,7 +63,7 @@ Proxy `/api/*` qua một Pages Function giúp trình duyệt chỉ thấy một 
 
 ### 1.2 API phải chạy 24/7
 
-Có bốn job chạy bằng `setInterval` ngay trong process API. Cả bốn đều truy vấn DB, và đều khởi động
+Có năm job chạy bằng `setInterval` ngay trong process API. Cả năm đều truy vấn DB, và đều khởi động
 cùng lúc khi API boot:
 
 - `NotificationSchedulerService` chạy 5 phút/lần. Nó lo nhắc sự kiện, đồ cần mua, hạn mục tiêu, gửi
@@ -71,6 +71,8 @@ cùng lúc khi API boot:
 - `EmailDigestSchedulerService` chạy 15 phút/lần. Nó gửi Email Digest.
 - `RecurringSchedulerService` chạy 1 giờ/lần. Nó sinh các giao dịch định kỳ đã đến hạn.
 - `AttachmentsService` chạy 6 giờ/lần. Nó dọn file đính kèm không còn thuộc giao dịch hay sự kiện nào.
+- `CalendarSyncService` chạy lúc boot rồi 24 giờ/lần. Nó tự thêm ngày lễ Việt Nam trong một năm tới
+  và sinh nhật vào lịch của mọi tài khoản. Lần chạy lúc boot cũng điền lịch cho các tài khoản đã có.
 
 API trên Render Free sẽ ngủ sau 15 phút không có request. Khi API ngủ thì không job nào chạy. Vì vậy
 cần UptimeRobot ping đều để giữ API thức. Một tháng 31 ngày chạy liên tục tốn 744 giờ, vừa đủ trong
@@ -175,8 +177,8 @@ route này vẫn trả 200 khi DB hỏng, và không gửi truy vấn nào tới
   đúng một chu kỳ nên không bị sót. Email Digest cũng không sót kỳ nào: mọi kỳ đã đến hạn đều được
   gửi, chỉ là muộn hơn.
 - **Chỉ nhận ước của 60** (ví dụ 15, 20, 30). Giá trị khác làm API dừng ngay khi khởi động, kèm thông
-  báo lỗi rõ ràng. Lý do: job giao dịch định kỳ (1 giờ/lần) và job dọn file đính kèm (6 giờ/lần) giữ
-  chu kỳ riêng. Mọi timer khởi động cùng lúc khi API boot, nên với ước của 60, các job này luôn chạy
+  báo lỗi rõ ràng. Lý do: job giao dịch định kỳ (1 giờ/lần), job dọn file đính kèm (6 giờ/lần) và
+  job đồng bộ lịch (24 giờ/lần) giữ chu kỳ riêng. Mọi timer khởi động cùng lúc khi API boot, nên với ước của 60, các job này luôn chạy
   trùng nhịp với scheduler, và mỗi chu kỳ DB chỉ phải dậy một lần.
 - **Không để giá trị rỗng:** chuỗi rỗng bị hiểu là 0, và API sẽ không khởi động được. Trong `.env`,
   hãy để dòng này ở dạng comment như trong `.env.example`.

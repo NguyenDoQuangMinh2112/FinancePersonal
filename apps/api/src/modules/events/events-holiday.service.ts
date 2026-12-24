@@ -226,7 +226,7 @@ export class EventsHolidayService {
     const timezone = await this.transactions.requireUserTimezone(userId);
     const fromDate = todayInTimeZone(timezone, new Date());
     const holidays = upcomingHolidays({ fromDate, days });
-    const addedKeys = await this.findAddedHolidayKeys(userId, timezone, fromDate, days, holidays);
+    const added = await this.findAddedHolidayEvents(userId, timezone, fromDate, days, holidays);
     return {
       data: holidays.map((holiday) => ({
         key: holiday.key,
@@ -237,7 +237,8 @@ export class EventsHolidayService {
         category: holiday.category,
         miloMood: holiday.miloMood,
         defaultChecklist: [...holiday.defaultChecklist],
-        isAdded: addedKeys.has(holiday.key),
+        isAdded: added.has(holiday.key),
+        eventId: added.get(holiday.key) ?? null,
       })),
       days,
       fromDate,
@@ -394,14 +395,15 @@ export class EventsHolidayService {
     }
   }
 
-  private async findAddedHolidayKeys(
+  /** Holiday key → the id of the user's active event equivalent to it on that date. */
+  private async findAddedHolidayEvents(
     userId: string,
     timezone: string,
     fromDate: string,
     days: number,
     holidays: UpcomingHoliday[],
-  ): Promise<Set<string>> {
-    if (holidays.length === 0) return new Set();
+  ): Promise<Map<string, string>> {
+    if (holidays.length === 0) return new Map();
     const toDate = addSolarDays(fromDate, days);
     const fromUtc = dateOnlyToUtc(addDaysToDateOnly(fromDate, -1));
     const toUtc = dateOnlyToUtc(addDaysToDateOnly(toDate, 2));
@@ -412,23 +414,24 @@ export class EventsHolidayService {
         startAt: { lt: toUtc },
         endAt: { gt: fromUtc },
       },
-      select: { title: true, startAt: true, endAt: true },
+      select: { id: true, title: true, startAt: true, endAt: true },
     });
     const events = rows.map((row) => ({
+      id: row.id,
       title: row.title,
       startDate: localDateOf(row.startAt, timezone),
       // All-day ends may be exclusive (next local midnight): the last day is the instant before.
       endDate: localDateOf(new Date(row.endAt.getTime() - 1), timezone),
     }));
-    const added = new Set<string>();
+    const added = new Map<string, string>();
     for (const holiday of holidays) {
-      const exists = events.some(
+      const match = events.find(
         (event) =>
           holiday.date >= event.startDate &&
           holiday.date <= event.endDate &&
           isEquivalentHolidayTitle(event.title, holiday.title),
       );
-      if (exists) added.add(holiday.key);
+      if (match) added.set(holiday.key, match.id);
     }
     return added;
   }

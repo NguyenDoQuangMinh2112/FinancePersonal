@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarCheck,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -25,6 +26,7 @@ import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { intentPrefetch } from '@/lib/lazy-component';
+import { createPreviewId } from '@/lib/preview-id';
 import { cn } from '@/lib/utils';
 import { moneyStringToNumber } from './calendar-api';
 import { EventDraftDialog } from './components/EventDraftDialog';
@@ -229,6 +231,16 @@ export function CalendarPage() {
     [data.events, today],
   );
 
+  // Milo adds holidays to the calendar itself, so the card lists every upcoming one (to plan
+  // for), while the empty-agenda shortcut below only offers the few still missing.
+  const upcomingHolidayCards = useMemo(
+    () =>
+      holidays
+        .slice()
+        .sort((a, b) => a.daysUntil - b.daysUntil || a.date.localeCompare(b.date))
+        .slice(0, 4),
+    [holidays],
+  );
   const holidaySuggestions = useMemo(
     () =>
       holidays
@@ -336,7 +348,7 @@ export function CalendarPage() {
     );
   };
 
-  /** After saving an event created from a holiday suggestion, hide it from the block. */
+  /** After saving an event created from a holiday suggestion, show it as already in the calendar. */
   const markHolidayAdded = (holidayKey?: string) => {
     if (!holidayKey) return;
     setHiddenHolidayKeys((current) => {
@@ -421,6 +433,32 @@ export function CalendarPage() {
     });
   };
 
+  /** The holiday's event already in the calendar (auto-added by Milo or by the user), if loaded. */
+  const holidayEvent = (holiday: HolidaySuggestionItemDto): CalendarEvent | null =>
+    (holiday.eventId && data.events.find((event) => event.id === holiday.eventId)) || null;
+
+  /** Opens that event for review with Milo's advice and the new checklist items merged in. */
+  const openHolidayPlanOnEvent = (event: CalendarEvent, plan: HolidayPlanResponse) => {
+    void preloadEventFormDialog();
+    planRequestRef.current += 1;
+    setPlanState(null);
+    const known = new Set(event.checklist.map((item) => item.title.trim().toLowerCase()));
+    setDialog({
+      event: {
+        ...event,
+        description: event.description
+          ? `${event.description}\n\n${plan.miloAdvice}`
+          : plan.miloAdvice,
+        checklist: [
+          ...event.checklist,
+          ...plan.checklist
+            .filter((title) => !known.has(title.trim().toLowerCase()))
+            .map((title) => ({ id: createPreviewId('chk'), title, done: false })),
+        ],
+      },
+    });
+  };
+
   const handlePlanHoliday = async (holiday: HolidaySuggestionItemDto) => {
     planRequestRef.current += 1;
     const requestId = planRequestRef.current;
@@ -451,6 +489,8 @@ export function CalendarPage() {
   const agendaEvents = useMemo(() => filteredEvents.slice().sort(compareEvents), [filteredEvents]);
 
   const nextEvent = upcomingEvents[0] ?? null;
+  const plannedHolidayEvent =
+    planState?.status === 'ready' ? holidayEvent(planState.holiday) : null;
 
   return (
     <AppShell
@@ -601,7 +641,7 @@ export function CalendarPage() {
               'Mở một sự kiện để thêm từng khoản chi phí dự kiến. Ô “Chi phí dự kiến” ở trên cộng các khoản của những sự kiện đang lên kế hoạch hoặc hoãn lại.',
               'Khi đã chi tiền, dùng “Tạo giao dịch” trên khoản đó để ghi khoản chi thật (trừ vào số dư), hoặc “Liên kết giao dịch có sẵn” nếu bạn đã ghi trước.',
               'Chọn “Nhắc trước” khi tạo sự kiện: đến lúc đó FinMate gửi thông báo “Sự kiện sắp tới”. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc.',
-              'Thẻ “Ngày lễ Việt Nam”: đánh dấu ngày lễ rồi bấm “Thêm ngày lễ đã chọn”; mỗi ngày lễ thành một sự kiện cả ngày, không bị thêm trùng.',
+              'Ngày lễ và sinh nhật: Milo tự thêm ngày lễ Việt Nam vào lịch trước một năm, kèm sinh nhật của bạn nếu đã nhập ngày sinh ở Cài đặt → Hồ sơ. Sự kiện nào bạn xoá sẽ không bị thêm lại; muốn thêm lại ngày lễ thì dùng thẻ “Ngày lễ Việt Nam”.',
             ]}
           />
 
@@ -662,8 +702,9 @@ export function CalendarPage() {
                     Milo gợi ý dịp lễ sắp tới
                   </h2>
                   <p className="mt-0.5 max-w-[640px] text-[11.5px] leading-4 text-text-secondary">
-                    Ngày Dương lịch và Âm lịch được tính chính xác. Thêm nhanh vào lịch hoặc để Milo
-                    lập kế hoạch ngân sách và checklist trước khi bạn xác nhận lưu.
+                    Milo tự thêm các dịp lễ (ngày Dương lịch và Âm lịch được tính chính xác) vào
+                    lịch của bạn trước một năm. Bấm “Milo lập kế hoạch” để có ngân sách và checklist
+                    gợi ý.
                   </p>
                 </div>
               </div>
@@ -680,14 +721,13 @@ export function CalendarPage() {
                   Thử lại
                 </Button>
               </div>
-            ) : holidaySuggestions.length === 0 ? (
+            ) : upcomingHolidayCards.length === 0 ? (
               <p className="mt-3 text-[12px] leading-5 text-text-secondary">
-                Hiện không còn dịp lễ nào chưa thêm trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện
-                mới.
+                Không có dịp lễ nào trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện mới.
               </p>
             ) : (
               <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {holidaySuggestions.map((holiday) => (
+                {upcomingHolidayCards.map((holiday) => (
                   <li key={holiday.key}>
                     <article
                       aria-label={holiday.title}
@@ -724,17 +764,24 @@ export function CalendarPage() {
                           {EVENT_CATEGORY_LABELS[holiday.category]}
                         </span>
                       </div>
-                      <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => {
-                            openHolidayQuickAdd(holiday);
-                          }}
-                        >
-                          <Plus className="size-3.5" aria-hidden="true" />
-                          Thêm nhanh
-                        </Button>
+                      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
+                        {holiday.isAdded || hiddenHolidayKeys.has(holiday.key) ? (
+                          <span className="inline-flex items-center gap-1 rounded-pill border border-[#bfe7d8] bg-[#f2fcf8] px-2.5 py-1 text-[11.5px] font-semibold text-success-text">
+                            <CalendarCheck className="size-3.5" aria-hidden="true" />
+                            Đã có trong lịch
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              openHolidayQuickAdd(holiday);
+                            }}
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            Thêm nhanh
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"
@@ -852,10 +899,14 @@ export function CalendarPage() {
                     type="button"
                     size="sm"
                     onClick={() => {
-                      openHolidayPlanInDialog(planState.holiday, planState.plan);
+                      if (plannedHolidayEvent) {
+                        openHolidayPlanOnEvent(plannedHolidayEvent, planState.plan);
+                      } else {
+                        openHolidayPlanInDialog(planState.holiday, planState.plan);
+                      }
                     }}
                   >
-                    Áp dụng &amp; Tạo sự kiện
+                    {plannedHolidayEvent ? 'Áp dụng vào sự kiện' : 'Áp dụng & Tạo sự kiện'}
                   </Button>
                   <Button type="button" size="sm" variant="secondary" onClick={cancelHolidayPlan}>
                     Huỷ

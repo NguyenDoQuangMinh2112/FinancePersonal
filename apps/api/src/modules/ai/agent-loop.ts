@@ -1,8 +1,9 @@
-import type { MiloMood, UiPayload } from '@finmate/contracts';
+import { birthdayInYear, type MiloMood, type UiPayload } from '@finmate/contracts';
 import {
   extractAmountAndDate,
   parseVnExpenseItems,
 } from '../../domain/assistant/vn-expense-parser';
+import { daysBetweenSolarDates } from '../../domain/events/lunar-calendar';
 import {
   normalizeVnText,
   resolveVnComparison,
@@ -27,6 +28,8 @@ export interface AgentLoopInput {
   ctx: ToolContext;
   categoryNames: string[];
   requestId: string;
+  /** Profile birth date `YYYY-MM-DD`; only its day and month reach the prompt. */
+  birthDate?: string | null;
 }
 
 export interface AgentLoopDeps {
@@ -148,15 +151,32 @@ const DOMAIN_GUIDANCE: Partial<Record<AssistantDomain, string>> = {
     'Dự báo/what-if: dùng simulate_forecast, kỳ dự báo bắt đầu từ tháng sau; khoản một lần ("mua xe 20 triệu tháng 3") là adjustment chỉ có startMonth, thay đổi kéo dài ("tăng thu nhập 2 triệu từ tháng 4") đặt repeatMonthly=true; luôn nói rõ đây là ước tính và Milo không ghi gì vào sổ.',
 };
 
+/**
+ * The user's next birthday for the prompt. Day and month only: the birth year (the user's age)
+ * is never sent to the LLM providers.
+ */
+export function birthdayPromptLine(todayLocal: string, birthDate: string): string {
+  const year = Number(todayLocal.slice(0, 4));
+  const thisYear = birthdayInYear(birthDate, year);
+  const next = thisYear >= todayLocal ? thisYear : birthdayInYear(birthDate, year + 1);
+  const daysUntil = daysBetweenSolarDates(todayLocal, next);
+  if (daysUntil === 0) {
+    return 'Hôm nay là sinh nhật người dùng: nếu chưa chúc trong cuộc trò chuyện này, mở đầu câu trả lời bằng một lời chúc mừng sinh nhật ngắn.';
+  }
+  return `Sinh nhật người dùng: ngày ${next.slice(8, 10)}/${next.slice(5, 7)} (còn ${daysUntil} ngày); sự kiện "Sinh nhật của bạn" đã có trong lịch.`;
+}
+
 export function buildAgentSystemPrompt(input: {
   todayLocal: string;
   categoryNames: string[];
   hints: string[];
   domains?: AssistantDomain[];
+  birthDate?: string | null;
 }): string {
   const lines = [
     'Bạn là Milo, trợ lý tài chính cá nhân nói tiếng Việt của ứng dụng FinMate.',
     `Hôm nay là ${vnTodayLabel(input.todayLocal)} (múi giờ Asia/Ho_Chi_Minh).`,
+    ...(input.birthDate ? [birthdayPromptLine(input.todayLocal, input.birthDate)] : []),
     'Nguyên tắc bắt buộc:',
     '- Luôn gọi công cụ (tool) để lấy số liệu thật của người dùng trước khi trả lời câu hỏi về chi tiêu, thu nhập, số dư, ngân sách, so sánh, sự kiện, mục tiêu tiết kiệm hay mua sắm.',
     '- TUYỆT ĐỐI KHÔNG tự cộng, trừ, tính phần trăm, quy đổi kỳ hay so sánh số liệu trong đầu; mọi con số phải lấy từ kết quả công cụ.',
@@ -339,6 +359,7 @@ export async function* runAgentLoop(
     categoryNames: input.categoryNames,
     hints: formatHints(hints),
     domains: routeVnIntent(input.message).domains,
+    birthDate: input.birthDate ?? null,
   });
 
   const selectedTools = deps.registry.selectForIntent(input.message);

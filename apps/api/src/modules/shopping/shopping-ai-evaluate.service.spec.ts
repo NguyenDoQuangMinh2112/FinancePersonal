@@ -164,7 +164,7 @@ describe('ShoppingAiEvaluateService', () => {
     );
   });
 
-  it('includes the nearest upcoming holiday when one is within 30 days', async () => {
+  it('includes the nearest upcoming holiday, even one already in the calendar', async () => {
     const { service } = makeService({
       holidays: [
         { title: 'Tết Dương lịch', daysUntil: 9, isAdded: false },
@@ -172,9 +172,6 @@ describe('ShoppingAiEvaluateService', () => {
       ],
     });
     const result = await service.evaluate(USER, ITEM, 'req-1', NOW);
-    expect(result.impactSummary.upcomingHoliday).toEqual({
-      title: 'Tết Dương lịch',
-      daysUntil: 9,
-    });
+    expect(result.impactSummary.upcomingHoliday).toEqual({ title: 'Noel', daysUntil: 1 });
   });
 });

@@ -5,6 +5,8 @@ export interface AuthUser {
   displayName: string;
   timezone: string;
   locale: string;
+  /** `YYYY-MM-DD`; Milo adds the birthday to the calendar. Missing on older preview sessions. */
+  birthDate?: string | null;
   onboarded: boolean;
 }
 
@@ -38,6 +40,8 @@ export interface CompleteOnboardingInput {
 export interface ProfileUpdateInput {
   displayName: string;
   timezone: string;
+  /** `null` clears it; omitted leaves it unchanged. */
+  birthDate?: string | null;
 }
 
 export interface ChangePasswordInput {

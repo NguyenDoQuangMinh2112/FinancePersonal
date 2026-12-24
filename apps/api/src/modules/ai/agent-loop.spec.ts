@@ -196,6 +196,28 @@ describe('runAgentLoop (tool calling)', () => {
     expect(forecastSystem).toContain('ước tính');
   });
 
+  it("tells Milo the user's next birthday by day and month only, never the birth year", () => {
+    const system = buildAgentSystemPrompt({
+      todayLocal: TODAY,
+      categoryNames: [],
+      hints: [],
+      birthDate: '1995-03-15',
+    });
+    expect(system).toContain('Sinh nhật người dùng: ngày 15/03 (còn 84 ngày)');
+    expect(system).not.toContain('1995');
+    expect(
+      buildAgentSystemPrompt({ todayLocal: TODAY, categoryNames: [], hints: [] }),
+    ).not.toContain('Sinh nhật');
+    expect(
+      buildAgentSystemPrompt({
+        todayLocal: TODAY,
+        categoryNames: [],
+        hints: [],
+        birthDate: '2000-12-21',
+      }),
+    ).toContain('Hôm nay là sinh nhật người dùng');
+  });
+
   it('runs an L0 tool for Groq, wraps tool data in <user_data>, and answers with the tool mood', async () => {
     const { registry, execute } = makeRegistry([SUMMARY_TOOL, PROPOSE_TOOL], async () => ({
       content: JSON.stringify({ totalExpense: '50000.00' }),

@@ -72,6 +72,14 @@ describe('Settings — Profile & Security', () => {
 
     await user.type(name, 'Minh Mới');
     await user.selectOptions(screen.getByLabelText('Múi giờ'), 'Asia/Tokyo');
+
+    const birthDate = screen.getByLabelText('Ngày sinh');
+    expect(birthDate).toHaveValue('');
+    await user.type(birthDate, '2999-01-01');
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByText('Ngày sinh không được ở tương lai.')).toBeInTheDocument();
+    await user.clear(birthDate);
+    await user.type(birthDate, '1995-03-15');
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Đang lưu/ })).toBeDisabled());
@@ -84,6 +92,7 @@ describe('Settings — Profile & Security', () => {
     expect(stored).toMatchObject({
       displayName: 'Minh Mới',
       timezone: 'Asia/Tokyo',
+      birthDate: '1995-03-15',
       onboarded: true,
     });
   });

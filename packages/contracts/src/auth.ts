@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { birthDateSchema } from './dates';
 
 /** Authentication and profile contracts (docs/API_SPECIFICATION.md §2). */
 
@@ -47,6 +48,8 @@ export const updateProfileSchema = z.object({
   displayName: z.string().trim().min(1).max(50).optional(),
   timezone: timezoneSchema.optional(),
   locale: authLocaleSchema.optional(),
+  /** `null` clears it; Milo then removes the upcoming "Sinh nhật của bạn" events. */
+  birthDate: birthDateSchema.nullable().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
@@ -72,6 +75,8 @@ export interface UserDto {
   displayName: string;
   timezone: string;
   locale: string;
+  /** `YYYY-MM-DD`, or `null` when the user has not entered one. */
+  birthDate: string | null;
   createdAt: string;
   updatedAt: string;
 }

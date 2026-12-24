@@ -10,7 +10,7 @@ import {
 const USER_ID = 'user-1';
 
 function makeService(overrides?: {
-  events?: Array<{ title: string; startAt: Date; endAt: Date }>;
+  events?: Array<{ id?: string; title: string; startAt: Date; endAt: Date }>;
   totalBalance?: string;
   netExpenses90d?: bigint;
   llmText?: string;
@@ -129,10 +129,18 @@ describe('EventsHolidayService', () => {
     const { service, llm, transactions } = makeService({
       events: [
         {
+          id: 'event-noel',
           title: 'Noel 2026',
           // 24/12/2026 local in Asia/Ho_Chi_Minh.
           startAt: new Date('2026-12-23T17:00:00.000Z'),
           endAt: new Date('2026-12-24T17:00:00.000Z'),
+        },
+        {
+          id: 'event-giang-sinh',
+          // The catalog title the calendar sync writes: no year, still matches "Giáng sinh 2026".
+          title: 'Lễ Giáng sinh',
+          startAt: new Date('2026-12-24T17:00:00.000Z'),
+          endAt: new Date('2026-12-25T17:00:00.000Z'),
         },
       ],
     });
@@ -149,9 +157,19 @@ describe('EventsHolidayService', () => {
       date: '2026-12-24',
       daysUntil: 2,
       isAdded: true,
+      eventId: 'event-noel',
+    });
+    expect(result.data.find((holiday) => holiday.key === 'giang-sinh-2026')).toMatchObject({
+      isAdded: true,
+      eventId: 'event-giang-sinh',
     });
     const tetDuong = result.data.find((holiday) => holiday.key === 'tet-duong-2027');
-    expect(tetDuong).toMatchObject({ date: '2027-01-01', daysUntil: 10, isAdded: false });
+    expect(tetDuong).toMatchObject({
+      date: '2027-01-01',
+      daysUntil: 10,
+      isAdded: false,
+      eventId: null,
+    });
 
     const dates = result.data.map((holiday) => holiday.date);
     expect([...dates].sort()).toEqual(dates);

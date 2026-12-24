@@ -148,6 +148,8 @@ model User {
   displayName  String    @map("display_name") @db.VarChar(100)
   timezone     String    @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
   locale       String    @default("vi") @db.VarChar(10)
+  /// Optional; drives the auto-added "Sinh nhật của bạn" events (modules/calendar-sync).
+  birthDate    DateTime? @map("birth_date") @db.Date
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -297,7 +299,9 @@ model Event {
   status                EventStatus   @default(PLANNED)
   reminderMinutesBefore Int?          @map("reminder_minutes_before")
   notes                 String?
-  /// D20 catalog key (`vn-<slug>-<year>`); unique among a user's active events via a partial index in SQL.
+  /// Key of a system-added event: D20 catalog `vn-<slug>-<year>`, or an auto-sync key such as
+  /// `noel-2026` / `birthday-2027` (modules/calendar-sync). Unique among a user's active events
+  /// via a partial index in SQL; a soft-deleted row keeps it so the sync never re-adds it.
   holidayKey            String?       @map("holiday_key") @db.VarChar(80)
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)

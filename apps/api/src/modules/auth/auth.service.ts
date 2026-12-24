@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { Prisma, type User } from '@prisma/client';
 import { hash, verify } from '@node-rs/argon2';
@@ -17,7 +17,9 @@ import {
   type UserDto,
 } from '@finmate/contracts';
 import { ApiError, conflict, unauthenticated } from '../../common/api-error';
+import { dateOnlyToUtc, formatDateOnly } from '../../common/date';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { CalendarSyncService } from '../calendar-sync/calendar-sync.service';
 import type { AuthUser } from './auth.decorators';
 import { RateLimitService } from './rate-limit.service';
 import { TokenService } from './token.service';
@@ -39,6 +41,7 @@ export function toUserDto(user: User): UserDto {
     displayName: user.displayName,
     timezone: user.timezone,
     locale: user.locale,
+    birthDate: formatDateOnly(user.birthDate),
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
@@ -50,6 +53,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly rateLimit: RateLimitService,
+    private readonly calendarSync: CalendarSyncService,
   ) {}
 
   async register(input: RegisterInput, ip: string, res: Response): Promise<AuthSessionResponse> {
@@ -116,6 +120,8 @@ export class AuthService {
       throw error;
     }
 
+    // Milo fills the new calendar with the upcoming holidays right away.
+    this.calendarSync.syncUserInBackground(user.id);
     this.setRefreshCookie(res, refresh.token, this.tokens.refreshTtlSeconds);
     const accessToken = this.tokens.signAccessToken(
       { sub: user.id, email: user.email, fam: familyId },
@@ -265,11 +271,33 @@ export class AuthService {
     if (input.displayName !== undefined) data.displayName = input.displayName;
     if (input.timezone !== undefined) data.timezone = input.timezone;
     if (input.locale !== undefined) data.locale = input.locale;
+    if (input.birthDate !== undefined) {
+      data.birthDate = input.birthDate === null ? null : dateOnlyToUtc(input.birthDate);
+    }
 
     if (Object.keys(data).length === 0) {
       return this.me(userId);
     }
-    const updated = await this.prisma.user.update({ where: { id: userId }, data });
+    const now = new Date();
+    const { updated, birthDateChanged } = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { birthDate: true },
+      });
+      const after = await tx.user.update({ where: { id: userId }, data });
+      const changed = formatDateOnly(before.birthDate) !== formatDateOnly(after.birthDate);
+      if (changed) await this.calendarSync.removeUpcomingBirthdays(tx, userId, now);
+      return { updated: after, birthDateChanged: changed };
+    });
+    if (birthDateChanged) {
+      // Best effort: a failure here only delays the new birthday until the daily sync.
+      await this.calendarSync.syncBirthdays(userId, now).catch((error: unknown) => {
+        Logger.warn(
+          `Birthday sync failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+          AuthService.name,
+        );
+      });
+    }
     return { user: toUserDto(updated) };
   }
 

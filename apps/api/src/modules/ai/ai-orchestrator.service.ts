@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { SseEvent } from '@finmate/contracts';
-import { todayInTimeZone } from '../../common/date';
+import { formatDateOnly, todayInTimeZone } from '../../common/date';
 import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
@@ -73,7 +73,10 @@ export class AiOrchestratorService {
     yield { event: 'status', data: { message: 'Milo đang đọc tin nhắn của bạn...' } };
 
     const now = new Date();
-    const timezone = await this.transactions.requireUserTimezone(userId);
+    const [timezone, profile] = await Promise.all([
+      this.transactions.requireUserTimezone(userId),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { birthDate: true } }),
+    ]);
     const todayLocal = todayInTimeZone(timezone, now);
     const ctx: ToolContext = { userId, timezone, todayLocal, now };
 
@@ -87,6 +90,7 @@ export class AiOrchestratorService {
         ctx,
         categoryNames: categories.map((category) => category.name),
         requestId,
+        birthDate: formatDateOnly(profile?.birthDate),
       },
       { gateway: this.gateway, registry: this.registry },
     )) {

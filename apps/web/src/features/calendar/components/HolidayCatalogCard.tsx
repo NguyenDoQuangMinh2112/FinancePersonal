@@ -197,7 +197,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
     content = (
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-success/25 bg-success-bg px-3 py-2.5">
         <p className="text-[12px] font-medium text-success-text">
-          Bạn đã thêm tất cả ngày lễ năm {year}.
+          Lịch của bạn đã có đủ ngày lễ năm {year}.
         </p>
         <Button type="button" size="sm" variant="secondary" onClick={() => setCardDismissed(true)}>
           Đóng
@@ -208,8 +208,9 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
     content = (
       <>
         <p className="mt-2 text-[12px] leading-5 text-text-secondary">
-          Đánh dấu ngày lễ muốn thêm rồi bấm “Thêm ngày lễ đã chọn”: mỗi ngày lễ thành một sự kiện
-          cả ngày trong lịch, không bị thêm trùng.
+          Milo tự thêm ngày lễ trong một năm tới vào lịch. Ở đây bạn thêm lại ngày lễ đã xoá, đã qua
+          hoặc xa hơn: đánh dấu rồi bấm “Thêm ngày lễ đã chọn”, mỗi ngày lễ thành một sự kiện cả
+          ngày, không bị thêm trùng.
         </p>
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           {GROUPS.map((group) => {

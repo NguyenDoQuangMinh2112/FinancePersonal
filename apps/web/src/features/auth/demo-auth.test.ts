@@ -28,6 +28,7 @@ describe('stored preview session', () => {
       timezone: 'Asia/Ho_Chi_Minh',
       locale: 'vi',
       onboarded: true,
+      birthDate: '1995-03-15',
     };
     writeStoredSession(user);
 
@@ -47,6 +48,7 @@ describe('stored preview session', () => {
       timezone: 'Asia/Ho_Chi_Minh',
       locale: 'vi',
       onboarded: true,
+      birthDate: null,
     });
   });
 

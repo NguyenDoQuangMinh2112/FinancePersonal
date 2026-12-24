@@ -181,7 +181,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
       },
     ]);
     expect(
-      await within(card).findByText('Bạn đã thêm tất cả ngày lễ năm 2027.'),
+      await within(card).findByText('Lịch của bạn đã có đủ ngày lễ năm 2027.'),
     ).toBeInTheDocument();
   });
 

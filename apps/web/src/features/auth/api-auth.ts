@@ -64,6 +64,7 @@ function toAuthUser(user: UserDto, onboarded: boolean): AuthUser {
     displayName: user.displayName,
     timezone: user.timezone,
     locale: user.locale,
+    birthDate: user.birthDate ?? null,
     onboarded,
   };
 }
@@ -201,6 +202,7 @@ export async function apiUpdateProfile(
       body: {
         displayName: input.displayName.trim(),
         timezone: input.timezone,
+        ...(input.birthDate !== undefined ? { birthDate: input.birthDate } : {}),
       },
     });
     return toAuthUser(profile.user, user.onboarded);

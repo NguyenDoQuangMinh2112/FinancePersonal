@@ -37,6 +37,7 @@ const ACTION_LABELS: Record<string, string> = {
   'event.expense.created': 'Thêm chi phí sự kiện',
   'event.expense.deleted': 'Xoá chi phí sự kiện',
   'calendar.holidays_imported': 'Thêm ngày lễ vào lịch',
+  'calendar.auto_events_added': 'Milo tự thêm sự kiện vào lịch',
   'attachment.uploaded': 'Đính kèm tệp',
   'attachment.deleted': 'Xoá tệp đính kèm',
   'shopping.created': 'Thêm món cần mua',

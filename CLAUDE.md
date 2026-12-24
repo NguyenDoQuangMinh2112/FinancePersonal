@@ -105,6 +105,11 @@ Modules currently wired in `app.module.ts`: `auth`, `categories`, `accounts`, `t
 `savings-goals`, `recurring-transactions`, `notifications` (D14 in-app + D21 Web Push/Email/Zalo
 fan-out, 5-min scheduler), `email-digest` (Milo Email Digest, generic copy + deep link only —
 BR-39), `attachments`, `activity`, `reporting`, `ai` (Milo chat/tools/proposals), `health`.
+`calendar-sync` is imported by `auth`, not `app.module.ts` (events already imports auth): at boot
+and every 24 h it adds each user's Vietnamese holidays (D20 catalog + planner extras) and
+"Sinh nhật của bạn" (from `users.birth_date`) for the next 365 days, keyed by `events.holiday_key`.
+A user-deleted event keeps its key, so it is never re-added. Registration and birth-date changes
+also trigger it; under `NODE_ENV=test` only the explicit calls run.
 **`docs/BACKEND.md` lists several of these as "deferred" — that doc is stale; trust
 `apps/api/src/modules/*` and `apps/api/prisma/schema.prisma` over the prose docs for what is
 actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout status.**
