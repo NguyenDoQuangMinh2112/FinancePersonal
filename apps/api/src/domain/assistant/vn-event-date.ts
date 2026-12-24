@@ -113,7 +113,8 @@ const CATEGORY_RULES: Array<[EventCategory, RegExp]> = [
 const LEADING_COMMAND =
   /^(?:(?:xin|hay|vui long|giup (?:toi|minh)|cho (?:toi|minh)|nhac nho|nhac|them|tao|dat lich|len lich|ghi nho|luu|su kien|toi|minh)(?![a-z0-9])\s*)+/;
 
-const TRAILING_FILLER = /(?:[\s,.:;-]*(?<![a-z0-9])(?:vao lich|vao ngay|vao|nhe|di|giup toi|giup minh)(?![a-z0-9]))+[\s,.:;!?-]*$/;
+const TRAILING_FILLER =
+  /(?:[\s,.:;-]*(?<![a-z0-9])(?:vao lich|vao ngay|vao|nhe|di|giup toi|giup minh)(?![a-z0-9]))+[\s,.:;!?-]*$/;
 
 function cleanTitle(original: string, folded: string, match: DateMatch): string {
   // Blank out the date phrase in both copies (same length, so indexes align).

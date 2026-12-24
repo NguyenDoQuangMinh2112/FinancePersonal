@@ -647,7 +647,7 @@ export function CalendarPage() {
                   className="flex size-10 shrink-0 items-center justify-center rounded-inner border border-[#f4d5bd] bg-white/80"
                 >
                   <img
-                    src="/milo/CELEBRATION.png"
+                    src="/milo/CELEBRATION.webp"
                     alt=""
                     draggable={false}
                     decoding="async"
@@ -1387,7 +1387,7 @@ export function CalendarPage() {
                 {upcomingEvents.length === 0 ? (
                   <div className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-center">
                     <img
-                      src="/milo/SLEEPING.png"
+                      src="/milo/SLEEPING.webp"
                       alt="Milo đang ngủ"
                       draggable={false}
                       decoding="async"

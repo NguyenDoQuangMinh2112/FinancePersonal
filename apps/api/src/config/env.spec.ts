@@ -27,6 +27,7 @@ describe('envSchema / validateEnv', () => {
     expect(env.AGENT_MAX_DRAFTS_PER_CAPTURE).toBe(20);
     expect(env.AGENT_DRAFT_TTL_HOURS).toBe(24);
     expect(env.TRANSCRIPTION_PROVIDER).toBe('none');
+    expect(env.SCHEDULER_INTERVAL_MINUTES).toBeUndefined();
   });
 
   it('strips unknown variables such as Compose-only POSTGRES_* keys', () => {
@@ -50,6 +51,7 @@ describe('envSchema / validateEnv', () => {
       AGENT_MAX_DRAFTS_PER_CAPTURE: '10',
       AGENT_DRAFT_TTL_HOURS: '12',
       TRANSCRIPTION_PROVIDER: 'openai',
+      SCHEDULER_INTERVAL_MINUTES: '20',
     });
 
     expect(env.NODE_ENV).toBe('production');
@@ -65,6 +67,7 @@ describe('envSchema / validateEnv', () => {
     expect(env.AGENT_MAX_DRAFTS_PER_CAPTURE).toBe(10);
     expect(env.AGENT_DRAFT_TTL_HOURS).toBe(12);
     expect(env.TRANSCRIPTION_PROVIDER).toBe('openai');
+    expect(env.SCHEDULER_INTERVAL_MINUTES).toBe(20);
   });
 
   it('normalizes WEB_ORIGIN to its origin', () => {
@@ -142,6 +145,9 @@ describe('envSchema / validateEnv', () => {
     { AGENT_MAX_DRAFTS_PER_CAPTURE: '0' },
     { AGENT_DRAFT_TTL_HOURS: '0' },
     { TRANSCRIPTION_PROVIDER: 'whisper' },
+    { SCHEDULER_INTERVAL_MINUTES: '0' },
+    { SCHEDULER_INTERVAL_MINUTES: '25' },
+    { SCHEDULER_INTERVAL_MINUTES: '120' },
   ])('rejects invalid override %j', (override) => {
     expect(envSchema.safeParse({ ...baseEnv, ...override }).success).toBe(false);
   });

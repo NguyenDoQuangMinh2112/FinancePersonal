@@ -41,14 +41,21 @@ export function createProposeEventTool(deps: ProposeEventToolDeps): AnyToolDefin
     description:
       'Đề xuất thêm một sự kiện mới vào Lịch & Sự kiện (L2) khi người dùng khai báo sự kiện có ngày cụ thể, ví dụ "sinh nhật người yêu vào ngày 18 tháng 6 2027", "kỷ niệm 14/2", "thêm chuyến đi Đà Lạt 30/4/2027". KHÔNG tự tạo sự kiện: chỉ tạo đề xuất chờ người dùng bấm duyệt. Trước khi đề xuất, hệ thống kiểm tra toàn bộ lịch xem đã có sự kiện trùng ngày + tên tương tự chưa; nếu có sẽ báo lại sự kiện đang có và không tạo trùng. KHÔNG dùng cho câu hỏi liệt kê sự kiện sắp tới (dùng get_upcoming_events).',
     inputSchema: z.object({
-      title: z.string().trim().min(1).max(120).describe('Tên sự kiện, ví dụ "Sinh nhật người yêu".'),
+      title: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .describe('Tên sự kiện, ví dụ "Sinh nhật người yêu".'),
       date: z
         .string()
         .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng YYYY-MM-DD')
         .describe('Ngày diễn ra sự kiện, YYYY-MM-DD (múi giờ người dùng).'),
       category: eventCategorySchema
         .optional()
-        .describe('Loại sự kiện: BIRTHDAY, ANNIVERSARY, TRAVEL, APPOINTMENT, DEADLINE, HOLIDAY, PERSONAL, OTHER.'),
+        .describe(
+          'Loại sự kiện: BIRTHDAY, ANNIVERSARY, TRAVEL, APPOINTMENT, DEADLINE, HOLIDAY, PERSONAL, OTHER.',
+        ),
       estimatedCost: z
         .string()
         .trim()

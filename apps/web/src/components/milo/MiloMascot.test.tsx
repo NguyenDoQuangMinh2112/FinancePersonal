@@ -4,12 +4,23 @@ import { MiloMascot } from './MiloMascot';
 import { MILO_ALT_TEXT, MILO_IMAGES, MILO_MOODS } from './milo-images';
 
 describe('MILO_IMAGES', () => {
-  it('maps every lowercase mood key to its exact uppercase PNG asset', () => {
+  it('maps every lowercase mood key to its exact uppercase WebP asset', () => {
     expect(MILO_MOODS).toHaveLength(12);
     expect(Object.keys(MILO_IMAGES)).toEqual([...MILO_MOODS]);
 
     for (const mood of MILO_MOODS) {
-      expect(MILO_IMAGES[mood]).toBe(`/milo/${mood.toUpperCase()}.png`);
+      expect(MILO_IMAGES[mood]).toBe(`/milo/${mood.toUpperCase()}.webp`);
+    }
+  });
+
+  it('points at .webp files that exist on disk (no leftover .png references)', async () => {
+    const { existsSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const publicDir = resolve(process.cwd(), 'public');
+    const assets = [...Object.values(MILO_IMAGES), '/milo/AVATAR.webp', '/milo/RUNNING.webp'];
+    for (const asset of assets) {
+      expect(asset.endsWith('.webp'), asset).toBe(true);
+      expect(existsSync(resolve(publicDir, asset.slice(1))), asset).toBe(true);
     }
   });
 });

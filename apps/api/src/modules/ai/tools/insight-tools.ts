@@ -308,11 +308,7 @@ function createGetFinancialOverviewTool(deps: InsightToolDeps): AnyToolDefinitio
         content,
         fallbackText: lines.join('\n'),
         suggestedMood:
-          status === 'OVER'
-            ? 'sad'
-            : status === 'WARNING' || netCents < 0n
-              ? 'warning'
-              : 'happy',
+          status === 'OVER' ? 'sad' : status === 'WARNING' || netCents < 0n ? 'warning' : 'happy',
         uiPayload: {
           summary_card: {
             title: `Tổng quan tài chính tháng ${label}`,

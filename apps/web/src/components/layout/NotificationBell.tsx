@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import type { NotificationType } from '@finmate/contracts';
+import type { MiloMood } from '@finmate/contracts';
+import { MiloMascot } from '@/components/milo/MiloMascot';
 import { formatActivityTime } from '@/features/activity/activity-format';
 import { useAuth } from '@/features/auth/auth-context';
 import type { DemoNotification } from '@/features/dashboard/types';
@@ -14,33 +15,12 @@ import { getApiErrorMessage } from '@/lib/api-client';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { cn } from '@/lib/utils';
 
-type Tone = 'warning' | 'info' | 'success' | 'danger' | 'neutral';
-
-const TONE_DOTS: Record<Tone, string> = {
-  warning: 'bg-warning',
-  info: 'bg-primary',
-  success: 'bg-success',
-  danger: 'bg-danger',
-  neutral: 'bg-text-tertiary',
-};
-
-// Keyed by string, not exhaustive: types added server-side later fall back to `neutral`.
-const TYPE_TONES: Partial<Record<NotificationType | 'REPORT_DIGEST', Tone>> = {
-  BUDGET_EXCEEDED: 'danger',
-  BUDGET_NEAR_LIMIT: 'warning',
-  SHOPPING_DUE: 'warning',
-  EVENT_REMINDER: 'info',
-  GOAL_DEADLINE: 'info',
-  REPORT_DIGEST: 'info',
-  SYSTEM: 'neutral',
-};
-
 interface BellItem {
   id: string;
   title: string;
   body: string;
   timeLabel: string;
-  tone: Tone;
+  miloMood: MiloMood;
   linkPath: string | null;
   unread: boolean;
 }
@@ -76,6 +56,7 @@ export function NotificationBell({
   const items: BellItem[] = USE_PREVIEW_STORES
     ? notifications.map((item) => ({
         ...item,
+        miloMood: 'happy' as MiloMood,
         linkPath: item.linkPath ?? null,
         unread: !previewReadIds.has(item.id),
       }))
@@ -84,7 +65,7 @@ export function NotificationBell({
         title: item.title,
         body: item.body,
         timeLabel: formatActivityTime(item.createdAt, timeZone),
-        tone: TYPE_TONES[item.type] ?? 'neutral',
+        miloMood: item.miloMood,
         linkPath: item.linkPath,
         unread: item.readAt === null,
       }));
@@ -186,12 +167,10 @@ export function NotificationBell({
                   >
                     <span
                       aria-hidden="true"
-                      className={cn(
-                        'mt-1.5 size-2 shrink-0 rounded-full',
-                        TONE_DOTS[item.tone],
-                        !item.unread && 'opacity-40',
-                      )}
-                    />
+                      className={cn('mt-0.5 shrink-0', !item.unread && 'opacity-60')}
+                    >
+                      <MiloMascot mood={item.miloMood} size="sm" />
+                    </span>
                     <span className="min-w-0 flex-1">
                       {item.unread ? (
                         <>

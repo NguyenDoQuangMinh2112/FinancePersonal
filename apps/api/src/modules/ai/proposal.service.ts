@@ -42,8 +42,7 @@ export type CreateProposalInput =
 export type ProposalDto = ActionProposalDto;
 
 export type ApproveProposalResult =
-  | { transaction: TransactionDetailDto }
-  | { event: EventDetailDto };
+  { transaction: TransactionDetailDto } | { event: EventDetailDto };
 
 /**
  * L2-approval proposals (docs: finmate_ai_agent_architecture_v2_0.md §6.1).

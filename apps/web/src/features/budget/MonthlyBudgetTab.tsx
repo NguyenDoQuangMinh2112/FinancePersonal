@@ -1,7 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { LoaderCircle, Pencil, PiggyBank, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import {
+  LoaderCircle,
+  Pencil,
+  PiggyBank,
+  Plus,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
 import type { BudgetDto, BudgetStatus } from '@finmate/contracts';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -11,6 +19,7 @@ import { Modal } from '@/features/goals/components/Modal';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { BudgetAiSuggestModal } from './BudgetAiSuggestModal';
 import {
   BudgetFormModal,
   type BudgetFormInitialItem,
@@ -120,6 +129,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
   );
   const [form, setForm] = useState<FormState | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [aiSuggestOpen, setAiSuggestOpen] = useState(false);
 
   const invalidateBudgetConsumers = () =>
     Promise.all(
@@ -199,7 +209,19 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
 
   return (
     <div className="space-y-5">
-      <BudgetPeriodPicker year={year} month={month} onChange={changePeriod} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BudgetPeriodPicker year={year} month={month} onChange={changePeriod} />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setAiSuggestOpen(true)}
+          className="gap-1.5"
+        >
+          <Sparkles className="size-4" aria-hidden="true" />
+          Milo gợi ý ngân sách
+        </Button>
+      </div>
 
       {isLoading || loadError ? (
         <DataLoadState
@@ -405,6 +427,25 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
           </section>
         </>
       )}
+
+      {aiSuggestOpen ? (
+        <BudgetAiSuggestModal
+          open
+          year={year}
+          month={month}
+          onClose={() => setAiSuggestOpen(false)}
+          onApply={(items) => {
+            setAiSuggestOpen(false);
+            openForm({
+              budgetId: budget?.id ?? null,
+              year,
+              month,
+              notes: budget?.notes ?? null,
+              items,
+            });
+          }}
+        />
+      ) : null}
 
       {form ? (
         <BudgetFormModal

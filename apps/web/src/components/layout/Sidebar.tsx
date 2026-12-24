@@ -19,7 +19,6 @@ import {
   Plane,
   Settings,
   ShoppingBag,
-  Sparkles,
   Target,
   TrendingUp,
   Wallet,
@@ -242,7 +241,14 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             {({ isActive }) => (
               <>
                 <span className={cn(iconSlotClass, isActive && 'nav-active-icon')}>
-                  <Sparkles className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+                  <img
+                    src="/milo/AVATAR.webp"
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    decoding="async"
+                    className="size-[22px] rounded-full border border-[#72CDB1]/30 bg-[#FFF8EC] object-cover"
+                  />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-left">Trợ lý AI</span>
                 <span className="shrink-0 rounded-pill bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white/70">

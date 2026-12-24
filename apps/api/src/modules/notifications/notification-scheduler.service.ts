@@ -2,12 +2,10 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { NotificationEngineService } from './notification-engine.service';
 
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
-
 /**
- * Deterministic 5-minute notification job: event reminders, shopping due,
- * goal deadlines, bounded delivery retries and daily clean-up (60-day
- * notifications, expired Zalo states, event-draft expiry + 30-day purge).
+ * Deterministic notification job, every SCHEDULER_INTERVAL_MINUTES (default 5): event reminders,
+ * shopping due, goal deadlines, bounded delivery retries and clean-up (60-day notifications,
+ * expired Zalo states, event-draft expiry + 30-day purge).
  */
 @Injectable()
 export class NotificationSchedulerService implements OnModuleInit, OnModuleDestroy {
@@ -22,7 +20,7 @@ export class NotificationSchedulerService implements OnModuleInit, OnModuleDestr
 
   onModuleInit(): void {
     if (this.config.get<string>('NODE_ENV') === 'test') return;
-    this.timer = setInterval(() => void this.tick(), FIVE_MINUTES_MS);
+    this.timer = setInterval(() => void this.tick(), this.engine.schedulerIntervalMs());
     this.timer.unref?.();
   }
 

@@ -63,7 +63,7 @@ describe('GET /api/v1/health (e2e)', () => {
     expect(Object.keys(res.body).sort()).toEqual(['db', 'status', 'storage', 'version']);
   });
 
-  it('returns 503 with status degraded when the database check fails', async () => {
+  it('returns 503 degraded when the database check fails, while /health/live stays up without querying it', async () => {
     const { PrismaService } = await import('../src/infrastructure/prisma/prisma.service');
     const failingPrisma = {
       $queryRaw: vi.fn().mockRejectedValue(new Error('connection refused')),
@@ -84,6 +84,13 @@ describe('GET /api/v1/health (e2e)', () => {
         storage: 'writable',
         version: '0.1.0',
       });
+
+      // Uptime pings hit /health/live, so it must never wake the database (Neon scale-to-zero).
+      const queriesSoFar = failingPrisma.$queryRaw.mock.calls.length;
+      await request(degradedApp.getHttpServer())
+        .get('/api/v1/health/live')
+        .expect(200, { status: 'ok' });
+      expect(failingPrisma.$queryRaw).toHaveBeenCalledTimes(queriesSoFar);
     } finally {
       await degradedApp.close();
     }

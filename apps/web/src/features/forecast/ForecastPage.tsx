@@ -23,6 +23,7 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
+import { MiloInsightCard } from '@/features/reports/MiloInsightCard';
 import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { formatVndMoney, parseMoneyToCents, todayDateKey } from '@/features/transactions/format';
@@ -312,6 +313,8 @@ export function ForecastPage() {
         <AlertBanner tone="info">
           Chỉ là ước tính — dự báo không bao giờ thay đổi giao dịch, ngân sách hay mục tiêu của bạn.
         </AlertBanner>
+
+        <MiloInsightCard month={todayDateKey().slice(0, 7)} label="Milo phân tích tháng này" />
 
         <div className="grid items-start gap-5 lg:grid-cols-12">
           <form

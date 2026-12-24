@@ -57,6 +57,7 @@ function toNotificationDto(row: Notification): NotificationDto {
     type: row.type as NotificationDto['type'],
     title: row.title,
     body: row.body,
+    miloMood: (row.miloMood as NotificationDto['miloMood']) ?? 'happy',
     linkPath: row.linkPath,
     readAt: row.readAt ? row.readAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),

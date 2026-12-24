@@ -75,6 +75,15 @@ export const envSchema = z.object({
   // Free-tier protection for AI endpoints (chat stream + AI holiday planner), per user.
   AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(30),
   AI_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1_440).default(15),
+  // Notification + Email Digest scheduler tick in minutes (unset: 5 and 15). Dividing 60 keeps the
+  // hourly recurring job and 6-hourly attachment clean-up on the same database wake-ups.
+  SCHEDULER_INTERVAL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(60)
+    .refine((minutes) => 60 % minutes === 0, 'SCHEDULER_INTERVAL_MINUTES must divide 60')
+    .optional(),
 
   // --- D21 external notifications (all disabled by default; in-app is always on) ---
   NOTIFY_WEB_PUSH_ENABLED: booleanString(false),

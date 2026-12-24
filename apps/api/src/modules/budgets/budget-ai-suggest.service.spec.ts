@@ -1,0 +1,134 @@
+import { describe, expect, it, vi } from 'vitest';
+import { BudgetAiSuggestService, roundTidyVnd } from './budget-ai-suggest.service';
+
+const USER = 'user-1';
+const NOW = new Date('2026-12-23T03:00:00.000Z');
+
+function makeService(options: { llmText?: string } = {}) {
+  const cache = new Map<string, unknown>();
+  const prisma = {
+    user: { findFirst: vi.fn(async () => ({ timezone: 'Asia/Ho_Chi_Minh' })) },
+    category: {
+      findMany: vi.fn(async () => [
+        { id: 'c1', name: 'Ăn uống' },
+        { id: 'c2', name: 'Di chuyển' },
+      ]),
+    },
+    transaction: {
+      groupBy: vi.fn(async (args: { by: string[] }) => {
+        if (args.by.includes('type') && args.by.length === 1) {
+          // income query
+          return [{ type: 'INCOME', _sum: { amount: '20000000.00' } }];
+        }
+        return [
+          { categoryId: 'c1', type: 'EXPENSE', _sum: { amount: '3000000.00' } },
+          { categoryId: 'c2', type: 'EXPENSE', _sum: { amount: '800000.00' } },
+        ];
+      }),
+    },
+    aiInsightCache: {
+      findUnique: vi.fn(
+        async ({ where }: { where: { userId_kind_scopeKey_dataHash: { dataHash: string } } }) => {
+          const payload = cache.get(where.userId_kind_scopeKey_dataHash.dataHash);
+          return payload ? { payload } : null;
+        },
+      ),
+      upsert: vi.fn(
+        async ({
+          where,
+          create,
+        }: {
+          where: { userId_kind_scopeKey_dataHash: { dataHash: string } };
+          create: { payload: unknown };
+        }) => {
+          cache.set(where.userId_kind_scopeKey_dataHash.dataHash, create.payload);
+          return create;
+        },
+      ),
+    },
+  };
+  const llm = {
+    generate: vi.fn(async () => ({
+      provider: options.llmText ? 'groq' : 'rules',
+      model: options.llmText ? 'gpt-oss-120b' : null,
+      turn: options.llmText ? { text: options.llmText, toolCalls: [] } : null,
+    })),
+  };
+  return { service: new BudgetAiSuggestService(prisma as never, llm as never), prisma, llm };
+}
+
+describe('roundTidyVnd', () => {
+  it('rounds up to a tidy step by size', () => {
+    expect(roundTidyVnd(123_450_000n)).toBe(125_000_000n); // 1.234.500đ → 1.250.000đ
+    expect(roundTidyVnd(0n)).toBe(0n);
+    expect(roundTidyVnd(-100n)).toBe(0n);
+  });
+});
+
+describe('BudgetAiSuggestService', () => {
+  it('suggests tidy limits from the trailing 3-month average and explains with the LLM', async () => {
+    const llmText = JSON.stringify({
+      reasons: { c1: 'Bạn ăn uống đều 3 triệu mỗi tháng.' },
+      summary: 'Tổng hạn mức gợi ý vừa phải.',
+      miloMood: 'happy',
+    });
+    const { service, llm } = makeService({ llmText });
+    const result = await service.suggest(USER, { month: '2026-12' }, 'req-1', NOW);
+
+    expect(llm.generate).toHaveBeenCalledTimes(1);
+    expect(result.cached).toBe(false);
+    expect(result.items.map((item) => item.categoryName)).toEqual(['Ăn uống', 'Di chuyển']);
+    expect(result.items[0]!.suggestedAmount).toBe('3000000.00');
+    expect(result.items[0]!.reason).toBe('Bạn ăn uống đều 3 triệu mỗi tháng.');
+    expect(result.context.monthsUsed).toEqual(['2026-12', '2026-11', '2026-10']);
+    expect(result.context.trimmed).toBe(false);
+    expect(result.summary).toBe('Tổng hạn mức gợi ý vừa phải.');
+  });
+
+  it('serves the cache on the second call without calling the LLM again', async () => {
+    const llmText = JSON.stringify({
+      reasons: {},
+      summary: 'ok',
+      miloMood: 'happy',
+    });
+    const { service, llm } = makeService({ llmText });
+    const first = await service.suggest(USER, { month: '2026-12' }, 'req-1', NOW);
+    const second = await service.suggest(USER, { month: '2026-12' }, 'req-2', NOW);
+    expect(first.cached).toBe(false);
+    expect(second.cached).toBe(true);
+    expect(llm.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the deterministic narrative when the LLM fails', async () => {
+    const { service } = makeService();
+    const result = await service.suggest(USER, { month: '2026-12' }, 'req-1', NOW);
+    expect(result.items[0]!.reason).toContain('Chi trung bình');
+    expect(result.summary).toContain('Tổng hạn mức gợi ý');
+    expect(result.miloMood).toBe('happy');
+  });
+
+  it('handles an empty history without crashing', async () => {
+    const { service, prisma } = makeService();
+    prisma.category.findMany.mockResolvedValue([]);
+    const result = await service.suggest(USER, { month: '2026-12' }, 'req-1', NOW);
+    expect(result.items).toEqual([]);
+    expect(result.summary).toContain('Chưa có dữ liệu chi tiêu');
+    expect(result.miloMood).toBe('encouragement');
+  });
+
+  it('trims 10% when last month spending exceeded income', async () => {
+    const { service, prisma } = makeService();
+    // Income 1,000,000; expenses 3,800,000 → trimmed.
+    prisma.transaction.groupBy.mockImplementation(async (args: { by: string[] }) => {
+      if (args.by.length === 1) return [{ type: 'INCOME', _sum: { amount: '1000000.00' } }];
+      return [
+        { categoryId: 'c1', type: 'EXPENSE', _sum: { amount: '3000000.00' } },
+        { categoryId: 'c2', type: 'EXPENSE', _sum: { amount: '800000.00' } },
+      ];
+    });
+    const result = await service.suggest(USER, { month: '2026-12' }, 'req-1', NOW);
+    expect(result.context.trimmed).toBe(true);
+    // 3,000,000 × 90% = 2,700,000 → tidy 2,700,000
+    expect(result.items[0]!.suggestedAmount).toBe('2700000.00');
+  });
+});

@@ -232,4 +232,50 @@ describe('Reports page', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Xuất PDF' })).toBeEnabled());
     expect(downloads).toHaveLength(1);
   });
+
+  it('runs "Milo phân tích" on demand and shows the cached insight card', async () => {
+    const calls = stubApi((method, url) => {
+      if (method === 'POST' && url.pathname === '/api/v1/reports/ai-insights') {
+        return json({
+          month: '2026-12',
+          dataHash: 'a'.repeat(64),
+          cached: false,
+          headline: 'Tháng 12 tiết kiệm tốt',
+          highlights: ['Thu 20 triệu', 'Chi 8 triệu', 'Tiết kiệm 12 triệu'],
+          actionableTips: ['Duy trì nhịp chi', 'Đặt hạn mức ăn uống'],
+          miloMood: 'happy',
+          metrics: {
+            totalIncome: '20000000.00',
+            totalExpense: '8000000.00',
+            netSavings: '12000000.00',
+            savingsRatePercent: '60.0',
+            burnRatePerDay: '347826.08',
+            projectedMonthEndExpense: '10782608.48',
+            daysElapsed: 23,
+            daysInMonth: 31,
+            previousMonthExpense: null,
+            expenseChangePercent: null,
+            topCategories: [],
+            spikes: [],
+          },
+        });
+      }
+      return reportsApi(method, url);
+    });
+    const user = userEvent.setup();
+    renderApp('/reports?year=2026&month=12');
+    await screen.findByRole('region', { name: 'Tổng quan tháng 12/2026' });
+    setAccessToken('jwt-1');
+
+    // No AI call happens on page load.
+    expect(calls.some((call) => call.path.includes('/reports/ai-insights'))).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: /Milo phân tích tháng này/ }));
+    expect(await screen.findByText('Tháng 12 tiết kiệm tốt')).toBeInTheDocument();
+    expect(screen.getByText('Thu 20 triệu')).toBeInTheDocument();
+    expect(screen.getByText('Duy trì nhịp chi')).toBeInTheDocument();
+    const aiCall = calls.find((call) => call.path.includes('/reports/ai-insights'));
+    expect(aiCall?.method).toBe('POST');
+    expect(JSON.parse(String(aiCall?.init?.body))).toEqual({ month: '2026-12' });
+  });
 });

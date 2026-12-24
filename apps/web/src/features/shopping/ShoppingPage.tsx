@@ -54,6 +54,7 @@ import {
   sortShoppingItems,
   summarizeShopping,
 } from './shopping-calculations';
+import { ShoppingMiloAdvice } from './ShoppingMiloAdvice';
 import {
   SHOPPING_PRIORITY_LABELS,
   SHOPPING_PRIORITY_OPTIONS,
@@ -1001,6 +1002,10 @@ export function ShoppingPage() {
                               <p className="mt-2 whitespace-pre-line rounded-inner bg-surface-subtle px-2.5 py-1.5 text-[11.5px] leading-4 text-text-secondary">
                                 {item.notes}
                               </p>
+                            ) : null}
+
+                            {item.status === 'PLANNED' ? (
+                              <ShoppingMiloAdvice itemId={item.id} itemName={item.name} />
                             ) : null}
 
                             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">

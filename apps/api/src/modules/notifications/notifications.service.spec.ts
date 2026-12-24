@@ -27,6 +27,7 @@ function makeService(
     type: 'BUDGET_NEAR_LIMIT',
     title: 'Ăn uống đã dùng 85% ngân sách',
     body: '850.000 ₫ / 1.000.000 ₫',
+    miloMood: 'warning',
     linkPath: '/budgets?year=2026&month=12',
     dedupeKey: 'budget:b:i:2026-12:near',
     readAt: null,

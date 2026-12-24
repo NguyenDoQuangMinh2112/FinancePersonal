@@ -164,6 +164,7 @@ status_ (see the stale-docs note above):
 | `docs/DESIGN_SYSTEM.md`       | Tokens, components, shell layout, screen specs                                                                  |
 | `docs/DEVELOPMENT_ROADMAP.md` | Increment plan, testing matrix, worked examples                                                                 |
 | `docs/BACKEND.md`             | Narrative "what's actually built" guide — cross-check against the code before trusting its scope/deferred lists |
+| `docs/DEPLOYMENT.md`          | Free-tier production runbook (Cloudflare Pages + Render + Neon), in Vietnamese                                  |
 
 ## Environment variables
 
@@ -181,6 +182,9 @@ are off unless enabled server-side: `NOTIFY_WEB_PUSH_ENABLED` + `VAPID_*`, `NOTI
 `EMAIL_PROVIDER` (`resend` works; `smtp` reports the provider as unavailable) + `EMAIL_FROM` +
 `RESEND_API_KEY`, `NOTIFY_ZALO_ENABLED` + `ZALO_*` (not functional yet: the link step calls the OA
 token endpoint, which returns no Zalo user id, and ZNS sending is unimplemented — both fail as
-provider-unavailable); when a channel is off the UI shows "Chưa khả dụng". `AGENT_PROVIDER`/
+provider-unavailable); when a channel is off the UI shows "Chưa khả dụng".
+`SCHEDULER_INTERVAL_MINUTES` (optional, must divide 60) sets the notification + Email Digest
+scheduler tick (default 5 / 15 min) and the event-reminder look-back; production on Neon Free uses 20
+so the database can scale to zero (`docs/DEPLOYMENT.md`). `AGENT_PROVIDER`/
 `AGENT_TIMEOUT_MS` and the transcription settings in `.env` are for the not-yet-built capture/draft
 assistant module, not Milo — never expose any of these as `VITE_*` or ship them to the browser.
