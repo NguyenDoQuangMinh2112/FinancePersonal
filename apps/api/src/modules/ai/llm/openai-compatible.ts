@@ -10,6 +10,14 @@ import {
 /** Reasoning models spend part of this on hidden reasoning; 256-512 truncates the answer. */
 export const MAX_COMPLETION_TOKENS = 2048;
 
+/** Hidden reasoning counts against the limit: without room for it a short answer comes back empty. */
+const REASONING_ALLOWANCE = 256;
+
+export function completionLimit(request: LlmChatRequest, reasons = false): number {
+  if (request.maxTokens === undefined) return MAX_COMPLETION_TOKENS;
+  return request.maxTokens + (reasons ? REASONING_ALLOWANCE : 0);
+}
+
 interface OpenAiMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string | null;

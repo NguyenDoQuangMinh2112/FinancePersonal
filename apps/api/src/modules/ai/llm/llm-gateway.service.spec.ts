@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppEnv } from '../../../config/env';
@@ -54,6 +55,7 @@ function requestUrl(fetchMock: ReturnType<typeof vi.fn>, callIndex: number): str
 }
 
 const REQUEST: LlmChatRequest = {
+  feature: 'milo_chat',
   system: 'Bạn là Milo, hôm nay là Thứ Hai, ngày 2026-12-21.',
   messages: [{ role: 'user', content: '<user_data>\nHôm nay tiêu bao nhiêu?\n</user_data>' }],
   tools: [
@@ -688,7 +690,9 @@ describe('LlmGatewayService (tool calling)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const config = configWith({ ...ALL_KEYS, REQUESTY_API_KEY: 'requesty-key' });
 
-    const preferred = await new LlmGatewayService(config).generate(REQUEST, REQUEST_ID, 'requesty');
+    const preferred = await new LlmGatewayService(config).generate(REQUEST, REQUEST_ID, [
+      'requesty',
+    ]);
     expect(requestUrl(fetchMock, 0)).toBe('https://router.requesty.ai/v1/chat/completions');
     expect(requestBody(fetchMock, 0).model).toBe('google/gemma-4-31b-it');
     expect(preferred.routing).toMatchObject({
@@ -707,8 +711,44 @@ describe('LlmGatewayService (tool calling)', () => {
       configWith({ REQUESTY_API_KEY: 'requesty-key', MILO_LLM_PROVIDER: 'rules' }),
     );
 
-    expect((await gateway.generate(REQUEST, REQUEST_ID, 'requesty')).turn).toBeNull();
+    expect((await gateway.generate(REQUEST, REQUEST_ID, ['requesty'])).turn).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('spends no title or routing call on a provider that is nearly out of tokens', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-25T03:00:00.000Z'), toFake: ['Date'] });
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ choices: [{ message: { content: 'ok' } }] }, 200, {
+        'x-ratelimit-remaining-tokens': '900',
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'k' }));
+    const small: LlmChatRequest = { ...REQUEST, feature: 'intent_classify', tools: [] };
+
+    await gateway.generate(REQUEST, REQUEST_ID);
+    const skipped = await gateway.generate(small, REQUEST_ID);
+    expect(skipped.turn).toBeNull();
+    expect(skipped.routing).toEqual({
+      fallbackChain: ['rules'],
+      skippedProviders: ['groq'],
+      fallbackReason: 'near_limit',
+    });
+    // The user's own message still goes out, and so does the small call once the minute is over.
+    expect((await gateway.generate(REQUEST, REQUEST_ID)).turn).not.toBeNull();
+    vi.setSystemTime(new Date('2026-12-25T03:01:01.000Z'));
+    expect((await gateway.generate(small, REQUEST_ID)).turn).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('caps a small request, leaving room for the reasoning of gpt-oss', async () => {
+    const fetchMock = vi.fn(async () => groqText('{"domains":["ledger"]}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'k' }));
+
+    await gateway.generate({ ...REQUEST, tools: [], maxTokens: 80 }, REQUEST_ID);
+
+    expect(requestBody(fetchMock, 0).max_completion_tokens).toBe(336);
   });
 
   it('leaves Cloudflare out when the token has no account id', async () => {
@@ -878,6 +918,81 @@ describe('LlmGatewayService (tool calling)', () => {
       ],
       parts,
     ]);
+  });
+
+  describe('with a turn signal', () => {
+    /** A provider that never answers until its request is aborted. */
+    const hang = (_url: unknown, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () =>
+          reject(new DOMException('This operation was aborted', 'AbortError')),
+        );
+      });
+    const TWO_PROVIDERS = { GROQ_CLOUD_API_KEY: 'k', GEMINI_API_KEY: 'k' };
+
+    it('an abort stops the running call and the cascade without counting as a failure', async () => {
+      const fetchMock = vi.fn(hang);
+      vi.stubGlobal('fetch', fetchMock);
+      const gateway = new LlmGatewayService(configWith(TWO_PROVIDERS));
+
+      // Enough aborts to open the breaker if they were counted.
+      for (let turn = 0; turn < 5; turn += 1) {
+        const client = new AbortController();
+        const pending = gateway.generate(REQUEST, REQUEST_ID, undefined, client.signal);
+        client.abort();
+        const outcome = await pending;
+        expect(outcome).toMatchObject({
+          provider: 'rules',
+          turn: null,
+          routing: { fallbackChain: ['groq', 'rules'], fallbackReason: 'aborted' },
+        });
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+
+      fetchMock.mockImplementation(async () => groqText('Xin chào!'));
+      const next = await gateway.generate(REQUEST, REQUEST_ID);
+      expect(next.provider).toBe('groq');
+      expect(next.routing?.skippedProviders).toEqual([]);
+    });
+
+    it('a provider that times out is not tried again, so the next one still has time', async () => {
+      const fetchMock = vi.fn(hang).mockImplementationOnce(hang);
+      fetchMock.mockImplementation(async () =>
+        jsonResponse({ candidates: [{ content: { parts: [{ text: 'Xin chào!' }] } }] }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const gateway = new LlmGatewayService(
+        configWith({ ...TWO_PROVIDERS, MILO_LLM_TIMEOUT_MS: 20 }),
+      );
+
+      const outcome = await gateway.generate(
+        REQUEST,
+        REQUEST_ID,
+        undefined,
+        new AbortController().signal,
+      );
+
+      expect(outcome.provider).toBe('gemini');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(outcome.routing?.fallbackReason).toBe('timeout');
+    });
+  });
+
+  it('logs which feature the call was for, and nothing the user wrote', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => groqText('Bạn chi 50.000đ.')),
+    );
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    try {
+      const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'secret-key' }));
+      await gateway.generate({ ...REQUEST, feature: 'budget_suggest' }, REQUEST_ID);
+      const line = String(log.mock.calls.at(-1)?.[0]);
+      expect(JSON.parse(line)).toMatchObject({ feature: 'budget_suggest', provider: 'groq' });
+      expect(line).not.toMatch(/secret-key|50\.000|tiêu/);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("does not send Gemini's signature to an OpenAI-compatible provider", async () => {

@@ -81,7 +81,7 @@ export class EventsController {
     @Body() body: unknown,
     @Req() req: Request,
   ): Promise<HolidayPlanResponse> {
-    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config, 'ai:plan-holiday'));
+    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config));
     return this.holidays.planHoliday(
       user.userId,
       parseInput(holidayPlanRequestSchema, body),

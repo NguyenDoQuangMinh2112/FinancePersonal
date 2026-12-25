@@ -78,8 +78,8 @@ interface SuggestContext {
 }
 
 /**
- * Deterministic budget allocation from the trailing 2–3 months of real spend,
- * with a light trim when last month's spending exceeded income. The LLM only
+ * Deterministic budget allocation from the last 3 complete months of real spend,
+ * with a light trim when the latest of them spent more than it earned. The LLM only
  * writes the 1–2 sentence reason per category; it never changes a number.
  */
 @Injectable()
@@ -99,11 +99,10 @@ export class BudgetAiSuggestService {
   ): Promise<AiBudgetSuggestResponse> {
     const timezone = await this.timezoneFor(userId);
     const today = todayInTimeZone(timezone, now);
-    const monthKey = input.month ?? today.slice(0, 7);
-    const year = Number(monthKey.slice(0, 4));
-    const month = Number(monthKey.slice(5, 7));
+    const currentMonth = today.slice(0, 7);
+    const monthKey = input.month ?? currentMonth;
 
-    const context = await this.computeContext(userId, year, month);
+    const context = await this.computeContext(userId, monthKey, currentMonth);
     const dataHash = sha256Hex(JSON.stringify(context));
 
     const cached = await this.findCached(userId, monthKey, dataHash);
@@ -149,12 +148,15 @@ export class BudgetAiSuggestService {
 
   private async computeContext(
     userId: string,
-    year: number,
-    month: number,
+    monthKey: string,
+    currentMonth: string,
   ): Promise<SuggestContext> {
-    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
-    // The target month plus the two before it: "2–3 tháng gần nhất".
-    const trailing = [0, 1, 2].map((delta) => shiftMonth(year, month, -delta));
+    // The 3 months before the target one, never the running month: a part-month would drag the
+    // average down. So a budget for next month is also based on the months before this one.
+    const [year = 0, month = 0] = (monthKey < currentMonth ? monthKey : currentMonth)
+      .split('-')
+      .map(Number);
+    const trailing = [1, 2, 3].map((delta) => shiftMonth(year, month, -delta));
     const monthsUsed = trailing.map(
       ({ year: y, month: m }) => `${y}-${String(m).padStart(2, '0')}`,
     );
@@ -191,7 +193,7 @@ export class BudgetAiSuggestService {
       return map;
     });
 
-    // Income of the most recent month (for the "spend > income" trim).
+    // Income of the latest complete month (for the "spend > income" trim).
     const lastMonth = trailing[0]!;
     const lastBounds = monthDateBounds(lastMonth.year, lastMonth.month);
     const incomeRows = await this.prisma.transaction.groupBy({
@@ -217,7 +219,7 @@ export class BudgetAiSuggestService {
       if (spends.length === 0) continue;
       const sum = spends.reduce((acc, value) => acc + value, 0n);
       const average = sum / BigInt(spends.length);
-      // Light trim (10%) when last month's spending exceeded income.
+      // Light trim (10%) when the latest complete month spent more than it earned.
       const base = trimmed ? (average * 90n) / 100n : average;
       const suggested = roundTidyVnd(base);
       if (suggested <= 0n) continue;
@@ -247,14 +249,15 @@ export class BudgetAiSuggestService {
     miloMood: AiBudgetSuggestResponse['miloMood'];
   } {
     const reasons: Record<string, string> = {};
+    const lastMonth = context.monthsUsed[0]!.split('-').reverse().join('/');
     for (const category of context.categories) {
       reasons[category.categoryId] =
-        `Chi trung bình ${formatVnd(toCents(category.averageSpend))}/tháng, gợi ý hạn mức ${formatVnd(toCents(category.suggestedAmount))}${context.trimmed ? ' (đã trừ hao 10% vì tháng trước chi vượt thu)' : ''}.`;
+        `Chi trung bình ${formatVnd(toCents(category.averageSpend))}/tháng, gợi ý hạn mức ${formatVnd(toCents(category.suggestedAmount))}${context.trimmed ? ` (đã trừ hao 10% vì tháng ${lastMonth} chi vượt thu)` : ''}.`;
     }
     const summary =
       context.categories.length === 0
-        ? 'Chưa có dữ liệu chi tiêu 3 tháng gần đây để gợi ý ngân sách. Hãy ghi vài giao dịch rồi thử lại nhé!'
-        : `Tổng hạn mức gợi ý ${formatVnd(toCents(context.totalSuggested))} dựa trên chi tiêu ${context.monthsUsed.length} tháng gần đây${context.trimmed ? ', đã trừ hao nhẹ vì tháng trước chi vượt thu' : ''}.`;
+        ? 'Chưa có dữ liệu chi tiêu trong 3 tháng trọn vẹn gần nhất để gợi ý ngân sách. Tháng này chưa hết nên chưa được tính.'
+        : `Tổng hạn mức gợi ý ${formatVnd(toCents(context.totalSuggested))} dựa trên chi tiêu ${context.monthsUsed.length} tháng trọn vẹn gần nhất${context.trimmed ? `, đã trừ hao nhẹ vì tháng ${lastMonth} chi vượt thu` : ''}.`;
     return {
       reasons,
       summary,
@@ -286,13 +289,17 @@ export class BudgetAiSuggestService {
     const fallback = { ...this.fallbackNarrative(context), fromLlm: false };
     if (context.categories.length === 0) return fallback;
 
+    // The LLM sees short codes; database ids never leave the server.
+    const idByCode = new Map(
+      context.categories.map(({ categoryId }, index) => [`c${index + 1}`, categoryId]),
+    );
     const system = [
       'Bạn là Milo, trợ lý tài chính cá nhân người Việt Nam.',
       'Nhiệm vụ: viết lời giải thích ngắn cho bảng phân bổ ngân sách tháng đã được hệ thống tính sẵn.',
       'Chỉ trả lời bằng MỘT đối tượng JSON hợp lệ, không markdown, không giải thích thêm, đúng dạng:',
-      '{"reasons": {"<categoryId>": "1-2 câu"}, "summary": "1-2 câu", "miloMood": "..."}',
+      '{"reasons": {"c1": "1-2 câu", "c2": "1-2 câu"}, "summary": "1-2 câu", "miloMood": "..."}',
       'Quy tắc:',
-      '- reasons: với mỗi categoryId được liệt kê, viết 1-2 câu tiếng Việt giải thích vì sao gợi ý mức đó.',
+      '- reasons: với mỗi mã danh mục được liệt kê (c1, c2...), viết 1-2 câu tiếng Việt giải thích vì sao gợi ý mức đó. Trong câu chỉ gọi tên danh mục, không nhắc mã.',
       '- summary: 1-2 câu tổng lời khuyên của Milo.',
       '- miloMood phải là một trong: happy, encouragement, warning, sad.',
       '- KHÔNG thay đổi hay tự tính lại các con số; chỉ diễn giải số đã cho.',
@@ -301,20 +308,25 @@ export class BudgetAiSuggestService {
     const data = wrapUserData(
       [
         `Tháng: ${context.month}`,
-        `Các tháng dùng để tính trung bình: ${context.monthsUsed.join(', ')}`,
-        `Thu nhập tháng gần nhất (VND): ${context.totalIncome ?? 'không có'}`,
+        `Các tháng trọn vẹn dùng để tính trung bình: ${context.monthsUsed.join(', ')}`,
+        `Thu nhập tháng ${context.monthsUsed[0]} (VND): ${context.totalIncome ?? 'không có'}`,
         `Tổng hạn mức gợi ý (VND): ${context.totalSuggested}`,
-        `Đã trừ hao vì chi vượt thu: ${context.trimmed ? 'có' : 'không'}`,
+        `Đã trừ hao vì tháng ${context.monthsUsed[0]} chi vượt thu: ${context.trimmed ? 'có' : 'không'}`,
         ...context.categories.map(
-          (c) =>
-            `Danh mục ${c.categoryId} — ${c.categoryName}: chi trung bình ${c.averageSpend} VND, gợi ý ${c.suggestedAmount} VND`,
+          (c, index) =>
+            `Danh mục c${index + 1} — ${c.categoryName}: chi trung bình ${c.averageSpend} VND, gợi ý ${c.suggestedAmount} VND`,
         ),
       ].join('\n'),
     );
 
     try {
       const outcome = await this.llm.generate(
-        { system, messages: [{ role: 'user', content: data }], tools: [] },
+        {
+          feature: 'budget_suggest',
+          system,
+          messages: [{ role: 'user', content: data }],
+          tools: [],
+        },
         requestId,
       );
       if (outcome.provider === 'rules' || !outcome.turn?.text) return fallback;
@@ -324,10 +336,11 @@ export class BudgetAiSuggestService {
       if (!validated.success) return fallback;
       const reasons: Record<string, string> = { ...fallback.reasons };
       const generatedReasons: string[] = [];
-      for (const [key, value] of Object.entries(validated.data.reasons)) {
+      for (const [code, value] of Object.entries(validated.data.reasons)) {
+        const categoryId = idByCode.get(code);
         const cleaned = value.trim().slice(0, 300);
-        if (!cleaned) continue;
-        reasons[key] = cleaned;
+        if (!categoryId || !cleaned) continue;
+        reasons[categoryId] = cleaned;
         generatedReasons.push(cleaned);
       }
       const summary = validated.data.summary.trim().slice(0, 400);

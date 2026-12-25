@@ -1,5 +1,6 @@
 import type { MiloMood, UiPayload } from '@finmate/contracts';
 import type { AnswerIssueCode } from '../../domain/assistant/answer-verifier';
+import type { AssistantDomain } from '../../domain/assistant/vn-intent-router';
 import type { LlmProviderName, LlmRouting } from './llm/types';
 import type { ToolProposalDraft } from './tools/types';
 
@@ -23,6 +24,41 @@ export interface AnswerVerification {
   issues: AnswerIssueCode[];
 }
 
+/** Which step chose the turn's domains (and so its tools). */
+export type RouterSource = 'keyword' | 'history_carryover' | 'llm_classifier' | 'fallback_general';
+
+/** Where one turn's time went (ms) and what the runtime saved. Numbers and codes, safe to log. */
+export interface TurnSpans {
+  routerSource: RouterSource;
+  routerMs: number;
+  historyMs: number;
+  memoryMs: number;
+  llmMs: number;
+  /** Wall-clock: tools that ran together count once. */
+  toolMs: number;
+  verifierMs: number;
+  totalMs: number;
+  parallelToolBatches: number;
+  dedupedToolCalls: number;
+  abortedBy: 'client' | 'turn_timeout' | null;
+}
+
+export function newTurnSpans(): TurnSpans {
+  return {
+    routerSource: 'keyword',
+    routerMs: 0,
+    historyMs: 0,
+    memoryMs: 0,
+    llmMs: 0,
+    toolMs: 0,
+    verifierMs: 0,
+    totalMs: 0,
+    parallelToolBatches: 0,
+    dedupedToolCalls: 0,
+    abortedBy: null,
+  };
+}
+
 /** Final assistant result produced by the LLM agent loop or the deterministic rules fallback. */
 export interface AssistantOutcome {
   text: string;
@@ -37,6 +73,8 @@ export interface AssistantOutcome {
   proposal?: ToolProposalDraft;
   /** L2 propose_transactions: one PENDING proposal per item, in order. */
   proposals?: ToolProposalDraft[];
+  /** The routed domains, which a follow-up message inherits. */
+  domains?: AssistantDomain[];
   /** Set when an LLM took part in the turn. */
   usage?: AssistantUsage;
   /** Providers the whole turn went through. */
@@ -54,6 +92,7 @@ export type AssistantLoopEvent =
    */
   | {
       type: 'fallback';
+      domains?: AssistantDomain[];
       usage?: AssistantUsage;
       routing?: LlmRouting;
       verification?: AnswerVerification;

@@ -14,6 +14,8 @@ import {
   hasVnFinancialOverviewIntent,
   routeVnIntent,
 } from '../../domain/assistant/vn-intent-router';
+import { accountMention } from '../../domain/assistant/account-alias';
+import { hasSensitiveData, SENSITIVE_MEMORY_MESSAGE } from '../../domain/assistant/memory-safety';
 import { parseVnMemoryRequest } from '../../domain/assistant/vn-memory-request';
 import { parseVnEventRequest } from '../../domain/assistant/vn-event-date';
 import { hasVnAmountLookupIntent, hasVnLookupIntent } from '../../domain/assistant/vn-query-intent';
@@ -381,6 +383,10 @@ export class RulesAssistantService {
     // 0b) "Nhớ giúp mình…": a memory to propose, before an amount in it reads as spending.
     const memory = parseVnMemoryRequest(message);
     if (memory) {
+      if (hasSensitiveData(`${memory.key} ${memory.value}`)) {
+        yield makeAnswer({ text: SENSITIVE_MEMORY_MESSAGE, mood: 'warning', toolsUsed: [] });
+        return;
+      }
       yield { type: 'status', message: statusOf('propose_memory') };
       const result = await call('propose_memory', memory);
       yield makeAnswer({
@@ -793,6 +799,7 @@ export class RulesAssistantService {
           transactionDate: item.transactionDate,
           ...(item.description ? { description: item.description } : {}),
           ...(item.categoryName ? { categoryName: item.categoryName } : {}),
+          ...(item.accountName ? { accountName: item.accountName } : {}),
         })),
       });
       yield result?.proposals
@@ -821,6 +828,7 @@ export class RulesAssistantService {
     ) {
       const amount = hints.preAmount?.amount ?? parsed.amount;
       const transactionDate = hints.preAmount?.transactionDate ?? parsed.transactionDate;
+      const accountName = accountMention(message);
       yield { type: 'status', message: statusOf('propose_transaction') };
       const result = await call('propose_transaction', {
         type: parsed.type,
@@ -828,10 +836,12 @@ export class RulesAssistantService {
         transactionDate,
         ...(parsed.description ? { description: parsed.description } : {}),
         ...(parsed.categoryName ? { categoryName: parsed.categoryName } : {}),
+        ...(accountName ? { accountName } : {}),
       });
       if (result?.proposal) {
         yield makeAnswer({
-          text: parsed.replyVi,
+          // The tool's own text says which wallet it could not find.
+          text: accountName ? result.fallbackText : parsed.replyVi,
           mood: 'saving',
           toolsUsed: ['propose_transaction'],
           uiPayloads: uiPayloadsOf(result),

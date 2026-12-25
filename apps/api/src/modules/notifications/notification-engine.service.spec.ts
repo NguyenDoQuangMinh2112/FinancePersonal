@@ -217,6 +217,7 @@ function makeEngine(
       updateMany: vi.fn(async () => ({ count: 3 })),
       deleteMany: vi.fn(async () => ({ count: 4 })),
     },
+    aiMemory: { deleteMany: vi.fn(async () => ({ count: 5 })) },
   };
   const providers = {
     sendWebPush: vi.fn(
@@ -636,6 +637,11 @@ describe('NotificationEngineService', () => {
         cleanedZaloStates: 1,
         expiredDrafts: 3,
         purgedDrafts: 4,
+        purgedMemories: 5,
+      });
+      // Memories without an end date have a null `expiresAt`, which `lte` never matches.
+      expect(fake.prisma.aiMemory.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lte: NOW } },
       });
       expect(fake.prisma.shoppingItem.findMany).toHaveBeenCalled();
       expect(fake.prisma.notification.deleteMany).toHaveBeenCalledWith({

@@ -4,13 +4,23 @@ import type { AiMemory, Prisma } from '@prisma/client';
 import {
   API_ERROR_CODES,
   MAX_MEMORIES_PER_USER,
+  type DefaultAccountRule,
   type MemoryDto,
   type MemorySource,
   type SaveMemoryInput,
 } from '@finmate/contracts';
 import { ActivityService } from '../../../common/activity.service';
-import { conflict, notFound } from '../../../common/api-error';
-import { keywordScore, topByScore } from '../../../domain/assistant/memory-recall';
+import { ApiError, conflict, notFound, validationError } from '../../../common/api-error';
+import { parseDefaultAccountRule } from '../../../domain/assistant/default-account-rule';
+import {
+  keywordScore,
+  pickRelevantMemories,
+  topByScore,
+} from '../../../domain/assistant/memory-recall';
+import {
+  hasSensitiveData,
+  SENSITIVE_MEMORY_MESSAGE,
+} from '../../../domain/assistant/memory-safety';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 
@@ -30,12 +40,20 @@ function toMemoryDto(memory: Omit<AiMemory, 'embeddingModel'>): MemoryDto {
     category: memory.category,
     source: memory.source,
     consentAt: memory.consentAt.toISOString(),
+    expiresAt: memory.expiresAt?.toISOString() ?? null,
+    defaultAccountRule: memory.category === 'RULE' ? parseDefaultAccountRule(memory) : null,
     createdAt: memory.createdAt.toISOString(),
     updatedAt: memory.updatedAt.toISOString(),
   };
 }
 
 const memoryText = (memory: RecalledMemory) => `${memory.key}: ${memory.value}`;
+
+/** Expired rows count as gone at once; the notification job's clean-up deletes them later. */
+const activeOnly = (userId: string) => ({
+  userId,
+  OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+});
 
 /**
  * What the user agreed Milo may remember. Rows are only written by `save`, reached from the
@@ -51,14 +69,24 @@ export class MemoryService {
 
   async list(userId: string): Promise<MemoryDto[]> {
     const memories = await this.prisma.aiMemory.findMany({
-      where: { userId },
+      where: activeOnly(userId),
       orderBy: { updatedAt: 'desc' },
     });
     return memories.map(toMemoryDto);
   }
 
   async has(userId: string, key: string): Promise<boolean> {
-    return (await this.prisma.aiMemory.count({ where: { userId, key } })) > 0;
+    return (await this.prisma.aiMemory.count({ where: { ...activeOnly(userId), key } })) > 0;
+  }
+
+  /** The user's `RULE` memories that name a default account, newest first. */
+  async defaultAccountRules(userId: string): Promise<DefaultAccountRule[]> {
+    const rules = await this.prisma.aiMemory.findMany({
+      where: { ...activeOnly(userId), category: 'RULE' },
+      orderBy: { updatedAt: 'desc' },
+      select: { key: true, value: true },
+    });
+    return rules.flatMap((rule) => parseDefaultAccountRule(rule) ?? []);
   }
 
   /** Creates the memory, or replaces the one with the same key; both are a fresh consent. */
@@ -68,6 +96,13 @@ export class MemoryService {
     source: MemorySource,
     tx?: Prisma.TransactionClient,
   ): Promise<MemoryDto> {
+    if (hasSensitiveData(`${input.key} ${input.value}`)) {
+      throw new ApiError(400, API_ERROR_CODES.MEMORY_SENSITIVE_DATA, SENSITIVE_MEMORY_MESSAGE);
+    }
+    const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
+    if (expiresAt && expiresAt.getTime() <= Date.now()) {
+      throw validationError('expiresAt', 'Expected a time in the future.');
+    }
     const execute = async (db: Prisma.TransactionClient): Promise<MemoryDto> => {
       const others = await db.aiMemory.count({ where: { userId, key: { not: input.key } } });
       if (others >= MAX_MEMORIES_PER_USER) {
@@ -80,6 +115,7 @@ export class MemoryService {
         value: input.value,
         category: input.category,
         source,
+        expiresAt,
         consentAt: new Date(),
         // Embedded on the first recall that needs it, so saving never waits for a provider.
         embeddingModel: null,
@@ -119,12 +155,13 @@ export class MemoryService {
   }
 
   /**
-   * The memories to add to a prompt: all of them while they fit, else the closest in meaning,
-   * else (no embeddings available) those sharing the most words, newest first.
+   * The memories to add to a prompt: all of them while they fit, else those close enough in
+   * meaning (maybe none), else (no embeddings available) those sharing the most words, newest
+   * first.
    */
   async recall(userId: string, message: string): Promise<RecalledMemory[]> {
     const memories = await this.prisma.aiMemory.findMany({
-      where: { userId },
+      where: activeOnly(userId),
       orderBy: { updatedAt: 'desc' },
       take: MAX_MEMORIES_PER_USER,
       select: { id: true, key: true, value: true, category: true, embeddingModel: true },
@@ -165,11 +202,19 @@ export class MemoryService {
           WHERE id = ${id}::uuid AND user_id = ${userId}::uuid AND key = ${key} AND value = ${value}`,
       ),
     );
-    return this.prisma.$queryRaw<RecalledMemory[]>`
-      SELECT key, value, category::text AS category
+    const nearest = await this.prisma.$queryRaw<Array<RecalledMemory & { distance: number }>>`
+      SELECT key, value, category::text AS category,
+             embedding <=> ${JSON.stringify(query)}::vector AS distance
       FROM ai_memories
       WHERE user_id = ${userId}::uuid AND embedding_model = ${model}
-      ORDER BY embedding <=> ${JSON.stringify(query)}::vector
+        AND (expires_at IS NULL OR expires_at > now())
+      ORDER BY distance
       LIMIT ${MAX_RECALLED_MEMORIES}`;
+    return pickRelevantMemories(
+      nearest.map(({ distance, ...memory }) => ({ memory, distance })),
+      memories.map(({ key, value, category }) => ({ key, value, category })),
+      (memory) => keywordScore(message, memoryText(memory)),
+      MAX_RECALLED_MEMORIES,
+    );
   }
 }

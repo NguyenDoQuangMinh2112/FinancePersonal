@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { dateOnlySchema } from '@finmate/contracts';
 import type { AccountsService } from '../../accounts/accounts.service';
 import type { CategoriesService } from '../../categories/categories.service';
-import { resolveCategoryId, resolveAccountId } from '../category-account-resolver';
+import { resolveAccount, resolveCategoryId } from '../category-account-resolver';
+import type { MemoryService } from '../memory/memory.service';
 import { formatDateVi } from './format';
 import {
   defineTool,
@@ -14,6 +15,7 @@ import {
 export interface ProposeTransactionToolDeps {
   accounts: Pick<AccountsService, 'list'>;
   categories: Pick<CategoriesService, 'list'>;
+  memories: Pick<MemoryService, 'defaultAccountRules'>;
 }
 
 const itemSchema = z.object({
@@ -32,6 +34,16 @@ const itemSchema = z.object({
 });
 type ProposalItem = z.infer<typeof itemSchema>;
 
+/** One line per wallet the user named that Milo could not place, for the chat text. */
+function accountNotes(drafts: TransactionProposalDraft[]): string {
+  const names = drafts.flatMap(({ payload }) =>
+    payload.accountMatchWarning ? [payload.accountMatchWarning.requestedAccountName] : [],
+  );
+  return [...new Set(names)]
+    .map((name) => `\nMình chưa xác định được ví “${name}”, bạn chọn lại ví trước khi lưu nhé.`)
+    .join('');
+}
+
 /** Named or default account + per-item category, or a ToolError the model/user can act on. */
 async function buildProposalDrafts(
   deps: ProposeTransactionToolDeps,
@@ -44,10 +56,22 @@ async function buildProposalDrafts(
       'Người dùng chưa có tài khoản đang hoạt động. Hãy tạo tài khoản trước khi ghi giao dịch.',
     );
   }
-  const { data: categories } = await deps.categories.list(userId, { includeArchived: false });
+  const [{ data: categories }, rules] = await Promise.all([
+    deps.categories.list(userId, { includeArchived: false }),
+    deps.memories.defaultAccountRules(userId),
+  ]);
   return items.map((item) => {
-    const accountId = resolveAccountId(accounts, item.accountName)!;
     const categoryId = resolveCategoryId(categories, item.type, item.categoryName);
+    const { accountId, warning } = resolveAccount(accounts, {
+      requestedName: item.accountName,
+      // "Ăn uống trừ MoMo" is about spending: income keeps the usual default.
+      rules: item.type === 'EXPENSE' ? rules : [],
+      about: [
+        item.categoryName,
+        categories.find((category) => category.id === categoryId)?.name,
+        item.description,
+      ].filter((text) => text !== undefined),
+    });
     if (!categoryId) {
       throw new ToolError(
         'Người dùng chưa có danh mục phù hợp cho khoản này. Hãy tạo danh mục trước khi ghi giao dịch.',
@@ -60,9 +84,10 @@ async function buildProposalDrafts(
       type: item.type,
       amount: String(amount),
       categoryId,
-      accountId,
+      accountId: accountId!,
       transactionDate: item.transactionDate,
       description: description.slice(0, 200),
+      ...(warning ? { accountMatchWarning: warning } : {}),
     };
     const summaryVi = `${item.type === 'EXPENSE' ? 'Chi' : 'Thu'} ${new Intl.NumberFormat(
       'vi-VN',
@@ -94,7 +119,7 @@ export function createProposeTransactionTool(deps: ProposeTransactionToolDeps): 
           summaryVi,
           payload,
         }),
-        fallbackText: `Mình đã chuẩn bị đề xuất: ${summaryVi}. Bạn kiểm tra rồi bấm Lưu nhé!`,
+        fallbackText: `Mình đã chuẩn bị đề xuất: ${summaryVi}. Bạn kiểm tra rồi bấm Lưu nhé!${accountNotes([draft])}`,
         suggestedMood: 'saving',
         proposal: { actionType: 'create_transaction', summaryVi, payload },
       };
@@ -136,7 +161,9 @@ export function createProposeTransactionsTool(deps: ProposeTransactionToolDeps):
         }),
         fallbackText: `Mình đã tách thành ${proposals.length} khoản (${totalLine}):\n${proposals
           .map((proposal) => `• ${proposal.summaryVi}`)
-          .join('\n')}\nBạn kiểm tra rồi bấm Lưu từng khoản, hoặc Lưu tất cả nhé!`,
+          .join(
+            '\n',
+          )}\nBạn kiểm tra rồi bấm Lưu từng khoản, hoặc Lưu tất cả nhé!${accountNotes(proposals)}`,
         suggestedMood: 'saving',
         proposals,
       };

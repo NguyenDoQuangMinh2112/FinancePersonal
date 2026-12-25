@@ -97,6 +97,8 @@ export interface ScheduledJobSummary {
   cleanedZaloStates: number;
   expiredDrafts: number;
   purgedDrafts: number;
+  /** Milo memories past the end date the user gave them. */
+  purgedMemories: number;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -648,6 +650,7 @@ export class NotificationEngineService {
       cleanedZaloStates: 0,
       expiredDrafts: 0,
       purgedDrafts: 0,
+      purgedMemories: 0,
     };
     // Each job is isolated so one failure never starves the others (or the clean-up).
     const step = async <T>(name: string, job: () => Promise<T>): Promise<T | null> => {
@@ -966,6 +969,7 @@ export class NotificationEngineService {
     cleanedZaloStates: number;
     expiredDrafts: number;
     purgedDrafts: number;
+    purgedMemories: number;
   }> {
     const notificationCutoff = new Date(now.getTime() - NOTIFICATION_RETENTION_DAYS * DAY_MS);
     const deletedNotifications = await this.prisma.notification.deleteMany({
@@ -987,7 +991,11 @@ export class NotificationEngineService {
         updatedAt: { lt: draftCutoff },
       },
     });
+    const expiredMemories = await this.prisma.aiMemory.deleteMany({
+      where: { expiresAt: { lte: now } },
+    });
     return {
+      purgedMemories: expiredMemories.count,
       cleanedNotifications: deletedNotifications.count,
       cleanedZaloStates: deletedZaloStates.count,
       expiredDrafts: expiredDrafts.count,

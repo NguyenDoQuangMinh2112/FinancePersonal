@@ -31,6 +31,8 @@ type ProposalClient = Pick<Prisma.TransactionClient, 'aiActionProposal'>;
 export type CreateProposalInput = ToolProposalDraft & {
   userId: string;
   conversationId: string;
+  /** Names the action that asks for this proposal (request id + position); any text. */
+  idempotencyKey?: string;
 };
 
 export type ProposalDto = ActionProposalDto;
@@ -44,6 +46,12 @@ const PAYLOAD_SCHEMAS = {
   create_memory: saveMemorySchema,
 } as const;
 type ProposalAction = keyof typeof PAYLOAD_SCHEMAS;
+
+/** The same parts always give the same UUID, the type of the `idempotency_key` column. */
+function uuidFrom(...parts: string[]): string {
+  const hex = createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 /** Deterministic JSON (sorted object keys, no undefined values) for hashing canonical payloads. */
 function stableStringify(value: unknown): string {
@@ -89,7 +97,11 @@ export class ProposalService {
     return parseInput(PAYLOAD_SCHEMAS[action], payload);
   }
 
-  /** Creates a PENDING proposal, usually inside the orchestrator's own transaction. */
+  /**
+   * Creates a PENDING proposal, usually inside the orchestrator's own transaction. A repeat of the
+   * same request (same `idempotencyKey` and payload) gets the proposal that is still waiting. Two
+   * repeats at the same instant cannot both insert: the column is unique, so the second one fails.
+   */
   async create(db: ProposalClient, input: CreateProposalInput): Promise<ProposalDto> {
     const id = randomUUID();
     if (!Object.hasOwn(PAYLOAD_SCHEMAS, input.actionType)) {
@@ -98,6 +110,27 @@ export class ProposalService {
     const action = input.actionType as ProposalAction;
     const payloadHash = this.hashPayload(this.canonicalPayload(action, input.payload));
     const expiresAt = new Date(Date.now() + PROPOSAL_TTL_MS);
+
+    // The payload is part of the key: a client that reuses one request id must still get a new
+    // proposal for a new message.
+    let idempotencyKey: string = randomUUID();
+    if (input.idempotencyKey) {
+      const key = uuidFrom(input.userId, input.idempotencyKey, action, payloadHash);
+      const existing = await db.aiActionProposal.findFirst({
+        where: { userId: input.userId, idempotencyKey: key },
+      });
+      if (existing?.status === 'PENDING' && existing.expiresAt.getTime() > Date.now()) {
+        return {
+          proposalId: existing.id,
+          actionType: action,
+          summaryVi: existing.summaryVi,
+          payload: existing.payload as Record<string, unknown>,
+          expiresAt: existing.expiresAt.toISOString(),
+        };
+      }
+      // Already answered or expired: the user is asked again, under a key of its own.
+      if (!existing) idempotencyKey = key;
+    }
 
     await db.aiActionProposal.create({
       data: {
@@ -110,7 +143,7 @@ export class ProposalService {
         payloadHash,
         // Explicit, not just the schema default: Milo never creates a pre-approved write.
         status: 'PENDING',
-        idempotencyKey: randomUUID(),
+        idempotencyKey,
         expiresAt,
       },
     });

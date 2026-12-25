@@ -48,12 +48,14 @@ export class ConversationTitleService {
 
       const { turn } = await this.gateway.generate(
         {
+          feature: 'conversation_title',
           system: SYSTEM_PROMPT,
           messages: [{ role: 'user', content: wrapUserData(lines.join('\n')) }],
           tools: [],
         },
         `${requestId}:title`,
-        'requesty',
+        // Cloudflare before the cascade: Groq's few tokens a minute are for the chat itself.
+        ['requesty', 'cloudflare'],
       );
       const title = turn ? parseModelTitle(turn.text.replaceAll('\u0000', '')) : null;
       if (!title) return; // The next turn tries again.

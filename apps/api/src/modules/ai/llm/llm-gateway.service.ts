@@ -17,12 +17,23 @@ import {
   LLM_PROVIDER_NAMES,
   type LlmChatProviderName,
   type LlmChatRequest,
+  type LlmFeature,
   type LlmGenerateOutcome,
   type LlmProviderName,
   type LlmTurnResult,
 } from './types';
 
 const RETRY_DELAY_MS = 300;
+
+/** Nice to have, never worth the 429 that would cost the user's next message its provider. */
+const OPTIONAL_FEATURES: ReadonlySet<LlmFeature> = new Set([
+  'intent_classify',
+  'conversation_title',
+]);
+/** Less than this left in a provider's minute window does not cover a prompt and its completion. */
+const LOW_TOKENS = 3_000;
+const TOKEN_WINDOW_MS = 60_000;
+
 /** Requesty keeps requests for 30 days, so chat (balances, spending) uses it only when configured. */
 const DEFAULT_ORDER: readonly LlmProviderName[] = LLM_PROVIDER_NAMES.filter(
   (name) => name !== 'requesty',
@@ -48,6 +59,8 @@ function sleep(ms: number): Promise<void> {
 export class LlmGatewayService {
   private readonly logger = new Logger(LlmGatewayService.name);
   private readonly breaker = new ProviderCircuitBreaker();
+  /** Until when a provider that reported few tokens left is kept for chat (in memory). */
+  private readonly lowUntil = new Map<LlmChatProviderName, number>();
   private readonly providers: Partial<Record<LlmChatProviderName, ConfiguredProvider>> = {};
   private readonly order: readonly LlmProviderName[];
   private readonly timeoutMs: number;
@@ -114,16 +127,17 @@ export class LlmGatewayService {
   }
 
   /**
-   * `preferred` is tried before the cascade. It is ignored when the configuration names a single
-   * step (a forced provider, or `rules` for no AI calls at all).
+   * `preferred` providers are tried before the cascade. They are ignored when the configuration
+   * names a single step (a forced provider, or `rules` for no AI calls at all). `signal` stops the
+   * running call and the rest of the cascade.
    */
   async generate(
     request: LlmChatRequest,
     requestId: string,
-    preferred?: LlmChatProviderName,
+    preferred: readonly LlmChatProviderName[] = [],
+    signal?: AbortSignal,
   ): Promise<LlmGenerateOutcome> {
-    const order =
-      preferred && this.order.length > 1 ? [...new Set([preferred, ...this.order])] : this.order;
+    const order = this.order.length > 1 ? [...new Set([...preferred, ...this.order])] : this.order;
     const startedAt = Date.now();
     const fallbackChain: LlmProviderName[] = [];
     const skippedProviders: LlmChatProviderName[] = [];
@@ -139,11 +153,22 @@ export class LlmGatewayService {
         reasons.push('cooldown');
         continue;
       }
+      if (OPTIONAL_FEATURES.has(request.feature) && (this.lowUntil.get(name) ?? 0) > startedAt) {
+        skippedProviders.push(name);
+        reasons.push('near_limit');
+        continue;
+      }
       fallbackChain.push(name);
-      const result = await this.tryProvider(name, provider, request);
+      const result = await this.tryProvider(name, provider, request, signal);
       if (typeof result === 'string') {
         reasons.push(result);
+        if (result === 'aborted') break;
         continue;
+      }
+      if ((result.remainingTokens ?? Infinity) < LOW_TOKENS) {
+        this.lowUntil.set(name, Date.now() + TOKEN_WINDOW_MS);
+      } else {
+        this.lowUntil.delete(name);
       }
       outcome = { provider: name, model: provider.model, turn: result };
       if (name === 'cloudflare') {
@@ -163,6 +188,7 @@ export class LlmGatewayService {
     this.logger.log(
       JSON.stringify({
         requestId,
+        feature: request.feature,
         provider: outcome.provider,
         model: outcome.model,
         toolCalls: outcome.turn?.toolCalls.map((call) => call.name) ?? [],
@@ -182,15 +208,19 @@ export class LlmGatewayService {
     name: LlmChatProviderName,
     provider: ConfiguredProvider,
     request: LlmChatRequest,
+    signal?: AbortSignal,
   ): Promise<LlmTurnResult | LlmFailureReason> {
     for (let attempt = 0; ; attempt += 1) {
+      if (signal?.aborted) return 'aborted';
       try {
-        const turn = await this.withTimeout((signal) => provider.call(request, signal));
+        const turn = await this.withTimeout((own) => provider.call(request, own), signal);
         this.breaker.recordSuccess(name, provider.model);
         return turn;
       } catch (error) {
+        if (signal?.aborted) return 'aborted';
         const reason = this.breaker.recordFailure(name, provider.model, error);
-        const retryable = reason === 'server_error' || reason === 'timeout';
+        // Under a turn deadline a second full timeout would leave the next provider no time.
+        const retryable = reason === 'server_error' || (reason === 'timeout' && !signal);
         if (attempt > 0 || !retryable || this.breaker.isOpen(name, provider.model)) return reason;
         await sleep(RETRY_DELAY_MS);
       }
@@ -199,11 +229,12 @@ export class LlmGatewayService {
 
   private async withTimeout(
     call: (signal: AbortSignal) => Promise<LlmTurnResult>,
+    outer?: AbortSignal,
   ): Promise<LlmTurnResult> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      return await call(controller.signal);
+      return await call(outer ? AbortSignal.any([outer, controller.signal]) : controller.signal);
     } finally {
       clearTimeout(timer);
     }

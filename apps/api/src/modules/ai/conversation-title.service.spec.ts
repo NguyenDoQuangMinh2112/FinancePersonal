@@ -7,10 +7,12 @@ import type { LlmChatRequest } from './llm/types';
 function setup(reply: string | null | Error, contents = ['ăn phở 45k', 'tháng này còn bao nhiêu']) {
   const findMany = vi.fn(async (_args: unknown) => contents.map((content) => ({ content })));
   const updateMany = vi.fn(async (_args: unknown) => ({ count: 1 }));
-  const generate = vi.fn(async (_request: LlmChatRequest, _id: string, _preferred?: string) => {
-    if (reply instanceof Error) throw reply;
-    return { turn: reply === null ? null : { text: reply, toolCalls: [] } };
-  });
+  const generate = vi.fn(
+    async (_request: LlmChatRequest, _id: string, _preferred?: readonly string[]) => {
+      if (reply instanceof Error) throw reply;
+      return { turn: reply === null ? null : { text: reply, toolCalls: [] } };
+    },
+  );
   const service = new ConversationTitleService(
     { aiMessage: { findMany }, aiConversation: { updateMany } } as unknown as PrismaService,
     { generate } as unknown as LlmGatewayService,
@@ -27,7 +29,7 @@ describe('ConversationTitleService', () => {
     expect(findMany.mock.calls[0]?.[0]).toMatchObject({
       where: { conversationId: 'conv-1', role: 'user', conversation: { userId: 'user-1' } },
     });
-    expect(generate.mock.calls[0]?.slice(1)).toEqual(['req-1:title', 'requesty']);
+    expect(generate.mock.calls[0]?.slice(1)).toEqual(['req-1:title', ['requesty', 'cloudflare']]);
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: 'conv-1', userId: 'user-1', title: null },
       data: { title: 'Ghi chi tiêu ăn uống' },

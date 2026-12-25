@@ -36,9 +36,10 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
 import { RateLimitService } from '../auth/rate-limit.service';
 import { AI_RATE_LIMIT_MESSAGE, aiRateLimitRules } from '../auth/ai-rate-limit';
-import { AiOrchestratorService } from './ai-orchestrator.service';
+import { AiOrchestratorService, TURN_ERROR_MESSAGE } from './ai-orchestrator.service';
 import { MemoryService } from './memory/memory.service';
 import { ProposalService, type ApproveProposalResult } from './proposal.service';
+import { turnErrorLog } from './tool-error-log';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -117,7 +118,7 @@ export class AiController {
     @Res() res: Response,
   ): Promise<void> {
     this.rateLimits.consumeRules(user.userId, [
-      ...aiRateLimitRules(this.config, 'ai:chat:ai'),
+      ...aiRateLimitRules(this.config),
       { bucket: 'ai:chat:minute', limit: 20, windowMs: MINUTE_MS, message: AI_RATE_LIMIT_MESSAGE },
       { bucket: 'ai:chat:day', limit: 200, windowMs: DAY_MS, message: AI_RATE_LIMIT_MESSAGE },
     ]);
@@ -129,25 +130,33 @@ export class AiController {
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
 
+    // The response's 'close', not the request's: Node closes the request once its body is read,
+    // which would stop every turn at the start.
+    const client = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) client.abort();
+    });
+
     try {
       for await (const event of this.orchestrator.handleMessage(
         user.userId,
         parsed.conversationId,
         parsed.message,
         requestId,
+        client.signal,
       )) {
-        writeSseEvent(res, event.event, event.data);
+        if (!client.signal.aborted) writeSseEvent(res, event.event, event.data);
       }
     } catch (error) {
-      // Headers are already sent, so ApiExceptionFilter can't handle this: log the real error
-      // here and never stream internals (Prisma messages, file paths) to the browser.
-      this.logger.error(
-        `Chat stream failed (request ${requestId}): ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
-      );
-      writeSseEvent(res, 'error', {
-        message: 'Milo gặp lỗi khi xử lý tin nhắn này. Bạn thử gửi lại sau nhé!',
-      });
-      writeSseEvent(res, 'done', { conversationId: parsed.conversationId ?? '' });
+      // Only a turn that failed before its message was saved gets here. Headers are already sent,
+      // so ApiExceptionFilter can't handle it.
+      this.logger.error(JSON.stringify(turnErrorLog(error, requestId)));
+      if (!client.signal.aborted) {
+        writeSseEvent(res, 'error', { message: TURN_ERROR_MESSAGE });
+        if (parsed.conversationId) {
+          writeSseEvent(res, 'done', { conversationId: parsed.conversationId });
+        }
+      }
     } finally {
       res.end();
     }

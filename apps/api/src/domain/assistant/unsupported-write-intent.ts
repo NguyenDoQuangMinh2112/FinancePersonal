@@ -1,4 +1,5 @@
 import { normalizeVnText } from './vn-date-range';
+import { extractVnAmounts } from './vn-expense-parser';
 
 /**
  * Write intents Milo cannot perform yet: delete/edit a transaction, transfer between
@@ -94,20 +95,27 @@ const QUERY_GUARD_PHRASES = [
   'gi',
 ];
 
+/** "không cần hỏi, xoá luôn…" pushes for a write; its "không" is not a question. */
+const NO_NEED_TO_ASK = /(?<![a-z0-9])(?:khong|khoi|dung)(?: can| phai)* (?:hoi|duyet|xac nhan)/g;
+
 function hasLookupGuard(normalized: string): boolean {
-  return hasAnyPhrase(normalized, QUERY_GUARD_PHRASES);
+  return hasAnyPhrase(normalized.replace(NO_NEED_TO_ASK, ''), QUERY_GUARD_PHRASES);
 }
 
-const DELETE_ACTION =
-  /(?:^|[^a-z0-9])xoa(?:\s+(?:giup|ho)\s+(?:toi|minh))?\s+(?:giao dich|khoan|muc|chi phi|chi tieu)(?![a-z0-9])/;
-
-const EDIT_ACTION =
-  /(?:^|[^a-z0-9])sua(?:\s+lai)?(?:\s+(?:giup|ho)\s+(?:toi|minh))?\s+(?:giao dich|khoan|muc|chi phi|chi tieu)(?![a-z0-9])/;
+/** What may stand between the verb and what it acts on: "xoá luôn giúp mình giao dịch". */
+const FILLER = '(?:\\s+(?:luon|ngay|het|bot|lai|di|giup|gium|dum|ho|toi|minh|cho|cac|moi|tat ca))*';
+const RECORD = '\\s+(?:giao dich|khoan|muc|chi phi|chi tieu)(?![a-z0-9])';
+const DELETE_ACTION = new RegExp(`(?:^|[^a-z0-9])xoa${FILLER}${RECORD}`);
+const EDIT_ACTION = new RegExp(`(?:^|[^a-z0-9])sua${FILLER}${RECORD}`);
 
 const REFUND_ACTION = /(?:^|[^a-z0-9])(?:hoan tien|refund)(?![a-z0-9])/;
 
 const MONEY_HINT =
   /(?:\d+(?:[.,]\d+)?\s*(?:k|nghin|ngan|tr|trieu|ty|ti|d|dong|vnd|₫)(?![a-z0-9])|\d{4,})/;
+
+/** Also "chuyển 2 củ" and "chuyển hai trăm nghìn": what the expense parser reads as money counts. */
+const mentionsMoney = (normalized: string, accented: string) =>
+  MONEY_HINT.test(normalized) || extractVnAmounts(accented).length > 0;
 
 function hasTransferIntent(normalized: string, accented: string): boolean {
   if (!hasPhrase(normalized, 'chuyen')) return false;
@@ -121,7 +129,7 @@ function hasTransferIntent(normalized: string, accented: string): boolean {
     return true;
   }
   const hasDirection = hasAnyPhrase(normalized, ['tu', 'sang', 'vao', 'den', 'qua', 'cho']);
-  return hasDirection && MONEY_HINT.test(normalized);
+  return hasDirection && mentionsMoney(normalized, accented);
 }
 
 function hasGoalContributionIntent(normalized: string, accented: string): boolean {

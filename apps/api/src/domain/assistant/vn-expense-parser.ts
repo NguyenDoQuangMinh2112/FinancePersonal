@@ -27,10 +27,53 @@ export interface VnExpenseParseResult {
 // Unit words also match typed without diacritics ("15 trieu", "2 cu", "30 nghin"); not bare
 // "dong", which is just as often "đóng" (pay): "thang 12 dong tien nha".
 const AMOUNT_PATTERN =
-  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(nghìn|nghin|ngàn|ngan|triệu|trieu|tỷ|ty|tỉ|ti|vnd|đồng|củ|cu|cành|chai|tr|k|đ|d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}\p{N}])/giu;
+  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(nghìn|nghin|ngàn|ngan|triệu|trieu|tỷ|ty|tỉ|ti|vnd|đồng|củ|cu|cành|xị|chai|tr|k|đ|d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}\p{N}])/giu;
 
 /** Chat shorthand with the unit letter wedged between two digit groups: "1m5" = 1.5 triệu, "1k5" = 1500. */
 const SHORTHAND_AMOUNT_PATTERN = /(\d+)(m|k)(\d)(?![\p{L}\p{N}])/giu;
+
+/** What a loose number after "2 triệu" counts when it is not the rest of the amount. */
+const NOT_AN_AMOUNT_TAIL =
+  /^\s*(?:[/%:-]\s*\d|(?:ngay|thang|tuan|nam|gio|phut|lan|nguoi|dua|ban|be|con|ly|coc|cai|chiec|hop|goi|kg|g|ki|ky|can|lit|qua|bat|to|suat|phan|lon|cuon|doi|tui|ve|dem|mon|chai|bao|thung|cay|bo|trieu|tr|ty|ti|cu|dong|d|vnd)(?![a-z0-9]))/;
+
+/**
+ * One amount written in two parts: "1 củ 5" = 1.500.000, "2tr3" = 2.300.000, "2tr35" = 2.350.000,
+ * "1 triệu 200" and "1 triệu 200k" = 1.200.000, "1 tỷ 200 triệu".
+ */
+const COMPOUND_AMOUNT_PATTERN =
+  /(?<![\p{L}\p{N}.,])(\d+)\s*(triệu|trieu|tỷ|ty|tỉ|ti|củ|cu|chai|tr)(\s*)(\d{1,3})(?:\s*(nghìn|nghin|ngàn|ngan|cành|triệu|trieu|tr|k))?(?![\p{L}\p{N}]|[.,]\d)/giu;
+
+const DIGIT_WORDS: Record<string, number> = {
+  một: 1,
+  mot: 1,
+  mốt: 1,
+  hai: 2,
+  ba: 3,
+  bốn: 4,
+  bon: 4,
+  tư: 4,
+  năm: 5,
+  nam: 5,
+  lăm: 5,
+  sáu: 6,
+  sau: 6,
+  bảy: 7,
+  bẩy: 7,
+  bay: 7,
+  tám: 8,
+  tam: 8,
+  chín: 9,
+  chin: 9,
+};
+const DIGIT_WORD = Object.keys(DIGIT_WORDS).join('|');
+const NUMBER_WORD = `${DIGIT_WORD}|mười|muoi|mươi|chục|chuc|trăm|tram|linh|lẻ|\\d{1,3}(?=\\s+(?:trăm|tram|chục|chuc)(?!\\p{L}))`;
+
+/** "hai trăm nghìn", "một triệu rưỡi", "hai triệu năm trăm nghìn", "2 trăm nghìn". */
+const WORD_AMOUNT_PATTERN = new RegExp(
+  `(?<![\\p{L}\\p{N}])((?:(?:${NUMBER_WORD})\\s+)+)(nghìn|nghin|ngàn|ngan|triệu|trieu|tỷ|tỉ|củ)` +
+    `(?:\\s+(?:(rưỡi|ruoi)|((?:(?:${NUMBER_WORD})\\s+)+)(nghìn|nghin|ngàn|ngan|triệu|trieu)|(${DIGIT_WORD})))?(?![\\p{L}\\p{N}])`,
+  'giu',
+);
 
 const DATE_PATTERN =
   /(?<![\p{L}])(sáng hôm nay|sáng nay|trưa nay|chiều nay|tối nay|hôm nay|sáng mai|chiều mai|ngày mai|tối qua|hôm qua|hôm kia|sang hom nay|sang nay|trua nay|chieu nay|toi nay|hom nay|sang mai|chieu mai|ngay mai|toi qua|hom qua|hom kia|(?<!(?:ăn|an|bữa|bua)\s)(?:sáng|trưa|chiều|tối|sang|trua|chieu|toi))(?![\p{L}])/giu;
@@ -226,14 +269,17 @@ const INCOME_KEYWORDS: ReadonlyArray<{ categoryName: string; keywords: ReadonlyA
   },
 ];
 
-function toSearchText(input: string): string {
+/** Lowercase without diacritics; spacing stays as typed. */
+function foldText(input: string): string {
   return input
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/đ/g, 'd');
+}
+
+function toSearchText(input: string): string {
+  return foldText(input).replace(/\s+/g, ' ').trim();
 }
 
 function includesPhrase(text: string, phrase: string): boolean {
@@ -282,7 +328,9 @@ function classifyUnit(rawUnit: string | undefined): AmountUnit {
   if (!rawUnit) return 'none';
   const unit = toSearchText(rawUnit);
   // "cành" = 1.000đ (slang for nghìn); "củ"/"chai" = 1.000.000đ (slang for triệu) — distinct words.
-  if (unit === 'k' || unit === 'nghin' || unit === 'ngan' || unit === 'canh') return 'k';
+  if (unit === 'k' || unit === 'nghin' || unit === 'ngan' || unit === 'canh' || unit === 'xi') {
+    return 'k';
+  }
   if (unit === 'tr' || unit === 'trieu' || unit === 'cu' || unit === 'chai') return 'million';
   if (unit === 'ty' || unit === 'ti') return 'billion';
   if (unit === 'd' || unit === 'vnd' || unit === 'dong') return 'currency';
@@ -309,7 +357,9 @@ function parseAmountMatch(
   if (!Number.isFinite(numericValue) || numericValue <= 0) return { amount: 0 };
 
   let scaled = numericValue;
-  if (unit === 'k') scaled = numericValue * 1_000;
+  // "5 xị" is 500.000đ (one xị is 100.000đ), but nobody means 5 triệu by "50 xị": that is 50.000đ.
+  if (rawUnit?.toLowerCase() === 'xị' && numericValue < 10) scaled = numericValue * 100_000;
+  else if (unit === 'k') scaled = numericValue * 1_000;
   else if (unit === 'million') scaled = numericValue * 1_000_000;
   else if (unit === 'billion') scaled = numericValue * 1_000_000_000;
 
@@ -342,9 +392,103 @@ function overlaps(a: { index: number; length: number }, index: number, length: n
   return index < a.index + a.length && a.index < index + length;
 }
 
+function scaleOf(rawUnit: string): number {
+  const unit = classifyUnit(rawUnit);
+  return unit === 'none' || unit === 'currency' ? 1 : UNIT_VALUES[unit];
+}
+
+/** "2tr3", "1 củ 5", "1 triệu 200k"; null when the second number is not part of the amount. */
+function compoundAmount(match: RegExpExecArray, clause: string): number | null {
+  const [full, whole = '', unit = '', gap = '', tail = '', tailUnit] = match;
+  const base = scaleOf(unit);
+  if (tailUnit) {
+    const tailScale = scaleOf(tailUnit);
+    return tailScale < base ? Number(whole) * base + Number(tail) * tailScale : null;
+  }
+  if (NOT_AN_AMOUNT_TAIL.test(foldText(clause.slice(match.index + full.length)))) return null;
+  // "2 triệu 35": two loose digits after a space could be anything.
+  if (gap && tail.length === 2) return null;
+  return Number(whole) * base + (Number(tail) * base) / 10 ** tail.length;
+}
+
+/** "hai trăm năm mươi" = 250; null for words that do not make one number ("ba hai trăm"). */
+function wordsToNumber(words: readonly string[]): number | null {
+  let total = 0;
+  let digit: number | null = null;
+  let lastScale = 1_000;
+  let linked = false;
+  for (const word of words) {
+    const plain = foldText(word);
+    const scale = plain === 'tram' ? 100 : ['muoi', 'chuc'].includes(plain) ? 10 : null;
+    if (plain === 'linh' || plain === 'le') {
+      if (digit !== null || lastScale !== 100) return null;
+      linked = true;
+    } else if (scale === null) {
+      const value = DIGIT_WORDS[word] ?? (/^\d+$/.test(word) ? Number(word) : null);
+      if (value === null || digit !== null) return null;
+      digit = value;
+    } else {
+      // Only "mười" (ten) stands without a digit before it.
+      if (scale >= lastScale || (digit === null && word !== 'mười' && word !== 'muoi')) return null;
+      total += (digit ?? 1) * scale;
+      digit = null;
+      lastScale = scale;
+    }
+  }
+  if (digit !== null) {
+    // "một trăm hai nghìn" is 102.000 or 120.000 depending on who says it.
+    if (lastScale === 100 && !linked) return null;
+    total += digit;
+  } else if (linked) {
+    return null;
+  }
+  return total > 0 ? total : null;
+}
+
+/** An amount spelled out; leading words that belong to the sentence ("cho ba hai trăm") are dropped. */
+function wordAmount(match: RegExpExecArray, clause: string): ExtractedAmount | null {
+  const [full, head = '', unit = '', half, tail, tailUnit, tailDigit] = match;
+  const words = head.toLowerCase().trim().split(/\s+/);
+  const base = scaleOf(unit);
+  for (let skipped = 0; skipped < words.length; skipped += 1) {
+    const value = wordsToNumber(words.slice(skipped));
+    if (value === null) continue;
+    const start = new RegExp(`^(?:\\S+\\s+){${skipped}}`, 'u').exec(full)?.[0].length ?? 0;
+    const index = match.index + start;
+    let amount = value * base;
+    let length = full.length - start;
+    if (half) {
+      amount += base / 2;
+    } else if (tail && tailUnit) {
+      const rest = wordsToNumber(tail.toLowerCase().trim().split(/\s+/));
+      const tailScale = scaleOf(tailUnit);
+      if (rest === null || tailScale >= base) return null;
+      amount += rest * tailScale;
+    } else if (tailDigit) {
+      // "một triệu hai" = 1.200.000, but "một triệu hai người" is a count of people.
+      if (NOT_AN_AMOUNT_TAIL.test(foldText(clause.slice(match.index + full.length)))) {
+        length -= tailDigit.length;
+      } else {
+        amount += ((DIGIT_WORDS[tailDigit.toLowerCase()] ?? 0) * base) / 10;
+      }
+    }
+    return { amount, index, length };
+  }
+  return null;
+}
+
 /** Every distinct amount found in the text, in reading order — used to detect ambiguous multi-amount messages. */
 function extractAllAmounts(clause: string): ExtractedAmount[] {
   const results: ExtractedAmount[] = [];
+
+  for (const compound of clause.matchAll(COMPOUND_AMOUNT_PATTERN)) {
+    const amount = compoundAmount(compound, clause);
+    if (amount) results.push({ amount, index: compound.index, length: compound[0].length });
+  }
+  for (const spelled of clause.matchAll(WORD_AMOUNT_PATTERN)) {
+    const found = wordAmount(spelled, clause);
+    if (found) results.push(found);
+  }
 
   SHORTHAND_AMOUNT_PATTERN.lastIndex = 0;
   let shorthandMatch: RegExpExecArray | null;
@@ -571,7 +715,7 @@ export function parseVnExpense(
     categoryName,
     confidence: Number(confidence.toFixed(2)),
     warnings,
-    replyVi: `Mình đã ghi nhận ${type === 'EXPENSE' ? 'khoản chi' : 'khoản thu'} ${amountVi}đ cho "${description}". Bạn kiểm tra rồi bấm Lưu nhé!`,
+    replyVi: `Mình đã soạn đề xuất ${type === 'EXPENSE' ? 'khoản chi' : 'khoản thu'} ${amountVi}đ cho "${description}". Bạn kiểm tra rồi bấm Lưu nhé!`,
     miloMood: type === 'EXPENSE' ? 'saving' : 'happy',
   };
 }

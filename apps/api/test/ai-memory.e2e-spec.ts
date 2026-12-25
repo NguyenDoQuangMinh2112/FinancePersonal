@@ -27,9 +27,10 @@ describe('AI memory (e2e, no live provider)', () => {
   let sent: LlmChatRequest[] = [];
   let embeddingsUp = true;
   const gateway = {
-    generate: async (llmRequest: LlmChatRequest, _requestId: string, preferred?: string) => {
-      // Titles are written in the background, after the turn: keep them out of `sent`.
-      if (preferred === 'requesty') {
+    generate: async (llmRequest: LlmChatRequest) => {
+      // The router's own small call and the background title: keep both out of `sent`.
+      if (llmRequest.feature === 'intent_classify') return RULES;
+      if (llmRequest.feature === 'conversation_title') {
         return { ...RULES, turn: { text: 'Số dư tài khoản', toolCalls: [] } };
       }
       sent.push(structuredClone(llmRequest));
@@ -75,10 +76,14 @@ describe('AI memory (e2e, no live provider)', () => {
   }
 
   /** Sends a chat message and returns its proposals. */
-  async function chat(token: string, message: string): Promise<Array<Record<string, unknown>>> {
+  async function chat(
+    token: string,
+    message: string,
+    requestId?: string,
+  ): Promise<Array<Record<string, unknown>>> {
     const res = await request(server())
       .post(`${API}/ai/chat/stream`)
-      .set(auth(token))
+      .set({ ...auth(token), ...(requestId ? { 'x-request-id': requestId } : {}) })
       .send({ message })
       .expect(200);
     return res.text
@@ -256,7 +261,86 @@ describe('AI memory (e2e, no live provider)', () => {
     expect(await list(user.token)).toEqual([]);
   });
 
-  it('recalls the 8 closest memories by pgvector, and by keywords without embeddings', async () => {
+  it('forgets a memory at its end date: not listed, not in the prompt', async () => {
+    const user = await registerUser();
+    const put = (body: object) =>
+      request(server()).put(`${API}/ai/memories`).set(auth(user.token)).send(body);
+    const memory = { key: 'Tháng này', value: 'bớt cà phê', category: 'GOAL_CONTEXT' };
+
+    await put({ ...memory, expiresAt: '2020-01-01T00:00:00.000Z' }).expect(422);
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const res = await put({ ...memory, expiresAt }).expect(200);
+    expect(res.body).toMatchObject({ expiresAt, defaultAccountRule: null });
+    await chat(user.token, 'Số dư tài khoản');
+    expect(sent.at(-1)!.system).toContain('bớt cà phê');
+
+    await prisma.aiMemory.update({
+      where: { id: res.body.id as string },
+      data: { expiresAt: new Date(Date.now() - 1) },
+    });
+    expect(await list(user.token)).toEqual([]);
+    await chat(user.token, 'Số dư tài khoản');
+    expect(sent.at(-1)!.system).not.toContain('bớt cà phê');
+  });
+
+  it('refuses card numbers and passwords, by form or by chat, without repeating them', async () => {
+    const user = await registerUser();
+    const res = await request(server())
+      .put(`${API}/ai/memories`)
+      .set(auth(user.token))
+      .send({ key: 'Thẻ', value: '4111 1111 1111 1111', category: 'PREFERENCE' })
+      .expect(400);
+    expect(res.body.error.code).toBe('MEMORY_SENSITIVE_DATA');
+    expect(JSON.stringify(res.body)).not.toContain('4111');
+
+    expect(await chat(user.token, 'Nhớ giúp mình mật khẩu wifi là 12345678')).toEqual([]);
+    expect(await list(user.token)).toEqual([]);
+  });
+
+  it("pays from the wallet of the user's own rule, and warns about an unknown one", async () => {
+    const user = await registerUser();
+    const ids: string[] = [];
+    for (const [name, type] of [
+      ['Tiền mặt', 'CASH'],
+      ['Ví MoMo', 'E_WALLET'],
+    ]) {
+      const res = await request(server())
+        .post(`${API}/accounts`)
+        .set(auth(user.token))
+        .send({ name, type, openingBalance: '0' })
+        .expect(201);
+      ids.push(res.body.id as string);
+    }
+    const [cash, momo] = ids;
+    const payloadOf = async (message: string) => (await chat(user.token, message))[0]?.payload;
+
+    expect(await payloadOf('ăn phở 45k')).toMatchObject({ accountId: cash });
+    await request(server())
+      .put(`${API}/ai/memories`)
+      .set(auth(user.token))
+      .send({ key: 'Ví ăn uống', value: 'MoMo', category: 'RULE' })
+      .expect(200);
+    expect(await payloadOf('ăn phở 45k')).toMatchObject({ accountId: momo });
+
+    const unknown = 'ăn phở 45k bằng Techcombank';
+    const [first] = await chat(user.token, unknown, 'same-request');
+    expect(first?.payload).toMatchObject({
+      accountId: cash,
+      accountMatchWarning: { requestedAccountName: 'Techcombank', reason: 'not_found' },
+    });
+    // The same request sent again gets the same card, not a second one.
+    const [again] = await chat(user.token, unknown, 'same-request');
+    expect(again?.proposalId).toBe(first?.proposalId);
+
+    const approved = await request(server())
+      .post(`${API}/ai/proposals/${String(first?.proposalId)}/approve`)
+      .set(auth(user.token))
+      .send({ payload: { accountId: momo } })
+      .expect(201);
+    expect(approved.body.transaction).toMatchObject({ account: { id: momo } });
+  });
+
+  it('recalls only close memories by pgvector, and the best 8 by keywords without embeddings', async () => {
     const user = await registerUser();
     // The oldest, so "newest first" alone would leave it out.
     await save(user.token, 'Đồ uống quen', 'latte ít đường');
@@ -267,8 +351,8 @@ describe('AI memory (e2e, no live provider)', () => {
 
     await chat(user.token, 'Tháng này tiền cà phê bao nhiêu?');
     const lines = () => sent.at(-1)!.system.match(/^- \[Sở thích\] .+$/gm) ?? [];
-    expect(lines()).toHaveLength(8);
-    expect(lines()[0]).toBe('- [Sở thích] Đồ uống quen: latte ít đường');
+    // The nine notes are 0.8 away from the question, past the limit.
+    expect(lines()).toEqual(['- [Sở thích] Đồ uống quen: latte ít đường']);
     const [row] = await prisma.$queryRaw<Array<{ count: number }>>`
       SELECT count(*)::int AS count FROM ai_memories
       WHERE user_id = ${user.userId}::uuid AND vector_dims(embedding) = 2`;

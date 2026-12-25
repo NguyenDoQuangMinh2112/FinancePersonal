@@ -6,7 +6,9 @@ export type LlmFailureReason =
   | 'timeout'
   | 'key_rejected'
   | 'http_error'
-  | 'bad_response';
+  | 'bad_response'
+  /** The caller stopped waiting (user left, turn out of time): says nothing about the provider. */
+  | 'aborted';
 
 /** A provider answered with a non-2xx status. */
 export class LlmHttpError extends Error {

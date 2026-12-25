@@ -3,6 +3,7 @@ import {
   MEMORY_VALUE_MAX_CHARS,
   type SaveMemoryInput,
 } from '@finmate/contracts';
+import { parseDefaultAccountRule } from './default-account-rule';
 import { normalizeVnText } from './vn-date-range';
 
 /**
@@ -37,5 +38,9 @@ export function parseVnMemoryRequest(message: string): SaveMemoryInput | null {
     .slice(0, MEMORY_VALUE_MAX_CHARS)
     .trim();
   const key = value.split(' ').slice(0, 8).join(' ').slice(0, MEMORY_KEY_MAX_CHARS).trim();
-  return { key, value, category: categoryOf(value) };
+  return {
+    key,
+    value,
+    category: parseDefaultAccountRule({ key, value }) ? 'RULE' : categoryOf(value),
+  };
 }

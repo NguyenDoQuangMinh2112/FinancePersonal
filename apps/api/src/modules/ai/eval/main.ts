@@ -36,6 +36,10 @@ function row(report: LaneReport) {
     'Trả lời': `${answered}/${report.cases}`,
     'Đúng công cụ': percent(report.correctTools, answered),
     'Qua kiểm ngay': percent(report.verifiedFirstTime, report.verified),
+    'Đúng ví/danh mục': percent(report.entityBound, report.verified),
+    'Nguồn router': Object.entries(report.routerSources)
+      .map(([source, count]) => `${source} ×${count}`)
+      .join(', '),
     'TB (ms)': answered === 0 ? '—' : Math.round(report.latencyMs / answered),
     'Token vào': report.promptTokens,
     'Token ra': report.completionTokens,

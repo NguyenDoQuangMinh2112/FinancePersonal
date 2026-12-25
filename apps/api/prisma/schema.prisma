@@ -770,6 +770,8 @@ model AiMemory {
   source         AiMemorySource
   /// When the user saved the memory or approved Milo's proposal to save it.
   consentAt      DateTime         @map("consent_at") @db.Timestamptz(6)
+  /// Not used from this moment on, and deleted by the notification job's clean-up; null = no end.
+  expiresAt      DateTime?        @map("expires_at") @db.Timestamptz(6)
   /// pgvector, read and written with raw SQL only. No fixed dimension, so the embedding model
   /// can change; no ANN index, since a user has at most 200 rows to scan.
   embedding      Unsupported("vector")?

@@ -1,4 +1,5 @@
 import type {
+  AccountMatchWarning,
   CreateEventProposalPayload,
   CreateTransactionInput,
   MiloMood,
@@ -21,7 +22,7 @@ export interface ToolContext {
 export interface TransactionProposalDraft {
   actionType: 'create_transaction';
   summaryVi: string;
-  payload: CreateTransactionInput;
+  payload: CreateTransactionInput & { accountMatchWarning?: AccountMatchWarning };
 }
 
 /** A PENDING event proposal draft (L2 `propose_event`). */

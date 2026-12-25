@@ -432,6 +432,7 @@ export class EventsHolidayService {
     try {
       const outcome = await this.llm.generate(
         {
+          feature: 'holiday_plan',
           system,
           messages: [{ role: 'user', content: data }],
           tools: [],

@@ -1,20 +1,29 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
-import type { SseEvent } from '@finmate/contracts';
+import { ConfigService } from '@nestjs/config';
+import type { AiConversation, Prisma } from '@prisma/client';
+import { birthdayInYear, type SseEvent } from '@finmate/contracts';
 import { formatDateOnly, todayInTimeZone } from '../../common/date';
-import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
+import type { AppEnv } from '../../config/env';
+import { HISTORY_MAX_MESSAGES } from '../../domain/assistant/conversation-history';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { runAgentLoop } from './agent-loop';
-import type { AnswerVerification, AssistantOutcome, AssistantUsage } from './assistant-types';
+import {
+  newTurnSpans,
+  type AnswerVerification,
+  type AssistantOutcome,
+  type AssistantUsage,
+  type TurnSpans,
+} from './assistant-types';
 import { ConversationTitleService } from './conversation-title.service';
 import { LlmGatewayService } from './llm/llm-gateway.service';
 import type { LlmRouting } from './llm/types';
 import { MemoryService } from './memory/memory.service';
 import { ProposalService, type ProposalDto } from './proposal.service';
 import { RulesAssistantService } from './rules-assistant.service';
+import { turnErrorLog } from './tool-error-log';
 import { ToolRegistryService } from './tool-registry.service';
 import type { ToolContext } from './tools/types';
 
@@ -25,7 +34,7 @@ import type { ToolContext } from './tools/types';
 export function stripNul<T>(value: T): T {
   if (typeof value === 'string') return value.replaceAll('\u0000', '') as T;
   if (Array.isArray(value)) return value.map((item: unknown) => stripNul(item)) as T;
-  if (value !== null && Object.getPrototypeOf(value) === Object.prototype) {
+  if (value != null && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, stripNul(item)]),
     ) as T;
@@ -33,11 +42,33 @@ export function stripNul<T>(value: T): T {
   return value;
 }
 
+export const TURN_ERROR_MESSAGE = 'Milo gặp lỗi khi xử lý tin nhắn này. Bạn thử gửi lại sau nhé!';
+
+const DAY_MS = 24 * 60 * 60_000;
+const BIRTHDAY_GREETING = /mừng sinh nhật|chúc[^.!?\n]*sinh nhật|sinh nhật (?:thật )?vui vẻ/i;
+
+/** Domain names saved with an assistant message; anything unexpected in the JSON is ignored. */
+function domainsOf(metadata: Prisma.JsonValue | undefined): string[] {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return [];
+  const { domains } = metadata;
+  return Array.isArray(domains) ? domains.filter((name) => typeof name === 'string') : [];
+}
+
+function roundSpans(spans: TurnSpans): TurnSpans {
+  return Object.fromEntries(
+    Object.entries(spans).map(([key, value]) => [
+      key,
+      typeof value === 'number' ? Math.round(value) : value,
+    ]),
+  ) as unknown as TurnSpans;
+}
+
 /**
- * Per-message flow: conversation guard -> deterministic tool-calling agent
- * loop (LLM_FALLBACK_ORDER) -> zero-cost rules fallback -> persist
- * messages (+ a PENDING proposal when L2 `propose_transaction` produced a
- * draft) -> yield the SSE events the controller writes out.
+ * Per-message flow: conversation guard -> save the user's message -> recent history + memories
+ * -> tool-calling agent loop (LLM_FALLBACK_ORDER) -> zero-cost rules fallback -> persist the
+ * answer (+ a PENDING proposal when an L2 tool produced a draft) -> yield the SSE events the
+ * controller writes out. The turn has one deadline (AI_TURN_TIMEOUT_MS) and stops when the
+ * client leaves; an answer nobody waits for is dropped, its proposals included.
  *
  * `userId` always comes from the authenticated JWT (`CurrentUser`), never from
  * the message body or model output.
@@ -56,6 +87,7 @@ export class AiOrchestratorService {
     private readonly rules: RulesAssistantService,
     private readonly memories: MemoryService,
     private readonly titles: ConversationTitleService,
+    private readonly config: ConfigService<AppEnv, true>,
   ) {}
 
   async *handleMessage(
@@ -63,6 +95,7 @@ export class AiOrchestratorService {
     conversationId: string | undefined,
     message: string,
     requestId: string,
+    clientSignal?: AbortSignal,
   ): AsyncGenerator<SseEvent> {
     const conversation = conversationId
       ? await this.prisma.aiConversation.findFirst({ where: { id: conversationId, userId } })
@@ -73,29 +106,104 @@ export class AiOrchestratorService {
       return;
     }
 
-    const conv =
-      conversation ??
-      (await this.prisma.aiConversation.create({ data: { id: randomUUID(), userId } }));
+    // Saved first, in one write with a new conversation: a turn that fails or is cut off loses
+    // nothing the user typed and leaves no empty conversation behind.
+    const userMessage = { id: randomUUID(), role: 'user', content: stripNul(message) };
+    const conv = conversation
+      ? await this.prisma.aiConversation.update({
+          where: { id: conversation.id },
+          data: { updatedAt: new Date(), messages: { create: userMessage } },
+        })
+      : await this.prisma.aiConversation.create({
+          data: { id: randomUUID(), userId, messages: { create: userMessage } },
+        });
+
+    try {
+      yield* this.runTurn(userId, conv, userMessage.id, message, requestId, clientSignal);
+    } catch (error) {
+      this.logger.error(JSON.stringify(turnErrorLog(error, requestId)));
+      yield { event: 'error', data: { message: TURN_ERROR_MESSAGE } };
+      yield { event: 'done', data: { conversationId: conv.id } };
+    }
+  }
+
+  /** The conversation's latest messages, oldest first, without the one being answered. */
+  private async recentMessages(userId: string, conversationId: string, currentId: string) {
+    const rows = await this.prisma.aiMessage.findMany({
+      where: {
+        conversationId,
+        conversation: { userId },
+        role: { in: ['user', 'assistant'] },
+        id: { not: currentId },
+      },
+      // Older turns saved both rows in the same millisecond: the answer is the newer one.
+      orderBy: [{ createdAt: 'desc' }, { role: 'asc' }],
+      take: HISTORY_MAX_MESSAGES,
+      select: { role: true, content: true, metadata: true },
+    });
+    return rows.reverse();
+  }
+
+  /** Only asked on the birthday itself: did Milo already wish the user well in this conversation? */
+  private async birthdayGreeted(userId: string, conversationId: string, now: Date) {
+    const answers = await this.prisma.aiMessage.findMany({
+      where: {
+        conversationId,
+        conversation: { userId },
+        role: 'assistant',
+        createdAt: { gte: new Date(now.getTime() - DAY_MS) },
+      },
+      select: { content: true },
+    });
+    return answers.some(({ content }) => BIRTHDAY_GREETING.test(content.normalize('NFC')));
+  }
+
+  private async *runTurn(
+    userId: string,
+    conv: AiConversation,
+    userMessageId: string,
+    message: string,
+    requestId: string,
+    clientSignal: AbortSignal | undefined,
+  ): AsyncGenerator<SseEvent> {
+    const startedAt = performance.now();
+    const deadline = AbortSignal.timeout(this.config.get('AI_TURN_TIMEOUT_MS', { infer: true }));
+    const signal = clientSignal ? AbortSignal.any([clientSignal, deadline]) : deadline;
+    const spans = newTurnSpans();
+    const timed = async <T>(span: 'historyMs' | 'memoryMs', work: Promise<T>): Promise<T> => {
+      const from = performance.now();
+      const result = await work;
+      spans[span] = performance.now() - from;
+      return result;
+    };
 
     yield { event: 'status', data: { message: 'Milo đang đọc tin nhắn của bạn...' } };
 
-    const startedAt = Date.now();
     const now = new Date();
-    const [timezone, profile, memories] = await Promise.all([
+    const [timezone, profile, memories, { data: categories }, history] = await Promise.all([
       this.transactions.requireUserTimezone(userId),
       this.prisma.user.findUnique({ where: { id: userId }, select: { birthDate: true } }),
-      this.memories.recall(userId, message),
+      timed('memoryMs', this.memories.recall(userId, message)),
+      this.categories.list(userId, { includeArchived: false }),
+      timed('historyMs', this.recentMessages(userId, conv.id, userMessageId)),
     ]);
     const todayLocal = todayInTimeZone(timezone, now);
     const ctx: ToolContext = { userId, timezone, todayLocal, now, requestId };
-
-    const { data: categories } = await this.categories.list(userId, { includeArchived: false });
+    const birthDate = formatDateOnly(profile?.birthDate);
+    const isBirthday =
+      birthDate !== null &&
+      birthdayInYear(birthDate, Number(todayLocal.slice(0, 4))) === todayLocal;
+    const birthdayGreeted = isBirthday && (await this.birthdayGreeted(userId, conv.id, now));
+    const previousDomains = domainsOf(
+      history.filter(({ role }) => role === 'assistant').at(-1)?.metadata,
+    );
 
     let outcome: AssistantOutcome | null = null;
     // What the LLM used before the turn fell back to rules (the rules outcome has neither).
     let fallbackUsage: AssistantUsage | undefined;
     let fallbackRouting: LlmRouting | undefined;
     let fallbackVerification: AnswerVerification | undefined;
+    let fallbackDomains: AssistantOutcome['domains'];
 
     for await (const event of runAgentLoop(
       {
@@ -103,14 +211,25 @@ export class AiOrchestratorService {
         ctx,
         categoryNames: categories.map((category) => category.name),
         requestId,
-        birthDate: formatDateOnly(profile?.birthDate),
+        birthDate,
+        birthdayGreeted,
         memories,
+        history: history.map(({ role, content }) => ({
+          role: role === 'user' ? 'user' : 'assistant',
+          content,
+        })),
+        previousDomains,
+        signal,
+        spans,
       },
       { gateway: this.gateway, registry: this.registry },
     )) {
       if (event.type === 'status') {
         yield { event: 'status', data: { message: event.message } };
-      } else if (event.type === 'answer') {
+        continue;
+      }
+      if (deadline.aborted) spans.abortedBy = 'turn_timeout';
+      if (event.type === 'answer') {
         outcome = event.outcome;
       } else {
         // Every LLM provider failed (or was forced to rules), or its answer failed the check:
@@ -118,6 +237,8 @@ export class AiOrchestratorService {
         fallbackUsage = event.usage;
         fallbackRouting = event.routing;
         fallbackVerification = event.verification;
+        fallbackDomains = event.domains;
+        if (clientSignal?.aborted) break;
         for await (const fallbackEvent of this.rules.respond({ message, ctx })) {
           if (fallbackEvent.type === 'status') {
             yield { event: 'status', data: { message: fallbackEvent.message } };
@@ -152,22 +273,45 @@ export class AiOrchestratorService {
       estimatedNeurons: usage?.estimatedNeurons ?? null,
     };
     const verification = finalOutcome.verification ?? fallbackVerification;
+    if (clientSignal?.aborted) spans.abortedBy = 'client';
+    spans.totalMs = performance.now() - startedAt;
+    const roundedSpans = roundSpans(spans);
+
+    // One PII-free line per turn; the per-call gateway lines share its requestId.
+    const logTurn = () =>
+      this.logger.log(
+        JSON.stringify({
+          requestId,
+          event: 'milo_turn',
+          provider: finalOutcome.provider,
+          model: finalOutcome.model,
+          iterations: finalOutcome.iterations,
+          toolsUsed: finalOutcome.toolsUsed,
+          llmCalls: usage?.llmCalls ?? 0,
+          ...trace,
+          memories: memories.length,
+          verification: verification?.status ?? null,
+          issues: verification?.issues ?? [],
+          spans: roundedSpans,
+          latencyMs: Math.round(performance.now() - startedAt),
+        }),
+      );
+    if (spans.abortedBy === 'client') {
+      logTurn();
+      return;
+    }
 
     const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
     const { proposalDtos } = await this.prisma.$transaction(async (tx) => {
-      await tx.aiMessage.create({
-        data: {
-          id: randomUUID(),
-          conversationId: conv.id,
-          role: 'user',
-          content: stripNul(message),
-        },
-      });
-
       const createdProposals: ProposalDto[] = [];
-      for (const draft of drafts) {
+      for (const [index, draft] of drafts.entries()) {
         createdProposals.push(
-          await this.proposals.create(tx, { ...draft, userId, conversationId: conv.id }),
+          await this.proposals.create(tx, {
+            ...draft,
+            userId,
+            conversationId: conv.id,
+            idempotencyKey: `${requestId}:${index}`,
+          }),
         );
       }
 
@@ -176,12 +320,13 @@ export class AiOrchestratorService {
         model: finalOutcome.model,
         toolsUsed: finalOutcome.toolsUsed,
         iterations: finalOutcome.iterations,
-        // Routed domain names only (never the raw message or amounts).
-        domains: routeVnIntent(message).domains,
+        // Routed domain names only (never the raw message or amounts); a follow-up inherits them.
+        domains: finalOutcome.domains ?? fallbackDomains ?? ['general'],
         // Ties this message to its LLM/turn log lines.
         requestId,
         llmCalls: usage?.llmCalls ?? 0,
         ...trace,
+        spans: roundedSpans,
         ...(verification ? { verification } : {}),
       };
       if (createdProposals[0]) metadata.proposalId = createdProposals[0].proposalId;
@@ -204,23 +349,7 @@ export class AiOrchestratorService {
       return { proposalDtos: createdProposals };
     });
 
-    // One PII-free line per turn; the per-call gateway lines share its requestId.
-    this.logger.log(
-      JSON.stringify({
-        requestId,
-        event: 'milo_turn',
-        provider: finalOutcome.provider,
-        model: finalOutcome.model,
-        iterations: finalOutcome.iterations,
-        toolsUsed: finalOutcome.toolsUsed,
-        llmCalls: usage?.llmCalls ?? 0,
-        ...trace,
-        memories: memories.length,
-        verification: verification?.status ?? null,
-        issues: verification?.issues ?? [],
-        latencyMs: Date.now() - startedAt,
-      }),
-    );
+    logTurn();
 
     // Unawaited: the answer does not wait for the title.
     if (!conv.title) void this.titles.nameConversation(userId, conv.id, requestId);

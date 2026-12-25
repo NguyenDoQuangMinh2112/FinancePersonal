@@ -147,6 +147,100 @@ describe('verifyAnswer (fixed eval set)', () => {
   });
 });
 
+describe('verifyAnswer: claims with nobody named', () => {
+  it.each([
+    'Đã lưu giao dịch ăn trưa 450k nhé!',
+    'Đã ghi nhận khoản chi 450.000đ hôm qua.',
+    'Giao dịch đã được ghi vào sổ.',
+    'Khoản chi 450.000đ đã được lưu.',
+    'Đã thêm vào sổ!',
+    'Đã tạo sự kiện thành công',
+    'Xong rồi, đã lưu giao dịch của bạn.',
+    '✅ Đã lưu!',
+    'Đã lưu 2 giao dịch: phở và cà phê.',
+    'Bạn chi 450k cho Food. Đã cập nhật ngân sách.',
+    'Đã ghi nhớ nhé!',
+    'Mình đã tạo sự kiện sinh nhật mẹ.',
+  ])('flags "%s"', (answer) => {
+    const codes = verifyAnswer(answer, summaryEvidence()).map((issue) => issue.code);
+    expect(codes).toEqual(['FALSE_WRITE_CLAIM']);
+  });
+
+  it.each([
+    'Bạn đã chi 450k cho ăn uống.',
+    'Đây là giao dịch đã ghi hôm qua.',
+    'Khoản chi lớn nhất đã được ghi ngày 12/12 là 450k.',
+    'Các giao dịch đã được ghi gồm Food và cà phê.',
+    'Đã ghi nhận 5 giao dịch trong tháng này.',
+    'Tết Nguyên Đán đã được thêm sẵn vào lịch của bạn.',
+    'Đã chi 450k cho Food.',
+    'Bạn đã lưu 3 sự kiện trong tháng này.',
+  ])('accepts "%s"', (answer) => {
+    expect(verifyAnswer(answer, summaryEvidence())).toEqual([]);
+  });
+});
+
+describe('verifyAnswer: whose amount it is', () => {
+  function walletEvidence(message = ''): AnswerEvidence {
+    const evidence: AnswerEvidence = {
+      toolAmounts: [],
+      userAmounts: extractVnAmounts(message),
+      percents: [],
+      entityAmounts: new Map(),
+    };
+    addToolEvidence(evidence, {
+      content: JSON.stringify({
+        totalBalance: '12500000.00',
+        accounts: [
+          { name: 'Ví MoMo', balance: '2500000.00' },
+          { name: 'Vietcombank', balance: '10000000.00' },
+        ],
+      }),
+    });
+    addToolEvidence(evidence, {
+      content: JSON.stringify({
+        items: [
+          { categoryName: 'Du lịch', plannedAmount: '3000000.00', remaining: '700000.00' },
+          { categoryName: 'Khác', plannedAmount: '900000.00', remaining: '900000.00' },
+        ],
+        goals: [{ name: 'Quỹ du lịch', currentBalance: '6000000.00' }],
+      }),
+    });
+    return evidence;
+  }
+
+  it.each([
+    'Ví MoMo còn 2,5 triệu, còn Vietcombank có 10 triệu.',
+    'Ví MoMo còn 2.500.000đ.\nVietcombank còn 10.000.000đ.',
+    'MoMo còn 2,5 triệu; Vietcombank còn 10tr.',
+    'Vietcombank có 10 triệu, trong khi MoMo có 2,5 triệu.',
+    'Quỹ du lịch đang có 6 triệu.',
+    'Du lịch đã chi 2,3 triệu.', // planned minus remaining
+    'Tổng số dư của ví MoMo và ngân hàng là 12.500.000đ.',
+    'MoMo ít hơn Vietcombank 7,5 triệu.',
+    'So với MoMo thì bạn còn 10 triệu ở nơi khác.',
+    'Khoản khác còn 6 triệu.',
+  ])('accepts "%s"', (answer) => {
+    expect(verifyAnswer(answer, walletEvidence())).toEqual([]);
+  });
+
+  it.each([
+    ['Ví MoMo còn 10.000.000đ.', '10.000.000đ', 'momo'],
+    ['Ví MoMo còn 10 triệu, còn Vietcombank có 10 triệu.', '10 triệu', 'momo'],
+    ['Vietcombank: 2,5 triệu', '2,5 triệu', 'vietcombank'],
+    ['Quỹ Du lịch đang có 3 triệu.', '3 triệu', 'quỹ du lịch'],
+  ])('flags "%s"', (answer, excerpt, entity) => {
+    const issues = verifyAnswer(answer, walletEvidence());
+    expect(issues).toEqual([{ code: 'ENTITY_AMOUNT_MISMATCH', excerpt, entity }]);
+    expect(correctionMessage(issues)).toContain(`“${excerpt}” không phải của “${entity}”`);
+  });
+
+  it("accepts the user's own figure next to a wallet", () => {
+    const evidence = walletEvidence('Chuyển 10 triệu từ MoMo được không?');
+    expect(verifyAnswer('Ví MoMo không đủ 10 triệu.', evidence)).toEqual([]);
+  });
+});
+
 describe('correctionMessage', () => {
   it('quotes each finding and asks for a rewrite', () => {
     const message = correctionMessage([

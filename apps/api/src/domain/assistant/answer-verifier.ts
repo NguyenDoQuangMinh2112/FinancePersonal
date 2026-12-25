@@ -3,14 +3,21 @@
  * - every money amount must come from this turn's tool data or the user's own message
  *   (an amount rounded to the precision it is written with still counts), or be exactly the sum
  *   or difference of two tool amounts;
+ * - an amount said of one wallet, category or fund must not be another one's;
  * - every percentage must be one a tool returned or the user wrote (rounding to one decimal);
  * - Milo must not claim it saved, edited or deleted data: it only proposes, the user confirms;
  * - no internal tool name, `<user_data>` tag or raw JSON may leak.
  * Pure: no Nest/Prisma imports.
  */
 
+import { accountCore, knownAccountName } from './account-alias';
+
 export type AnswerIssueCode =
-  'UNGROUNDED_AMOUNT' | 'UNGROUNDED_PERCENT' | 'FALSE_WRITE_CLAIM' | 'INTERNAL_LEAK';
+  | 'UNGROUNDED_AMOUNT'
+  | 'UNGROUNDED_PERCENT'
+  | 'ENTITY_AMOUNT_MISMATCH'
+  | 'FALSE_WRITE_CLAIM'
+  | 'INTERNAL_LEAK';
 
 /** The figures one turn's answer may cite. */
 export interface AnswerEvidence {
@@ -19,12 +26,19 @@ export interface AnswerEvidence {
   /** Written by the user: this message and the memories they saved. */
   userAmounts: number[];
   percents: number[];
+  /**
+   * What the tools said of each wallet, category or fund, by its lower-case name. Give an empty
+   * map to turn that check on.
+   */
+  entityAmounts?: Map<string, Set<number>>;
 }
 
 export interface AnswerIssue {
   code: AnswerIssueCode;
   /** The offending part of the answer, quoted back to the model when it is asked to fix it. */
   excerpt: string;
+  /** ENTITY_AMOUNT_MISMATCH: whose amount it is not. */
+  entity?: string;
 }
 
 /** One reading of a written amount: its value and the unit of its last written digit. */
@@ -47,7 +61,29 @@ const GROUPED = /^\d{1,3}(?:[., \u00A0\u202F]\d{3})+$/;
 // Milo (not the user) saying it wrote something: "Mình đã ghi lại khoản chi 50k", "Milo vừa lưu
 // giao dịch". Stays within one sentence; a dot between digits ("450.000đ") is not a sentence end.
 const WRITE_CLAIM =
-  /(?<![\p{L}])(?:mình|milo|em|tôi)\s+(?:đã|vừa)\s+(?:giúp\s+bạn\s+)?(?:lưu|ghi|thêm|tạo|xoá|xóa|sửa|cập\s+nhật|chuyển|nạp|rút|đánh\s+dấu)(?![\p{L}])(?:[^.!?\n]|(?<=\d)\.(?=\d)){0,60}?(?:giao\s+dịch|khoản\s+(?:chi|thu)|vào\s+sổ|sổ\s+thu\s+chi|ngân\s+sách|quỹ|mục\s+tiêu|tài\s+khoản|đã\s+mua)/iu;
+  /(?<![\p{L}])(?:mình|milo|em|tôi)\s+(?:đã|vừa)\s+(?:giúp\s+bạn\s+)?(?:lưu|ghi|thêm|tạo|xoá|xóa|sửa|cập\s+nhật|chuyển|nạp|rút|đánh\s+dấu)(?![\p{L}])(?!\s+sẵn)(?:[^.!?\n]|(?<=\d)\.(?=\d)){0,60}?(?:giao\s+dịch|khoản\s+(?:chi|thu)|vào\s+sổ|sổ\s+thu\s+chi|ngân\s+sách|quỹ|mục\s+tiêu|tài\s+khoản|đã\s+mua|sự\s+kiện|vào\s+lịch)/iu;
+
+// The same claim with nobody named, read one sentence at a time (see `impersonalWriteClaim`).
+const SENTENCE_END = /[!?;\n]|[.:](?!\d)/;
+/** "Xong rồi, đã lưu…": what may come before the claim in its sentence. */
+const LEAD_IN =
+  /^(?:[^\p{L}\p{N}]|(?:xong|ok|oke|okay|vâng|dạ|rồi|được|tuyệt|vời|nhé|nha|ạ)(?![\p{L}]))+/iu;
+/** "Đã lưu giao dịch…", "Vừa thêm vào sổ", "Đã tạo sự kiện thành công". */
+const ACTIVE_CLAIM =
+  /^(?:đã|vừa)\s+(?:giúp\s+bạn\s+)?(?:lưu(?!\s+ý)|ghi|thêm|tạo|xoá|xóa|sửa|cập\s+nhật|chuyển|nạp|rút)(?![\p{L}])(?!\s+sẵn).{0,60}?(?:giao\s+dịch|khoản\s+(?:chi|thu)|sổ|sự\s+kiện|lịch|lời\s+nhắc|ngân\s+sách|quỹ|mục\s+tiêu)(?![\p{L}])/iu;
+/** "Đã lưu rồi nhé", "Đã ghi nhớ": the whole sentence is the claim. */
+const SHORT_CLAIM =
+  /^(?:đã|vừa)\s+(?:lưu|ghi(?:\s+(?:lại|nhận|nhớ|sổ))?|thêm|tạo|cập\s+nhật)(?:\s+(?:rồi|xong|thành\s+công|cho\s+bạn|giúp\s+bạn|nhé|nha|ạ))*[^\p{L}\p{N}]*$/iu;
+/** "Đã ghi nhận 5 giao dịch trong tháng này": a count of what is already in the ledger. */
+const COUNTED_HISTORY =
+  /^đã\s+ghi(?:\s+nhận)?\s+(?:tổng\s+cộng\s+)?\d+\s+(?:giao\s+dịch|khoản).*(?<![\p{L}])(?:trong|tháng|tuần|năm|quý|kỳ|gần\s+đây)(?![\p{L}])/iu;
+/** "Giao dịch đã được ghi vào sổ", not "Các giao dịch đã được ghi…". */
+const PASSIVE_CLAIM =
+  /(?<!(?:các|những|mọi|\d)\s+)(?:giao\s+dịch|khoản\s+(?:chi|thu)|sự\s+kiện|lời\s+nhắc)(?![\p{L}]).{0,60}?(?<![\p{L}])đã\s+được\s+(?:\p{L}+\s+){0,2}?(?:ghi|lưu|thêm|tạo|cập\s+nhật|xoá|xóa|sửa)(?![\p{L}])(?<after>.*)$/iu;
+const DONE_NOW = /vào\s+sổ|thành\s+công/iu;
+/** "…đã được ghi hôm qua", "…đã được thêm sẵn": something that was there before this turn. */
+const BEFORE_THIS_TURN =
+  /(?<![\p{L}])(?:hôm|ngày|trong|từ|tháng|tuần|năm|lúc|trước|sẵn)(?![\p{L}])/iu;
 
 // Remembering is a write too: it only happens when the user approves the proposal.
 const MEMORY_CLAIM =
@@ -162,6 +198,53 @@ function evidencePercents(value: unknown, out: number[], key = ''): void {
   }
 }
 
+/** Fields of a tool result that name a wallet, category or fund. */
+const NAME_KEYS = [
+  'name',
+  'accountName',
+  'categoryName',
+  'goalName',
+  'fromAccount',
+  'toAccount',
+  'counterpartyName',
+];
+/** Catch-all categories: "khác" in an answer is usually just the word "other". */
+const NOT_AN_ENTITY = new Set(['khác', 'other', 'other income']);
+
+/** "Ví MoMo" -> "momo", as answers write it either way; "Ví chính" keeps its generic word. */
+function entityKey(name: string): string {
+  const core = accountCore(name);
+  return knownAccountName(core) ? core : name.normalize('NFC').trim().toLowerCase();
+}
+
+/** Files each amount under every name its object, or one around it, carries. */
+function addEntityAmounts(
+  value: unknown,
+  entities: Map<string, Set<number>>,
+  owners: readonly string[] = [],
+): void {
+  if (Array.isArray(value)) {
+    for (const item of value) addEntityAmounts(item, entities, owners);
+  } else if (value !== null && typeof value === 'object') {
+    const fields = value as Record<string, unknown>;
+    const names = NAME_KEYS.flatMap((key) => {
+      const name = fields[key];
+      return typeof name === 'string' && name.trim() ? [entityKey(name)] : [];
+    }).filter((name) => !NOT_AN_ENTITY.has(name));
+    const all = [...owners, ...names];
+    for (const [key, item] of Object.entries(fields)) {
+      if (!NAME_KEYS.includes(key)) addEntityAmounts(item, entities, all);
+    }
+  } else if (typeof value === 'number' || typeof value === 'string') {
+    const amount = value === '' ? NaN : Math.abs(Number(value));
+    if (!(amount >= MIN_CHECKED_AMOUNT)) return;
+    for (const owner of owners) {
+      const amounts = entities.get(owner) ?? new Set<number>();
+      entities.set(owner, amounts.add(amount));
+    }
+  }
+}
+
 /** Adds the figures of one tool result (its JSON `content`, fallback text and UI payload). */
 export function addToolEvidence(
   evidence: AnswerEvidence,
@@ -177,6 +260,7 @@ export function addToolEvidence(
     evidenceNumbers(source, evidence.toolAmounts);
     evidencePercents(source, evidence.percents);
   }
+  if (evidence.entityAmounts) addEntityAmounts(content, evidence.entityAmounts);
 }
 
 /** Exactly `a + b` or `|a - b|` of two different tool amounts, the simplest honest arithmetic. */
@@ -208,6 +292,57 @@ function isGrounded(readings: AmountReading[], evidence: readonly number[]): boo
   );
 }
 
+const CLAUSE_END = /[!?;\n]|\.(?!\d)|,\s*(?=(?:còn|trong\s+khi|riêng)(?![\p{L}]))/iu;
+/** The clause weighs several figures together, so one of them may belong elsewhere. */
+const AGGREGATE =
+  /(?<![\p{L}])(?:tổng|cộng|chênh\s+lệch|(?:nhiều|ít|cao|thấp)\s+hơn|so\s+với)(?![\p{L}])/iu;
+
+/** The names a clause mentions; "quỹ du lịch" is not also the category "du lịch". */
+function entitiesIn(clause: string, namesLongestFirst: readonly string[]): string[] {
+  let rest = clause.toLowerCase();
+  return namesLongestFirst.filter((name) => {
+    const at = new RegExp(
+      `(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`,
+      'gu',
+    );
+    if (!at.test(rest)) return false;
+    rest = rest.replace(at, '|');
+    return true;
+  });
+}
+
+/** Amounts a clause gives to the only entity it names although the tools gave them to another. */
+function entityMismatches(text: string, evidence: AnswerEvidence): AnswerIssue[] {
+  const { entityAmounts, userAmounts } = evidence;
+  if (!entityAmounts || entityAmounts.size < 2) return [];
+  const names = [...entityAmounts.keys()].sort((a, b) => b.length - a.length);
+  return text.split(CLAUSE_END).flatMap((clause) => {
+    const [entity, second] = entitiesIn(clause, names);
+    if (!entity || second || AGGREGATE.test(clause)) return [];
+    const own = [...entityAmounts.get(entity)!];
+    return statedAmounts(clause).flatMap(({ excerpt, readings }): AnswerIssue[] => {
+      if (isGrounded(readings, [...own, ...userAmounts])) return [];
+      if (isSumOrDifference(readings, own)) return [];
+      const isAnothers = names.some((name) => isGrounded(readings, [...entityAmounts.get(name)!]));
+      return isAnothers ? [{ code: 'ENTITY_AMOUNT_MISMATCH', excerpt, entity }] : [];
+    });
+  });
+}
+
+/** A sentence claiming something was just saved without saying who did it. */
+function impersonalWriteClaim(text: string): string | null {
+  for (const raw of text.split(SENTENCE_END)) {
+    const sentence = raw.replace(LEAD_IN, '').trim();
+    if (COUNTED_HISTORY.test(sentence)) continue;
+    const claim = ACTIVE_CLAIM.exec(sentence) ?? SHORT_CLAIM.exec(sentence);
+    if (claim) return claim[0];
+    const passive = PASSIVE_CLAIM.exec(sentence);
+    const after = passive?.groups?.after ?? '';
+    if (passive && (DONE_NOW.test(after) || !BEFORE_THIS_TURN.test(after))) return passive[0];
+  }
+  return null;
+}
+
 export function verifyAnswer(answer: string, evidence: AnswerEvidence): AnswerIssue[] {
   const text = answer.normalize('NFC');
   const issues: AnswerIssue[] = [];
@@ -224,8 +359,10 @@ export function verifyAnswer(answer: string, evidence: AnswerEvidence): AnswerIs
     seen.add(excerpt);
     issues.push({ code: 'UNGROUNDED_PERCENT', excerpt });
   }
-  const claim = WRITE_CLAIM.exec(text) ?? MEMORY_CLAIM.exec(text);
-  if (claim) issues.push({ code: 'FALSE_WRITE_CLAIM', excerpt: claim[0] });
+  issues.push(...entityMismatches(text, evidence));
+  const claim =
+    WRITE_CLAIM.exec(text)?.[0] ?? MEMORY_CLAIM.exec(text)?.[0] ?? impersonalWriteClaim(text);
+  if (claim) issues.push({ code: 'FALSE_WRITE_CLAIM', excerpt: claim });
   const leak = INTERNAL_LEAK.exec(text);
   if (leak) issues.push({ code: 'INTERNAL_LEAK', excerpt: leak[0] });
   return issues;
@@ -250,6 +387,12 @@ export function correctionMessage(issues: readonly AnswerIssue[]): string {
   if (percents.length > 0) {
     lines.push(
       `- Tỷ lệ ${percents.map((issue) => quote(issue.excerpt)).join(', ')} không có trong dữ liệu công cụ. Chỉ trích đúng tỷ lệ công cụ trả về, nếu không có thì bỏ tỷ lệ đó đi.`,
+    );
+  }
+  for (const { code, entity, excerpt } of issues) {
+    if (code !== 'ENTITY_AMOUNT_MISMATCH' || !entity) continue;
+    lines.push(
+      `- Số tiền ${quote(excerpt)} không phải của ${quote(entity)} mà của mục khác trong dữ liệu công cụ. Đọc lại đúng số liệu của ${quote(entity)}.`,
     );
   }
   const claim = issues.find((issue) => issue.code === 'FALSE_WRITE_CLAIM');

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { z } from 'zod';
 import { LedgerMetricsService } from '../../common/ledger-metrics.service';
-import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import type { LlmToolSpec } from './llm/types';
 import { MemoryService } from './memory/memory.service';
 import { compactToolSchema, zodToToolSchema } from './tool-schema';
@@ -101,8 +100,8 @@ export class ToolRegistryService {
       }),
       ...createHolidayEventTools({ holidayCatalog, eventDrafts }),
       ...createRecurringTools({ recurring }),
-      createProposeTransactionTool({ accounts, categories }),
-      createProposeTransactionsTool({ accounts, categories }),
+      createProposeTransactionTool({ accounts, categories, memories }),
+      createProposeTransactionsTool({ accounts, categories, memories }),
       createProposeEventTool({ events }),
       createProposeMemoryTool({ memories }),
     ];
@@ -117,10 +116,9 @@ export class ToolRegistryService {
     return this.tools.get(name);
   }
 
-  /** Tools of the domains `routeVnIntent` matched (capped; none for greetings), in registry order. */
-  selectForIntent(message: string): AnyToolDefinition[] {
-    const selected = new Set(routeVnIntent(message).toolNames);
-    return this.list().filter((tool) => selected.has(tool.name));
+  /** The routed tools, in registry order. */
+  selectByName(toolNames: readonly string[]): AnyToolDefinition[] {
+    return this.list().filter((tool) => toolNames.includes(tool.name));
   }
 
   toLlmTools(tools: AnyToolDefinition[] = this.list()): LlmToolSpec[] {

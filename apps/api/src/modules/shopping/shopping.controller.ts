@@ -49,10 +49,7 @@ export class ShoppingController {
     @Param('id') id: string,
     @Req() req: Request,
   ): Promise<ShoppingAiEvaluateResponse> {
-    this.rateLimits.consumeRules(
-      user.userId,
-      aiRateLimitRules(this.config, 'ai:shopping-evaluate'),
-    );
+    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config));
     return this.aiEvaluate.evaluate(user.userId, parseUuid(id, 'id'), requestIdFor(req));
   }
 

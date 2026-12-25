@@ -234,6 +234,41 @@ describe('routeVnIntent — financial overview and dated event declarations', ()
     }
   });
 
+  it('lets a follow-up inherit the previous domains, and nothing else', () => {
+    for (const message of [
+      'còn tháng trước thì sao?',
+      'con thang truoc thi sao',
+      'chi tiết hơn đi',
+      'thế còn ví kia?',
+      'tại sao vậy?',
+    ]) {
+      const route = routeVnIntent(message, ['budget']);
+      expect(route.domains, message).toEqual(['budget']);
+      expect(route.toolNames, message).toEqual([...DOMAIN_TOOL_PACKS.budget]);
+    }
+    const compared = routeVnIntent('so với tuần trước?', ['goals_savings']);
+    expect(compared.domains).toEqual(['reports', 'goals_savings']);
+    expect(compared.toolNames).toContain('compare_periods');
+
+    // A message with a topic of its own, a new expense, small talk and a first turn do not.
+    expect(routeVnIntent('còn ngân sách thì sao?', ['shopping']).domains).toEqual(['budget']);
+    expect(routeVnIntent('còn cà phê 30k', ['shopping']).domains).toEqual(['ledger']);
+    expect(routeVnIntent('cảm ơn Milo', ['budget']).domains).toEqual(['meta']);
+    expect(routeVnIntent('chi tiết hơn đi').domains).toEqual(['general']);
+    expect(routeVnIntent('chi tiết hơn đi', ['general', 'meta', 'memory', 'x']).domains).toEqual([
+      'general',
+    ]);
+  });
+
+  it('caps inherited packs and still refuses unsupported writes first', () => {
+    const all = ['budget', 'goals_savings', 'events_holidays', 'shopping', 'ledger'];
+    expect(routeVnIntent('chi tiết hơn đi', all).toolNames).toHaveLength(MAX_TOOLS_PER_TURN);
+    expect(routeVnIntent('còn khoản đó thì xoá giao dịch 45k hôm qua', ['ledger'])).toEqual({
+      domains: ['general'],
+      toolNames: [],
+    });
+  });
+
   it('keeps "what is coming up" questions and the D20 draft flow on their own tools', () => {
     expect(routeVnIntent('sắp tới có sự kiện gì').toolNames).not.toContain('propose_event');
     expect(routeVnIntent('nhắc sinh nhật mẹ 12/3 trước 1 tuần').toolNames[0]).toBe(

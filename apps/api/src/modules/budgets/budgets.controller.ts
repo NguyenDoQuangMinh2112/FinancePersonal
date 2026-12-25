@@ -48,7 +48,7 @@ export class BudgetsController {
     @Body() body: unknown,
     @Req() req: Request,
   ): Promise<AiBudgetSuggestResponse> {
-    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config, 'ai:budget-suggest'));
+    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config));
     return this.aiSuggest.suggest(
       user.userId,
       parseInput(aiBudgetSuggestRequestSchema, body ?? {}),

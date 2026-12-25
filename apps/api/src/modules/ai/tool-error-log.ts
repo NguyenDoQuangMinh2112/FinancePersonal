@@ -18,6 +18,16 @@ function errorCodeOf(error: unknown): string | null {
   return /^(?:P\d{4}|[0-9A-Z]{5})$/.test(code) ? code : null;
 }
 
+/** A turn that failed outright. The message and stack stay out: Prisma quotes the query's values. */
+export function turnErrorLog(error: unknown, requestId: string) {
+  return {
+    event: 'milo_turn_error',
+    errorName: error instanceof Error && error.name ? error.name : 'UnknownError',
+    errorCode: errorCodeOf(error),
+    requestId,
+  };
+}
+
 export function toolExecutionErrorLog(
   toolName: string,
   error: unknown,

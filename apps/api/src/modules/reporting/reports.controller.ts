@@ -48,7 +48,7 @@ export class ReportsController {
     @Body() body: unknown,
     @Req() req: Request,
   ): Promise<AiInsightsResponse> {
-    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config, 'ai:report-insights'));
+    this.rateLimits.consumeRules(user.userId, aiRateLimitRules(this.config));
     return this.aiInsights.monthly(
       user.userId,
       parseInput(aiInsightsRequestSchema, body ?? {}),

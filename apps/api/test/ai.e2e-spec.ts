@@ -954,13 +954,19 @@ describe('Milo AI agent (e2e)', () => {
     const categoryId = await firstExpenseCategoryId(user.token);
     const today = todayInTimeZone('Asia/Ho_Chi_Minh');
     const month = today.slice(0, 7);
-    await createExpense(user.token, {
-      accountId: account.id,
-      categoryId,
-      amount: '3000000',
-      transactionDate: today,
-      description: 'Ăn uống',
-    });
+    // Last month counts; what this unfinished month has so far does not.
+    for (const [amount, transactionDate] of [
+      ['3000000', addDaysToDateOnly(`${month}-01`, -1)],
+      ['900000', today],
+    ] as const) {
+      await createExpense(user.token, {
+        accountId: account.id,
+        categoryId,
+        amount,
+        transactionDate,
+        description: 'Ăn uống',
+      });
+    }
 
     const res = await request(server())
       .post(`${API}/budgets/ai-suggest`)
