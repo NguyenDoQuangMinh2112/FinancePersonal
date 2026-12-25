@@ -2,13 +2,13 @@
 
 > Adapted from the approved `docs/DESIGN_SYSTEM.md` (v1.1, palette, typography, Vietnamese copy) on 2026-12-25 at the owner's request to apply the anti-slop rules across the whole interface. Where this file and the older visual notes disagree, this file wins: the gradient/glass/sparkle/pastel-card treatments listed in the old notes are removed as AI-slop defaults. Product behavior, Vietnamese copy and screen flows are unchanged.
 
-**Design Read:** Reading this as a personal finance ledger for a single Vietnamese household budgeter, in a calm editorial-ledger style, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+**Design Read:** Reading this as a personal finance ledger for a single Vietnamese household budgeter, in a calm editorial-ledger style, dial ENERGY 1 / RHYTHM 2 / MOTION 2.
 
-**Dial: ENERGY 1 / RHYTHM 2 / MOTION 1**
+**Dial: ENERGY 1 / RHYTHM 2 / MOTION 2**
 
 - **ENERGY 1 (calm):** money is stressful enough; the surface stays quiet, high-contrast and factual instead of shouting with gradients, glows or badges. Reason: daily bookkeeping tool, not a marketing page.
 - **RHYTHM 2 (consistent with a few breaks):** the app shell and ledger tables repeat the same rhythm; the dashboard, auth screen and assistant break it with one lead summary or a split page. Reason: navigation must be predictable, while the dashboard's one decision (what is left this month) deserves a stronger lead.
-- **MOTION 1 (hover states only):** only state feedback (hover, focus, press, disclosure, loading spinner). No decorative loops, floating illustrations or scroll reveals. Reason: keeps attention on numbers and avoids vestibular noise.
+- **MOTION 2 (short transitions):** raised from 1 on 2026-12-25 at the owner's request. Things that appear move once, for 150-400ms, to show where they came from; Milo makes one gesture per mood. No decorative loops, scroll reveals, staggered cards or counting numbers. Reason: motion explains a change, and a money figure is never shown with a value it does not have.
 
 ## Palette
 
@@ -45,7 +45,7 @@ Navy ink, neutral surfaces, one accent the user picks, and fixed colors for mone
 - **Radius hierarchy:** controls 8px, inner blocks 10px, cards 12px, dialogs 16px, true circles only for avatars, dots and progress tracks. Reason: varied radii tell input, card and overlay apart; pill-everything erased that hierarchy.
 - **Elevation:** cards sit flat with a 1px hairline rule (the `shadow-card` token resolves to a hairline inset outline). Only overlays (menus, dialogs, toasts, popovers) use `shadow-popover`. Reason: only things that truly float over content should cast a shadow.
 - **Surfaces:** flat fills. No gradients, glows, background grids or glass blur. Reason: each was pure decoration with no hierarchy job.
-- **Identity motif:** the aged-paper ledger rule: a 1px ink hairline under section headers and an accent tab on the active destination. Repeated across shell and pages so the app belongs to FinMate. The official brand mark and Milo mascot (static) are the only illustrations; no generic sunrise/landscape backdrops. Reason: the motif comes from bookkeeping itself.
+- **Identity motif:** the aged-paper ledger rule: a 1px ink hairline under section headers and an accent tab on the active destination. Repeated across shell and pages so the app belongs to FinMate. The official brand mark and Milo mascot are the only illustrations; no generic sunrise/landscape backdrops. Reason: the motif comes from bookkeeping itself.
 
 ## Components
 
@@ -56,7 +56,12 @@ Navy ink, neutral surfaces, one accent the user picks, and fixed colors for mone
 - **Icons:** Lucide at 1.75-2px stroke, chosen for relevance (Wallet, Receipt, CalendarDays, MessageCircle for Milo, Mic for voice). No Sparkles/Star/Magic/robot glyphs. Reason: existing icon family already ships with the app; the glyphs must name the content.
 - **Charts:** title states the question; legend + table alternative; palette from semantic chart tokens; no gradients or shadows on bars/lines. Reason: charts answer a money question, not decorate space.
 - **Emails:** `apps/api/src/common/email-layout.ts` repeats the light tokens by hand (email clients need inline styles): white card, 1px border, 12px radius, ink rule under the heading, 8px button in the default blue accent. No pills, side stripes or shadows. When a token changes in `index.css`, change it there too. Reason: an email should look like the app it opens.
-- **Motion:** hover/focus/active transitions 120-150ms, disclosure rotation 150ms, loading spinners only during active work; `prefers-reduced-motion` disables non-essential motion. Milo is static except while thinking/loading. Reason: motion dial 1.
+- **Motion:** keyframes live in `styles/index.css`; components only add the class. `prefers-reduced-motion` switches all of it off.
+  - Hover, focus and press 120-150ms, disclosure rotation 150ms. Purpose: the control answered.
+  - `enter-page` (fade 200ms), `enter-panel` (dialogs rise, 200ms), `enter-popover` (menus drop from their button, 150ms), `enter-message` (toasts and the newest chat message, 200ms). Purpose: show what is new and where it belongs. `enter-page` never moves `<main>`, because dialogs and toasts are fixed inside it.
+  - Progress bars and rings fill once in 400ms and slide to a new value in 200ms. Purpose: draw the eye to how much is used.
+  - Milo makes one gesture when he appears, chosen by `data-milo-mood`: hop (happy, celebration, saving, travel, encouragement), sway (welcome, love), tilt (thinking), nudge (warning, reminder), breathe (sleeping), droop (sad). Lists and older chat messages pass `still`. Purpose: the mood reads at a glance.
+  - Loops run only during active work: spinners, Milo running, the typing dots and the microphone ring.
 
 ## Copy and accessibility
 
@@ -72,4 +77,4 @@ Navy ink, neutral surfaces, one accent the user picks, and fixed colors for mone
 - **Why this typography?** Plus Jakarta Sans figures + Inter dense UI for Vietnamese legibility with tabular numerals.
 - **Why this spacing?** 4px scale with structural whitespace and hairline rules instead of boxed sub-panels.
 - **Why cards?** Only grouped modules use a flat bordered card; summary metrics share one panel.
-- **Why this icon or illustration?** Official FinMate mark and static Milo mascot only; Lucide glyphs chosen for the actual label, replacing Sparkles with MessageCircle/Mic.
+- **Why this icon or illustration?** Official FinMate mark and Milo mascot only; Lucide glyphs chosen for the actual label, replacing Sparkles with MessageCircle/Mic.

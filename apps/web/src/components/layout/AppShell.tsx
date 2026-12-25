@@ -78,7 +78,7 @@ export function AppShell({
 
           <main
             id="main-content"
-            className={`mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 lg:px-8 ${
+            className={`enter-page mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 lg:px-8 ${
               heroMode === 'compact' ? 'pb-4 pt-4 lg:pt-5' : 'pb-24 pt-5'
             }`}
           >

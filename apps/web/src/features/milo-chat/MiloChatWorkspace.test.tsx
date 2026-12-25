@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -1173,6 +1173,37 @@ describe('MiloChatWorkspace', () => {
     expect(signals[1]!.aborted).toBe(false);
     unmount();
     expect(signals[1]!.aborted).toBe(true);
+  });
+
+  it('says why voice input stopped, and clears it on the next try', async () => {
+    const user = userEvent.setup();
+    const started: Array<{ onerror: (event: { error: string }) => void }> = [];
+    vi.stubGlobal(
+      'SpeechRecognition',
+      class {
+        onerror = () => {};
+        start() {
+          started.push(this);
+        }
+      },
+    );
+    renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Nhập bằng giọng nói' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    act(() => started[0]!.onerror({ error: 'not-allowed' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Trình duyệt đang chặn micro');
+
+    await user.click(screen.getByRole('button', { name: 'Nhập bằng giọng nói' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('lets the deployed page use the microphone', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const file of ['public/_headers', 'nginx.conf']) {
+      const policies = readFileSync(file, 'utf8').match(/microphone=\S+?\)/g);
+      expect(new Set(policies), file).toEqual(new Set(['microphone=(self)']));
+    }
   });
 
   it('explains what goes to the AI services until "Đã hiểu", without blocking the chat', async () => {

@@ -62,9 +62,26 @@ interface SpeechRecognitionLike {
   maxAlternatives: number;
   onresult: ((event: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
+}
+
+/** Why voice input stopped, by SpeechRecognitionErrorEvent.error; null when the user stopped it. */
+function voiceErrorText(error: string | undefined): string | null {
+  switch (error) {
+    case 'aborted':
+      return null;
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'Trình duyệt đang chặn micro. Hãy cho phép trang này dùng micro rồi thử lại.';
+    case 'audio-capture':
+      return 'Không tìm thấy micro trên thiết bị này.';
+    case 'no-speech':
+      return 'Milo chưa nghe thấy gì. Bạn thử nói lại nhé.';
+    default:
+      return 'Chưa nhận dạng được giọng nói. Bạn thử lại hoặc gõ tin nhắn nhé.';
+  }
 }
 
 const CONVERSATION_STORAGE_KEY = 'finmate.milo-chat.conversationId';
@@ -1104,6 +1121,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   const [conversations, setConversations] = useState<ConversationSummaryDto[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const conversationIdRef = useRef<string | undefined>(
     sessionStorage.getItem(CONVERSATION_STORAGE_KEY) ?? undefined,
@@ -1216,6 +1234,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     const stream = new AbortController();
     streamRef.current = stream;
     setInput('');
+    setVoiceError(null);
     setIsSending(true);
     setStatusMessage(null);
     setMessages((current) => [...current, { id: newId(), role: 'user', text: trimmed }]);
@@ -1441,8 +1460,12 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
       if (transcript) setInput(transcript.slice(0, MAX_MESSAGE_LENGTH));
     };
     recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onerror = (event) => {
+      setListening(false);
+      setVoiceError(voiceErrorText(event.error));
+    };
     recognitionRef.current = recognition;
+    setVoiceError(null);
     setListening(true);
     recognition.start();
   };
@@ -1485,7 +1508,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         </Button>
 
         {historyOpen ? (
-          <div className="absolute right-2 top-full z-20 mt-1 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
+          <div className="enter-popover absolute right-2 top-full z-20 mt-1 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
             <p className="px-2 pb-1 pt-1 text-[12.5px] font-semibold text-navy-950">
               Cuộc trò chuyện đã lưu
             </p>
@@ -1533,13 +1556,18 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto max-w-[720px] space-y-5">
-          {messages.map((message) =>
+          {/* Only the newest message moves, so reopening a long conversation stays calm. */}
+          {messages.map((message, index) =>
             message.role === 'assistant' ? (
-              <div key={message.id} className="space-y-2.5">
-                {/* A small still avatar beside plain text on the page: no bubble, no tail. */}
+              <div
+                key={message.id}
+                className={cn('space-y-2.5', index === messages.length - 1 && 'enter-message')}
+              >
+                {/* A small avatar beside plain text on the page: no bubble, no tail. */}
                 <MiloMascot
                   mood={message.mood ?? mood}
                   size="sm"
+                  still={index !== messages.length - 1}
                   speechBubble={formatIsoDatesVi(message.text)}
                   className="flex flex-nowrap items-start [&>[data-slot=milo-figure]]:size-9"
                   speechBubbleClassName="min-w-0 max-w-[600px] flex-1 border-0 bg-transparent px-0 py-2 text-[14px] font-normal [&>span]:hidden"
@@ -1574,7 +1602,10 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             ) : (
               <p
                 key={message.id}
-                className="ml-auto w-fit max-w-[85%] break-words rounded-inner bg-surface-track px-3.5 py-2 text-[14px] leading-5 text-navy-950 sm:max-w-[440px]"
+                className={cn(
+                  'ml-auto w-fit max-w-[85%] break-words rounded-inner bg-surface-track px-3.5 py-2 text-[14px] leading-5 text-navy-950 sm:max-w-[440px]',
+                  index === messages.length - 1 && 'enter-message',
+                )}
               >
                 {message.text}
               </p>
@@ -1611,6 +1642,11 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             </button>
           ))}
         </div>
+        {voiceError ? (
+          <AlertBanner tone="warning" role="alert" className="mb-2">
+            {voiceError}
+          </AlertBanner>
+        ) : null}
         <form onSubmit={handleSubmit} className="flex gap-2">
           <label htmlFor={inputId} className="sr-only">
             Nhắn với Milo
@@ -1631,6 +1667,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
               disabled={isSending}
               aria-label={listening ? 'Dừng nhập giọng nói' : 'Nhập bằng giọng nói'}
               aria-pressed={listening}
+              className={cn(listening && 'mic-listening')}
             >
               <Mic aria-hidden="true" />
             </Button>

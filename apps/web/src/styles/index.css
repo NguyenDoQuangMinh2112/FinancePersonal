@@ -474,9 +474,186 @@
   }
 }
 
-/* Milo is static except for functional loading indicators. */
+/* ---------------------------------------------------------------------------
+ * Motion: DESIGN.md "Motion". The reduced-motion rule above switches all of it off.
+ * ------------------------------------------------------------------------- */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--enter-y);
+  }
+}
+
+/* Opacity only: moving <main> would shift the fixed dialogs and toasts rendered inside it. */
+.enter-page {
+  animation: fade-in 200ms ease-out;
+}
+
+.enter-panel {
+  --enter-y: 16px;
+  animation: enter 200ms ease-out;
+}
+
+.enter-popover {
+  --enter-y: -6px;
+  animation: enter 150ms ease-out;
+}
+
+.enter-message {
+  --enter-y: 10px;
+  animation: enter 200ms ease-out;
+}
+
+@keyframes progress-bar-fill {
+  from {
+    width: 0;
+  }
+}
+
+[role='progressbar'] > .h-full {
+  animation: progress-bar-fill 400ms ease-out;
+  transition: width 200ms ease-out;
+}
+
+@keyframes progress-ring-fill {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+
+.progress-ring-arc {
+  animation: progress-ring-fill 400ms ease-out;
+  transition: stroke-dashoffset 200ms ease-out;
+}
+
+/* Runs only while the microphone is on; the same button stops it. */
+@keyframes mic-listening {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+.mic-listening {
+  animation: mic-listening 1.4s ease-out infinite;
+}
+
+/* Milo makes one gesture per mood when he appears, then stays still. */
 .milo-mascot__image {
   transform-origin: 50% 100%;
+}
+
+@keyframes milo-hop {
+  40% {
+    transform: translateY(-9%);
+  }
+  80% {
+    transform: scaleY(0.97);
+  }
+}
+
+@keyframes milo-sway {
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes milo-tilt {
+  30%,
+  70% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes milo-nudge {
+  25% {
+    transform: translateX(-4%);
+  }
+  75% {
+    transform: translateX(4%);
+  }
+}
+
+@keyframes milo-breathe {
+  50% {
+    transform: scaleY(1.03);
+  }
+}
+
+@keyframes milo-droop {
+  50% {
+    transform: translateY(3%) scaleY(0.96);
+  }
+}
+
+.milo-gesture {
+  animation: milo-hop 500ms ease-in-out 150ms;
+}
+
+[data-milo-mood='celebration'] .milo-gesture {
+  animation-iteration-count: 2;
+}
+
+[data-milo-mood='welcome'] .milo-gesture,
+[data-milo-mood='love'] .milo-gesture {
+  animation: milo-sway 600ms ease-in-out 150ms 2;
+}
+
+[data-milo-mood='thinking'] .milo-gesture {
+  animation: milo-tilt 1.2s ease-in-out 150ms;
+}
+
+[data-milo-mood='warning'] .milo-gesture,
+[data-milo-mood='reminder'] .milo-gesture {
+  animation: milo-nudge 250ms ease-in-out 150ms 2;
+}
+
+[data-milo-mood='sleeping'] .milo-gesture {
+  animation: milo-breathe 2.2s ease-in-out 150ms 2;
+}
+
+[data-milo-mood='sad'] .milo-gesture {
+  animation: milo-droop 1s ease-in-out 150ms;
+}
+
+/* Loading indicators loop, but only while something is loading. */
+.milo-running {
+  transform-origin: 50% 100%;
+  animation: milo-hop 600ms ease-in-out infinite;
+}
+
+@keyframes milo-dot {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-3px);
+  }
+}
+
+.milo-dot {
+  animation: milo-dot 1.2s ease-in-out infinite;
+}
+
+.milo-dot:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.milo-dot:nth-child(3) {
+  animation-delay: 300ms;
 }
 
 @keyframes milo-loader-bar {

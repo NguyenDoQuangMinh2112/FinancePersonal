@@ -129,7 +129,7 @@ export function NotificationBell({
         <div
           role="dialog"
           aria-label="Thông báo"
-          className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-border bg-card p-2 shadow-popover"
+          className="enter-popover absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-border bg-card p-2 shadow-popover"
         >
           <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
             <p className="font-display text-sm font-bold text-navy-950">Thông báo</p>
@@ -169,7 +169,7 @@ export function NotificationBell({
                       aria-hidden="true"
                       className={cn('mt-0.5 shrink-0', !item.unread && 'opacity-60')}
                     >
-                      <MiloMascot mood={item.miloMood} size="sm" />
+                      <MiloMascot mood={item.miloMood} size="sm" still />
                     </span>
                     <span className="min-w-0 flex-1">
                       {item.unread ? (

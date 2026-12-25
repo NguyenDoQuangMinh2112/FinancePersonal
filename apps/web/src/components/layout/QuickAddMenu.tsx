@@ -42,7 +42,7 @@ export function QuickAddMenu({ open, onToggle, onClose }: QuickAddMenuProps) {
         <div
           role="menu"
           aria-label="Thêm nhanh"
-          className="absolute right-0 top-12 z-50 w-52 rounded-card border border-border bg-card p-1.5 shadow-popover"
+          className="enter-popover absolute right-0 top-12 z-50 w-52 rounded-card border border-border bg-card p-1.5 shadow-popover"
         >
           {QUICK_ADD_ITEMS.map(({ label, to, Icon }) => (
             <button

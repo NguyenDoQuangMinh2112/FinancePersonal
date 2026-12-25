@@ -42,6 +42,14 @@ describe('MiloMascot', () => {
     expect(figure).not.toHaveClass('hover:scale-105');
   });
 
+  it('makes a gesture unless it is asked to stay still', () => {
+    const { rerender } = render(<MiloMascot mood="happy" />);
+    expect(screen.getByRole('img')).toHaveClass('milo-gesture');
+
+    rerender(<MiloMascot mood="happy" still />);
+    expect(screen.getByRole('img')).not.toHaveClass('milo-gesture');
+  });
+
   it('renders a CoupleOS speech bubble only when copy is provided', () => {
     const { rerender, container } = render(<MiloMascot mood="warning" speechBubble="  " />);
 
