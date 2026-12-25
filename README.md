@@ -54,12 +54,12 @@ Every API module follows controller → service → pure domain functions → Pr
 
 ## How Milo handles a message
 
-Milo is one agent that calls tools, not a group of agents. Each turn is limited to 8 available tools and 4 rounds of tool calls.
+Milo is one agent that calls tools, not a group of agents. Each turn is limited to 8 available tools, 4 rounds of tool calls and 25 seconds, and stops when the user leaves the page.
 
 ```mermaid
 flowchart TD
   M["User message"] --> P["Code reads dates and amounts"]
-  P --> R["Keyword router picks up to 8 tools"]
+  P --> R["Router picks up to 8 tools:<br/>keywords first, a small LLM call only for vague messages"]
   R --> L["LLM chooses tools and arguments"]
   L --> T["Tools query data for the signed-in user"]
   T --> L
@@ -127,7 +127,7 @@ LLM keys are optional. Without one, Milo runs on the rules parser. Web Push and 
 | `pnpm lint`      | ESLint                                                                            |
 | `pnpm build`     | Contracts, API and web, in that order                                             |
 
-Automated tests never call a real LLM: they use mocks or the rules parser. A separate 25-case script, `pnpm --filter @finmate/api eval:llm`, compares real providers. It uses their quota, so it is run by hand.
+Automated tests never call a real LLM: they use mocks or the rules parser. [ai-eval-gate.spec.ts](apps/api/src/domain/assistant/ai-eval-gate.spec.ts) puts a hostile fake model behind Milo and fails the build if an amount, a wallet or an approval step goes wrong. A separate 35-case script, `pnpm --filter @finmate/api eval:llm`, compares real providers. It uses their quota, so it is run by hand.
 
 [CI](.github/workflows/ci.yml) runs formatting, lint, types, unit tests and the build, then migrations and e2e tests on PostgreSQL. Pushes to `main` also build both Docker images.
 
@@ -148,10 +148,10 @@ docs                 product and engineering documents
 
 ## Known limits
 
-- Milo sends only the current message to the LLM, so follow-ups such as "and last month?" need the full question.
+- Milo sees at most the last 6 messages of a conversation (about 600 tokens), so it loses track of older ones.
 - A sentence with several different requests is only partly handled. Several expenses in one sentence do work.
 - Milo can explain savings goals but cannot propose a new one yet.
-- The app does not yet tell users that chat text may go to third-party LLM providers.
+- Milo sends messages and related financial data to third-party LLM providers, and the app says so. Some free tiers may train on that data; the [runbook](docs/DEPLOYMENT.md) limits production to Groq and Cloudflare.
 - The LLM evaluation set is small and does not measure quality on real user conversations.
 - Zalo notifications are not functional.
 

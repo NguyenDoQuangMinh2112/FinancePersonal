@@ -204,15 +204,26 @@ tương ứng.
 
 ## 6. Bảo mật và quyền riêng tư
 
-- **Tối giản dữ liệu**: không gửi số dư, email, lịch sử giao dịch đầy đủ hoặc thông tin định danh
-  vào LLM/provider free. Chỉ gửi câu lệnh, ID/tên danh mục, tên tài khoản và dữ liệu tổng hợp cần
-  thiết; các con số chính xác nên lấy từ tool/database.
+- **Có gửi cho LLM**: câu hỏi; tối đa 6 tin nhắn gần nhất của cùng cuộc trò chuyện (khoảng 600
+  token); tên ví và danh mục; kết quả tool của lượt đó, gồm mô tả và số tiền giao dịch, **số dư**, số
+  liệu tổng hợp, sự kiện, mục tiêu; ngày và tháng sinh; các mục Ghi nhớ người dùng đã lưu.
+- **Không gửi**: email tài khoản, mật khẩu, token, năm sinh, `userId` và các ID trong database. Danh
+  mục trong prompt gợi ý ngân sách mang mã `c1`, `c2`; server tự đổi lại thành ID thật.
+- **Vẫn phải tối giản**: mỗi lượt chỉ mở tối đa 8 tool và chỉ gửi kết quả của tool được gọi, không
+  gửi cả sổ. Con số chính xác lấy từ tool/database, không lấy từ tin nhắn cũ.
+- **Tiêu đề cuộc trò chuyện**: Requesty (nếu có key) chỉ nhận tin nhắn của người dùng, đã ẩn số tiền,
+  và lưu nội dung gửi đi 30 ngày.
+- **Báo cho người dùng**: trang `/assistant` hiện thông báo ở lần dùng đầu; **Cài đặt → Bảo mật →
+  Quyền riêng tư AI** nhắc lại và có nút quản lý Ghi nhớ. Đổi dữ liệu gửi đi thì sửa cả hai chỗ này
+  (`AiPrivacyNotice.tsx`) và mục này.
 - **Điều khoản provider free**: nhiều gói free (đặc biệt OpenRouter free models, Gemini free tier, Mistral Free mode)
-  có thể dùng dữ liệu đầu vào để cải thiện model hoặc lưu log. Cần thông báo cho người dùng khi
-  bật tính năng gửi dữ liệu ra ngoài.
+  có thể dùng dữ liệu đầu vào để cải thiện model hoặc lưu log. Production nên đặt
+  `LLM_FALLBACK_ORDER=groq,cloudflare,rules`. Với Groq, bật Zero Data Retention trong phần Data
+  Controls của tài khoản.
 - **Không ghi log thô**: giữ log JSON không có PII/nội dung người dùng/API key như hiện tại.
-- **Quyền riêng tư khi OCR/voice**: mặc định không upload audio; ảnh/tài liệu chỉ gửi khi người
-  dùng chủ động yêu cầu và có TTL.
+- **Quyền riêng tư khi OCR/voice**: FinMate không nhận file âm thanh. Nút micro dùng Web Speech API,
+  nên trình duyệt có thể gửi âm thanh tới dịch vụ nhận dạng của hãng trình duyệt. Ảnh/tài liệu chỉ
+  gửi khi người dùng chủ động yêu cầu và có TTL.
 - **Không để agent tự ghi**: mọi thao tác thay đổi sổ sách vẫn phải qua đề xuất L2 và người dùng
   duyệt.
 - **Kiểm tra prompt injection**: tool trả dữ liệu người dùng nhập phải được đặt trong ranh giới rõ

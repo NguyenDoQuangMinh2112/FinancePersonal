@@ -301,8 +301,9 @@ chúng vào bản build của web.
 | `CLOUDFLARE_ACCOUNT_ID`      | Account ID trên Cloudflare                                                    | Tuỳ chọn.                                                   |
 | `MISTRAL_API_KEY`            | Key Mistral                                                                   | Tuỳ chọn. Đọc mục 4.2 **trước khi** đặt.                    |
 | `REQUESTY_API_KEY`           | Key Requesty                                                                  | Tuỳ chọn. Đặt tiêu đề cho cuộc trò chuyện với Milo. Requesty lưu nội dung gửi đi 30 ngày; Milo chỉ gửi tin nhắn của bạn, đã ẩn số tiền. |
-| `LLM_FALLBACK_ORDER`         | Để trống                                                                      | Mặc định `groq,cloudflare,mistral,gemini,openrouter,rules`. |
+| `LLM_FALLBACK_ORDER`         | `groq,cloudflare,rules`                                                       | Hai provider này mặc định không lưu prompt. Groq vẫn có thể giữ tới 30 ngày khi điều tra sự cố, nên hãy bật Zero Data Retention ở [Data Controls](https://console.groq.com/settings/data-controls). Để trống thì Milo thử cả Mistral, Gemini, OpenRouter nếu có key. |
 | `MILO_LLM_PROVIDER`          | `auto`                                                                        |                                                             |
+| `AI_TURN_TIMEOUT_MS`         | Để trống                                                                      | Mặc định `25000`, tối đa `30000`: hết giờ thì Milo trả lời bằng dữ liệu đã có. |
 | Web Push, Email              | Xem bước 5                                                                    |                                                             |
 
 ```bash
