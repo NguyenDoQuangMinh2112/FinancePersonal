@@ -144,7 +144,7 @@ Ordered series/category colors (always paired with labels or legends; never colo
 | Shadow hover       | `0 2px 4px rgba(23,37,65,0.05), 0 12px 32px rgba(23,37,65,0.08)`                |
 | Shadow popover     | `0 8px 16px rgba(23,37,65,0.08), 0 20px 48px rgba(23,37,65,0.14)`               |
 | Motion fast        | 150ms ease-out (hover, focus, small fades)                                      |
-| Motion base        | 200ms ease-out (dialogs, sheets, progress bars)                                 |
+| Motion base        | 200ms ease-out (dialogs, sheets); progress fills 400ms. See `DESIGN.md`, Motion |
 | Content width      | Max 1440px, centered; forms/detail side panels max 380px                        |
 
 - **No** bouncy springs, infinite decorative animations, parallax or heavy blur. `prefers-reduced-motion: reduce` removes non-essential transitions and replaces the recording pulse with a static ring + text.

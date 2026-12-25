@@ -619,7 +619,7 @@ export function SettingsPage() {
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4"
         >
-          <p className="flex max-w-md items-start gap-2 rounded-control border border-border bg-card px-4 py-3 text-[12.5px] font-medium leading-5 text-navy-950 shadow-popover">
+          <p className="enter-message flex max-w-md items-start gap-2 rounded-control border border-border bg-card px-4 py-3 text-[12.5px] font-medium leading-5 text-navy-950 shadow-popover">
             <CircleCheck className="mt-px size-4 shrink-0 text-success" aria-hidden="true" />
             {toast.message}
           </p>

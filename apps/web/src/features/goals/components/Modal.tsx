@@ -68,7 +68,7 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={(event) => trapTabKey(event, panelRef.current)}
         className={cn(
-          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-modal bg-card shadow-popover sm:rounded-modal',
+          'enter-panel flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-modal bg-card shadow-popover sm:rounded-modal',
           size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >

@@ -1508,7 +1508,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         </Button>
 
         {historyOpen ? (
-          <div className="absolute right-2 top-full z-20 mt-1 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
+          <div className="enter-popover absolute right-2 top-full z-20 mt-1 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
             <p className="px-2 pb-1 pt-1 text-[12.5px] font-semibold text-navy-950">
               Cuộc trò chuyện đã lưu
             </p>
@@ -1556,13 +1556,18 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto max-w-[720px] space-y-5">
-          {messages.map((message) =>
+          {/* Only the newest message moves, so reopening a long conversation stays calm. */}
+          {messages.map((message, index) =>
             message.role === 'assistant' ? (
-              <div key={message.id} className="space-y-2.5">
-                {/* A small still avatar beside plain text on the page: no bubble, no tail. */}
+              <div
+                key={message.id}
+                className={cn('space-y-2.5', index === messages.length - 1 && 'enter-message')}
+              >
+                {/* A small avatar beside plain text on the page: no bubble, no tail. */}
                 <MiloMascot
                   mood={message.mood ?? mood}
                   size="sm"
+                  still={index !== messages.length - 1}
                   speechBubble={formatIsoDatesVi(message.text)}
                   className="flex flex-nowrap items-start [&>[data-slot=milo-figure]]:size-9"
                   speechBubbleClassName="min-w-0 max-w-[600px] flex-1 border-0 bg-transparent px-0 py-2 text-[14px] font-normal [&>span]:hidden"
@@ -1597,7 +1602,10 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             ) : (
               <p
                 key={message.id}
-                className="ml-auto w-fit max-w-[85%] break-words rounded-inner bg-surface-track px-3.5 py-2 text-[14px] leading-5 text-navy-950 sm:max-w-[440px]"
+                className={cn(
+                  'ml-auto w-fit max-w-[85%] break-words rounded-inner bg-surface-track px-3.5 py-2 text-[14px] leading-5 text-navy-950 sm:max-w-[440px]',
+                  index === messages.length - 1 && 'enter-message',
+                )}
               >
                 {message.text}
               </p>
@@ -1659,6 +1667,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
               disabled={isSending}
               aria-label={listening ? 'Dừng nhập giọng nói' : 'Nhập bằng giọng nói'}
               aria-pressed={listening}
+              className={cn(listening && 'mic-listening')}
             >
               <Mic aria-hidden="true" />
             </Button>

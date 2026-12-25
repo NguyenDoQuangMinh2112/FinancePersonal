@@ -28,9 +28,9 @@ function ChatLoader({ message, className }: { message: string; className?: strin
       <p className="flex items-center gap-1.5 rounded-card border border-primary/40 bg-surface-subtle px-3.5 py-2.5 text-[12.5px] font-medium leading-5 text-navy-950">
         {message}
         <span className="inline-flex gap-0.5" aria-hidden="true">
-          <span className="size-1 rounded-full bg-text-secondary" />
-          <span className="size-1 rounded-full bg-text-secondary" />
-          <span className="size-1 rounded-full bg-text-secondary" />
+          <span className="milo-dot size-1 rounded-full bg-text-secondary" />
+          <span className="milo-dot size-1 rounded-full bg-text-secondary" />
+          <span className="milo-dot size-1 rounded-full bg-text-secondary" />
         </span>
       </p>
     </div>
@@ -59,7 +59,7 @@ function RunningLoader({
         height={512}
         draggable={false}
         decoding="async"
-        className={cn('object-contain', isPage ? 'size-24' : 'size-20')}
+        className={cn('milo-running object-contain', isPage ? 'size-24' : 'size-20')}
       />
       <div className="h-1 w-40 overflow-hidden rounded-full bg-primary/20">
         <div className="milo-loader-bar h-full w-1/3 rounded-full bg-primary motion-reduce:animate-none" />

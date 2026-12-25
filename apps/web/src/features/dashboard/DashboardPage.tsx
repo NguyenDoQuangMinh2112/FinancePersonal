@@ -138,7 +138,7 @@ function DashboardView({ data, showGettingStarted = false }: DashboardViewProps)
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-6"
         >
-          <p className="max-w-md rounded-inner border border-border bg-card px-4 py-2.5 text-[13px] font-medium leading-5 text-navy-950 shadow-popover">
+          <p className="enter-message max-w-md rounded-inner border border-border bg-card px-4 py-2.5 text-[13px] font-medium leading-5 text-navy-950 shadow-popover">
             {toast.message}
           </p>
         </div>

@@ -11,6 +11,8 @@ export interface MiloMascotProps {
   speechBubble?: string;
   /** Optional class overrides for the speech bubble (e.g. a wider chat bubble). */
   speechBubbleClassName?: string;
+  /** Skips the entrance gesture; for lists, where many would move at once. */
+  still?: boolean;
   className?: string;
 }
 
@@ -82,12 +84,13 @@ function SpeechBubbleContent({ text }: { text: string }) {
   );
 }
 
-/** Milo as a still image, with an optional speech bubble beside it. */
+/** Milo, making one short gesture for his mood, with an optional speech bubble beside him. */
 export function MiloMascot({
   mood,
   size = 'md',
   speechBubble,
   speechBubbleClassName,
+  still = false,
   className,
 }: MiloMascotProps) {
   const bubble = speechBubble?.trim();
@@ -108,7 +111,10 @@ export function MiloMascot({
           height={512}
           draggable={false}
           decoding="async"
-          className="milo-mascot__image size-full select-none object-contain"
+          className={cn(
+            'milo-mascot__image size-full select-none object-contain',
+            !still && 'milo-gesture',
+          )}
         />
       </span>
 

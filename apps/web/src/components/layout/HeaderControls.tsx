@@ -113,7 +113,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
           <div
             role="menu"
             aria-label="Tài khoản"
-            className="absolute right-0 top-12 z-50 w-60 rounded-card border border-border bg-card p-1.5 shadow-popover"
+            className="enter-popover absolute right-0 top-12 z-50 w-60 rounded-card border border-border bg-card p-1.5 shadow-popover"
           >
             <div className="px-2.5 pb-1.5 pt-1">
               <p className="truncate text-[13px] font-semibold text-navy-950">{displayName}</p>

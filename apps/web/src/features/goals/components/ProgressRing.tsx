@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 interface ProgressRingProps {
@@ -62,6 +62,8 @@ export function ProgressRing({
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           transform="rotate(-90 50 50)"
+          className="progress-ring-arc"
+          style={{ '--ring-length': circumference } as CSSProperties}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">

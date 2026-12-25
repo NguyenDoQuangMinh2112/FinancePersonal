@@ -159,7 +159,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
           }
           trapTabKey(event, panelRef.current);
         }}
-        className="w-full max-w-xl overflow-hidden rounded-modal bg-card shadow-popover"
+        className="enter-popover w-full max-w-xl overflow-hidden rounded-modal bg-card shadow-popover"
       >
         <div className="flex items-center gap-2.5 border-b border-border px-4">
           <Search className="size-[18px] shrink-0 text-text-tertiary" aria-hidden="true" />
