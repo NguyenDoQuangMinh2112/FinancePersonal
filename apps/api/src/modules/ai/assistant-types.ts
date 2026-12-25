@@ -1,14 +1,17 @@
 import type { MiloMood, UiPayload } from '@finmate/contracts';
 import type { AnswerIssueCode } from '../../domain/assistant/answer-verifier';
+import type { LlmProviderName, LlmRouting } from './llm/types';
 import type { ToolProposalDraft } from './tools/types';
 
-export type AssistantProvider = 'groq' | 'gemini' | 'openrouter' | 'rules';
+export type AssistantProvider = LlmProviderName;
 
 /** LLM calls and tokens one assistant turn used (free tiers: tokens are the cost to watch). */
 export interface AssistantUsage {
   llmCalls: number;
-  inputTokens: number;
-  outputTokens: number;
+  promptTokens: number;
+  completionTokens: number;
+  /** Cloudflare calls only: an estimate from the price list, not the billed number. */
+  estimatedNeurons?: number;
 }
 
 /**
@@ -36,6 +39,8 @@ export interface AssistantOutcome {
   proposals?: ToolProposalDraft[];
   /** Set when an LLM took part in the turn. */
   usage?: AssistantUsage;
+  /** Providers the whole turn went through. */
+  routing?: LlmRouting;
   /** Set when an LLM wrote the final answer (not for proposals or deterministic text). */
   verification?: AnswerVerification;
 }
@@ -47,4 +52,9 @@ export type AssistantLoopEvent =
    * No usable LLM answer (every provider failed, or the answer failed the check with no tool
    * text to show instead): the caller runs the rules fallback. Carries what the LLM used.
    */
-  | { type: 'fallback'; usage?: AssistantUsage; verification?: AnswerVerification };
+  | {
+      type: 'fallback';
+      usage?: AssistantUsage;
+      routing?: LlmRouting;
+      verification?: AnswerVerification;
+    };

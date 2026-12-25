@@ -99,9 +99,9 @@ function createGetMonthlyReportTool(deps: InsightToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_monthly_report',
     description:
-      'Báo cáo tài chính của một tháng (mặc định tháng hiện tại): tổng thu, chi ròng (đã trừ hoàn tiền), dòng tiền ròng, tiết kiệm thực tế so với kế hoạch, tổng ngân sách tháng, chi ngoài ngân sách và 5 danh mục chi nhiều nhất. Dùng khi người dùng hỏi báo cáo, tổng kết hay thống kê theo tháng.',
+      'Báo cáo chi tiết một tháng: thu, chi ròng, dòng tiền, tiết kiệm so với kế hoạch, chi ngoài ngân sách, 5 danh mục chi nhiều nhất.',
     inputSchema: z.object({
-      month: monthSchema.optional().describe('Tháng dạng YYYY-MM; bỏ trống để lấy tháng hiện tại.'),
+      month: monthSchema.optional().describe('YYYY-MM; mặc định tháng này.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang lập báo cáo tháng...',
@@ -218,9 +218,9 @@ function createGetFinancialOverviewTool(deps: InsightToolDeps): AnyToolDefinitio
   return defineTool({
     name: 'get_financial_overview',
     description:
-      'Tổng quan tình hình tài chính của một tháng (mặc định tháng hiện tại) trong một lần gọi: tổng thu, tổng chi, tiết kiệm ròng, tỷ lệ tiết kiệm (%), tổng số dư tài khoản, top 3 danh mục chi nhiều nhất và tình trạng ngân sách tháng nếu có. Dùng khi người dùng hỏi "báo cáo tài chính", "tình hình tài chính", "tổng quan thu chi" — KHÔNG dùng get_transactions hay propose_transaction cho các câu này.',
+      'Tổng quan tài chính một tháng: thu, chi, tiết kiệm và tỷ lệ tiết kiệm, tổng số dư, top 3 danh mục chi, ngân sách. Dùng cho "báo cáo tài chính", "tình hình tài chính", "tổng quan thu chi".',
     inputSchema: z.object({
-      month: monthSchema.optional().describe('Tháng dạng YYYY-MM; bỏ trống để lấy tháng hiện tại.'),
+      month: monthSchema.optional().describe('YYYY-MM; mặc định tháng này.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang tổng hợp tình hình tài chính...',
@@ -343,7 +343,7 @@ function createGetDailyBudgetStatusTool(deps: InsightToolDeps): AnyToolDefinitio
   return defineTool({
     name: 'get_daily_budget_status',
     description:
-      'Xem hạn mức chi tiêu mỗi ngày người dùng tự đặt ở trang Ngân sách (tab Hạn mức ngày): hôm nay được tiêu bao nhiêu, đã tiêu bao nhiêu, còn lại hoặc vượt bao nhiêu, ngày mai được bao nhiêu và cả kỳ còn bao nhiêu. Khác với ngân sách tháng theo danh mục (get_budget_status).',
+      'Hạn mức chi mỗi ngày: hôm nay được tiêu, đã tiêu, còn lại hoặc vượt; ngày mai và cả kỳ còn bao nhiêu. Khác ngân sách tháng (get_budget_status).',
     inputSchema: z.object({}),
     level: 'L0',
     statusMessage: 'Milo đang kiểm tra hạn mức chi tiêu mỗi ngày...',
@@ -480,22 +480,12 @@ function createGetAccountActivityTool(deps: InsightToolDeps): AnyToolDefinition 
   return defineTool({
     name: 'get_account_activity',
     description:
-      'Xem biến động của MỘT tài khoản theo tên (ví dụ "Tiền mặt", "Techcombank"): tổng tiền vào/ra trong khoảng ngày (mặc định 30 ngày gần nhất), số dư hiện tại và các giao dịch/chuyển khoản gần nhất của tài khoản đó. Dùng khi người dùng hỏi một tài khoản cụ thể có biến động gì, tiền vào/ra bao nhiêu.',
+      'Biến động của MỘT tài khoản theo tên: tiền vào/ra, số dư và giao dịch, chuyển khoản gần nhất.',
     inputSchema: z.object({
-      accountName: z.string().trim().min(1).max(60).describe('Tên tài khoản cần xem.'),
-      fromDate: dateOnlySchema
-        .optional()
-        .describe('Từ ngày YYYY-MM-DD (tính cả ngày này); bỏ trống = 30 ngày gần nhất.'),
-      toDate: dateOnlySchema
-        .optional()
-        .describe('Đến ngày YYYY-MM-DD (tính cả ngày này); bỏ trống = hôm nay.'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(20)
-        .optional()
-        .describe('Số giao dịch gần nhất trả về (mặc định 5, tối đa 20).'),
+      accountName: z.string().trim().min(1).max(60).describe('Tên tài khoản.'),
+      fromDate: dateOnlySchema.optional().describe('YYYY-MM-DD; mặc định 30 ngày trước.'),
+      toDate: dateOnlySchema.optional().describe('YYYY-MM-DD; mặc định hôm nay.'),
+      limit: z.number().int().min(1).max(20).optional().describe('Mặc định 5.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem biến động tài khoản...',
@@ -592,21 +582,14 @@ function createGetAccountActivityTool(deps: InsightToolDeps): AnyToolDefinition 
 function createGetGoalContributionsTool(deps: InsightToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_goal_contributions',
-    description:
-      'Xem lịch sử nạp/rút của MỘT mục tiêu tiết kiệm theo tên (mới nhất trước) cùng số dư, số tiền mục tiêu và % tiến độ. Dùng khi người dùng hỏi đã nạp/rút quỹ nào bao nhiêu, khi nào. Chỉ đọc, không nạp hay rút giúp người dùng.',
+    description: 'Lịch sử nạp/rút của MỘT quỹ tiết kiệm theo tên, kèm số dư và % tiến độ.',
     inputSchema: z.object({
-      goalName: z.string().trim().min(1).max(100).describe('Tên mục tiêu tiết kiệm cần xem.'),
+      goalName: z.string().trim().min(1).max(100).describe('Tên quỹ/mục tiêu.'),
       direction: z
         .enum(['CONTRIBUTE', 'WITHDRAW'])
         .optional()
-        .describe('CONTRIBUTE = nạp vào, WITHDRAW = rút ra; bỏ trống để lấy cả hai.'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(20)
-        .optional()
-        .describe('Số lần nạp/rút gần nhất trả về (mặc định 5, tối đa 20).'),
+        .describe('CONTRIBUTE = nạp, WITHDRAW = rút; mặc định cả hai.'),
+      limit: z.number().int().min(1).max(20).optional().describe('Mặc định 5.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem lịch sử nạp/rút quỹ...',
@@ -678,15 +661,9 @@ function createGetAnnualReportTool(deps: InsightToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_annual_report',
     description:
-      'Báo cáo tài chính cả năm (mặc định năm hiện tại): tổng thu, chi ròng, dòng tiền ròng, tiết kiệm thực tế so với mục tiêu tiết kiệm năm, tháng tốt nhất/kém nhất, số liệu từng tháng (thu, chi, ngân sách), danh mục chi nhiều nhất và tiến độ mục tiêu năm. Dùng khi người dùng hỏi về cả năm hoặc tháng nào trong năm chi nhiều/ít nhất.',
+      'Báo cáo cả năm: thu, chi ròng, tiết kiệm so với mục tiêu, số liệu từng tháng, tháng tốt/kém nhất, danh mục chi nhiều nhất.',
     inputSchema: z.object({
-      year: z
-        .number()
-        .int()
-        .min(2000)
-        .max(2100)
-        .optional()
-        .describe('Năm cần xem; bỏ trống = năm hiện tại.'),
+      year: z.number().int().min(2000).max(2100).optional().describe('Mặc định năm nay.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang tổng hợp báo cáo năm...',
@@ -864,9 +841,9 @@ function createGetEventDetailTool(deps: InsightToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_event_detail',
     description:
-      'Xem chi tiết MỘT sự kiện theo tên (ví dụ "Đà Lạt", "sinh nhật mẹ"): thời gian, chi phí dự trù so với đã chi (còn cần chi hay đã vượt), từng dòng chi phí, checklist, lịch trình tiếp theo và các món mua sắm liên quan. Dùng khi người dùng hỏi một sự kiện/chuyến đi cụ thể còn thiếu bao nhiêu hay đã chuẩn bị đến đâu.',
+      'Chi tiết MỘT sự kiện/chuyến đi theo tên: dự trù so với đã chi, từng khoản chi, checklist, lịch trình, món cần mua. Dùng khi hỏi còn thiếu bao nhiêu, chuẩn bị đến đâu.',
     inputSchema: z.object({
-      eventName: z.string().trim().min(1).max(120).describe('Tên hoặc một phần tên sự kiện.'),
+      eventName: z.string().trim().min(1).max(120).describe('Tên hoặc một phần tên.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem chi tiết sự kiện...',
@@ -998,64 +975,46 @@ function createSimulateForecastTool(deps: InsightToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'simulate_forecast',
     description:
-      'Dự báo ƯỚC TÍNH số dư khả dụng và dòng tiền các tháng tới (bắt đầu từ tháng sau, mặc định 12 tháng) từ thu chi trung bình 3 tháng gần nhất cùng mua sắm và sự kiện đã lên kế hoạch, kèm đánh giá mục tiêu tiết kiệm năm. Dùng cho câu hỏi dự báo/what-if như "nếu mua xe 20 triệu vào tháng 3 thì số dư thấp nhất còn bao nhiêu", "nếu tăng thu nhập 2 triệu từ tháng 4 thì cuối năm còn bao nhiêu". Chỉ mô phỏng, không ghi gì vào sổ.',
+      'Dự báo ƯỚC TÍNH số dư và dòng tiền từ tháng sau, dựa trên trung bình 3 tháng gần nhất cùng mua sắm và sự kiện đã lên kế hoạch. Dùng cho dự báo/what-if ("nếu mua xe 20 triệu tháng 3", "nếu tăng thu nhập 2 triệu từ tháng 4").',
     inputSchema: z.object({
-      horizonMonths: z
-        .number()
-        .int()
-        .min(1)
-        .max(24)
-        .optional()
-        .describe('Số tháng dự báo kể từ tháng sau (mặc định 12, tối đa 24).'),
+      horizonMonths: z.number().int().min(1).max(24).optional().describe('Mặc định 12.'),
       monthlyIncome: wholeVnd(0)
         .optional()
         .describe(
-          'Thu nhập mỗi tháng (VND nguyên) chỉ khi người dùng nêu rõ cả thu lẫn chi hằng tháng; bỏ trống = trung bình 3 tháng gần nhất.',
+          'VND mỗi tháng, chỉ khi người dùng nêu rõ cả thu lẫn chi hằng tháng; mặc định trung bình 3 tháng.',
         ),
       monthlyExpenses: wholeVnd(0)
         .optional()
-        .describe('Chi tiêu mỗi tháng (VND nguyên), luôn đi cùng monthlyIncome.'),
+        .describe('VND mỗi tháng, luôn đi cùng monthlyIncome.'),
       openingBalance: z
         .number()
         .int()
         .min(-MAX_VND)
         .max(MAX_VND)
         .optional()
-        .describe('Số dư khả dụng ban đầu (VND nguyên); bỏ trống = số dư hiện tại.'),
-      safetyBuffer: wholeVnd(0)
-        .optional()
-        .describe('Mức số dư an toàn tối thiểu muốn giữ (VND nguyên).'),
-      includePlannedShopping: z
-        .boolean()
-        .optional()
-        .describe('Tính các món mua sắm đã lên kế hoạch (mặc định có).'),
-      includePlannedEvents: z
-        .boolean()
-        .optional()
-        .describe('Tính chi phí dự trù của sự kiện (mặc định có).'),
+        .describe('VND; mặc định số dư hiện tại.'),
+      safetyBuffer: wholeVnd(0).optional().describe('Số dư tối thiểu muốn giữ, VND.'),
+      includePlannedShopping: z.boolean().optional().describe('Mặc định true.'),
+      includePlannedEvents: z.boolean().optional().describe('Mặc định true.'),
       adjustments: z
         .array(
           z.object({
-            label: z.string().trim().min(1).max(80).describe('Tên ngắn, ví dụ "Mua xe".'),
-            direction: z
-              .enum(['INCOME', 'EXPENSE'])
-              .describe('INCOME = thêm thu, EXPENSE = thêm chi.'),
-            amount: wholeVnd(1).describe('Số tiền (VND nguyên) cho mỗi tháng áp dụng.'),
-            startMonth: monthSchema.describe('Tháng bắt đầu YYYY-MM, nằm trong kỳ dự báo.'),
+            label: z.string().trim().min(1).max(80).describe('Ví dụ "Mua xe".'),
+            direction: z.enum(['INCOME', 'EXPENSE']),
+            amount: wholeVnd(1).describe('VND nguyên cho mỗi tháng áp dụng.'),
+            startMonth: monthSchema.describe('YYYY-MM, trong kỳ dự báo.'),
             endMonth: monthSchema
               .optional()
-              .describe('Tháng kết thúc YYYY-MM nếu khoản này lặp lại hằng tháng đến tháng đó.'),
+              .describe('YYYY-MM, nếu lặp lại hằng tháng đến tháng đó.'),
             repeatMonthly: z
               .boolean()
               .optional()
-              .describe(
-                'true = lặp lại mỗi tháng đến hết kỳ dự báo; bỏ trống và không có endMonth = khoản một lần.',
-              ),
+              .describe('true = lặp lại mỗi tháng đến hết kỳ; bỏ trống = khoản một lần.'),
           }),
         )
         .max(20)
         .optional()
-        .describe('Các thay đổi giả định (what-if) cộng thêm vào dự báo.'),
+        .describe('Các thay đổi giả định (what-if).'),
     }),
     level: 'L1',
     statusMessage: 'Milo đang mô phỏng dòng tiền...',

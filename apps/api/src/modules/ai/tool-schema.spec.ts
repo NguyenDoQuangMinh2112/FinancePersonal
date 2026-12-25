@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { sanitizeSchemaForGemini, zodToToolSchema } from './tool-schema';
+import { compactToolSchema, sanitizeSchemaForGemini, zodToToolSchema } from './tool-schema';
 
 describe('zodToToolSchema', () => {
   it('converts a Zod object schema (input side) to JSON Schema without $schema', () => {
@@ -91,5 +91,35 @@ describe('sanitizeSchemaForGemini', () => {
     const shared = { type: 'object', properties: { name: { type: 'string' } } };
     sanitizeSchemaForGemini(shared);
     expect(shared.properties.name.type).toBe('string');
+  });
+});
+
+describe('compactToolSchema', () => {
+  it('keeps what guides the model and drops what the server re-checks', () => {
+    const schema = z.object({
+      // A field named like a dropped keyword must survive.
+      pattern: z.string().max(60).describe('Mẫu'),
+      amount: z.number().positive().max(999_999_999_999).optional(),
+      limit: z.number().int().min(1).max(50).default(10),
+      items: z.array(z.object({ kind: z.enum(['A', 'B']) }).strict()).max(5),
+    });
+
+    expect(compactToolSchema(zodToToolSchema(schema))).toEqual({
+      type: 'object',
+      properties: {
+        pattern: { type: 'string', description: 'Mẫu' },
+        amount: { type: 'number' },
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { kind: { type: 'string', enum: ['A', 'B'] } },
+            required: ['kind'],
+          },
+        },
+      },
+      required: ['pattern', 'items'],
+    });
   });
 });

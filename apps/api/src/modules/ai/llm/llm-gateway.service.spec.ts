@@ -17,8 +17,8 @@ function configWith(overrides: Partial<AppEnv>): ConfigService<AppEnv, true> {
   return { get: (key: keyof AppEnv) => values[key] } as unknown as ConfigService<AppEnv, true>;
 }
 
-function jsonResponse(body: unknown, ok = true, status = 200): Response {
-  return { ok, status, json: async () => body } as Response;
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function openAiToolCall(name: string, args: Record<string, unknown>, id = 'call_1'): Response {
@@ -75,6 +75,7 @@ const REQUEST_ID = 'req_test';
 describe('LlmGatewayService (tool calling)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('calls Groq with tool definitions and gpt-oss parameters (no response_format)', async () => {
@@ -143,7 +144,7 @@ describe('LlmGatewayService (tool calling)', () => {
           usage: { prompt_tokens: 1200, completion_tokens: 85, total_tokens: 1285 },
         }),
       )
-      .mockResolvedValueOnce(jsonResponse({}, false, 400))
+      .mockResolvedValueOnce(jsonResponse({}, 400))
       .mockResolvedValueOnce(
         jsonResponse({
           candidates: [{ content: { parts: [{ text: 'Xin chào!' }] } }],
@@ -162,15 +163,15 @@ describe('LlmGatewayService (tool calling)', () => {
     const groq = await gateway.generate(REQUEST, REQUEST_ID);
     const gemini = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(groq.turn?.usage).toEqual({ inputTokens: 1200, outputTokens: 85 });
+    expect(groq.turn?.usage).toEqual({ promptTokens: 1200, completionTokens: 85 });
     expect(gemini.provider).toBe('gemini');
-    expect(gemini.turn?.usage).toEqual({ inputTokens: 900, outputTokens: 80 });
+    expect(gemini.turn?.usage).toEqual({ promptTokens: 900, completionTokens: 80 });
   });
 
   it('falls back to Gemini with functionDeclarations and skips thought parts', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse({}, false, 400))
+      .mockResolvedValueOnce(jsonResponse({}, 400))
       .mockResolvedValueOnce(
         jsonResponse({
           candidates: [
@@ -210,6 +211,11 @@ describe('LlmGatewayService (tool calling)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const geminiCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
     expect(geminiCall[0]).toContain('gemini-3.5-flash-lite:generateContent');
+    expect(geminiCall[0]).not.toContain('key=');
+    expect(geminiCall[0]).not.toContain('test-gemini-key');
+    expect((geminiCall[1].headers as Record<string, string>)['x-goog-api-key']).toBe(
+      'test-gemini-key',
+    );
     const geminiBody = JSON.parse(String(geminiCall[1].body)) as Record<string, unknown>;
     expect(geminiBody.systemInstruction).toEqual({ parts: [{ text: REQUEST.system }] });
     // Gemini receives the sanitized OpenAPI-subset schema (uppercase types, no additionalProperties).
@@ -228,6 +234,74 @@ describe('LlmGatewayService (tool calling)', () => {
         ],
       },
     ]);
+  });
+
+  it('sends the Gemini API key in the x-goog-api-key header, never in the URL', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'Xin chào!' }] } }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ GEMINI_API_KEY: 'secret-gemini-key', MILO_LLM_PROVIDER: 'gemini' }),
+    );
+
+    await gateway.generate(REQUEST, REQUEST_ID);
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+    );
+    expect(url).not.toContain('key=');
+    expect(url).not.toContain('secret-gemini-key');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('secret-gemini-key');
+  });
+
+  it('opens the breaker for 5 minutes on a Gemini 400 invalid-key body, but not on a plain 400', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T10:00:00Z') });
+    const fetchMock = vi.fn(async () =>
+      jsonResponse(
+        {
+          error: {
+            code: 400,
+            message: 'API key not valid. Please pass a valid API key.',
+            status: 'INVALID_ARGUMENT',
+            details: [{ reason: 'API_KEY_INVALID' }],
+          },
+        },
+        400,
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ GEMINI_API_KEY: 'bad-key', MILO_LLM_PROVIDER: 'gemini' }),
+    );
+
+    const first = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(first.routing?.fallbackReason).toBe('key_rejected');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date('2026-12-24T10:04:59Z'));
+    const duringCooldown = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(duringCooldown.routing).toMatchObject({
+      skippedProviders: ['gemini'],
+      fallbackReason: 'cooldown',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date('2026-12-24T10:05:01Z'));
+    await gateway.generate(REQUEST, REQUEST_ID);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const plain400 = vi.fn(async () => jsonResponse({}, 400));
+    vi.stubGlobal('fetch', plain400);
+    const plainGateway = new LlmGatewayService(
+      configWith({ GEMINI_API_KEY: 'key', MILO_LLM_PROVIDER: 'gemini' }),
+    );
+    const plainFirst = await plainGateway.generate(REQUEST, REQUEST_ID);
+    expect(plainFirst.routing?.fallbackReason).toBe('http_error');
+    const plainSecond = await plainGateway.generate(REQUEST, REQUEST_ID);
+    expect(plainSecond.routing?.skippedProviders).toEqual([]);
+    expect(plain400).toHaveBeenCalledTimes(2);
   });
 
   it('serializes assistant tool calls and tool responses into Gemini contents (merging consecutive responses)', async () => {
@@ -372,10 +446,10 @@ describe('LlmGatewayService (tool calling)', () => {
     ]);
   });
 
-  it('retries a transient 429 once before succeeding', async () => {
+  it('retries a 5xx once before succeeding', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse({}, false, 429))
+      .mockResolvedValueOnce(jsonResponse({}, 503))
       .mockResolvedValueOnce(groqText('Đã xong.'));
     vi.stubGlobal('fetch', fetchMock);
     const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'test-groq-key' }));
@@ -387,8 +461,39 @@ describe('LlmGatewayService (tool calling)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('never retries a 429: falls through, then skips the provider until retry-after', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T10:00:00Z') });
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes('groq')
+        ? jsonResponse({}, 429, { 'retry-after': '30' })
+        : groqText('Từ OpenRouter.'),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ GROQ_CLOUD_API_KEY: 'k', OPENROUTER_API_KEY: 'k' }),
+    );
+
+    const first = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(first.routing).toEqual({
+      fallbackChain: ['groq', 'openrouter'],
+      skippedProviders: [],
+      fallbackReason: 'rate_limited',
+    });
+    const second = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(second.routing).toEqual({
+      fallbackChain: ['openrouter'],
+      skippedProviders: ['groq'],
+      fallbackReason: 'cooldown',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    vi.setSystemTime(new Date('2026-12-24T10:00:31Z'));
+    const third = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(third.routing?.fallbackChain).toEqual(['groq', 'openrouter']);
+  });
+
   it('never retries a non-transient 404 and tries Groq -> Gemini -> OpenRouter once each', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({}, false, 404));
+    const fetchMock = vi.fn(async () => jsonResponse({}, 404));
     vi.stubGlobal('fetch', fetchMock);
     const gateway = new LlmGatewayService(
       configWith({
@@ -400,7 +505,7 @@ describe('LlmGatewayService (tool calling)', () => {
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(outcome).toEqual({ provider: 'rules', model: null, turn: null });
+    expect(outcome).toMatchObject({ provider: 'rules', model: null, turn: null });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(requestBody(fetchMock, 0)).toMatchObject({ model: 'openai/gpt-oss-120b' });
     expect(requestUrl(fetchMock, 1)).toContain('gemini-3.5-flash-lite:generateContent');
@@ -412,8 +517,8 @@ describe('LlmGatewayService (tool calling)', () => {
     let call = 0;
     const fetchMock = vi.fn(async () => {
       call += 1;
-      if (call === 1) return jsonResponse({}, false, 404);
-      if (call === 2 || call === 3) return jsonResponse({}, false, 500);
+      if (call === 1) return jsonResponse({}, 404);
+      if (call === 2 || call === 3) return jsonResponse({}, 500);
       return openAiToolCall('get_spending_summary', {
         fromDate: '2026-12-21',
         toDate: '2026-12-21',
@@ -443,7 +548,7 @@ describe('LlmGatewayService (tool calling)', () => {
   });
 
   it('returns provider rules with null turn when every provider fails', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({}, false, 500));
+    const fetchMock = vi.fn(async () => jsonResponse({}, 500));
     vi.stubGlobal('fetch', fetchMock);
     const gateway = new LlmGatewayService(
       configWith({
@@ -455,7 +560,7 @@ describe('LlmGatewayService (tool calling)', () => {
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(outcome).toEqual({ provider: 'rules', model: null, turn: null });
+    expect(outcome).toMatchObject({ provider: 'rules', model: null, turn: null });
     // 2 attempts per provider: Groq, Gemini, OpenRouter.
     expect(fetchMock).toHaveBeenCalledTimes(6);
   });
@@ -469,7 +574,7 @@ describe('LlmGatewayService (tool calling)', () => {
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(outcome).toEqual({ provider: 'rules', model: null, turn: null });
+    expect(outcome).toMatchObject({ provider: 'rules', model: null, turn: null });
     // Non-transient (empty response): skipped immediately without a retry.
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -481,7 +586,7 @@ describe('LlmGatewayService (tool calling)', () => {
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(outcome).toEqual({ provider: 'rules', model: null, turn: null });
+    expect(outcome).toMatchObject({ provider: 'rules', model: null, turn: null });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -499,7 +604,7 @@ describe('LlmGatewayService (tool calling)', () => {
 
     const outcome = await gateway.generate(REQUEST, REQUEST_ID);
 
-    expect(outcome).toEqual({ provider: 'rules', model: null, turn: null });
+    expect(outcome).toMatchObject({ provider: 'rules', model: null, turn: null });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -524,6 +629,10 @@ describe('LlmGatewayService (tool calling)', () => {
     expect(requestUrl(fetchMock, 0)).toContain('/models/gemini-flash-latest:generateContent');
   });
 
+  it('defaults OpenRouter to the openrouter/free model slug', () => {
+    expect(OPENROUTER_DEFAULT_MODEL).toBe('openrouter/free');
+  });
+
   it('can force OpenRouter only and accepts the legacy OPEN_ROUTER env alias', async () => {
     const fetchMock = vi.fn(async () => groqText('Chỉ OpenRouter.'));
     vi.stubGlobal('fetch', fetchMock);
@@ -546,5 +655,254 @@ describe('LlmGatewayService (tool calling)', () => {
     const headers = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
       .headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer legacy-openrouter-key');
+  });
+
+  const ALL_KEYS: Partial<AppEnv> = {
+    GROQ_CLOUD_API_KEY: 'groq-key',
+    CLOUDFLARE_API_TOKEN: 'cf-token',
+    CLOUDFLARE_ACCOUNT_ID: 'acc1',
+    MISTRAL_API_KEY: 'mistral-key',
+    GEMINI_API_KEY: 'gemini-key',
+    OPENROUTER_API_KEY: 'openrouter-key',
+  };
+
+  it.each([
+    [undefined, ['groq', 'cloudflare', 'mistral', 'gemini', 'openrouter', 'rules']],
+    [['mistral', 'rules', 'groq'] as AppEnv['LLM_FALLBACK_ORDER'], ['mistral', 'rules']],
+  ])('follows LLM_FALLBACK_ORDER %j', async (order, chain) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({}, 404)),
+    );
+    const gateway = new LlmGatewayService(configWith({ ...ALL_KEYS, LLM_FALLBACK_ORDER: order }));
+
+    const outcome = await gateway.generate(REQUEST, REQUEST_ID);
+
+    expect(outcome.routing?.fallbackChain).toEqual(chain);
+  });
+
+  it('tries a preferred Requesty first, then the cascade, and leaves it out of normal chat', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes('requesty') ? jsonResponse({}, 402) : groqText('Ngân sách tháng này'),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const config = configWith({ ...ALL_KEYS, REQUESTY_API_KEY: 'requesty-key' });
+
+    const preferred = await new LlmGatewayService(config).generate(REQUEST, REQUEST_ID, 'requesty');
+    expect(requestUrl(fetchMock, 0)).toBe('https://router.requesty.ai/v1/chat/completions');
+    expect(requestBody(fetchMock, 0).model).toBe('google/gemma-4-31b-it');
+    expect(preferred.routing).toMatchObject({
+      fallbackChain: ['requesty', 'groq'],
+      fallbackReason: 'key_rejected',
+    });
+
+    const chat = await new LlmGatewayService(config).generate(REQUEST, REQUEST_ID);
+    expect(chat.routing?.fallbackChain).toEqual(['groq']);
+  });
+
+  it('keeps rules mode free of AI calls even with a preferred provider', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ REQUESTY_API_KEY: 'requesty-key', MILO_LLM_PROVIDER: 'rules' }),
+    );
+
+    expect((await gateway.generate(REQUEST, REQUEST_ID, 'requesty')).turn).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves Cloudflare out when the token has no account id', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(configWith({ CLOUDFLARE_API_TOKEN: 'cf-token' }));
+
+    const outcome = await gateway.generate(REQUEST, REQUEST_ID);
+
+    expect(outcome.routing?.fallbackChain).toEqual(['rules']);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('calls Workers AI directly (no AI Gateway) and estimates its neurons', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                { id: 'c1', type: 'function', function: { name: 'get_x', arguments: '{}' } },
+              ],
+            },
+          },
+        ],
+        usage: { prompt_tokens: 1000, completion_tokens: 100 },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ ...ALL_KEYS, MILO_LLM_PROVIDER: 'cloudflare' }),
+    );
+
+    const outcome = await gateway.generate(REQUEST, REQUEST_ID);
+
+    expect(requestUrl(fetchMock, 0)).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/acc1/ai/v1/chat/completions',
+    );
+    expect(requestBody(fetchMock, 0)).toMatchObject({
+      model: '@cf/zai-org/glm-4.7-flash',
+      tool_choice: 'auto',
+      chat_template_kwargs: { enable_thinking: false },
+    });
+    expect(outcome.turn?.toolCalls).toEqual([{ id: 'c1', name: 'get_x', argumentsRaw: '{}' }]);
+    // 1000 x 5,500/1M + 100 x 36,400/1M.
+    expect(outcome.estimatedNeurons).toBe(9.1);
+  });
+
+  it.each([
+    ['daily quota (3036)', 3036, '2026-12-24T23:59:59Z', 'daily_quota'],
+    ['a busy model (3040)', 3040, '2026-12-24T10:00:59Z', 'rate_limited'],
+  ])('keeps Cloudflare out after %s as long as needed', async (_name, code, until, reason) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T10:00:00Z') });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ errors: [{ code, message: 'nope' }] }, 429)),
+    );
+    const gateway = new LlmGatewayService(
+      configWith({ ...ALL_KEYS, MILO_LLM_PROVIDER: 'cloudflare' }),
+    );
+
+    const first = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(first.routing?.fallbackReason).toBe(reason);
+    vi.setSystemTime(new Date(until));
+    const blocked = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(blocked.routing?.skippedProviders).toEqual(['cloudflare']);
+    vi.setSystemTime(new Date(Date.parse(until) + 1_000));
+    const open = await gateway.generate(REQUEST, REQUEST_ID);
+    expect(open.routing?.fallbackChain).toEqual(['cloudflare', 'rules']);
+  });
+
+  it('gives Mistral 9-character call ids and one result per call, in call order', async () => {
+    const fetchMock = vi.fn(async () => groqText('Xong.'));
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ ...ALL_KEYS, MILO_LLM_PROVIDER: 'mistral' }),
+    );
+    const step = (ids: string[], results: string[]): LlmChatRequest['messages'] => [
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: ids.map((id) => ({ id, name: `tool_${id}`, argumentsRaw: '{}' })),
+      },
+      ...results.map((id) => ({
+        role: 'tool' as const,
+        toolCallId: id,
+        name: `tool_${id}`,
+        content: `result ${id}`,
+      })),
+    ];
+
+    await gateway.generate(
+      {
+        ...REQUEST,
+        // Gemini repeats its ids in every step; the second step's results are out of order.
+        messages: [
+          ...REQUEST.messages,
+          ...step(['g0'], ['g0']),
+          ...step(['g0', 'g1'], ['g1', 'g0']),
+        ],
+      },
+      REQUEST_ID,
+    );
+
+    const body = requestBody(fetchMock, 0) as {
+      messages: Array<{
+        role: string;
+        content: string;
+        tool_call_id?: string;
+        tool_calls?: Array<{ id: string }>;
+      }>;
+    };
+    const sent = body.messages.slice(2);
+    expect(sent.flatMap((message) => message.tool_calls?.map((call) => call.id) ?? [])).toEqual([
+      '000000001',
+      '000000002',
+      '000000003',
+    ]);
+    expect(
+      sent
+        .filter((message) => message.role === 'tool')
+        .map((message) => [message.tool_call_id, message.content]),
+    ).toEqual([
+      ['000000001', 'result g0'],
+      ['000000002', 'result g0'],
+      ['000000003', 'result g1'],
+    ]);
+  });
+
+  it('keeps signatures with their own step when Groq hands over to Gemini mid-turn', async () => {
+    const parts = [
+      { functionCall: { name: 'get_a', args: {} }, thoughtSignature: 'sig-gemini' },
+      { functionCall: { name: 'get_b', args: {} } },
+    ];
+    const answers = [
+      openAiToolCall('get_groq', {}),
+      jsonResponse({}, 429),
+      jsonResponse({ candidates: [{ content: { parts } }] }),
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'Xong.' }] } }] }),
+    ];
+    const fetchMock = vi.fn(async () => answers.shift()!);
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(
+      configWith({ GROQ_CLOUD_API_KEY: 'k', GEMINI_API_KEY: 'k' }),
+    );
+
+    const messages = [...REQUEST.messages];
+    for (let turn = 0; turn < 3; turn += 1) {
+      const outcome = await gateway.generate({ ...REQUEST, messages }, REQUEST_ID);
+      const calls = outcome.turn?.toolCalls ?? [];
+      messages.push({ role: 'assistant', content: '', toolCalls: calls });
+      for (const call of calls) {
+        messages.push({ role: 'tool', toolCallId: call.id, name: call.name, content: '{}' });
+      }
+    }
+
+    const { contents } = requestBody(fetchMock, 3) as {
+      contents: Array<{ role: string; parts: unknown[] }>;
+    };
+    expect(contents.filter((item) => item.role === 'model').map((item) => item.parts)).toEqual([
+      [
+        {
+          functionCall: { name: 'get_groq', args: {} },
+          thoughtSignature: 'skip_thought_signature_validator',
+        },
+      ],
+      parts,
+    ]);
+  });
+
+  it("does not send Gemini's signature to an OpenAI-compatible provider", async () => {
+    const fetchMock = vi.fn(async () => groqText('Xong.'));
+    vi.stubGlobal('fetch', fetchMock);
+    const gateway = new LlmGatewayService(configWith({ GROQ_CLOUD_API_KEY: 'k' }));
+
+    await gateway.generate(
+      {
+        ...REQUEST,
+        messages: [
+          ...REQUEST.messages,
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              { id: 'gemini_call_0', name: 'get_a', argumentsRaw: '{}', thoughtSignature: 'sig' },
+            ],
+          },
+          { role: 'tool', toolCallId: 'gemini_call_0', name: 'get_a', content: '{}' },
+        ],
+      },
+      REQUEST_ID,
+    );
+
+    expect(JSON.stringify(requestBody(fetchMock, 0))).not.toMatch(/sig"|signature/i);
   });
 });

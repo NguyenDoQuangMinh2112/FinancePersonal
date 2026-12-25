@@ -1,7 +1,9 @@
 import { matchCatalogAlias } from '../events/holiday-catalog';
 import { normalizeVnText } from './vn-date-range';
 import { extractAmountAndDate, parseVnExpenseItems } from './vn-expense-parser';
+import { parseVnMemoryRequest } from './vn-memory-request';
 import { hasVnAmountLookupIntent, hasVnLookupIntent } from './vn-query-intent';
+import { detectUnsupportedWriteIntent } from './unsupported-write-intent';
 
 /**
  * Deterministic Milo "supervisor": routes a Vietnamese message to finance
@@ -19,6 +21,8 @@ export type AssistantDomain =
   | 'reports'
   /** Projections and what-if questions (estimates only, never writes). */
   | 'forecast'
+  /** "Nhớ giúp mình…": something to remember, proposed for the user's approval. */
+  | 'memory'
   /** Greeting / small talk about Milo itself: no tools. */
   | 'meta'
   /** Unrecognized non-greeting message: small safe default pack. */
@@ -51,6 +55,7 @@ export const DOMAIN_TOOL_PACKS: Record<AssistantDomain, readonly string[]> = {
   recurring: ['get_recurring_rules', 'get_upcoming_recurring_occurrences', 'get_recurring_burden'],
   reports: ['get_monthly_report', 'get_annual_report', 'compare_periods', 'get_spending_summary'],
   forecast: ['simulate_forecast'],
+  memory: ['propose_memory'],
   meta: [],
   general: [
     'get_spending_summary',
@@ -62,7 +67,7 @@ export const DOMAIN_TOOL_PACKS: Record<AssistantDomain, readonly string[]> = {
   ],
 };
 
-type PhraseDomain = Exclude<AssistantDomain, 'meta' | 'general'>;
+type PhraseDomain = Exclude<AssistantDomain, 'memory' | 'meta' | 'general'>;
 
 // Order = priority when the tool cap cuts: ledger last because its phrases
 // ("bao nhiêu tiền", "tiêu") often ride along with a more specific domain.
@@ -376,6 +381,11 @@ function hasAnyPhrase(normalized: string, phrases: readonly string[]): boolean {
  * narrows the ledger to `get_transactions`. Greetings get no tools.
  */
 export function routeVnIntent(message: string): VnIntentRoute {
+  // Unsupported writes (delete/edit/transfer/goal contribution/refund) must never be
+  // advertised a propose_transaction(s) tool; answer deterministically before parsing.
+  if (detectUnsupportedWriteIntent(message)) {
+    return { domains: ['general'], toolNames: [] };
+  }
   const normalized = normalizeVnText(message);
   const hasAmount = extractAmountAndDate(message) !== null;
   // "ăn trưa 30k, uống nước 35k": several items, one proposal each.
@@ -411,6 +421,10 @@ export function routeVnIntent(message: string): VnIntentRoute {
   const isEventDeclaration = !isEventDraft && hasVnEventDeclarationIntent(message);
   if (isEventDeclaration) {
     return { domains: ['events_holidays'], toolNames: ['propose_event'] };
+  }
+  // Before captures: "nhớ giúp mình hạn mức ăn trưa 50k" is a rule to remember, not spending.
+  if (!isEventDraft && parseVnMemoryRequest(message)) {
+    return { domains: ['memory'], toolNames: [...DOMAIN_TOOL_PACKS.memory] };
   }
   const isFinancialOverview = hasVnFinancialOverviewIntent(message);
   if (isFinancialOverview && !matched.includes('reports')) matched.unshift('reports');

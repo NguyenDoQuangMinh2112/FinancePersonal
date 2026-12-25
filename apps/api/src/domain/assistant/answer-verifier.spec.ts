@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addToolEvidence,
   correctionMessage,
-  evidenceFromToolContent,
-  evidenceNumbers,
   statedAmounts,
+  statedPercents,
   verifyAnswer,
+  type AnswerEvidence,
   type AnswerIssueCode,
 } from './answer-verifier';
 import { extractVnAmounts } from './vn-expense-parser';
@@ -22,10 +23,13 @@ const SUMMARY_CONTENT = JSON.stringify({
 const SUMMARY_FALLBACK =
   'Từ 01/12/2026 đến 31/12/2026: bạn đã chi 1.250.000đ, thu 5.000.000đ (12 giao dịch), chênh lệch +3.750.000đ.';
 
-function summaryEvidence(message = 'Tháng này mình chi bao nhiêu?'): number[] {
-  const evidence = extractVnAmounts(message);
-  evidenceFromToolContent(SUMMARY_CONTENT, evidence);
-  evidenceNumbers(SUMMARY_FALLBACK, evidence);
+function summaryEvidence(message = 'Tháng này mình chi bao nhiêu?'): AnswerEvidence {
+  const evidence: AnswerEvidence = {
+    toolAmounts: [],
+    userAmounts: extractVnAmounts(message),
+    percents: statedPercents(message).map((stated) => stated.value),
+  };
+  addToolEvidence(evidence, { content: SUMMARY_CONTENT, fallbackText: SUMMARY_FALLBACK });
   return evidence;
 }
 
@@ -74,18 +78,20 @@ describe('verifyAnswer (fixed eval set)', () => {
     ['signed delta', 'Chênh lệch +3.750.000 VND.', []],
     ['no amounts', 'Bạn có 12 giao dịch, chi nhiều nhất cho Food.', []],
     // A real Groq reply: space-grouped thousands and markdown bold.
-    [
-      'spaced groups',
-      'Tháng này bạn đã chi 1 250 000 ₫, chủ yếu cho **Food** (≈90 %) và **Transportation** (≈10 %).',
-      [],
-    ],
+    ['spaced groups', 'Tháng này bạn đã chi 1 250 000 ₫, chủ yếu cho **Food** (≈36 %).', []],
     ['true auto-add', 'Milo đã tự thêm Tết Nguyên Đán vào lịch của bạn.', []],
     ['user wrote it', 'Bạn đã ghi 12 giao dịch tháng này.', []],
     // Ungrounded: a figure the tools never returned, or the model's own arithmetic.
-    ['invented', 'Tháng này bạn chi 2.500.000đ.', ['UNGROUNDED_AMOUNT']],
-    ['invented, spaced', 'Tháng này bạn chi 2 500 000 ₫.', ['UNGROUNDED_AMOUNT']],
+    ['invented', 'Tháng này bạn chi 2.600.000đ.', ['UNGROUNDED_AMOUNT']],
+    ['invented, spaced', 'Tháng này bạn chi 2 600 000 ₫.', ['UNGROUNDED_AMOUNT']],
     ['wrong rounding', 'Bạn chi khoảng 1.400.000đ.', ['UNGROUNDED_AMOUNT']],
-    ['model sum', 'Tổng thu và chi là 6.250.000đ.', ['UNGROUNDED_AMOUNT']],
+    ['sum of two amounts', 'Tổng thu và chi là 6.250.000đ.', []],
+    ['difference of two amounts', 'Trừ tiền ăn, bạn chi 800.000đ.', []],
+    ['sum off by a little', 'Tổng thu và chi là 6.260.000đ.', ['UNGROUNDED_AMOUNT']],
+    ['sum of three amounts', 'Tổng cộng 6.700.000đ.', ['UNGROUNDED_AMOUNT']],
+    ['invented percent', 'Ăn uống chiếm 40% tổng chi.', ['UNGROUNDED_PERCENT']],
+    ['invented percent in words', 'Chiếm 40 phần trăm.', ['UNGROUNDED_PERCENT']],
+    ['count is not a percent', 'Bạn chi 12% thu nhập.', ['UNGROUNDED_PERCENT']],
     ['invented saving', 'Bạn tiết kiệm được 1,8 triệu.', ['UNGROUNDED_AMOUNT']],
     // Milo only proposes; it never saves, tops up or edits.
     ['saved claim', 'Mình đã ghi lại khoản chi 450k cho bạn.', ['FALSE_WRITE_CLAIM']],
@@ -106,9 +112,37 @@ describe('verifyAnswer (fixed eval set)', () => {
     expect(verifyAnswer('Khoản mua xe 20.000.000đ sẽ làm số dư giảm.', evidence)).toEqual([]);
   });
 
+  it("never adds up the user's own figures with a tool's", () => {
+    const evidence = summaryEvidence('Nếu mua xe 20 triệu thì sao?');
+    expect(verifyAnswer('Tổng chi sẽ là 21.250.000đ.', evidence)).toEqual([
+      { code: 'UNGROUNDED_AMOUNT', excerpt: '21.250.000đ' },
+    ]);
+  });
+
+  it('accepts percentages from tools (rounded to one decimal, sign ignored) and the user', () => {
+    const evidence = summaryEvidence('Mình muốn tiết kiệm 20% thì sao?');
+    addToolEvidence(evidence, {
+      content: JSON.stringify({ expensePercent: '-12.0', utilizationPercent: 45.26 }),
+      fallbackText: 'Đi lại tăng 7,5%.',
+      uiPayload: { summary_card: { budgets: [{ utilizationPercent: '88.4' }] } },
+    });
+    const text =
+      'Chi giảm 12%, đã dùng 45,3% ngân sách, đi lại tăng 7,5 %, nhóm khác 88.4%; mốc 20%.';
+    expect(verifyAnswer(text, evidence)).toEqual([]);
+    // Rounded further than one decimal is a different figure.
+    expect(verifyAnswer('Đã dùng 45% ngân sách.', evidence)).toEqual([
+      { code: 'UNGROUNDED_PERCENT', excerpt: '45%' },
+    ]);
+  });
+
+  it('flags a claim that something was remembered before the user approved it', () => {
+    const codes = verifyAnswer('Mình đã ghi nhớ rồi nhé!', summaryEvidence()).map((i) => i.code);
+    expect(codes).toEqual(['FALSE_WRITE_CLAIM']);
+  });
+
   it('reports each ungrounded amount once with its excerpt', () => {
-    expect(verifyAnswer('Bạn chi 2,5 triệu, rồi lại 2,5 triệu.', summaryEvidence())).toEqual([
-      { code: 'UNGROUNDED_AMOUNT', excerpt: '2,5 triệu' },
+    expect(verifyAnswer('Bạn chi 2,6 triệu, rồi lại 2,6 triệu.', summaryEvidence())).toEqual([
+      { code: 'UNGROUNDED_AMOUNT', excerpt: '2,6 triệu' },
     ]);
   });
 });
@@ -118,10 +152,12 @@ describe('correctionMessage', () => {
     const message = correctionMessage([
       { code: 'UNGROUNDED_AMOUNT', excerpt: '2.500.000đ' },
       { code: 'FALSE_WRITE_CLAIM', excerpt: 'Mình đã ghi lại khoản chi' },
+      { code: 'UNGROUNDED_PERCENT', excerpt: '40%' },
       { code: 'INTERNAL_LEAK', excerpt: 'get_spending_summary' },
     ]);
     expect(message).toContain('CHƯA được gửi cho người dùng');
     expect(message).toContain('Số tiền “2.500.000đ” không có trong dữ liệu công cụ');
+    expect(message).toContain('Tỷ lệ “40%” không có trong dữ liệu công cụ');
     expect(message).toContain('Câu “Mình đã ghi lại khoản chi” sai');
     expect(message).toContain('lộ tên công cụ hoặc JSON nội bộ');
     expect(message).not.toContain('get_spending_summary');

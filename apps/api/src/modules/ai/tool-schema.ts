@@ -17,6 +17,47 @@ export function zodToToolSchema(schema: z.ZodType): JsonSchemaObject {
   return rest;
 }
 
+/** Constraints `ToolRegistryService.execute` re-checks anyway; they only cost prompt tokens. */
+const SERVER_CHECKED_KEYS = new Set([
+  'additionalProperties',
+  'pattern',
+  'minLength',
+  'maxLength',
+  'minItems',
+  'maxItems',
+  'exclusiveMinimum',
+  'default',
+]);
+/** Bounds this large (safe integers, the VND cap) tell the model nothing. */
+const MEANINGFUL_BOUND = 1_000_000;
+
+/**
+ * The schema as sent to the model: names, types, enums, required fields, descriptions and small
+ * bounds. A bad argument still comes back to the model as a Zod error it can correct.
+ */
+export function compactToolSchema(schema: JsonSchemaObject): JsonSchemaObject {
+  const result: JsonSchemaObject = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (SERVER_CHECKED_KEYS.has(key)) continue;
+    if ((key === 'minimum' || key === 'maximum') && Math.abs(Number(value)) > MEANINGFUL_BOUND) {
+      continue;
+    }
+    if (key === 'properties') {
+      result.properties = Object.fromEntries(
+        Object.entries(value as Record<string, JsonSchemaObject>).map(([name, property]) => [
+          name,
+          compactToolSchema(property),
+        ]),
+      );
+    } else if (key === 'items') {
+      result.items = compactToolSchema(value as JsonSchemaObject);
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
 const GEMINI_ALLOWED_KEYS = new Set([
   'type',
   'description',

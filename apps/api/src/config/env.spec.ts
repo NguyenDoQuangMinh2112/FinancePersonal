@@ -27,6 +27,7 @@ describe('envSchema / validateEnv', () => {
     expect(env.AGENT_MAX_DRAFTS_PER_CAPTURE).toBe(20);
     expect(env.AGENT_DRAFT_TTL_HOURS).toBe(24);
     expect(env.TRANSCRIPTION_PROVIDER).toBe('none');
+    expect(env.OPENROUTER_MODEL).toBe('openrouter/free');
     expect(env.SCHEDULER_INTERVAL_MINUTES).toBeUndefined();
   });
 
@@ -150,5 +151,30 @@ describe('envSchema / validateEnv', () => {
     { SCHEDULER_INTERVAL_MINUTES: '120' },
   ])('rejects invalid override %j', (override) => {
     expect(envSchema.safeParse({ ...baseEnv, ...override }).success).toBe(false);
+  });
+
+  it('parses LLM_FALLBACK_ORDER, treating blank .env lines as unset', () => {
+    const blank = validateEnv({
+      ...baseEnv,
+      CLOUDFLARE_API_TOKEN: '',
+      CLOUDFLARE_CHAT_MODEL: '',
+      MISTRAL_API_KEY: ' ',
+      LLM_FALLBACK_ORDER: '',
+    });
+    expect(blank.CLOUDFLARE_API_TOKEN).toBeUndefined();
+    expect(blank.MISTRAL_API_KEY).toBeUndefined();
+    expect(blank.CLOUDFLARE_CHAT_MODEL).toBe('@cf/zai-org/glm-4.7-flash');
+    expect(blank.LLM_FALLBACK_ORDER).toEqual([
+      'groq',
+      'cloudflare',
+      'mistral',
+      'gemini',
+      'openrouter',
+      'rules',
+    ]);
+    expect(
+      validateEnv({ ...baseEnv, LLM_FALLBACK_ORDER: ' Mistral, groq,mistral' }).LLM_FALLBACK_ORDER,
+    ).toEqual(['mistral', 'groq']);
+    expect(() => validateEnv({ ...baseEnv, LLM_FALLBACK_ORDER: 'groq,openai' })).toThrow();
   });
 });

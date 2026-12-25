@@ -39,10 +39,7 @@ function ruleStatus(rule: RecurringRuleDto): 'ACTIVE' | 'PAUSED' | 'ENDED' {
   return rule.isActive ? 'ACTIVE' : 'PAUSED';
 }
 
-const typeSchema = z
-  .enum(['INCOME', 'EXPENSE'])
-  .optional()
-  .describe('Chỉ lấy khoản thu (INCOME) hoặc khoản chi (EXPENSE); bỏ trống để lấy cả hai.');
+const typeSchema = z.enum(['INCOME', 'EXPENSE']).optional().describe('Mặc định cả hai.');
 
 // ---------------------------------------------------------------------------
 // get_recurring_rules
@@ -64,14 +61,12 @@ function createGetRecurringRulesTool(deps: RecurringToolDeps): AnyToolDefinition
   return defineTool({
     name: 'get_recurring_rules',
     description:
-      'Lấy các quy tắc giao dịch định kỳ (khoản cố định, đăng ký/thuê bao, lương, trả góp...) kèm số tiền, tần suất, lần tới, ngày kết thúc, trạng thái (ACTIVE đang chạy / PAUSED tạm dừng / ENDED đã kết thúc) và quy đổi trung bình mỗi tháng. Chỉ đọc. Dùng khi người dùng hỏi có những khoản định kỳ/đăng ký nào, khoản nào đang tạm dừng.',
+      'Các khoản định kỳ/đăng ký/thuê bao: số tiền, tần suất, lần tới, trạng thái, quy đổi mỗi tháng. Dùng khi hỏi có những khoản định kỳ nào, khoản nào tạm dừng.',
     inputSchema: z.object({
       status: z
         .enum(['ACTIVE', 'PAUSED', 'ALL'])
         .optional()
-        .describe(
-          'ACTIVE (mặc định): đang chạy; PAUSED: đang tạm dừng; ALL: tất cả kể cả đã kết thúc.',
-        ),
+        .describe('Mặc định ACTIVE; ALL gồm cả đã kết thúc.'),
       type: typeSchema,
     }),
     level: 'L0',
@@ -146,16 +141,9 @@ function createGetRecurringRulesTool(deps: RecurringToolDeps): AnyToolDefinition
 function createGetUpcomingRecurringOccurrencesTool(deps: RecurringToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_upcoming_recurring_occurrences',
-    description:
-      'Liệt kê các lần giao dịch định kỳ sắp đến hạn trong N ngày tới (mặc định 30, tối đa 90) theo lịch của từng quy tắc đang chạy, kèm tổng chi/thu dự kiến. Ngày do hệ thống tính, KHÔNG tự đoán. Chỉ đọc. Dùng khi người dùng hỏi khoản nào sắp đến hạn/sắp bị trừ tiền.',
+    description: 'Khoản định kỳ sắp đến hạn/sắp bị trừ tiền trong N ngày tới, kèm tổng dự kiến.',
     inputSchema: z.object({
-      days: z
-        .number()
-        .int()
-        .min(1)
-        .max(90)
-        .optional()
-        .describe('Số ngày tới cần xem (mặc định 30, tối đa 90).'),
+      days: z.number().int().min(1).max(90).optional().describe('Số ngày tới, mặc định 30.'),
       type: typeSchema,
     }),
     level: 'L0',
@@ -242,7 +230,7 @@ function createGetRecurringBurdenTool(deps: RecurringToolDeps): AnyToolDefinitio
   return defineTool({
     name: 'get_recurring_burden',
     description:
-      'Tính tổng chi phí định kỳ quy đổi trung bình mỗi tháng (ngày ×365/12, tuần ×52/12, năm ÷12, chia cho chu kỳ) theo từng tần suất, so với thu nhập định kỳ, và cảnh báo nếu chi định kỳ vượt thu định kỳ. Số liệu ước tính do hệ thống tính. Chỉ đọc. Dùng khi người dùng hỏi mỗi tháng có bao nhiêu khoản cố định, tổng tiền đăng ký/thuê bao.',
+      'Tổng chi định kỳ quy đổi mỗi tháng, so với thu định kỳ. Dùng khi hỏi mỗi tháng tốn bao nhiêu cho khoản cố định/đăng ký.',
     inputSchema: z.object({}),
     level: 'L0',
     statusMessage: 'Milo đang tính chi phí định kỳ mỗi tháng...',

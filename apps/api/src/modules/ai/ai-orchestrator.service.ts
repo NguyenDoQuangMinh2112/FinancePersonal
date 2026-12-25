@@ -9,7 +9,10 @@ import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { runAgentLoop } from './agent-loop';
 import type { AnswerVerification, AssistantOutcome, AssistantUsage } from './assistant-types';
+import { ConversationTitleService } from './conversation-title.service';
 import { LlmGatewayService } from './llm/llm-gateway.service';
+import type { LlmRouting } from './llm/types';
+import { MemoryService } from './memory/memory.service';
 import { ProposalService, type ProposalDto } from './proposal.service';
 import { RulesAssistantService } from './rules-assistant.service';
 import { ToolRegistryService } from './tool-registry.service';
@@ -32,7 +35,7 @@ export function stripNul<T>(value: T): T {
 
 /**
  * Per-message flow: conversation guard -> deterministic tool-calling agent
- * loop (Groq -> Gemini -> OpenRouter) -> zero-cost rules fallback -> persist
+ * loop (LLM_FALLBACK_ORDER) -> zero-cost rules fallback -> persist
  * messages (+ a PENDING proposal when L2 `propose_transaction` produced a
  * draft) -> yield the SSE events the controller writes out.
  *
@@ -51,6 +54,8 @@ export class AiOrchestratorService {
     private readonly transactions: TransactionsService,
     private readonly registry: ToolRegistryService,
     private readonly rules: RulesAssistantService,
+    private readonly memories: MemoryService,
+    private readonly titles: ConversationTitleService,
   ) {}
 
   async *handleMessage(
@@ -76,18 +81,20 @@ export class AiOrchestratorService {
 
     const startedAt = Date.now();
     const now = new Date();
-    const [timezone, profile] = await Promise.all([
+    const [timezone, profile, memories] = await Promise.all([
       this.transactions.requireUserTimezone(userId),
       this.prisma.user.findUnique({ where: { id: userId }, select: { birthDate: true } }),
+      this.memories.recall(userId, message),
     ]);
     const todayLocal = todayInTimeZone(timezone, now);
-    const ctx: ToolContext = { userId, timezone, todayLocal, now };
+    const ctx: ToolContext = { userId, timezone, todayLocal, now, requestId };
 
     const { data: categories } = await this.categories.list(userId, { includeArchived: false });
 
     let outcome: AssistantOutcome | null = null;
     // What the LLM used before the turn fell back to rules (the rules outcome has neither).
     let fallbackUsage: AssistantUsage | undefined;
+    let fallbackRouting: LlmRouting | undefined;
     let fallbackVerification: AnswerVerification | undefined;
 
     for await (const event of runAgentLoop(
@@ -97,6 +104,7 @@ export class AiOrchestratorService {
         categoryNames: categories.map((category) => category.name),
         requestId,
         birthDate: formatDateOnly(profile?.birthDate),
+        memories,
       },
       { gateway: this.gateway, registry: this.registry },
     )) {
@@ -108,6 +116,7 @@ export class AiOrchestratorService {
         // Every LLM provider failed (or was forced to rules), or its answer failed the check:
         // zero-cost deterministic fallback that still executes the same L0 tools.
         fallbackUsage = event.usage;
+        fallbackRouting = event.routing;
         fallbackVerification = event.verification;
         for await (const fallbackEvent of this.rules.respond({ message, ctx })) {
           if (fallbackEvent.type === 'status') {
@@ -131,6 +140,17 @@ export class AiOrchestratorService {
     );
     const uiPayloads = finalOutcome.uiPayloads ?? [];
     const usage = finalOutcome.usage ?? fallbackUsage;
+    const routing = finalOutcome.routing ?? fallbackRouting;
+    // Provider names and counts only: shared by the stored metadata and the log line.
+    const trace = {
+      fallbackChain: routing?.fallbackChain ?? [],
+      skippedProviders: routing?.skippedProviders ?? [],
+      fallbackReason: routing?.fallbackReason ?? null,
+      promptTokens: usage?.promptTokens ?? 0,
+      completionTokens: usage?.completionTokens ?? 0,
+      // Cloudflare only, an estimate from its price list (not billed usage).
+      estimatedNeurons: usage?.estimatedNeurons ?? null,
+    };
     const verification = finalOutcome.verification ?? fallbackVerification;
 
     const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
@@ -147,24 +167,7 @@ export class AiOrchestratorService {
       const createdProposals: ProposalDto[] = [];
       for (const draft of drafts) {
         createdProposals.push(
-          await this.proposals.create(
-            tx,
-            draft.actionType === 'create_event'
-              ? {
-                  userId,
-                  conversationId: conv.id,
-                  actionType: 'create_event',
-                  summaryVi: draft.summaryVi,
-                  payload: draft.payload,
-                }
-              : {
-                  userId,
-                  conversationId: conv.id,
-                  actionType: 'create_transaction',
-                  summaryVi: draft.summaryVi,
-                  payload: draft.payload,
-                },
-          ),
+          await this.proposals.create(tx, { ...draft, userId, conversationId: conv.id }),
         );
       }
 
@@ -177,7 +180,8 @@ export class AiOrchestratorService {
         domains: routeVnIntent(message).domains,
         // Ties this message to its LLM/turn log lines.
         requestId,
-        ...(usage ? { usage } : {}),
+        llmCalls: usage?.llmCalls ?? 0,
+        ...trace,
         ...(verification ? { verification } : {}),
       };
       if (createdProposals[0]) metadata.proposalId = createdProposals[0].proposalId;
@@ -210,13 +214,16 @@ export class AiOrchestratorService {
         iterations: finalOutcome.iterations,
         toolsUsed: finalOutcome.toolsUsed,
         llmCalls: usage?.llmCalls ?? 0,
-        inputTokens: usage?.inputTokens ?? 0,
-        outputTokens: usage?.outputTokens ?? 0,
+        ...trace,
+        memories: memories.length,
         verification: verification?.status ?? null,
         issues: verification?.issues ?? [],
         latencyMs: Date.now() - startedAt,
       }),
     );
+
+    // Unawaited: the answer does not wait for the title.
+    if (!conv.title) void this.titles.nameConversation(userId, conv.id, requestId);
 
     yield { event: 'milo_mood', data: { mood: finalOutcome.mood } };
     yield { event: 'text_delta', data: { delta: finalOutcome.text } };

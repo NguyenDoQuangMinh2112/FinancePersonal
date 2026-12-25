@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LLM_PROVIDER_NAMES } from '../modules/ai/llm/types';
 
 const booleanString = (defaultValue: boolean) =>
   z
@@ -10,6 +11,12 @@ const optionalString = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
   z.string().min(1).optional(),
 );
+
+const stringWithDefault = (defaultValue: string) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(1).default(defaultValue),
+  );
 
 const postgresUrl = z
   .string()
@@ -66,14 +73,31 @@ export const envSchema = z.object({
   // Groq's free/developer tier model lineup changes over time (e.g. llama-3.3-70b-versatile
   // was removed in favor of the gpt-oss line); keep the model configurable instead of hardcoded.
   GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
-  // OpenRouter model slug (free-tier variants usually end with `:free`).
-  OPENROUTER_MODEL: z.string().min(1).default('openai/gpt-oss-120b:free'),
+  // OpenRouter model slug; `openrouter/free` picks a free model automatically.
+  OPENROUTER_MODEL: z.string().min(1).default('openrouter/free'),
   // Google retires Gemini models for new keys (gemini-2.5-flash now answers 404 "no longer
   // available to new users"); unset means GEMINI_DEFAULT_MODEL in gemini.provider.ts.
   GEMINI_MODEL: z.string().min(1).optional(),
-  // "auto" is the normal Groq -> Gemini -> OpenRouter -> rules cascade; force a single step
-  // for cost control, demos, or when a provider's quota is temporarily exhausted.
-  MILO_LLM_PROVIDER: z.enum(['auto', 'groq', 'gemini', 'openrouter', 'rules']).default('auto'),
+  // Cloudflare Workers AI: chat needs both the token ("Workers AI" permission) and the account id.
+  CLOUDFLARE_API_TOKEN: optionalString,
+  CLOUDFLARE_ACCOUNT_ID: optionalString,
+  CLOUDFLARE_CHAT_MODEL: stringWithDefault('@cf/zai-org/glm-4.7-flash'),
+  // Not used by Milo's chat yet: the `cloudflare-reasoning` lane of `pnpm eval:llm`.
+  CLOUDFLARE_REASONING_MODEL: stringWithDefault('@cf/openai/gpt-oss-120b'),
+  CLOUDFLARE_EMBEDDING_MODEL: stringWithDefault('@cf/baai/bge-m3'),
+  // Mistral chat only, never its OCR API. Turn off "Anonymous improvement data" first.
+  MISTRAL_API_KEY: optionalString,
+  MISTRAL_MODEL: stringWithDefault('mistral-small-latest'),
+  // Tried first for conversation titles. Not in the chat cascade by default: 30-day retention.
+  REQUESTY_API_KEY: optionalString,
+  REQUESTY_MODEL: stringWithDefault('google/gemma-4-31b-it'),
+  // Order of the "auto" cascade; a provider without a key is skipped, `rules` always ends it.
+  LLM_FALLBACK_ORDER: stringWithDefault('groq,cloudflare,mistral,gemini,openrouter,rules')
+    .transform((value) => [...new Set(value.split(',').map((name) => name.trim().toLowerCase()))])
+    .pipe(z.array(z.enum(LLM_PROVIDER_NAMES))),
+  // "auto" follows LLM_FALLBACK_ORDER; force a single step for cost control, demos, or when a
+  // provider's quota is temporarily exhausted. "rules" makes no AI network call at all.
+  MILO_LLM_PROVIDER: z.enum(['auto', ...LLM_PROVIDER_NAMES]).default('auto'),
   MILO_LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(12_000),
   // Free-tier protection for AI endpoints (chat stream + AI holiday planner), per user.
   AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(30),

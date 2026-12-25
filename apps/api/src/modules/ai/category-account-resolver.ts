@@ -26,8 +26,21 @@ export function resolveCategoryId(
   );
 }
 
-/** Prefers a cash account (the common default for small, immediate spending); otherwise the first active account. */
-export function resolveDefaultAccountId(accounts: AccountDto[]): string | null {
+/**
+ * The account the user named (directly or in a memory such as "ăn uống trừ vào MoMo"), else a
+ * cash account (the common default for small, immediate spending), else the first active one.
+ */
+export function resolveAccountId(accounts: AccountDto[], suggestedName?: string): string | null {
+  if (suggestedName) {
+    const wanted = normalize(suggestedName);
+    const exact = accounts.find((account) => normalize(account.name) === wanted);
+    if (exact) return exact.id;
+    // "MoMo" for "Ví MoMo", but only when it cannot mean two accounts.
+    // "ví MoMo" must also find "Momo-Quang Minh", so the generic word is dropped.
+    const core = wanted.replace(/^(?:vi|the|tk|tai khoan|ngan hang)\s+/, '');
+    const partial = accounts.filter((account) => normalize(account.name).includes(core));
+    if (partial.length === 1) return partial[0]!.id;
+  }
   const cash = accounts.find((account) => account.type === 'CASH');
   return cash?.id ?? accounts[0]?.id ?? null;
 }

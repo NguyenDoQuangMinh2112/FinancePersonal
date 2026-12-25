@@ -71,8 +71,11 @@ export class TransactionsService {
     return category;
   }
 
-  async requireUserTimezone(userId: string): Promise<string> {
-    const user = await this.prisma.user.findFirst({
+  async requireUserTimezone(
+    userId: string,
+    db: DbClient | PrismaService = this.prisma,
+  ): Promise<string> {
+    const user = await db.user.findFirst({
       where: { id: userId, deletedAt: null },
       select: { timezone: true },
     });
@@ -347,19 +350,22 @@ export class TransactionsService {
     userId: string,
     input: CreateTransactionInput,
     dryRun: boolean,
+    tx?: Prisma.TransactionClient,
   ): Promise<TransactionDetailDto | TransactionDryRunResponse> {
-    const timezone = await this.requireUserTimezone(userId);
+    const timezone = await this.requireUserTimezone(userId, tx);
     if (!isWithinOneYearFuture(input.transactionDate, timezone)) {
       throw validationError('transactionDate', 'Date cannot be more than one year in the future.');
     }
     const categoryKind: CategoryKind = input.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
     const amountCents = toCents(input.amount);
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const account = await this.requireActiveAccount(tx, userId, input.accountId);
-      await this.requireActiveCategory(tx, userId, input.categoryId, categoryKind);
+    const execute = async (
+      db: DbClient,
+    ): Promise<TransactionDetailDto | TransactionDryRunResponse> => {
+      const account = await this.requireActiveAccount(db, userId, input.accountId);
+      await this.requireActiveCategory(db, userId, input.categoryId, categoryKind);
 
-      const currentBalance = await this.balances.balanceCentsForAccount(userId, account, tx);
+      const currentBalance = await this.balances.balanceCentsForAccount(userId, account, db);
       const delta = input.type === 'EXPENSE' ? -amountCents : amountCents;
       const projected = currentBalance + delta;
       const warnings: TransactionWarningDto[] = [];
@@ -380,7 +386,7 @@ export class TransactionsService {
       }
 
       const id = randomUUID();
-      await tx.transaction.create({
+      await db.transaction.create({
         data: {
           id,
           userId,
@@ -394,16 +400,22 @@ export class TransactionsService {
           notes: input.notes ?? null,
         },
       });
-      await this.activity.log(tx, {
+      await this.activity.log(db, {
         userId,
         action: 'transaction.created',
         entityType: 'transaction',
         entityId: id,
         summary: `Created ${input.type === 'EXPENSE' ? 'expense' : 'income'} transaction`,
       });
-      const detail = await this.buildDetail(userId, id, tx);
+      const detail = await this.buildDetail(userId, id, db);
       return warnings.length > 0 ? { ...detail, warnings } : detail;
-    });
+    };
+
+    // Caller-owned transaction (e.g. an approved proposal): participate in it and leave
+    // post-commit side effects such as budget notifications to the owner.
+    if (tx) return execute(tx);
+
+    const result = await this.prisma.$transaction(execute);
     if (!dryRun) {
       await this.notifications?.evaluateBudgetsForTransactionDate(
         userId,

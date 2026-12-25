@@ -256,6 +256,31 @@ describe('FinMate API vertical slice (e2e)', () => {
       .expect(200);
     expect(profile.body.user.displayName).toBe('Minh Anh 2');
     expect(profile.body.user.locale).toBe('en');
+    expect(profile.body.user.appearance).toEqual({ mode: 'system', accent: 'blue' });
+
+    const appearance = { mode: 'dark', accent: 'teal' };
+    await request(server())
+      .patch(`${API}/users/me`)
+      .set(auth(login.body.accessToken))
+      .send({ appearance })
+      .expect(200);
+    await request(server())
+      .patch(`${API}/users/me`)
+      .set(auth(login.body.accessToken))
+      .send({ appearance: { mode: 'dark', accent: '#ff0000' } })
+      .expect(422);
+    const signedInAgain = await request(server())
+      .post(`${API}/auth/login`)
+      .send({ email: user.email, password: 'Password123!' })
+      .expect(200);
+    expect(signedInAgain.body.user.appearance).toEqual(appearance);
+    expect(signedInAgain.body.user.displayName).toBe('Minh Anh 2');
+    const neighbour = await registerUser('auth-neighbour');
+    const neighbourProfile = await request(server())
+      .get(`${API}/auth/me`)
+      .set(auth(neighbour.token))
+      .expect(200);
+    expect(neighbourProfile.body.user.appearance).toEqual({ mode: 'system', accent: 'blue' });
 
     const logout = await request(server())
       .post(`${API}/auth/logout`)

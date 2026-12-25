@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { MiloMoodSchema, type MiloMood } from '@finmate/contracts';
 
-export type LlmProviderName = 'groq' | 'gemini' | 'openrouter' | 'rules';
+export const LLM_PROVIDER_NAMES = [
+  'groq',
+  'cloudflare',
+  'mistral',
+  'gemini',
+  'openrouter',
+  'requesty',
+  'rules',
+] as const;
+export type LlmProviderName = (typeof LLM_PROVIDER_NAMES)[number];
 export type LlmChatProviderName = Exclude<LlmProviderName, 'rules'>;
 
 /** Normalized tool definition advertised to Groq (OpenAI-style) and Gemini (sanitized). */
@@ -35,8 +44,8 @@ export interface LlmChatRequest {
 
 /** Tokens one provider call used, as the provider reported them (reasoning counts as output). */
 export interface LlmUsage {
-  inputTokens: number;
-  outputTokens: number;
+  promptTokens: number;
+  completionTokens: number;
 }
 
 /** One model turn: either tool calls to execute, or a final text answer (`toolCalls` empty). */
@@ -45,15 +54,27 @@ export interface LlmTurnResult {
   toolCalls: LlmToolCall[];
   /** Absent when the provider reported no usage. */
   usage?: LlmUsage;
+  /** Tokens left in the provider's current rate-limit window (Groq only). */
+  remainingTokens?: number;
 }
 
 /** `{ usage }` to spread into a turn result, or nothing when the provider sent no counts. */
 export function usageField(
-  inputTokens: number | undefined,
-  outputTokens: number | undefined,
+  promptTokens: number | undefined,
+  completionTokens: number | undefined,
 ): { usage?: LlmUsage } {
-  if (typeof inputTokens !== 'number' && typeof outputTokens !== 'number') return {};
-  return { usage: { inputTokens: inputTokens ?? 0, outputTokens: outputTokens ?? 0 } };
+  if (typeof promptTokens !== 'number' && typeof completionTokens !== 'number') return {};
+  return { usage: { promptTokens: promptTokens ?? 0, completionTokens: completionTokens ?? 0 } };
+}
+
+/** How the gateway got to a provider. Names and reason codes only, safe to log. */
+export interface LlmRouting {
+  /** Providers called, in order; the last one answered (`rules` when none did). */
+  fallbackChain: LlmProviderName[];
+  /** Providers not called because they were cooling down. */
+  skippedProviders: LlmChatProviderName[];
+  /** `cooldown` for a skipped provider, else why its call failed; null when the first answered. */
+  fallbackReason: string | null;
 }
 
 /** Gateway result: `rules` / `turn: null` means every LLM failed and the caller must run the rules fallback. */
@@ -61,6 +82,9 @@ export interface LlmGenerateOutcome {
   provider: LlmProviderName;
   model: string | null;
   turn: LlmTurnResult | null;
+  routing?: LlmRouting;
+  /** Cloudflare only: estimated from the price list, not billed usage. */
+  estimatedNeurons?: number;
 }
 
 export const llmFinalJsonSchema = z.object({

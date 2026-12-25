@@ -14,7 +14,10 @@ import { ShoppingModule } from '../shopping/shopping.module';
 import { TransactionsModule } from '../transactions/transactions.module';
 import { AiController } from './ai.controller';
 import { AiOrchestratorService } from './ai-orchestrator.service';
+import { ConversationTitleService } from './conversation-title.service';
+import { EmbeddingsService } from './embeddings/embeddings.service';
 import { LlmModule } from './llm/llm.module';
+import { MemoryService } from './memory/memory.service';
 import { ProposalService } from './proposal.service';
 import { RulesAssistantService } from './rules-assistant.service';
 import { ToolRegistryService } from './tool-registry.service';
@@ -37,6 +40,14 @@ import { ToolRegistryService } from './tool-registry.service';
     AuthModule,
   ],
   controllers: [AiController],
-  providers: [AiOrchestratorService, ProposalService, ToolRegistryService, RulesAssistantService],
+  providers: [
+    AiOrchestratorService,
+    ProposalService,
+    ToolRegistryService,
+    RulesAssistantService,
+    EmbeddingsService,
+    MemoryService,
+    ConversationTitleService,
+  ],
 })
 export class AiModule {}

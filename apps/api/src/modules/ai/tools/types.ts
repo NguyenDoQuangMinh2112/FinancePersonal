@@ -2,6 +2,7 @@ import type {
   CreateEventProposalPayload,
   CreateTransactionInput,
   MiloMood,
+  SaveMemoryInput,
   UiPayload,
 } from '@finmate/contracts';
 import type { z } from 'zod';
@@ -12,6 +13,8 @@ export interface ToolContext {
   timezone: string;
   todayLocal: string;
   now: Date;
+  /** Correlates tool error logs with the turn; never sent to the LLM. */
+  requestId?: string;
 }
 
 /** A PENDING transaction proposal draft (L2 `propose_transaction(s)`). */
@@ -28,8 +31,15 @@ export interface EventProposalDraft {
   payload: CreateEventProposalPayload;
 }
 
+/** A PENDING memory proposal draft (L2 `propose_memory`). */
+export interface MemoryProposalDraft {
+  actionType: 'create_memory';
+  summaryVi: string;
+  payload: SaveMemoryInput;
+}
+
 /** A PENDING proposal draft an L2 tool hands to the orchestrator to persist. */
-export type ToolProposalDraft = TransactionProposalDraft | EventProposalDraft;
+export type ToolProposalDraft = TransactionProposalDraft | EventProposalDraft | MemoryProposalDraft;
 
 export interface ToolResult {
   /** JSON string fed back to the LLM as `<user_data>` tool data. */

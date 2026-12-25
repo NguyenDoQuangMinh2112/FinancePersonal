@@ -1,5 +1,5 @@
 import { sanitizeSchemaForGemini } from '../tool-schema';
-import { TransientLlmError } from './llm-errors';
+import { httpErrorFrom, type LlmHttpError } from './llm-errors';
 import { usageField, type LlmChatRequest, type LlmToolCall, type LlmTurnResult } from './types';
 
 /** Google's suggested replacement once gemini-2.5-flash was closed to new keys; GEMINI_MODEL overrides. */
@@ -85,6 +85,14 @@ interface GeminiResponseBody {
   };
 }
 
+const GEMINI_INVALID_KEY_PATTERN = /API_KEY_INVALID|API key not valid/i;
+
+/** Gemini answers an invalid key with HTTP 400; only the body says so (never logged). */
+export async function geminiError(label: string, response: Response): Promise<LlmHttpError> {
+  const body = response.status === 400 ? await response.text().catch(() => '') : '';
+  return httpErrorFrom(label, response, false, GEMINI_INVALID_KEY_PATTERN.test(body));
+}
+
 /** Calls Google's Gemini generateContent endpoint with function declarations. */
 export async function callGemini(
   apiKey: string,
@@ -92,7 +100,7 @@ export async function callGemini(
   request: LlmChatRequest,
   signal: AbortSignal,
 ): Promise<LlmTurnResult> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: request.system }] },
     contents: toGeminiContents(request),
@@ -114,14 +122,12 @@ export async function callGemini(
   const response = await fetch(url, {
     method: 'POST',
     signal,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body),
   });
 
   if (!response.ok) {
-    const message = `Gemini request failed with status ${response.status}`;
-    if (response.status === 429 || response.status >= 500) throw new TransientLlmError(message);
-    throw new Error(message);
+    throw await geminiError('Gemini', response);
   }
 
   const parsed = (await response.json()) as GeminiResponseBody;
@@ -152,9 +158,9 @@ export async function callGemini(
   }
   const counts = parsed.usageMetadata;
   // Gemini bills its thinking tokens as output.
-  const outputTokens =
+  const completionTokens =
     counts?.candidatesTokenCount === undefined && counts?.thoughtsTokenCount === undefined
       ? undefined
       : (counts?.candidatesTokenCount ?? 0) + (counts?.thoughtsTokenCount ?? 0);
-  return { text, toolCalls, ...usageField(counts?.promptTokenCount, outputTokens) };
+  return { text, toolCalls, ...usageField(counts?.promptTokenCount, completionTokens) };
 }

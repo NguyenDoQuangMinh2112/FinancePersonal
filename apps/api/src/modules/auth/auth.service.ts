@@ -7,6 +7,7 @@ import {
   API_ERROR_CODES,
   DEFAULT_CATEGORY_SEEDS,
   DEFAULT_TIMEZONE,
+  type Appearance,
   type AuthSessionResponse,
   type ChangePasswordInput,
   type LoginInput,
@@ -42,6 +43,8 @@ export function toUserDto(user: User): UserDto {
     timezone: user.timezone,
     locale: user.locale,
     birthDate: formatDateOnly(user.birthDate),
+    // Only updateProfileSchema writes these columns, so the stored values are always known ids.
+    appearance: { mode: user.themeMode, accent: user.accentColor } as Appearance,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
@@ -273,6 +276,10 @@ export class AuthService {
     if (input.locale !== undefined) data.locale = input.locale;
     if (input.birthDate !== undefined) {
       data.birthDate = input.birthDate === null ? null : dateOnlyToUtc(input.birthDate);
+    }
+    if (input.appearance !== undefined) {
+      data.themeMode = input.appearance.mode;
+      data.accentColor = input.appearance.accent;
     }
 
     if (Object.keys(data).length === 0) {

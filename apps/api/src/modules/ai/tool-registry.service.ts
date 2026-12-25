@@ -1,14 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { z } from 'zod';
 import { LedgerMetricsService } from '../../common/ledger-metrics.service';
 import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import type { LlmToolSpec } from './llm/types';
-import { zodToToolSchema } from './tool-schema';
+import { MemoryService } from './memory/memory.service';
+import { compactToolSchema, zodToToolSchema } from './tool-schema';
+import { toolExecutionErrorLog } from './tool-error-log';
 import { createFinanceTools } from './tools/finance-tools';
 import { createHolidayEventTools } from './tools/holiday-event-tools';
 import { createInsightTools } from './tools/insight-tools';
 import { createPlanningTools } from './tools/planning-tools';
 import { createProposeEventTool } from './tools/propose-event';
+import { createProposeMemoryTool } from './tools/propose-memory';
 import { createRecurringTools } from './tools/recurring-tools';
 import {
   createProposeTransactionTool,
@@ -53,6 +56,7 @@ function formatZodIssues(error: z.ZodError): string {
  */
 @Injectable()
 export class ToolRegistryService {
+  private readonly logger = new Logger(ToolRegistryService.name);
   private readonly tools: Map<string, AnyToolDefinition>;
 
   constructor(
@@ -72,6 +76,7 @@ export class ToolRegistryService {
     holidayCatalog: HolidayCatalogService,
     eventDrafts: EventDraftsService,
     recurring: RecurringTransactionsService,
+    memories: MemoryService,
   ) {
     const all: AnyToolDefinition[] = [
       ...createFinanceTools({ ledger, transactions, accounts, categories, budgets }),
@@ -99,6 +104,7 @@ export class ToolRegistryService {
       createProposeTransactionTool({ accounts, categories }),
       createProposeTransactionsTool({ accounts, categories }),
       createProposeEventTool({ events }),
+      createProposeMemoryTool({ memories }),
     ];
     this.tools = new Map(all.map((tool) => [tool.name, tool]));
   }
@@ -121,7 +127,7 @@ export class ToolRegistryService {
     return tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
-      inputSchema: zodToToolSchema(tool.inputSchema),
+      inputSchema: compactToolSchema(zodToToolSchema(tool.inputSchema)),
     }));
   }
 
@@ -140,6 +146,9 @@ export class ToolRegistryService {
       return await tool.execute(parsed.data, ctx);
     } catch (error) {
       if (error instanceof ToolError) throw error;
+      // One structured line for unexpected failures: tool name, error class/code and
+      // requestId only — never args, financial content or the raw error message.
+      this.logger.error(JSON.stringify(toolExecutionErrorLog(name, error, ctx.requestId)));
       // Never leak raw Prisma/DB errors (or PII) back to the model.
       throw new ToolError(`Công cụ ${name} không thể xử lý yêu cầu lúc này.`);
     }

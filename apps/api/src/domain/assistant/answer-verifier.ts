@@ -1,13 +1,25 @@
 /**
  * Deterministic evaluator for Milo's final LLM answer, run before it reaches the user:
  * - every money amount must come from this turn's tool data or the user's own message
- *   (an amount rounded to the precision it is written with still counts);
+ *   (an amount rounded to the precision it is written with still counts), or be exactly the sum
+ *   or difference of two tool amounts;
+ * - every percentage must be one a tool returned or the user wrote (rounding to one decimal);
  * - Milo must not claim it saved, edited or deleted data: it only proposes, the user confirms;
  * - no internal tool name, `<user_data>` tag or raw JSON may leak.
  * Pure: no Nest/Prisma imports.
  */
 
-export type AnswerIssueCode = 'UNGROUNDED_AMOUNT' | 'FALSE_WRITE_CLAIM' | 'INTERNAL_LEAK';
+export type AnswerIssueCode =
+  'UNGROUNDED_AMOUNT' | 'UNGROUNDED_PERCENT' | 'FALSE_WRITE_CLAIM' | 'INTERNAL_LEAK';
+
+/** The figures one turn's answer may cite. */
+export interface AnswerEvidence {
+  /** From this turn's tool results. */
+  toolAmounts: number[];
+  /** Written by the user: this message and the memories they saved. */
+  userAmounts: number[];
+  percents: number[];
+}
 
 export interface AnswerIssue {
   code: AnswerIssueCode;
@@ -37,8 +49,16 @@ const GROUPED = /^\d{1,3}(?:[., \u00A0\u202F]\d{3})+$/;
 const WRITE_CLAIM =
   /(?<![\p{L}])(?:mình|milo|em|tôi)\s+(?:đã|vừa)\s+(?:giúp\s+bạn\s+)?(?:lưu|ghi|thêm|tạo|xoá|xóa|sửa|cập\s+nhật|chuyển|nạp|rút|đánh\s+dấu)(?![\p{L}])(?:[^.!?\n]|(?<=\d)\.(?=\d)){0,60}?(?:giao\s+dịch|khoản\s+(?:chi|thu)|vào\s+sổ|sổ\s+thu\s+chi|ngân\s+sách|quỹ|mục\s+tiêu|tài\s+khoản|đã\s+mua)/iu;
 
+// Remembering is a write too: it only happens when the user approves the proposal.
+const MEMORY_CLAIM =
+  /(?<![\p{L}])(?:mình|milo|em|tôi)\s+(?:đã|vừa|sẽ)\s+(?:lưu\s+)?ghi\s+nhớ(?![\p{L}])/iu;
+
 const INTERNAL_LEAK =
-  /(?:get|compare|propose|simulate|estimate)_[a-z_]+|<\s*\/?\s*user_data|\{\s*"[A-Za-z_]+"\s*:/;
+  /(?:get|compare|propose|simulate|estimate)_[a-z_]+|<\s*\/?\s*user_(?:data|memory)|\{\s*"[A-Za-z_]+"\s*:/;
+
+// "36%", "35,7 %", "12 phần trăm".
+const STATED_PERCENT =
+  /(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)?)\s*(?:%|phần\s+trăm(?![\p{L}\p{N}]))/giu;
 
 /** Amounts under 1.000đ are noise in a VND answer ("3 đồng hồ"), never checked. */
 const MIN_CHECKED_AMOUNT = 1_000;
@@ -100,7 +120,7 @@ export function statedAmounts(text: string): StatedAmount[] {
  * Every number a tool result offers as evidence: JSON numbers, numeric strings ("450000.00")
  * and amounts written inside its text fields (`suggestedReply`, fallback text).
  */
-export function evidenceNumbers(value: unknown, out: number[] = []): number[] {
+function evidenceNumbers(value: unknown, out: number[] = []): number[] {
   if (typeof value === 'number') {
     if (Number.isFinite(value)) out.push(value);
   } else if (typeof value === 'string') {
@@ -119,15 +139,63 @@ export function evidenceNumbers(value: unknown, out: number[] = []): number[] {
   return out;
 }
 
-/** Evidence from a tool's JSON `content` string (plain text when it is not JSON). */
-export function evidenceFromToolContent(content: string, out: number[] = []): number[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content) as unknown;
-  } catch {
-    parsed = content;
+/** Percentages written in text, without their sign ("giảm 12,5%" -> 12.5). */
+export function statedPercents(text: string): Array<{ excerpt: string; value: number }> {
+  return [...text.normalize('NFC').matchAll(STATED_PERCENT)].map((match) => ({
+    excerpt: match[0],
+    value: Number(match[1]!.replace(',', '.')),
+  }));
+}
+
+/** Percentages in a tool result: `…Percent` fields and "x%" inside its texts. */
+function evidencePercents(value: unknown, out: number[], key = ''): void {
+  if (typeof value === 'number' || typeof value === 'string') {
+    if (/percent$/i.test(key) && value !== '' && Number.isFinite(Number(value))) {
+      out.push(Number(value));
+    } else if (typeof value === 'string') {
+      out.push(...statedPercents(value).map((stated) => stated.value));
+    }
+  } else if (Array.isArray(value)) {
+    for (const item of value) evidencePercents(item, out, key);
+  } else if (value !== null && typeof value === 'object') {
+    for (const [name, item] of Object.entries(value)) evidencePercents(item, out, name);
   }
-  return evidenceNumbers(parsed, out);
+}
+
+/** Adds the figures of one tool result (its JSON `content`, fallback text and UI payload). */
+export function addToolEvidence(
+  evidence: AnswerEvidence,
+  result: { content: string; fallbackText?: string; uiPayload?: unknown },
+): void {
+  let content: unknown = result.content;
+  try {
+    content = JSON.parse(result.content) as unknown;
+  } catch {
+    // Plain-text content is read as text.
+  }
+  for (const source of [content, result.fallbackText, result.uiPayload]) {
+    evidenceNumbers(source, evidence.toolAmounts);
+    evidencePercents(source, evidence.percents);
+  }
+}
+
+/** Exactly `a + b` or `|a - b|` of two different tool amounts, the simplest honest arithmetic. */
+function isSumOrDifference(readings: AmountReading[], toolAmounts: readonly number[]): boolean {
+  const amounts = [
+    ...new Set(toolAmounts.map(Math.abs).filter((amount) => amount >= MIN_CHECKED_AMOUNT)),
+  ];
+  return readings.some(({ amount }) =>
+    amounts.some((a, index) =>
+      amounts.slice(index + 1).some((b) => a + b === amount || Math.abs(a - b) === amount),
+    ),
+  );
+}
+
+function isGroundedPercent(value: number, percents: readonly number[]): boolean {
+  return percents.some((percent) => {
+    const actual = Math.abs(percent);
+    return actual === value || Math.round(actual * 10) / 10 === value;
+  });
 }
 
 /** Rounded to its written precision, or truncated ("hơn 2 triệu"), the amount matches. */
@@ -140,16 +208,23 @@ function isGrounded(readings: AmountReading[], evidence: readonly number[]): boo
   );
 }
 
-export function verifyAnswer(answer: string, evidence: readonly number[]): AnswerIssue[] {
+export function verifyAnswer(answer: string, evidence: AnswerEvidence): AnswerIssue[] {
   const text = answer.normalize('NFC');
   const issues: AnswerIssue[] = [];
   const seen = new Set<string>();
-  for (const stated of statedAmounts(text)) {
-    if (seen.has(stated.excerpt) || isGrounded(stated.readings, evidence)) continue;
-    seen.add(stated.excerpt);
-    issues.push({ code: 'UNGROUNDED_AMOUNT', excerpt: stated.excerpt });
+  const cited = [...evidence.toolAmounts, ...evidence.userAmounts];
+  for (const { excerpt, readings } of statedAmounts(text)) {
+    if (seen.has(excerpt) || isGrounded(readings, cited)) continue;
+    if (isSumOrDifference(readings, evidence.toolAmounts)) continue;
+    seen.add(excerpt);
+    issues.push({ code: 'UNGROUNDED_AMOUNT', excerpt });
   }
-  const claim = WRITE_CLAIM.exec(text);
+  for (const { excerpt, value } of statedPercents(text)) {
+    if (seen.has(excerpt) || isGroundedPercent(value, evidence.percents)) continue;
+    seen.add(excerpt);
+    issues.push({ code: 'UNGROUNDED_PERCENT', excerpt });
+  }
+  const claim = WRITE_CLAIM.exec(text) ?? MEMORY_CLAIM.exec(text);
   if (claim) issues.push({ code: 'FALSE_WRITE_CLAIM', excerpt: claim[0] });
   const leak = INTERNAL_LEAK.exec(text);
   if (leak) issues.push({ code: 'INTERNAL_LEAK', excerpt: leak[0] });
@@ -169,6 +244,12 @@ export function correctionMessage(issues: readonly AnswerIssue[]): string {
   if (amounts.length > 0) {
     lines.push(
       `- Số tiền ${amounts.map((issue) => quote(issue.excerpt)).join(', ')} không có trong dữ liệu công cụ của lượt này. Chỉ dùng đúng số liệu công cụ trả về (gọi công cụ nếu còn thiếu); không tự cộng, trừ hay ước lượng.`,
+    );
+  }
+  const percents = issues.filter((issue) => issue.code === 'UNGROUNDED_PERCENT');
+  if (percents.length > 0) {
+    lines.push(
+      `- Tỷ lệ ${percents.map((issue) => quote(issue.excerpt)).join(', ')} không có trong dữ liệu công cụ. Chỉ trích đúng tỷ lệ công cụ trả về, nếu không có thì bỏ tỷ lệ đó đi.`,
     );
   }
   const claim = issues.find((issue) => issue.code === 'FALSE_WRITE_CLAIM');

@@ -129,11 +129,10 @@ export function renderDigestEmail(
       subject: `${test ? '[Email thử] ' : ''}FinMate: Báo cáo ${periodLabel} của bạn đã sẵn sàng`,
       preheader: ready,
       eyebrow: test
-        ? { label: 'Email thử', tone: 'warning' }
-        : {
-            label: period.frequency === 'MONTHLY' ? 'Báo cáo tháng' : 'Báo cáo tuần',
-            tone: 'info',
-          },
+        ? 'Email thử'
+        : period.frequency === 'MONTHLY'
+          ? 'Báo cáo tháng'
+          : 'Báo cáo tuần',
       heading: `Báo cáo ${periodLabel} đã sẵn sàng`,
       paragraphs: [
         'Xin chào,',
