@@ -91,20 +91,21 @@ function sseResponseFromChunks(chunks: string[]): Response {
 
 function renderWorkspace() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const { unmount } = render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <MiloChatWorkspace variant="page" displayName="Minh" />
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  return { queryClient };
+  return { queryClient, unmount };
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
   setAccessToken(null);
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe('MiloChatWorkspace', () => {
@@ -389,6 +390,63 @@ describe('MiloChatWorkspace', () => {
 
     await screen.findByText('Đã lưu vào sổ giao dịch!');
     expect(approveCalls).toBe(1);
+  });
+
+  it('warns about a wallet Milo could not find until another one is chosen', async () => {
+    const warned = (reason: string, availableAccountNames: string[]) => {
+      const proposal = proposalDto(BREAKFAST, 'Ăn sáng', '20000');
+      return {
+        ...proposal,
+        payload: {
+          ...proposal.payload,
+          accountMatchWarning: {
+            requestedAccountName: 'Techcombank',
+            availableAccountNames,
+            reason,
+          },
+        },
+      };
+    };
+    let proposal = warned('not_found', ['Ví tiền mặt', 'MoMo']);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/ai/chat/stream')) return sseResponseFromChunks([proposalEvent(proposal)]);
+      if (url.includes('/accounts')) {
+        return Response.json({
+          data: [
+            { id: 'acct-1', name: 'Ví tiền mặt', isArchived: false },
+            { id: 'acct-2', name: 'MoMo', isArchived: false },
+          ],
+        });
+      }
+      const lookup = lookupResponse(url);
+      if (lookup) return lookup;
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('jwt-1');
+
+    const user = userEvent.setup();
+    const { unmount } = renderWorkspace();
+    await user.type(screen.getByLabelText('Nhắn với Milo'), 'ăn sáng 20k bằng Techcombank');
+    await user.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    const text = 'Không tìm thấy ví “Techcombank”. Vui lòng chọn lại ví trước khi lưu.';
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    await screen.findByRole('option', { name: 'MoMo' });
+    await user.selectOptions(screen.getByLabelText('Tài khoản'), 'MoMo');
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+    unmount();
+
+    proposal = warned('ambiguous', ['TCB lương', 'TCB chi tiêu']);
+    renderWorkspace();
+    await user.type(screen.getByLabelText('Nhắn với Milo'), 'ăn sáng 20k bằng Techcombank');
+    await user.click(screen.getByRole('button', { name: 'Gửi' }));
+    expect(
+      await screen.findByText(/Có nhiều ví khớp với “Techcombank”: TCB lương, TCB chi tiêu/),
+    ).toBeInTheDocument();
   });
 
   it('lets the user edit the amount before approving, and sends the edited payload', async () => {
@@ -1079,5 +1137,60 @@ describe('MiloChatWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' }));
     expect(screen.getByText(/Chào Minh! Mình là Milo/)).toBeInTheDocument();
+  });
+
+  it('stops the running turn when the user starts over or leaves, without an error message', async () => {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const signal = init!.signal!;
+        signals.push(signal);
+        // Like the browser: an aborted fetch rejects.
+        return new Promise<Response>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        });
+      }),
+    );
+    setAccessToken('jwt-1');
+    const user = userEvent.setup();
+    const { unmount } = renderWorkspace();
+    const ask = async () => {
+      await user.type(screen.getByLabelText('Nhắn với Milo'), 'hôm nay tiêu bao nhiêu');
+      await user.click(screen.getByRole('button', { name: 'Gửi' }));
+    };
+
+    await ask();
+    expect(signals[0]!.aborted).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' }));
+    expect(signals[0]!.aborted).toBe(true);
+    await waitFor(() => expect(screen.getByLabelText('Nhắn với Milo')).toBeEnabled());
+    expect(screen.queryByText('Không thể kết nối Milo lúc này.')).not.toBeInTheDocument();
+
+    // The stopped turn does not switch off the loader of the next one.
+    await ask();
+    expect(screen.getByLabelText('Nhắn với Milo')).toBeDisabled();
+    expect(signals[1]!.aborted).toBe(false);
+    unmount();
+    expect(signals[1]!.aborted).toBe(true);
+  });
+
+  it('explains what goes to the AI services until "Đã hiểu", without blocking the chat', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWorkspace();
+
+    const notice = screen.getByRole('region', { name: /được gửi cho dịch vụ AI/ });
+    expect(notice).toHaveTextContent(/dịch vụ AI bên thứ ba.*số dư tổng hợp.*Ghi nhớ/);
+    expect(notice).toHaveTextContent(/không lưu dữ liệu và không dùng dữ liệu để huấn luyện/);
+    expect(notice).toHaveTextContent(/mật khẩu và mã định danh nội bộ không được gửi/);
+    expect(notice).toHaveTextContent(/giọng nói.*hãng trình duyệt/);
+    expect(screen.getByLabelText('Nhắn với Milo')).toBeEnabled();
+
+    await user.click(within(notice).getByRole('button', { name: 'Đã hiểu' }));
+    expect(notice).not.toBeInTheDocument();
+
+    unmount();
+    renderWorkspace();
+    expect(screen.queryByRole('button', { name: 'Đã hiểu' })).not.toBeInTheDocument();
   });
 });

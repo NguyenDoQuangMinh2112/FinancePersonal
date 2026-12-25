@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxi
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { MiloMascot } from '@/components/milo/MiloMascot';
 import type { MiloMood } from '@/components/milo/milo-images';
+import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,18 +19,20 @@ import {
 } from '@/features/transactions/api';
 import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { AiPrivacyBanner } from './AiPrivacyNotice';
 import { MemoryDialog } from './MemoryDialog';
 import { streamChat } from './sse-client';
-import type {
-  ChartData,
-  ChartDataPoint,
-  ConversationDetailDto,
-  ConversationSummaryDto,
-  ProposalHistoryDto,
-  ProposalStatus,
-  SummaryCard,
-  TransactionCreateType,
-  UiPayload,
+import {
+  accountMatchWarningSchema,
+  type ChartData,
+  type ChartDataPoint,
+  type ConversationDetailDto,
+  type ConversationSummaryDto,
+  type ProposalHistoryDto,
+  type ProposalStatus,
+  type SummaryCard,
+  type TransactionCreateType,
+  type UiPayload,
 } from '@finmate/contracts';
 
 export interface MiloChatWorkspaceProps {
@@ -561,6 +564,8 @@ interface ProposalSlipProps {
   title: string;
   /** Labelled ledger lines; a line without a value is left out. */
   lines?: ReadonlyArray<readonly [label: string, value: string | null | undefined]>;
+  /** What to fix before saving, or null. */
+  warning?: string | null;
   /** Says the slip is not saved yet and until when it can be. */
   note: string;
   busy: ProposalAction | null;
@@ -577,6 +582,7 @@ interface ProposalSlipProps {
 function ProposalSlip({
   title,
   lines = [],
+  warning,
   note,
   busy,
   disabled,
@@ -591,6 +597,11 @@ function ProposalSlip({
     <div className="rounded-card border border-border bg-card">
       <div className="p-3.5">
         <p className="break-words text-[13.5px] font-semibold leading-5 text-navy-950">{title}</p>
+        {warning ? (
+          <AlertBanner tone="warning" role="status" className="mt-2 break-words">
+            {warning}
+          </AlertBanner>
+        ) : null}
         {editing ? (
           <div className="mt-3 space-y-2.5">{children}</div>
         ) : shownLines.length > 0 ? (
@@ -774,6 +785,15 @@ function ApprovalCard(props: ApprovalCardProps) {
   );
 }
 
+/** Asks the user to pick a wallet when the one they named could not be told apart or found. */
+function accountWarningText(payload: Record<string, unknown>): string | null {
+  const { success, data } = accountMatchWarningSchema.safeParse(payload.accountMatchWarning);
+  if (!success) return null;
+  return data.reason === 'ambiguous'
+    ? `Có nhiều ví khớp với “${data.requestedAccountName}”: ${data.availableAccountNames.join(', ')}. Vui lòng kiểm tra lại ví trước khi lưu.`
+    : `Không tìm thấy ví “${data.requestedAccountName}”. Vui lòng chọn lại ví trước khi lưu.`;
+}
+
 function TransactionApprovalCard({
   proposal,
   busy,
@@ -827,6 +847,10 @@ function TransactionApprovalCard({
         ['Tài khoản', lookups.accounts.find((account) => account.id === payload.accountId)?.name],
         ['Ngày', payload.transactionDate && formatDateVi(payload.transactionDate)],
       ]}
+      // Settled once another wallet is chosen; closing the form drops that choice.
+      warning={
+        isEditing && accountId !== payload.accountId ? null : accountWarningText(proposal.payload)
+      }
       note={approvalNote(proposal.expiresAt)}
       busy={busy}
       disabled={disabled}
@@ -1089,6 +1113,8 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     () => sessionStorage.getItem(CONVERSATION_STORAGE_KEY) !== null,
   );
   const listRef = useRef<HTMLDivElement>(null);
+  /** The turn being streamed; aborting it also stops the work on the server. */
+  const streamRef = useRef<AbortController | null>(null);
   const inputId = useId();
   const showExamples = !restoring && !messages.some((message) => message.role === 'user');
 
@@ -1174,9 +1200,21 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     };
   }, []);
 
+  useEffect(() => () => streamRef.current?.abort(), []);
+
+  const stopStream = () => {
+    streamRef.current?.abort();
+    streamRef.current = null;
+    setIsSending(false);
+    setStatusMessage(null);
+  };
+
   const send = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || isSending) return;
+    stopStream();
+    const stream = new AbortController();
+    streamRef.current = stream;
     setInput('');
     setIsSending(true);
     setStatusMessage(null);
@@ -1210,6 +1248,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
       await streamChat({
         conversationId: conversationIdRef.current,
         message: trimmed,
+        signal: stream.signal,
         onEvent: (event) => {
           if (event.event === 'status') {
             setStatusMessage(event.data.message);
@@ -1237,6 +1276,8 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         },
       });
     } catch (error) {
+      // Stopped on purpose: there is no failure to report.
+      if (stream.signal.aborted) return;
       setMessages((current) => [
         ...current,
         {
@@ -1247,8 +1288,8 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         },
       ]);
     } finally {
-      setIsSending(false);
-      setStatusMessage(null);
+      // A newer turn may already own the loader.
+      if (streamRef.current === stream) stopStream();
     }
   };
 
@@ -1340,6 +1381,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
     setHistoryOpen(false);
     try {
       const conversation = await apiRequest<ConversationDetailDto>(`/ai/conversations/${id}`);
+      stopStream();
       conversationIdRef.current = id;
       sessionStorage.setItem(CONVERSATION_STORAGE_KEY, id);
       const restored = toChatMessages(conversation);
@@ -1360,6 +1402,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   };
 
   const startNewConversation = () => {
+    stopStream();
     conversationIdRef.current = undefined;
     sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
     setMessages([welcomeMessage()]);
@@ -1485,6 +1528,8 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
       </div>
 
       {memoryOpen ? <MemoryDialog onClose={() => setMemoryOpen(false)} /> : null}
+
+      <AiPrivacyBanner />
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto max-w-[720px] space-y-5">

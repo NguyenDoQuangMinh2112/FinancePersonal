@@ -99,8 +99,9 @@ export function BudgetAiSuggestModal({
     <Modal title="Milo gợi ý ngân sách" onClose={close}>
       <div className="space-y-3">
         <p className="text-[12.5px] leading-5 text-text-secondary">
-          Milo tính mức chi trung bình 3 tháng gần đây cho từng danh mục rồi làm tròn đẹp. Bạn có
-          thể sửa từng con số hoặc bỏ chọn danh mục trước khi bấm Áp dụng.
+          Milo tính mức chi trung bình 3 tháng trọn vẹn gần nhất cho từng danh mục rồi làm tròn.
+          Tháng chưa hết không được tính. Bạn có thể sửa từng con số hoặc bỏ chọn danh mục trước khi
+          bấm Áp dụng.
         </p>
 
         {loading ? <MiloLoader variant="chat" message="Milo đang tính gợi ý ngân sách..." /> : null}
@@ -113,8 +114,8 @@ export function BudgetAiSuggestModal({
 
         {rows && rows.length === 0 && !loading ? (
           <p className="text-[12.5px] text-text-secondary">
-            Chưa có dữ liệu chi tiêu 3 tháng gần đây để gợi ý ngân sách. Hãy ghi vài giao dịch rồi
-            thử lại nhé!
+            Chưa có dữ liệu chi tiêu trong 3 tháng trọn vẹn gần nhất để gợi ý ngân sách. Tháng này
+            chưa hết nên chưa được tính.
           </p>
         ) : null}
 
