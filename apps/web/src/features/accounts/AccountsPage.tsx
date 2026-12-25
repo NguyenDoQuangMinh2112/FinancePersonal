@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
   ArchiveRestore,
   ArrowLeftRight,
   ChevronDown,
-  Landmark,
   LoaderCircle,
   Pencil,
   Plus,
@@ -27,7 +26,6 @@ import { PageGuide } from '@/components/ui/page-guide';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { Modal } from '@/features/goals/components/Modal';
-import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { ACCOUNT_TYPE_LABELS, formatVndMoney } from '@/features/transactions/format';
 import { ApiError, getApiErrorMessage } from '@/lib/api-client';
@@ -59,8 +57,45 @@ function parseTypeFilter(value: string | null): TypeFilter {
   return ACCOUNT_TYPES.find((type) => type === value) ?? 'ALL';
 }
 
+interface AccountRowProps {
+  account: AccountDto;
+  heading: 'h2' | 'h3';
+  /** Row actions: right of the balance from lg, on one line of their own below it. */
+  children: ReactNode;
+}
+
+function AccountRow({ account, heading: Heading, children }: AccountRowProps) {
+  return (
+    <article
+      aria-labelledby={`account-${account.id}-name`}
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:px-5"
+    >
+      <AccountTypeIcon type={account.type} color={account.color} />
+      <div className="min-w-0 flex-1">
+        <Heading
+          id={`account-${account.id}-name`}
+          className="truncate text-sm font-semibold text-navy-950"
+        >
+          <Link to={`/accounts/${account.id}`} className="hover:text-primary hover:underline">
+            {account.name}
+          </Link>
+        </Heading>
+        <p className="text-[12px] leading-4 text-text-secondary">
+          {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+        </p>
+      </div>
+      <p className="shrink-0 font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950 tabular-nums">
+        {formatVndMoney(account.balance)}
+      </p>
+      <div className="flex w-full gap-1 max-sm:justify-between max-sm:[&_svg]:hidden sm:justify-end lg:ml-4 lg:w-[380px]">
+        {children}
+      </div>
+    </article>
+  );
+}
+
 /**
- * `/accounts` — money sources with live balances (DESIGN_SYSTEM §9.5). Every
+ * `/accounts`: money sources with live balances (DESIGN_SYSTEM §9.5). Every
  * figure comes from `GET /accounts`; the type filter is URL-synced (`?type=`).
  */
 export function AccountsPage() {
@@ -153,37 +188,19 @@ export function AccountsPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-5xl space-y-5">
-        <section
-          aria-labelledby="accounts-page-heading"
-          className="relative overflow-hidden rounded-card border border-[#c9d6fb] p-5 shadow-card sm:p-6"
-          style={{
-            backgroundImage:
-              'radial-gradient(360px 200px at 92% 0%, rgba(79, 125, 243, 0.22), transparent 70%), radial-gradient(320px 180px at 0% 100%, rgba(53, 185, 151, 0.12), transparent 72%), linear-gradient(120deg, #e6edff 0%, #f3f6ff 52%, #eefaf5 100%)',
-          }}
-        >
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#4f7df3_0%,#3e6be0_100%)] text-white shadow-[0_10px_22px_rgba(62,107,224,0.28)]"
+      <div className="space-y-5">
+        <section aria-labelledby="accounts-page-heading" className="ledger-rule">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h1
+                id="accounts-page-heading"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                <Landmark className="size-6" strokeWidth={2} />
-              </span>
-              <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-info-text">
-                  Nguồn tiền
-                </p>
-                <h1
-                  id="accounts-page-heading"
-                  className="mt-0.5 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
-                >
-                  Tài khoản
-                </h1>
-                <p className="mt-0.5 max-w-[520px] text-sm leading-5 text-text-secondary">
-                  Số dư trực tiếp của tiền mặt, ngân hàng, ví điện tử và tiết kiệm.
-                </p>
-              </div>
+                Tài khoản
+              </h1>
+              <p className="mt-1 text-sm leading-5 text-text-secondary">
+                Số dư trực tiếp của tiền mặt, ngân hàng, ví điện tử và tiết kiệm.
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => openTransfer(null)}>
@@ -202,7 +219,7 @@ export function AccountsPage() {
           id="accounts"
           summary="Mỗi tài khoản là một nơi giữ tiền của bạn: tiền mặt, ngân hàng, ví điện tử hoặc tiết kiệm. Số dư được tính tự động từ giao dịch và chuyển khoản."
           steps={[
-            'Thêm một tài khoản cho mỗi nơi giữ tiền, với số dư ban đầu là số tiền đang có — số này không được tính là thu nhập.',
+            'Thêm một tài khoản cho mỗi nơi giữ tiền, với số dư ban đầu là số tiền đang có; số này không được tính là thu nhập.',
             'Số dư hiện tại = số dư ban đầu + thu nhập + hoàn tiền − chi tiêu + chuyển vào − chuyển ra. Mở một tài khoản để xem từng phần.',
             'Chuyển khoản giữa hai tài khoản của bạn chỉ đổi chỗ tiền: bên này giảm, bên kia tăng đúng bằng nhau, nên không phải thu nhập hay chi tiêu.',
             'Tổng tài sản ròng cộng số dư mọi tài khoản đang hoạt động; Tiền khả dụng thì không gồm tài khoản Tiết kiệm.',
@@ -220,17 +237,34 @@ export function AccountsPage() {
         ) : (
           <>
             {summary ? (
-              <section aria-label="Tổng quan số dư" className="grid gap-4 sm:grid-cols-2">
-                <SummaryTile
-                  label="Tổng tài sản ròng"
-                  value={formatVndMoney(summary.totalBalance)}
-                  hint="Tổng số dư các tài khoản đang hoạt động."
-                />
-                <SummaryTile
-                  label="Tiền khả dụng"
-                  value={formatVndMoney(summary.liquidBalance)}
-                  hint="Không gồm tài khoản tiết kiệm."
-                />
+              <section
+                aria-label="Tổng quan số dư"
+                className="rounded-card border border-border bg-card"
+              >
+                <dl className="grid divide-y divide-border sm:grid-cols-[1.4fr_1fr] sm:divide-x sm:divide-y-0">
+                  <div className="min-w-0 p-4">
+                    <dt className="text-[12px] font-medium leading-4 text-text-secondary">
+                      Tổng tài sản ròng
+                    </dt>
+                    <dd className="mt-1 break-words font-display text-[24px] font-bold leading-8 tracking-[-0.015em] text-navy-950 tabular-nums sm:text-[26px]">
+                      {formatVndMoney(summary.totalBalance)}
+                    </dd>
+                    <dd className="mt-0.5 text-[12px] leading-4 text-text-secondary">
+                      Tổng số dư các tài khoản đang hoạt động.
+                    </dd>
+                  </div>
+                  <div className="min-w-0 p-4">
+                    <dt className="text-[12px] font-medium leading-4 text-text-secondary">
+                      Tiền khả dụng
+                    </dt>
+                    <dd className="mt-1 break-words font-display text-[16px] font-bold leading-8 tracking-[-0.015em] text-navy-950 tabular-nums">
+                      {formatVndMoney(summary.liquidBalance)}
+                    </dd>
+                    <dd className="mt-0.5 text-[12px] leading-4 text-text-secondary">
+                      Không gồm tài khoản tiết kiệm.
+                    </dd>
+                  </div>
+                </dl>
               </section>
             ) : null}
 
@@ -238,7 +272,7 @@ export function AccountsPage() {
               <MiloEmptyState
                 mood="welcome"
                 title="Thêm tài khoản đầu tiên"
-                description="Mỗi tài khoản có số dư ban đầu — đó là tiền bạn đang có, không được tính là thu nhập. Hãy bắt đầu với nơi bạn hay dùng nhất, ví dụ ví tiền mặt hoặc tài khoản ngân hàng; sau đó bạn có thể ghi giao dịch vào đó."
+                description="Mỗi tài khoản có số dư ban đầu, đó là tiền bạn đang có, không được tính là thu nhập. Hãy bắt đầu với nơi bạn hay dùng nhất, ví dụ ví tiền mặt hoặc tài khoản ngân hàng; sau đó bạn có thể ghi giao dịch vào đó."
                 action={
                   <Button type="button" size="sm" onClick={() => setFormAccount(null)}>
                     <Plus className="size-4" aria-hidden="true" />
@@ -251,7 +285,7 @@ export function AccountsPage() {
                 <div
                   role="group"
                   aria-label="Lọc theo loại tài khoản"
-                  className="flex flex-wrap gap-2"
+                  className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto p-1"
                 >
                   {FILTERS.map((filter) => {
                     const pressed = typeFilter === filter.value;
@@ -262,9 +296,9 @@ export function AccountsPage() {
                         aria-pressed={pressed}
                         onClick={() => setTypeFilter(filter.value)}
                         className={cn(
-                          'rounded-pill border px-3 py-1.5 text-[12.5px] font-semibold transition-colors',
+                          'inline-flex h-11 shrink-0 items-center rounded-control border px-3.5 text-[12.5px] font-semibold transition-colors lg:h-10',
                           pressed
-                            ? 'border-primary bg-info-bg text-primary'
+                            ? 'border-primary bg-info-bg text-info-text'
                             : 'border-border bg-card text-text-secondary hover:bg-surface-hover',
                         )}
                       >
@@ -275,7 +309,7 @@ export function AccountsPage() {
                 </div>
 
                 {active.length === 0 ? (
-                  <section className="rounded-card border border-border bg-card px-6 py-8 text-center shadow-card">
+                  <section className="rounded-card border border-border bg-card px-6 py-8 text-center">
                     <p className="text-sm font-semibold text-navy-950">
                       {typeFilter === 'ALL'
                         ? 'Chưa có tài khoản đang hoạt động'
@@ -295,99 +329,71 @@ export function AccountsPage() {
                 ) : (
                   <section
                     aria-label="Tài khoản đang hoạt động"
-                    className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                    className="divide-y divide-border rounded-card border border-border bg-card"
                   >
                     {active.map((account) => (
-                      <article
-                        key={account.id}
-                        aria-labelledby={`account-${account.id}-name`}
-                        className="flex flex-col rounded-card border border-border bg-card p-4 shadow-card"
-                      >
-                        <div className="flex items-start gap-3">
-                          <AccountTypeIcon type={account.type} color={account.color} />
-                          <div className="min-w-0 flex-1">
-                            <h3
-                              id={`account-${account.id}-name`}
-                              className="truncate text-sm font-semibold text-navy-950"
-                            >
-                              <Link
-                                to={`/accounts/${account.id}`}
-                                className="hover:text-primary hover:underline"
-                              >
-                                {account.name}
-                              </Link>
-                            </h3>
-                            <p className="text-[12px] leading-4 text-text-secondary">
-                              {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
-                            </p>
-                          </div>
-                        </div>
-                        <p className="mt-3 font-display text-[22px] font-extrabold leading-8 tracking-[-0.015em] text-navy-950 tabular-nums">
-                          {formatVndMoney(account.balance)}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-1 border-t border-border pt-3">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Chuyển khoản từ ${account.name}`}
-                            onClick={() => openTransfer(account.id)}
-                          >
-                            <ArrowLeftRight className="size-4" aria-hidden="true" />
-                            Chuyển
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Sửa tài khoản ${account.name}`}
-                            onClick={() => setFormAccount(account)}
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                            Sửa
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Lưu trữ tài khoản ${account.name}`}
-                            disabled={archiveMutation.isPending}
-                            onClick={() =>
-                              archiveMutation.mutate({ id: account.id, isArchived: true })
-                            }
-                          >
-                            <Archive className="size-4" aria-hidden="true" />
-                            Lưu trữ
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="text-danger-text hover:bg-danger-bg"
-                            aria-label={`Xoá tài khoản ${account.name}`}
-                            onClick={() => {
-                              setDeleteError(null);
-                              setDeleteTarget(account);
-                            }}
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                            Xoá
-                          </Button>
-                        </div>
-                      </article>
+                      <AccountRow key={account.id} account={account} heading="h2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Chuyển khoản từ ${account.name}`}
+                          onClick={() => openTransfer(account.id)}
+                        >
+                          <ArrowLeftRight className="size-4" aria-hidden="true" />
+                          Chuyển
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Sửa tài khoản ${account.name}`}
+                          onClick={() => setFormAccount(account)}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                          Sửa
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Lưu trữ tài khoản ${account.name}`}
+                          disabled={archiveMutation.isPending}
+                          onClick={() =>
+                            archiveMutation.mutate({ id: account.id, isArchived: true })
+                          }
+                        >
+                          <Archive className="size-4" aria-hidden="true" />
+                          Lưu trữ
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-danger-text hover:bg-danger-bg"
+                          aria-label={`Xoá tài khoản ${account.name}`}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget(account);
+                          }}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                          Xoá
+                        </Button>
+                      </AccountRow>
                     ))}
                   </section>
                 )}
 
                 {archived.length > 0 ? (
-                  <section className="rounded-card border border-border bg-card shadow-card">
+                  <section className="rounded-card border border-border bg-card">
                     <h2>
                       <button
                         type="button"
                         aria-expanded={showArchived}
                         aria-controls="archived-accounts-list"
                         onClick={() => setShowArchived((current) => !current)}
-                        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-semibold text-navy-950 sm:px-6"
+                        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-semibold text-navy-950 sm:px-5"
                       >
                         Tài khoản đã lưu trữ ({archived.length})
                         <ChevronDown
@@ -405,26 +411,8 @@ export function AccountsPage() {
                         className="divide-y divide-border border-t border-border"
                       >
                         {archived.map((account) => (
-                          <li
-                            key={account.id}
-                            className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-                          >
-                            <div className="flex min-w-0 items-center gap-3">
-                              <AccountTypeIcon type={account.type} color={account.color} />
-                              <div className="min-w-0">
-                                <Link
-                                  to={`/accounts/${account.id}`}
-                                  className="block truncate text-sm font-semibold text-navy-950 hover:text-primary hover:underline"
-                                >
-                                  {account.name}
-                                </Link>
-                                <p className="text-[12px] text-text-secondary tabular-nums">
-                                  {ACCOUNT_TYPE_LABELS[account.type] ?? account.type} ·{' '}
-                                  {formatVndMoney(account.balance)}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex gap-1">
+                          <li key={account.id}>
+                            <AccountRow account={account} heading="h3">
                               <Button
                                 type="button"
                                 variant="outline"
@@ -452,7 +440,7 @@ export function AccountsPage() {
                                 <Trash2 className="size-4" aria-hidden="true" />
                                 Xoá
                               </Button>
-                            </div>
+                            </AccountRow>
                           </li>
                         ))}
                       </ul>

@@ -62,20 +62,15 @@ export function LazyErrorFallback({
       role="alert"
       data-skeleton-error="true"
       className={cn(
-        'flex flex-col items-center justify-center rounded-card border border-dashed border-border-strong bg-surface-subtle px-4 text-center',
+        'flex flex-col items-center justify-center rounded-card border border-border bg-card px-4 text-center',
         compact ? 'gap-2 py-6' : 'gap-2.5 px-6 py-10',
         className,
       )}
     >
-      <span
+      <CircleAlert
+        className={cn('text-danger-text', compact ? 'size-5' : 'size-6')}
         aria-hidden="true"
-        className={cn(
-          'flex items-center justify-center rounded-inner bg-danger-bg text-danger-text',
-          compact ? 'size-9' : 'size-11',
-        )}
-      >
-        <CircleAlert className={compact ? 'size-4' : 'size-5'} aria-hidden="true" />
-      </span>
+      />
       <p
         className={cn(
           'font-display font-bold text-navy-950',
@@ -89,7 +84,7 @@ export function LazyErrorFallback({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-primary px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-primary-hover"
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover lg:h-10"
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
           Thử lại
@@ -98,7 +93,7 @@ export function LazyErrorFallback({
           <button
             type="button"
             onClick={onReload}
-            className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+            className="inline-flex h-11 items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
           >
             Tải lại trang
           </button>
@@ -118,7 +113,6 @@ export function PageLoadError({ onRetry }: { onRetry: () => void }) {
           description="Trang chưa tải được. Kiểm tra kết nối mạng rồi thử lại."
           onRetry={onRetry}
           onReload={() => window.location.reload()}
-          className="bg-card shadow-card"
         />
       </div>
     </div>
@@ -148,7 +142,7 @@ export function LazyDialogError({ onRetry, onClose, title, description }: LazyDi
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-navy-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
       role="presentation"
     >
       <div
@@ -169,7 +163,7 @@ export function LazyDialogError({ onRetry, onClose, title, description }: LazyDi
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+              className="inline-flex h-11 items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
             >
               Đóng
             </button>

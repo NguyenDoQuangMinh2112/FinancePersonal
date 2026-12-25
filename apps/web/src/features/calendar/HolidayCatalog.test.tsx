@@ -110,10 +110,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Calendar — Vietnamese holiday catalog (D20)', () => {
+describe('Calendar: Vietnamese holiday catalog (D20)', () => {
   it('lists the visible year by group and links holidays that are already added', async () => {
     const calls = stubApi(catalogOnly);
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     const card = await findCard();
     expect(within(card).getByText('Danh mục ngày lễ Việt Nam · Năm 2027')).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
       }
       return undefined;
     });
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     const card = await findCard();
     await user.click(await within(card).findByRole('checkbox', { name: 'Tết Nguyên Đán' }));
@@ -200,7 +200,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
       }
       return catalogOnly(method, url, undefined);
     });
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     const card = await findCard();
     await user.selectOptions(
@@ -227,7 +227,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
         ? apiError(409, 'HOLIDAY_ALREADY_ADDED', { eventId: 'evt-tet-existing' })
         : catalogOnly(method, url, undefined),
     );
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     const card = await findCard();
     await user.click(await within(card).findByRole('checkbox', { name: 'Tết Nguyên Đán' }));
@@ -249,7 +249,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
     const calls = stubApi((_method, url) =>
       url.pathname === CATALOG_PATH ? apiError(422, 'HOLIDAY_KEY_INVALID') : undefined,
     );
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     const card = await findCard();
     expect(
@@ -264,7 +264,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
   it('can be dismissed and reopened', async () => {
     const user = userEvent.setup();
     stubApi(catalogOnly);
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     await user.click(
       within(await findCard()).getByRole('button', { name: 'Ẩn thẻ Ngày lễ Việt Nam' }),
@@ -276,7 +276,7 @@ describe('Calendar — Vietnamese holiday catalog (D20)', () => {
   });
 });
 
-describe('Calendar — “Tạo bằng trợ lý” (D20)', () => {
+describe('Calendar: “Tạo bằng trợ lý” (D20)', () => {
   const DRAFT: AgentEventDraftDto = {
     id: 'draft-1',
     status: 'PENDING',
@@ -325,7 +325,7 @@ describe('Calendar — “Tạo bằng trợ lý” (D20)', () => {
       }
       return catalogOnly(method, url, body);
     });
-    renderApp('/calendar');
+    renderApp('/calendar?month=2027-03');
 
     await user.click(await screen.findByRole('button', { name: 'Tạo bằng trợ lý' }));
     const dialog = await screen.findByRole('dialog', { name: 'Tạo sự kiện bằng trợ lý' });
@@ -338,7 +338,7 @@ describe('Calendar — “Tạo bằng trợ lý” (D20)', () => {
     const title = await within(dialog).findByLabelText('Tiêu đề');
     expect(title).toHaveValue('Sinh nhật mẹ');
     expect(
-      within(dialog).getByText('Chưa ghi rõ năm — đã dùng năm gần nhất: 2027.'),
+      within(dialog).getByText('Chưa ghi rõ năm, đã dùng năm gần nhất: 2027.'),
     ).toBeInTheDocument();
     await user.clear(title);
     await user.type(title, 'Sinh nhật mẹ 60 tuổi');

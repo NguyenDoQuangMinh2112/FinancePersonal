@@ -48,6 +48,19 @@ describe('lazy component loading', () => {
     expect(loader).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the state of a component that was mounted before its chunk arrived', async () => {
+    const Field = (_props: { version: number }) => <input aria-label="Ghi chú" />;
+    const Page = createLazyComponent<{ version: number }>(() =>
+      Promise.resolve({ default: Field }),
+    );
+    const { rerender } = render(<Page version={1} />);
+    fireEvent.change(await screen.findByLabelText('Ghi chú'), { target: { value: 'đang nhập' } });
+
+    rerender(<Page version={2} />);
+
+    expect(screen.getByLabelText('Ghi chú')).toHaveValue('đang nhập');
+  });
+
   it('clears a failed request so an explicit retry fetches the chunk again', async () => {
     const first = deferred<ComponentModule<object>>();
     const second = deferred<ComponentModule<object>>();

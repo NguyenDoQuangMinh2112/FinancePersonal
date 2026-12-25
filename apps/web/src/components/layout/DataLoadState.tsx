@@ -24,7 +24,7 @@ export function DataLoadState({
         role="status"
         aria-live="polite"
         aria-busy={loading ? true : undefined}
-        className="rounded-card border border-border bg-card px-5 py-10 text-center shadow-card"
+        className="rounded-card border border-border bg-card px-5 py-10 text-center"
       >
         {loading ? (
           <MiloLoader variant="section" message={label} className="py-0" />

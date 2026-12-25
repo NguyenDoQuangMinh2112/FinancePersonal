@@ -11,7 +11,7 @@ import { reminderToValue, valueToReminder } from '@/features/calendar/holidays-a
 import type { EventCategory } from '@/features/calendar/types';
 
 export const DRAFT_TEXTAREA_CLASS =
-  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] disabled:bg-surface-subtle';
+  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary disabled:bg-surface-subtle';
 
 /** Editable copy of an event draft in local wall-clock terms (all-day end date is inclusive). */
 export interface DraftFormValues {

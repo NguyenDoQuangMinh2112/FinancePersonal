@@ -1,13 +1,12 @@
-import { CheckCircle2, CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
+import { AlertBanner, type AlertBannerTone } from '@/components/ui/alert-banner';
 import { formatVnd } from '@/features/dashboard/format';
 import { BudgetOverrunBanner } from '@/features/milo/BudgetOverrunBanner';
 import { cn } from '@/lib/utils';
 import { formatDateViShort } from './daily-budget-format';
 import type { DailyBudgetPlan } from './types';
 
-type SummaryTone = 'default' | 'primary' | 'warning' | 'danger';
-type ReminderTone = 'danger' | 'warning' | 'info' | 'success';
+type SummaryTone = 'default' | 'warning' | 'danger';
 
 interface SummaryItem {
   label: string;
@@ -17,43 +16,16 @@ interface SummaryItem {
 }
 
 interface Reminder {
-  tone: ReminderTone;
+  tone: AlertBannerTone;
   title: string;
   body: string;
   showAdjustedDays: boolean;
 }
 
 const SUMMARY_TONES: Record<SummaryTone, string> = {
-  default: 'border-border bg-card',
-  primary: 'border-[#d9d3ff] bg-[#f7f5ff]',
-  warning: 'border-warning/35 bg-warning-bg/70',
-  danger: 'border-danger/30 bg-danger-bg/70',
-};
-
-const REMINDER_TONES: Record<
-  ReminderTone,
-  { icon: LucideIcon; container: string; iconWrap: string }
-> = {
-  danger: {
-    icon: CircleAlert,
-    container: 'border-danger/30 bg-danger-bg text-danger-text',
-    iconWrap: 'bg-white/70 text-danger-text',
-  },
-  warning: {
-    icon: TriangleAlert,
-    container: 'border-warning/35 bg-warning-bg text-warning-text',
-    iconWrap: 'bg-white/70 text-warning-text',
-  },
-  info: {
-    icon: Info,
-    container: 'border-[#d9d3ff] bg-[#f7f5ff] text-navy-950',
-    iconWrap: 'bg-white/80 text-primary',
-  },
-  success: {
-    icon: CheckCircle2,
-    container: 'border-success/25 bg-success-bg text-success-text',
-    iconWrap: 'bg-white/70 text-success-text',
-  },
+  default: 'text-navy-950',
+  warning: 'text-warning-text',
+  danger: 'text-danger-text',
 };
 
 function buildSummaryItems(plan: DailyBudgetPlan): SummaryItem[] {
@@ -92,19 +64,19 @@ function buildSummaryItems(plan: DailyBudgetPlan): SummaryItem[] {
   return [
     {
       label: 'Hạn mức hôm nay',
-      value: hasToday ? formatVnd(plan.todayAllowance ?? 0) : '—',
+      value: hasToday ? formatVnd(plan.todayAllowance ?? 0) : 'Ngoài kỳ',
       hint: todayAllowanceHint,
-      tone: hasToday ? 'primary' : 'default',
+      tone: 'default',
     },
     {
       label: 'Đã chi hôm nay',
-      value: hasToday ? formatVnd(plan.spentToday) : '—',
+      value: hasToday ? formatVnd(plan.spentToday) : 'Ngoài kỳ',
       hint: spentHint,
       tone: isOverToday ? 'danger' : 'default',
     },
     {
       label: 'Ngày mai',
-      value: plan.tomorrowAllowance !== null ? formatVnd(plan.tomorrowAllowance) : '—',
+      value: plan.tomorrowAllowance !== null ? formatVnd(plan.tomorrowAllowance) : 'Ngoài kỳ',
       hint: tomorrowHint,
       tone: plan.tomorrowReduced ? 'warning' : 'default',
     },
@@ -154,7 +126,7 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
   if (plan.status === 'NOT_STARTED') {
     return {
       tone: 'info',
-      title: `Kỳ ngân sách bắt đầu từ ${plan.periodStart ? formatDateViShort(plan.periodStart) : '—'}`,
+      title: `Kỳ ngân sách bắt đầu từ ${plan.periodStart ? formatDateViShort(plan.periodStart) : 'ngày đã chọn'}`,
       body: `Hạn mức dự kiến ${formatVnd(plan.baseDailyAllowance)}/ngày trong ${plan.config.days} ngày. Lịch sẽ tự cập nhật khi có khoản chi.`,
       showAdjustedDays: false,
     };
@@ -197,13 +169,13 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
 }
 
 /**
- * Overview for the enabled daily-budget feature: four summary cards plus the
- * reminder banner explaining overspend adjustments for upcoming calendar days.
+ * Overview for the enabled daily-budget feature: one summary panel led by today's
+ * allowance, plus the reminder banner explaining overspend adjustments for
+ * upcoming calendar days.
  */
 export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
   const items = buildSummaryItems(plan);
   const reminder = buildReminder(plan);
-  const ReminderIcon = REMINDER_TONES[reminder.tone].icon;
   const adjustedDays = plan.futureReducedDays;
   const visibleAdjustedDays = adjustedDays.slice(0, 6);
   const isOverrun =
@@ -214,13 +186,13 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
         {visibleAdjustedDays.map((day) => (
           <li
             key={day.date}
-            className="rounded-pill bg-white/75 px-2.5 py-0.5 text-[10.5px] font-semibold leading-4 tabular-nums"
+            className="rounded-control border border-border bg-card px-2 py-0.5 text-[11px] font-semibold leading-4 tabular-nums"
           >
             {formatDateViShort(day.date).slice(0, 5)} · {formatVnd(day.allowance)}
           </li>
         ))}
         {adjustedDays.length > visibleAdjustedDays.length && (
-          <li className="rounded-pill bg-white/60 px-2.5 py-0.5 text-[10.5px] font-semibold leading-4">
+          <li className="px-1 py-0.5 text-[11px] font-semibold leading-4">
             +{adjustedDays.length - visibleAdjustedDays.length} ngày
           </li>
         )}
@@ -231,29 +203,27 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
     <div className="space-y-4">
       <section
         aria-label="Tóm tắt hạn mức ngày"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="divide-y divide-border rounded-card border border-border bg-card md:grid md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:divide-x md:divide-y-0"
       >
-        {items.map((item) => (
+        {items.map((item, index) => (
+          // Below md each figure is a ledger row (label left, amount right); from md, a column.
           <div
             key={item.label}
             role="group"
             aria-label={item.label}
-            className={cn('rounded-card border p-4 shadow-card', SUMMARY_TONES[item.tone])}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2.5 md:block md:py-3.5 xl:px-5"
           >
-            <p className="text-[11.5px] font-semibold text-text-secondary">{item.label}</p>
+            <p className="text-[12px] font-semibold text-text-secondary">{item.label}</p>
             <p
               className={cn(
-                'mt-1 font-display text-[20px] font-extrabold leading-7 tracking-[-0.02em] tabular-nums sm:text-[22px]',
-                item.tone === 'danger'
-                  ? 'text-danger-text'
-                  : item.tone === 'warning'
-                    ? 'text-warning-text'
-                    : 'text-navy-950',
+                'row-span-2 font-display font-extrabold tracking-[-0.02em] tabular-nums md:mt-0.5',
+                index === 0 ? 'text-[26px] leading-9 sm:text-[30px]' : 'text-[17px] leading-7',
+                SUMMARY_TONES[item.tone],
               )}
             >
               {item.value}
             </p>
-            <p className="mt-0.5 text-[11px] leading-4 text-text-secondary">{item.hint}</p>
+            <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">{item.hint}</p>
           </div>
         ))}
       </section>
@@ -272,31 +242,15 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
           {adjustedDaysList}
         </BudgetOverrunBanner>
       ) : (
-        <section
+        <AlertBanner
+          tone={reminder.tone}
+          title={reminder.title}
+          role="region"
           aria-label="Nhắc nhở hạn mức ngày"
-          className={cn(
-            'rounded-card border p-3.5 shadow-card sm:p-4',
-            REMINDER_TONES[reminder.tone].container,
-          )}
         >
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'flex size-9 shrink-0 items-center justify-center rounded-inner',
-                REMINDER_TONES[reminder.tone].iconWrap,
-              )}
-            >
-              <ReminderIcon className="size-[18px]" strokeWidth={2} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-[14px] font-bold leading-5">{reminder.title}</p>
-              <p className="mt-0.5 text-[12px] leading-5 opacity-90">{reminder.body}</p>
-
-              {adjustedDaysList ? <div className="mt-2">{adjustedDaysList}</div> : null}
-            </div>
-          </div>
-        </section>
+          <p>{reminder.body}</p>
+          {adjustedDaysList ? <div className="mt-2">{adjustedDaysList}</div> : null}
+        </AlertBanner>
       )}
 
       <p className="text-[11.5px] leading-[18px] text-text-secondary">

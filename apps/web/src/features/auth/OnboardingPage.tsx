@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ClipboardList, LoaderCircle, Sparkles, Wallet } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { Navigate, useNavigate } from 'react-router';
 import { BrandLogo } from '@/components/brand/BrandMark';
@@ -20,16 +20,13 @@ import {
 } from './onboarding-schema';
 import { detectBrowserTimezone, timezoneOptionsWith } from './timezones';
 
-const NEXT_STEPS = [
-  { icon: Wallet, label: 'Ghi giao dịch đầu tiên' },
-  { icon: ClipboardList, label: 'Đặt ngân sách tháng' },
-  { icon: Sparkles, label: 'Thử Trợ lý AI' },
-] as const;
+const NEXT_STEPS = ['Ghi giao dịch đầu tiên', 'Đặt ngân sách tháng', 'Thử Trợ lý AI'] as const;
+
+const SETUP_STEPS = ['Xác nhận hồ sơ', 'Tài khoản đầu tiên', 'Bắt đầu'] as const;
 
 /**
- * Onboarding — docs/DESIGN_SYSTEM.md §9.16: confirm profile, optionally add the
- * first account, then start at `/dashboard`. Already-onboarded users are sent
- * straight to the Dashboard.
+ * Onboarding: confirm profile, optionally add the first account, then start at
+ * `/dashboard`. Already-onboarded users are sent straight to the Dashboard.
  */
 export function OnboardingPage() {
   const { user, completeOnboarding } = useAuth();
@@ -123,55 +120,39 @@ export function OnboardingPage() {
         <main className="mx-auto mt-8 w-full max-w-[760px] flex-1 sm:mt-10">
           <section
             aria-labelledby="onboarding-welcome-heading"
-            className="relative overflow-hidden rounded-card border border-[#f5d5ae] px-5 py-6 text-center shadow-card sm:px-8 sm:py-7"
-            style={{
-              backgroundImage:
-                'radial-gradient(300px 160px at 88% 0%, rgba(245, 166, 36, 0.24), transparent 70%), radial-gradient(280px 160px at 8% 100%, rgba(53, 185, 151, 0.18), transparent 70%), linear-gradient(120deg, #fff4e5 0%, #fff8ef 52%, #fff1f5 100%)',
-            }}
+            className="rounded-card border border-border bg-card px-5 py-6 text-center sm:px-8 sm:py-7"
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 200 200"
-              className="pointer-events-none absolute -right-10 -top-12 size-48 opacity-45"
+            <p className="text-[12px] font-medium leading-5 text-text-secondary">
+              Thiết lập ban đầu
+            </p>
+            <h1
+              id="onboarding-welcome-heading"
+              className="mt-1 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[30px]"
             >
-              <circle cx="100" cy="100" r="86" fill="none" stroke="#f5c68c" strokeWidth="2" />
-              <circle cx="100" cy="100" r="60" fill="none" stroke="#f8d8ae" strokeWidth="2" />
-              <circle cx="100" cy="100" r="34" fill="none" stroke="#b8e8d8" strokeWidth="2" />
-            </svg>
-
-            <div className="relative">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#a55a08]">
-                Thiết lập ban đầu
-              </p>
-              <h1
-                id="onboarding-welcome-heading"
-                className="mt-1 font-display text-[26px] font-extrabold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[30px]"
-              >
-                Chào mừng đến với FinMate{' '}
-                <span aria-hidden="true" className="inline-block">
-                  👋
-                </span>
-              </h1>
-              <p className="mt-1.5 text-sm leading-5 text-text-secondary">
-                Quản lý chi tiêu thông minh, sống chủ động mỗi ngày!
-              </p>
-              <MiloMascot
-                mood="welcome"
-                speechBubble={`Chào ${user.displayName}, mình là Milo! Chỉ 2 bước: xác nhận hồ sơ, rồi thêm nơi bạn đang giữ tiền để bắt đầu ghi thu chi. Bước 2 bỏ qua cũng được.`}
-                className="mt-3 justify-center"
-              />
-              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
-                <span className="rounded-pill border border-[#f3d2a2] bg-white/75 px-2.5 py-1 text-[#a55a08]">
-                  1 · Xác nhận hồ sơ
-                </span>
-                <span className="rounded-pill border border-[#f3d2a2] bg-white/75 px-2.5 py-1 text-[#a55a08]">
-                  2 · Tài khoản đầu tiên
-                </span>
-                <span className="rounded-pill border border-[#b8e8d8] bg-white/75 px-2.5 py-1 text-success-text">
-                  3 · Bắt đầu
-                </span>
-              </div>
-            </div>
+              Chào mừng đến với FinMate
+            </h1>
+            <p className="mt-1.5 text-sm leading-5 text-text-secondary">
+              Quản lý chi tiêu thông minh, sống chủ động mỗi ngày!
+            </p>
+            <MiloMascot
+              mood="welcome"
+              speechBubble={`Chào ${user.displayName}, mình là Milo! Chỉ 2 bước: xác nhận hồ sơ, rồi thêm nơi bạn đang giữ tiền để bắt đầu ghi thu chi. Bước 2 bỏ qua cũng được.`}
+              className="mt-4 justify-center"
+            />
+            <ol className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[12px] font-medium leading-4 text-text-secondary">
+              {SETUP_STEPS.map((label, index) => (
+                <li key={label} className="flex items-center gap-2">
+                  {index > 0 ? (
+                    <span aria-hidden="true" className="text-text-tertiary">
+                      ·
+                    </span>
+                  ) : null}
+                  <span>
+                    {index + 1}. {label}
+                  </span>
+                </li>
+              ))}
+            </ol>
           </section>
 
           {serverError ? (
@@ -185,7 +166,7 @@ export function OnboardingPage() {
           <form noValidate onSubmit={onSubmit} className="mt-6 space-y-5">
             <section
               aria-labelledby="onboarding-profile-heading"
-              className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6"
+              className="rounded-card border border-border bg-card p-4 sm:p-6"
             >
               <div>
                 <h2
@@ -258,7 +239,7 @@ export function OnboardingPage() {
 
             <section
               aria-labelledby="onboarding-account-heading"
-              className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6"
+              className="rounded-card border border-border bg-card p-4 sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -269,11 +250,11 @@ export function OnboardingPage() {
                     Tài khoản đầu tiên
                   </h2>
                   <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-                    Nơi bạn đang giữ tiền như ví tiền mặt, ngân hàng hay ví điện tử — mỗi khoản
+                    Nơi bạn đang giữ tiền như ví tiền mặt, ngân hàng hay ví điện tử: mỗi khoản
                     thu/chi đều được ghi vào một tài khoản. Bạn có thể bỏ qua bước này.
                   </p>
                 </div>
-                <span className="rounded-pill bg-surface-subtle px-2.5 py-1 text-[10.5px] font-semibold leading-none text-text-secondary">
+                <span className="rounded-control bg-surface-subtle px-2.5 py-1 text-[11px] font-medium leading-none text-text-secondary">
                   Tuỳ chọn
                 </span>
               </div>
@@ -319,7 +300,6 @@ export function OnboardingPage() {
                   hint={
                     <>
                       Nhập số tiền đang có trong tài khoản này.{' '}
-                      {/* Exact helper copy from docs/DESIGN_SYSTEM.md §9.16. */}
                       <span>Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.</span>
                     </>
                   }
@@ -348,30 +328,19 @@ export function OnboardingPage() {
 
             <section
               aria-labelledby="onboarding-next-heading"
-              className="rounded-card border border-border bg-card/80 p-4 shadow-card sm:p-5"
+              className="rounded-card border border-border bg-card p-4 sm:p-5"
             >
               <h2
                 id="onboarding-next-heading"
-                className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary"
+                className="font-display text-[14px] font-bold leading-5 text-navy-950"
               >
                 Bạn sẽ làm gì tiếp theo
               </h2>
-              <ol className="mt-3 grid gap-2.5 sm:grid-cols-3">
-                {NEXT_STEPS.map(({ icon: Icon, label }, index) => (
-                  <li
-                    key={label}
-                    className="flex items-center gap-2.5 rounded-inner bg-surface-subtle px-3 py-2.5"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-8 shrink-0 items-center justify-center rounded-control bg-info-bg text-primary"
-                    >
-                      <Icon className="size-4" strokeWidth={2} />
-                    </span>
-                    <span className="min-w-0 text-[12.5px] font-medium leading-4 text-navy-900">
-                      <span className="mr-1 text-text-secondary tabular-nums">{index + 1}.</span>
-                      {label}
-                    </span>
+              <ol className="mt-2 divide-y divide-border">
+                {NEXT_STEPS.map((label, index) => (
+                  <li key={label} className="py-2 text-[13px] leading-5 text-navy-950">
+                    <span className="mr-1.5 text-text-secondary tabular-nums">{index + 1}.</span>
+                    {label}
                   </li>
                 ))}
               </ol>

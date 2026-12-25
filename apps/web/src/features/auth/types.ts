@@ -1,3 +1,5 @@
+import type { Appearance } from '@finmate/contracts';
+
 /** Authenticated user as returned by auth endpoints (no roles or groups). */
 export interface AuthUser {
   id: string;
@@ -7,6 +9,8 @@ export interface AuthUser {
   locale: string;
   /** `YYYY-MM-DD`; Milo adds the birthday to the calendar. Missing on older preview sessions. */
   birthDate?: string | null;
+  /** Missing on preview sessions that never changed it. */
+  appearance?: Appearance;
   onboarded: boolean;
 }
 
@@ -37,11 +41,13 @@ export interface CompleteOnboardingInput {
   account?: OnboardingAccountInput;
 }
 
+/** An omitted field is left unchanged. */
 export interface ProfileUpdateInput {
-  displayName: string;
-  timezone: string;
-  /** `null` clears it; omitted leaves it unchanged. */
+  displayName?: string;
+  timezone?: string;
+  /** `null` clears it. */
   birthDate?: string | null;
+  appearance?: Appearance;
 }
 
 export interface ChangePasswordInput {

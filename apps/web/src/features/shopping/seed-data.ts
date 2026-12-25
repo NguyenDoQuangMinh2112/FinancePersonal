@@ -117,7 +117,7 @@ export function createSeedShoppingData(): ShoppingData {
         priority: 'LOW',
         eventId: null,
         savingsGoalId: null,
-        notes: 'Đổi ý — chưa thật sự cần.',
+        notes: 'Đổi ý, chưa thật sự cần.',
         status: 'CANCELLED',
         purchasedAt: null,
         createdAt: '2027-03-02T09:00:00.000Z',

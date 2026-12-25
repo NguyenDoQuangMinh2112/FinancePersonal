@@ -1,5 +1,4 @@
 import { useId, useState } from 'react';
-import { CalendarPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -179,31 +178,23 @@ export function EventDraftReviewCard({
   };
 
   return (
-    <section
-      aria-label="Bản nháp sự kiện"
-      className="space-y-3 rounded-card border border-border bg-card p-4 shadow-card"
-    >
+    // No border of its own: it always sits inside a card (/assistant) or a dialog (/calendar).
+    <section aria-label="Bản nháp sự kiện" className="space-y-3">
       <AlertBanner tone="warning">
-        Bản nháp — chưa lưu vào lịch. Kiểm tra và xác nhận để tạo sự kiện.
+        Bản nháp: chưa lưu vào lịch. Kiểm tra và xác nhận để tạo sự kiện.
       </AlertBanner>
 
       <div className="flex items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-primary/10 text-primary"
-        >
-          <CalendarPlus className="size-[18px]" />
-        </span>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-navy-950">Bản nháp sự kiện</p>
-          <p className="line-clamp-2 text-[12px] italic text-text-secondary">“{draft.text}”</p>
+          <p className="line-clamp-2 text-[12.5px] leading-5 text-text-secondary">“{draft.text}”</p>
         </div>
         <span
           className={cn(
-            'shrink-0 rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
+            'shrink-0 rounded-control px-2 py-0.5 text-[11px] font-semibold',
             draft.needsReview
-              ? 'border-warning/30 bg-warning-bg text-warning-text'
-              : 'border-success/25 bg-success-bg text-success-text',
+              ? 'bg-warning-bg text-warning-text'
+              : 'bg-success-bg text-success-text',
           )}
         >
           {draft.needsReview ? 'Cần kiểm tra' : 'Chắc chắn'}
@@ -280,7 +271,7 @@ export function EventDraftReviewCard({
             </Select>
           )}
         </FormField>
-        <label className="flex items-center gap-2 text-[13px] font-medium text-navy-950 sm:col-span-2">
+        <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium text-navy-950 sm:col-span-2">
           <input
             type="checkbox"
             checked={values.allDay}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PiggyBank, Plus, Target } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import type { AnnualGoalDto } from '@finmate/contracts';
@@ -17,7 +17,6 @@ import { getApiErrorMessage } from '@/lib/api-client';
 import { GoalCard } from './components/GoalCard';
 import { GoalFormDialog } from './components/GoalFormDialog';
 import { Modal } from './components/Modal';
-import { ProgressRing } from './components/ProgressRing';
 import { SummaryTile } from './components/SummaryTile';
 import { Toast } from './components/Toast';
 import { barPercent, formatPercent } from './format';
@@ -36,7 +35,7 @@ interface ToastState {
 }
 
 /**
- * `/goals` — annual goals for one plan year (`?year=`), read from
+ * `/goals`: annual goals for one plan year (`?year=`), read from
  * `GET /annual-goals`. Progress, allocations and the summary strip are
  * computed server-side; this page only formats them.
  */
@@ -162,7 +161,10 @@ export function GoalsPage() {
     );
   } else {
     content = (
-      <section aria-label={`Danh sách mục tiêu năm ${year}`} className="grid gap-4 md:grid-cols-2">
+      <section
+        aria-label={`Danh sách mục tiêu năm ${year}`}
+        className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      >
         {goals.map((goal) => (
           <GoalCard
             key={goal.id}
@@ -191,99 +193,45 @@ export function GoalsPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-5xl space-y-5">
-        <section
-          aria-labelledby="goals-page-heading"
-          className="relative overflow-hidden rounded-card border border-[#dcd6ff] p-5 shadow-card sm:p-6"
-          style={{
-            backgroundImage:
-              'radial-gradient(420px 220px at 92% 8%, rgba(167, 139, 250, 0.34), transparent 68%), radial-gradient(340px 200px at 4% 100%, rgba(245, 165, 36, 0.16), transparent 70%), linear-gradient(115deg, #eef1ff 0%, #f3eeff 48%, #fff5ea 100%)',
-          }}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 200 200"
-            className="pointer-events-none absolute -right-10 -top-12 size-56 opacity-45"
-          >
-            <circle cx="100" cy="100" r="88" fill="none" stroke="#b9adfa" strokeWidth="2" />
-            <circle cx="100" cy="100" r="64" fill="none" stroke="#c9c0fc" strokeWidth="2" />
-            <circle cx="100" cy="100" r="40" fill="none" stroke="#f5c48a" strokeWidth="2" />
-            <circle cx="100" cy="100" r="10" fill="#a78bfa" />
-          </svg>
-
-          <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+      <div className="space-y-5">
+        <section aria-labelledby="goals-page-heading" className="ledger-rule">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-pill border border-[#d3ccff] bg-white/75 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#5b4bc4]">
-                <Target className="size-3.5" aria-hidden="true" />
-                Kế hoạch năm {year}
-              </span>
               <h1
                 id="goals-page-heading"
-                className="mt-2 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
                 Mục tiêu năm
               </h1>
-              <p className="mt-0.5 max-w-[520px] text-sm leading-5 text-text-secondary">
+              <p className="mt-0.5 text-sm leading-5 text-text-secondary">
                 Đích đến theo năm và tiến độ tích lũy thực tế từ các quỹ tiết kiệm.
               </p>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Select
-                  aria-label="Chọn năm mục tiêu"
-                  value={String(year)}
-                  onChange={(event) => {
-                    handleYearChange(event.target.value);
-                  }}
-                  wrapperClassName="w-[124px]"
-                >
-                  {yearOptions.map((option) => (
-                    <option key={option} value={option}>
-                      Năm {option}
-                    </option>
-                  ))}
-                </Select>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setDialog({ goal: null });
-                  }}
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Thêm mục tiêu
-                </Button>
-              </div>
             </div>
-
-            {summary ? (
-              <div className="flex items-center gap-4 rounded-inner border border-white/70 bg-white/55 p-3 pr-5 backdrop-blur-sm">
-                <ProgressRing
-                  pct={barPercent(summary.annualSavingsProgressPercent)}
-                  from="#7c5cf0"
-                  to="#f5a524"
-                  trackColor="rgba(255, 255, 255, 0.85)"
-                  size={104}
-                  strokeWidth={9}
-                >
-                  <span className="font-display text-[22px] font-extrabold leading-none text-navy-950 tabular-nums">
-                    {formatPercent(summary.annualSavingsProgressPercent)}
-                  </span>
-                  <span className="mt-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                    cả năm {year}
-                  </span>
-                </ProgressRing>
-                <div className="min-w-0">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5b4bc4]">
-                    Tiết kiệm thực tế
-                  </p>
-                  <p className="mt-0.5 font-display text-[18px] font-extrabold leading-6 tracking-[-0.015em] text-navy-950 tabular-nums">
-                    {formatVndMoney(summary.actualAnnualSavings)}
-                  </p>
-                  <p className="mt-1 text-[11.5px] leading-4 text-text-secondary">
-                    {summary.goalCount} mục tiêu trong năm
-                  </p>
-                </div>
-              </div>
-            ) : null}
+            <div className="flex shrink-0 items-center gap-2">
+              <Select
+                aria-label="Chọn năm mục tiêu"
+                value={String(year)}
+                onChange={(event) => {
+                  handleYearChange(event.target.value);
+                }}
+                wrapperClassName="min-w-0 flex-1 sm:w-[124px] sm:flex-none"
+              >
+                {yearOptions.map((option) => (
+                  <option key={option} value={option}>
+                    Năm {option}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                type="button"
+                onClick={() => {
+                  setDialog({ goal: null });
+                }}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Thêm mục tiêu
+              </Button>
+            </div>
           </div>
         </section>
 
@@ -300,51 +248,51 @@ export function GoalsPage() {
         />
 
         {summary ? (
-          <section aria-label={`Tổng quan mục tiêu năm ${year}`} className="space-y-2">
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section
+            aria-label={`Tổng quan mục tiêu năm ${year}`}
+            className="grid divide-y divide-border rounded-card border border-border bg-card xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:divide-x xl:divide-y-0"
+          >
+            <SummaryTile
+              variant="lead"
+              label="Tiết kiệm thực tế năm"
+              value={formatVndMoney(summary.actualAnnualSavings)}
+              progress={{
+                pct: barPercent(summary.annualSavingsProgressPercent),
+                label: `Tiến độ tiết kiệm năm ${year}`,
+              }}
+              hint="Tiết kiệm thực tế = thu nhập − chi tiêu ròng. Tiến độ mục tiêu theo dõi các khoản nạp tiết kiệm liên kết riêng."
+            />
+            <div className="grid grid-cols-2 sm:grid-cols-3">
               <SummaryTile
-                tone="goals"
+                variant="cell"
                 label="Mục tiêu tiết kiệm năm"
                 value={formatVndMoney(summary.annualSavingsTarget)}
                 hint="Tổng mục tiêu theo số tiền đang thực hiện hoặc đã đạt."
               />
-              <SummaryTile
-                tone="goals"
-                label="Tiết kiệm thực tế năm"
-                value={formatVndMoney(summary.actualAnnualSavings)}
-                hint="Thu nhập trừ chi tiêu ròng trong năm."
-              />
-              <SummaryTile
-                tone="goals"
-                label="Tiến độ tiết kiệm năm"
-                value={formatPercent(summary.annualSavingsProgressPercent)}
-                info="= Tiết kiệm thực tế năm ÷ Mục tiêu tiết kiệm năm. Khác tiến độ từng mục tiêu, vốn chỉ tính tiền nạp vào quỹ liên kết."
-                progress={{
-                  pct: barPercent(summary.annualSavingsProgressPercent),
-                  label: `Tiến độ tiết kiệm năm ${year}`,
-                }}
-              />
-              <SummaryTile tone="goals" label="Số mục tiêu" value={String(summary.goalCount)} />
+              <div className="border-l border-border">
+                <SummaryTile
+                  variant="cell"
+                  label="Tiến độ tiết kiệm năm"
+                  value={formatPercent(summary.annualSavingsProgressPercent)}
+                  info="= Tiết kiệm thực tế năm ÷ Mục tiêu tiết kiệm năm. Khác tiến độ từng mục tiêu, vốn chỉ tính tiền nạp vào quỹ liên kết."
+                />
+              </div>
+              <div className="col-span-2 border-t border-border sm:col-span-1 sm:border-l sm:border-t-0">
+                <SummaryTile variant="cell" label="Số mục tiêu" value={String(summary.goalCount)} />
+              </div>
             </div>
-            <p className="text-[11.5px] leading-4 text-text-secondary">
-              Tiết kiệm thực tế = thu nhập − chi tiêu ròng. Tiến độ mục tiêu theo dõi các khoản nạp
-              tiết kiệm liên kết riêng.
-            </p>
           </section>
         ) : null}
 
         {content}
 
-        <p className="flex items-start gap-2 rounded-card border border-border bg-surface-subtle px-4 py-3 text-[12px] leading-5 text-text-secondary">
-          <PiggyBank className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-          <span>
-            Tiến độ mục tiêu theo số tiền được tính từ các khoản nạp ròng vào quỹ tiết kiệm liên kết
-            trong khoảng thời gian của mục tiêu.{' '}
-            <Link to="/savings" className="font-semibold text-link-teal hover:underline">
-              Quản lý quỹ tiết kiệm
-            </Link>
-            .
-          </span>
+        <p className="text-[12px] leading-5 text-text-secondary">
+          Tiến độ mục tiêu theo số tiền được tính từ các khoản nạp ròng vào quỹ tiết kiệm liên kết
+          trong khoảng thời gian của mục tiêu.{' '}
+          <Link to="/savings" className="font-semibold text-info-text underline underline-offset-2">
+            Quản lý quỹ tiết kiệm
+          </Link>
+          .
         </p>
       </div>
 

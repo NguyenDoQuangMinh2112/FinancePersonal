@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { Moon } from 'lucide-react';
 import type {
   NotificationPreferencesDto,
   UpdateNotificationPreferencesInput,
@@ -82,37 +81,32 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
   return (
     <section
       aria-labelledby="quiet-hours-heading"
-      className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6"
+      className="rounded-card border border-border bg-card p-4 sm:p-6"
     >
       <form noValidate onSubmit={submit}>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-              aria-hidden="true"
-            >
-              <Moon className="size-[18px]" strokeWidth={2} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1">
-                <h2
-                  id="quiet-hours-heading"
-                  className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-                >
-                  Giờ yên tĩnh
-                </h2>
-                {/* Engine marks these deliveries SUPPRESSED_QUIET_HOURS (never re-sent); the digest only waits. */}
-                <InfoTooltip label="Giải thích: Giờ yên tĩnh">
-                  Nhắc nhở phát sinh trong khung giờ này vẫn hiện trong ứng dụng nhưng không được
-                  gửi qua Web Push, Email hay Zalo, kể cả sau khi hết giờ. Riêng email báo cáo sẽ
-                  được gửi sau khung giờ này. Múi giờ lấy theo thẻ Hồ sơ.
-                </InfoTooltip>
-              </div>
-              <p id="quiet-hours-helper" className="text-[12px] leading-4 text-text-secondary">
-                Thông báo bên ngoài sẽ không được gửi trong khung giờ này. Thông báo trong ứng dụng
-                vẫn được lưu bình thường.
-              </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1">
+              <h2
+                id="quiet-hours-heading"
+                className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+              >
+                Giờ yên tĩnh
+              </h2>
+              {/* Engine marks these deliveries SUPPRESSED_QUIET_HOURS (never re-sent); the digest only waits. */}
+              <InfoTooltip label="Giải thích: Giờ yên tĩnh">
+                Nhắc nhở phát sinh trong khung giờ này vẫn hiện trong ứng dụng nhưng không được gửi
+                qua Web Push, Email hay Zalo, kể cả sau khi hết giờ. Riêng email báo cáo sẽ được gửi
+                sau khung giờ này. Múi giờ lấy theo thẻ Hồ sơ.
+              </InfoTooltip>
             </div>
+            <p
+              id="quiet-hours-helper"
+              className="mt-0.5 text-[12.5px] leading-5 text-text-secondary"
+            >
+              Thông báo bên ngoài sẽ không được gửi trong khung giờ này. Thông báo trong ứng dụng
+              vẫn được lưu bình thường.
+            </p>
           </div>
           <Switch
             checked={enabled}
@@ -123,7 +117,7 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
           />
         </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="quiet-hours-start">Bắt đầu</Label>
             <Input
@@ -165,17 +159,16 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
               : `Từ ${start} đến ${end} trong cùng ngày`}
           </p>
         ) : null}
-        <p className="mt-1 text-[12px] text-text-secondary">
-          Múi giờ: {timeZoneLabel(quietHours.timezone)}
-        </p>
-
         {saveError ? (
           <AlertBanner tone="danger" role="alert" className="mt-3">
             {saveError}
           </AlertBanner>
         ) : null}
 
-        <div className="mt-4 flex justify-end">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12px] text-text-secondary">
+            Múi giờ: {timeZoneLabel(quietHours.timezone)}
+          </p>
           <Button type="submit" disabled={!dirty || Boolean(timeError) || update.isPending}>
             {update.isPending ? 'Đang lưu…' : 'Lưu giờ yên tĩnh'}
           </Button>

@@ -20,7 +20,7 @@ export const LazyMiloChatWorkspace = createLazyComponent<MiloChatWorkspaceProps>
     displayName: 'LazyMiloChatWorkspace',
     fallback: <AssistantPanelSkeleton />,
     errorFallback: (retry) => (
-      <div className="flex h-full min-h-[280px] flex-col items-center justify-center bg-[#fafbff] p-4">
+      <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-card border border-border bg-card p-4">
         <LazyErrorFallback
           compact
           title="Không thể tải Milo"

@@ -14,12 +14,12 @@ export interface BudgetOverrunBannerProps {
 }
 
 /**
- * Example integration #2 — budget overrun warning banner. Milo shakes gently
- * and speaks through the CoupleOS speech bubble (#FFF8EC / #172541 / #72CDB1).
+ * Example integration #2: budget overrun warning banner. Milo appears beside
+ * the warning copy and speaks through the speech bubble.
  */
 export function BudgetOverrunBanner({
   title = 'Bạn đã vượt ngân sách tháng này',
-  message = 'Đừng lo quá — cùng xem lại các khoản chi không cần thiết để đưa kế hoạch về đúng nhịp nhé.',
+  message = 'Đừng lo quá, cùng xem lại các khoản chi không cần thiết để đưa kế hoạch về đúng nhịp nhé.',
   speechBubble = 'Ối, hạn mức hơi căng rồi! Mình cùng siết lại chi tiêu nhé.',
   action,
   children,
@@ -29,10 +29,7 @@ export function BudgetOverrunBanner({
   return (
     <section
       aria-label={ariaLabel}
-      className={cn(
-        'rounded-card border border-warning/30 bg-warning-bg/75 p-4 shadow-card sm:p-5',
-        className,
-      )}
+      className={cn('rounded-card border border-warning/30 bg-warning-bg p-4 sm:p-5', className)}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <MiloMascot mood="warning" size="md" speechBubble={speechBubble} className="shrink-0" />

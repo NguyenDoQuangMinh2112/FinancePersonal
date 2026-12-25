@@ -109,6 +109,16 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
   };
 
   const busy = mutation.isPending;
+  const savedColor = account?.color;
+  const swatches = [
+    { value: null, label: 'Không màu' },
+    ...ACCOUNT_COLOR_SWATCHES,
+    // An older palette colour stays selectable, otherwise no swatch would show as chosen.
+    ...(savedColor &&
+    !ACCOUNT_COLOR_SWATCHES.some(({ value }) => value === savedColor.toUpperCase())
+      ? [{ value: savedColor, label: 'Màu đang dùng' }]
+      : []),
+  ];
 
   return (
     <Modal
@@ -191,7 +201,7 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
         <fieldset className="space-y-1.5" aria-describedby="account-color-hint">
           <legend className="text-sm font-medium leading-5 text-navy-950">Màu nhận diện</legend>
           <div className="flex flex-wrap items-center gap-2">
-            {[{ value: null, label: 'Không màu' }, ...ACCOUNT_COLOR_SWATCHES].map((swatch) => {
+            {swatches.map((swatch) => {
               const selected =
                 (color?.toUpperCase() ?? null) === (swatch.value?.toUpperCase() ?? null);
               return (
@@ -199,7 +209,7 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
                   key={swatch.value ?? 'none'}
                   title={swatch.label}
                   className={cn(
-                    'flex size-9 cursor-pointer items-center justify-center rounded-full border-2 transition-shadow has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-[rgba(79,125,243,0.35)]',
+                    'flex size-11 cursor-pointer items-center justify-center rounded-full border-2 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary lg:size-9',
                     selected ? 'border-navy-950' : 'border-transparent',
                   )}
                 >
@@ -250,7 +260,7 @@ export function AccountFormDialog({ account, onClose, onSaved }: AccountFormDial
               maxLength={2000}
               disabled={busy}
               placeholder="Ví dụ: Tài khoản nhận lương hằng tháng"
-              className="flex min-h-[76px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger"
+              className="flex min-h-[76px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary aria-invalid:border-danger"
             />
           )}
         </FormField>

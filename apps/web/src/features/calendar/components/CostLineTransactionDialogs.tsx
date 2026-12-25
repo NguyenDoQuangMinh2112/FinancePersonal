@@ -163,7 +163,11 @@ export function CostLineCreateTransactionDialog({
         ) : null}
         {lookups.isError ? (
           <AlertBanner tone="danger" role="alert" title="Không thể tải danh mục hoặc tài khoản">
-            <button type="button" onClick={lookups.retry} className="font-semibold underline">
+            <button
+              type="button"
+              onClick={lookups.retry}
+              className="inline-flex min-h-11 items-center font-semibold underline lg:min-h-10"
+            >
               Thử lại
             </button>
           </AlertBanner>
@@ -436,7 +440,7 @@ export function CostLineLinkTransactionDialog({ line, onClose, onLinked }: LinkD
             <button
               type="button"
               onClick={() => void listQuery.refetch()}
-              className="font-semibold underline"
+              className="inline-flex min-h-11 items-center font-semibold underline lg:min-h-10"
             >
               Thử lại
             </button>

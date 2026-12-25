@@ -59,21 +59,24 @@ export function CostLineTransactionActions({
   };
 
   return (
-    <div className="w-full basis-full pl-12">
+    // One line with the row's delete button: under the figures on small screens, beside them from lg.
+    <div className="min-w-0 basis-[calc(100%-56px)] lg:max-w-[52%] lg:basis-auto">
       {transaction ? (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-inner bg-surface-subtle px-3 py-2 text-[11.5px] text-text-secondary">
+        <div className="flex items-center gap-2 rounded-inner bg-surface-subtle py-1 pl-3 pr-1 text-[11.5px] text-text-secondary">
           <Link2 className="size-3.5 shrink-0 text-success-text" aria-hidden="true" />
-          <span>Đã liên kết:</span>
-          <Link
-            to={`/transactions/${transaction.id}`}
-            className="font-semibold text-primary hover:underline"
-          >
-            {transaction.description}
-          </Link>
-          <span className="tabular-nums">
-            {formatVndMoney(transaction.amount)} · {formatDateDisplay(transaction.transactionDate)}{' '}
-            · {transaction.account.name}
-          </span>
+          <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
+            <span className="max-sm:sr-only">Đã liên kết:</span>
+            <Link
+              to={`/transactions/${transaction.id}`}
+              className="font-semibold text-primary hover:underline"
+            >
+              {transaction.description}
+            </Link>
+            <span className="tabular-nums">
+              {formatVndMoney(transaction.amount)} ·{' '}
+              {formatDateDisplay(transaction.transactionDate)} · {transaction.account.name}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -81,14 +84,14 @@ export function CostLineTransactionActions({
               setOpen('unlink');
             }}
             aria-label={`Bỏ liên kết giao dịch của ${line.title}`}
-            className="ml-auto inline-flex items-center gap-1 rounded-control px-1.5 py-0.5 font-semibold text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-control px-2 font-semibold text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text lg:min-h-10"
           >
             <Link2Off className="size-3.5" aria-hidden="true" />
-            Bỏ liên kết
+            <span className="max-sm:sr-only">Bỏ liên kết</span>
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <Button
             type="button"
             variant="outline"
@@ -96,7 +99,7 @@ export function CostLineTransactionActions({
             onClick={() => setOpen('create')}
             aria-label={`Tạo giao dịch cho ${line.title}`}
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <Plus className="size-4 max-sm:hidden" aria-hidden="true" />
             Tạo giao dịch
           </Button>
           <Button
@@ -106,8 +109,10 @@ export function CostLineTransactionActions({
             onClick={() => setOpen('link')}
             aria-label={`Liên kết giao dịch có sẵn cho ${line.title}`}
           >
-            <Link2 className="size-4" aria-hidden="true" />
-            Liên kết giao dịch có sẵn
+            <Link2 className="size-4 max-sm:hidden" aria-hidden="true" />
+            <span>
+              Liên kết<span className="max-sm:hidden"> giao dịch có sẵn</span>
+            </span>
           </Button>
           <InfoTooltip
             label={`Giải thích: ghi chi thực tế cho ${line.title}`}

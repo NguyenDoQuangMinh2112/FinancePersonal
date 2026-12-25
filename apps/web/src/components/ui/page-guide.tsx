@@ -57,7 +57,7 @@ export function PageGuide({
           setHidden(false);
         }}
         className={cn(
-          'inline-flex items-center gap-1.5 self-start rounded-control px-1 py-1 text-[12.5px] font-semibold text-info-text transition-colors hover:text-navy-950 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]',
+          'inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-1 lg:min-h-8 text-[12.5px] font-semibold text-info-text transition-colors hover:text-navy-950',
           className,
         )}
       >
@@ -70,50 +70,39 @@ export function PageGuide({
   return (
     <section
       aria-label={title}
-      className={cn('rounded-card border border-info/25 bg-info-bg px-4 py-3', className)}
+      className={cn(
+        'rounded-inner border border-border bg-surface-subtle px-3.5 pb-0.5 pt-2.5 sm:px-4 md:py-2',
+        className,
+      )}
     >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-card text-info-text"
-        >
-          <Lightbulb className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold leading-5 text-navy-950">{title}</p>
-          <div className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">{summary}</div>
-          {steps.length > 0 ? (
-            <>
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={stepsId}
-                onClick={() => setExpanded((value) => !value)}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-control text-[12.5px] font-semibold text-info-text transition-colors hover:text-navy-950 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]"
-              >
-                {expanded ? 'Thu gọn' : 'Xem cách dùng'}
-                <ChevronDown
-                  className={cn('size-4 transition-transform', expanded && 'rotate-180')}
-                  aria-hidden="true"
-                />
-              </button>
-              <ul id={stepsId} hidden={!expanded} className="mt-2 space-y-1.5">
-                {steps.map((step, index) => (
-                  <li
-                    key={index}
-                    className="flex gap-2 text-[12.5px] leading-5 text-text-secondary"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="mt-[7px] size-1.5 shrink-0 rounded-full bg-info"
-                    />
-                    <span className="min-w-0">{step}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
+      {/* Phones: text, then the two controls below it. From `md`: everything on one line. */}
+      <div className="flex flex-wrap items-center gap-x-3 md:flex-nowrap">
+        <div className="flex w-full min-w-0 items-start gap-2.5 md:w-auto md:flex-1">
+          <Lightbulb className="mt-0.5 size-4 shrink-0 text-info-text" aria-hidden="true" />
+          <div
+            className={cn(
+              'min-w-0 flex-1 text-[12.5px] leading-5 text-text-secondary',
+              !expanded && steps.length > 0 && 'max-md:line-clamp-2',
+            )}
+          >
+            {summary}
+          </div>
         </div>
+        {steps.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={stepsId}
+            onClick={() => setExpanded((value) => !value)}
+            className="ml-6 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control text-[12.5px] font-semibold text-info-text transition-colors hover:text-navy-950 md:ml-0 lg:min-h-8"
+          >
+            {expanded ? 'Thu gọn' : 'Xem cách dùng'}
+            <ChevronDown
+              className={cn('size-4 transition-transform', expanded && 'rotate-180')}
+              aria-hidden="true"
+            />
+          </button>
+        ) : null}
         <button
           type="button"
           aria-label="Ẩn hướng dẫn trang"
@@ -121,11 +110,24 @@ export function PageGuide({
             writeHidden(id, true);
             setHidden(true);
           }}
-          className="-mr-1 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-card hover:text-navy-950 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]"
+          className="-mr-2 ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-8"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
+      {steps.length > 0 ? (
+        <ul
+          id={stepsId}
+          hidden={!expanded}
+          className="mb-2.5 mt-1 list-disc space-y-1.5 pl-10 text-[12.5px] leading-5 text-text-secondary marker:text-text-tertiary"
+        >
+          {steps.map((step, index) => (
+            <li key={index} className="min-w-0 pl-0.5">
+              {step}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

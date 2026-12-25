@@ -135,7 +135,7 @@ describe('AttachmentsSection', () => {
     const upload = screen.getByRole('button', { name: 'Thêm tệp' });
     expect(upload).toBeDisabled();
     expect(upload).toHaveAccessibleDescription(
-      'JPEG, PNG, WebP hoặc PDF · tối đa 5 MB mỗi tệp · 5/5 tệp. Đã đủ số tệp — xoá bớt một tệp để thêm tệp mới.',
+      'JPEG, PNG, WebP hoặc PDF · tối đa 5 MB mỗi tệp · 5/5 tệp. Đã đủ số tệp, hãy xoá bớt một tệp để thêm tệp mới.',
     );
   });
 

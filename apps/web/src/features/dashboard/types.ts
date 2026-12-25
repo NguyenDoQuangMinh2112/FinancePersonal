@@ -8,8 +8,6 @@ import type { ActivityItemDto } from '@finmate/contracts';
  * 2-decimal strings and is parsed with integer-safe helpers.
  */
 
-export type KpiTone = 'income' | 'expense' | 'savings' | 'budget';
-
 export interface DashboardKpis {
   /** `deltaPct` is omitted when no previous-month comparison is available. */
   income: { amount: number; deltaPct?: number };
@@ -29,7 +27,6 @@ export interface MonthlyFinancePoint {
   savings: number;
 }
 
-export type EventTone = 'pink' | 'blue' | 'purple' | 'green';
 export type EventIcon = 'heart' | 'plane' | 'gift' | 'tree';
 
 export interface UpcomingEventItem {
@@ -38,7 +35,6 @@ export interface UpcomingEventItem {
   dateLabel: string;
   daysUntil: number;
   icon: EventIcon;
-  tone: EventTone;
 }
 
 export interface AnnualGoalSummary {

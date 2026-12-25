@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarRange, Power, RotateCcw, Save } from 'lucide-react';
+import { Power, RotateCcw, Save } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
 import { FieldMessage, FormField } from '@/components/ui/form-field';
@@ -126,27 +126,19 @@ export function BudgetSettingsCard({
   return (
     <section
       aria-labelledby="budget-settings-heading"
-      className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+      className="rounded-card border border-border bg-card p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-[#f7f5ff] text-primary"
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2
+            id="budget-settings-heading"
+            className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            <CalendarRange className="size-[18px]" strokeWidth={2} />
-          </span>
-          <div>
-            <h2
-              id="budget-settings-heading"
-              className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-            >
-              Thiết lập hạn mức chi tiêu
-            </h2>
-            <p className="text-[12px] leading-4 text-text-secondary">
-              Chia ngân sách theo kỳ thành hạn mức từng ngày và tự điều chỉnh khi chi vượt.
-            </p>
-          </div>
+            Thiết lập hạn mức chi tiêu
+          </h2>
+          <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
+            Chia ngân sách theo kỳ thành hạn mức từng ngày và tự điều chỉnh khi chi vượt.
+          </p>
         </div>
 
         <button
@@ -155,7 +147,7 @@ export function BudgetSettingsCard({
           aria-checked="true"
           aria-label="Bật hạn mức chi tiêu mỗi ngày"
           onClick={onDisable}
-          className="inline-flex items-center gap-1.5 rounded-pill border border-success/30 bg-success-bg px-3 py-1.5 text-[11.5px] font-semibold text-success-text transition-colors hover:bg-success-bg/70"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border border-success/30 bg-success-bg px-3 text-[12px] font-semibold text-success-text transition-colors hover:bg-surface-hover lg:min-h-10"
         >
           <Power className="size-3.5" aria-hidden="true" />
           Đang bật · Tắt
@@ -163,26 +155,28 @@ export function BudgetSettingsCard({
       </div>
 
       <form ref={formRef} noValidate onSubmit={handleSubmit} className="mt-5 space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,0.7fr)]">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-2">
           {/* No `required` asterisk: every field here is required, so aria-required is set directly. */}
-          <FormField
-            id="budget-total-amount"
-            label="Tổng ngân sách"
-            hint="Số tiền bạn cho phép chi trong cả kỳ, ở các danh mục được tích bên dưới."
-            error={errors.amount}
-          >
-            {(field) => (
-              <MoneyInput
-                {...field}
-                aria-required="true"
-                value={amountDigits}
-                onValueChange={(value) => {
-                  setAmountDigits(value);
-                }}
-                placeholder="2.000.000"
-              />
-            )}
-          </FormField>
+          <div className="col-span-2 sm:col-span-1 xl:col-span-2">
+            <FormField
+              id="budget-total-amount"
+              label="Tổng ngân sách"
+              hint="Số tiền bạn cho phép chi trong cả kỳ, ở các danh mục được tích bên dưới."
+              error={errors.amount}
+            >
+              {(field) => (
+                <MoneyInput
+                  {...field}
+                  aria-required="true"
+                  value={amountDigits}
+                  onValueChange={(value) => {
+                    setAmountDigits(value);
+                  }}
+                  placeholder="2.000.000"
+                />
+              )}
+            </FormField>
+          </div>
 
           <FormField
             id="budget-start-date"
@@ -218,51 +212,53 @@ export function BudgetSettingsCard({
             )}
           </FormField>
 
-          <div className="space-y-1.5">
-            <FormField
-              id="budget-days"
-              label="Số ngày"
-              hint={`Độ dài kỳ, từ 1 đến ${MAX_BUDGET_DAYS} ngày (mặc định 30).`}
-              error={errors.days}
-            >
-              {(field) => (
-                <Input
-                  {...field}
-                  aria-required="true"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={MAX_BUDGET_DAYS}
-                  value={daysInput}
-                  onChange={(event) => {
-                    setDaysInput(event.target.value);
+          <FormField
+            id="budget-days"
+            label="Số ngày"
+            hint={`Độ dài kỳ, từ 1 đến ${MAX_BUDGET_DAYS} ngày (mặc định 30).`}
+            error={errors.days}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                aria-required="true"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_BUDGET_DAYS}
+                value={daysInput}
+                onChange={(event) => {
+                  setDaysInput(event.target.value);
+                }}
+              />
+            )}
+          </FormField>
+          <div
+            role="group"
+            aria-label="Chọn nhanh số ngày"
+            className="col-span-full grid grid-cols-4 gap-1.5"
+          >
+            {DAY_PRESETS.map((preset) => {
+              const selected = daysInput === String(preset);
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setDaysInput(String(preset));
                   }}
-                />
-              )}
-            </FormField>
-            <div role="group" aria-label="Chọn nhanh số ngày" className="flex flex-wrap gap-1.5">
-              {DAY_PRESETS.map((preset) => {
-                const selected = daysInput === String(preset);
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setDaysInput(String(preset));
-                    }}
-                    className={cn(
-                      'rounded-pill border px-2 py-0.5 text-[11px] font-semibold transition-colors',
-                      selected
-                        ? 'border-primary bg-info-bg text-primary'
-                        : 'border-border bg-white text-text-secondary hover:bg-surface-hover',
-                    )}
-                  >
-                    {preset} ngày
-                  </button>
-                );
-              })}
-            </div>
+                  className={cn(
+                    'h-11 rounded-control border px-2.5 text-[12px] font-semibold transition-colors lg:h-10',
+                    selected
+                      ? 'border-primary bg-info-bg text-info-text'
+                      : 'border-border bg-card text-text-secondary hover:bg-surface-hover',
+                  )}
+                >
+                  {preset} ngày
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -276,7 +272,7 @@ export function BudgetSettingsCard({
           <legend className="text-sm font-medium leading-5 text-navy-950">
             Danh mục tính vào hạn mức ngày
           </legend>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-3">
             {categories.map((category) => {
               const checked = includedIds.includes(category.id);
               return (
@@ -284,10 +280,10 @@ export function BudgetSettingsCard({
                   key={category.id}
                   htmlFor={`budget-category-${category.id}`}
                   className={cn(
-                    'flex cursor-pointer items-center gap-2 rounded-inner border px-3 py-2 text-[12.5px] font-medium transition-colors',
+                    'flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-3 py-2 text-[12.5px] font-medium transition-colors lg:min-h-10',
                     checked
-                      ? 'border-primary/40 bg-info-bg/60 text-navy-950'
-                      : 'border-border bg-white text-text-secondary hover:bg-surface-hover',
+                      ? 'border-primary bg-info-bg text-navy-950'
+                      : 'border-border bg-card text-text-secondary hover:bg-surface-hover',
                   )}
                 >
                   <input
@@ -298,9 +294,9 @@ export function BudgetSettingsCard({
                       toggleCategory(category.id);
                     }}
                     aria-invalid={errors.categories ? true : undefined}
-                    className="size-4 shrink-0 accent-[var(--blue-500)]"
+                    className="size-4 shrink-0 accent-primary"
                   />
-                  <span>{category.name}</span>
+                  <span className="min-w-0 break-words">{category.name}</span>
                 </label>
               );
             })}
@@ -339,7 +335,7 @@ export function BudgetSettingsCard({
             {preview.status === 'DISABLED' ? null : (
               <span className="font-semibold">Sau khi lưu: </span>
             )}
-            Lịch bên dưới và thẻ “Hạn mức chi tiêu hôm nay” trên Dashboard dùng thiết lập này.
+            Lịch hạn mức và thẻ “Hạn mức chi tiêu hôm nay” trên Dashboard dùng thiết lập này.
           </p>
         </AlertBanner>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE } from '@finmate/contracts';
-import { History, LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
@@ -25,7 +25,7 @@ interface ToastState {
 }
 
 /**
- * `/activity` — newest-first audit feed from `GET /activity`, paged by cursor
+ * `/activity`: newest-first audit feed from `GET /activity`, paged by cursor
  * ("Tải thêm"). The record-type filter is URL-synced (`?type=`).
  */
 export function ActivityPage() {
@@ -79,47 +79,37 @@ export function ActivityPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-4xl space-y-5">
-        <section
-          aria-labelledby="activity-page-heading"
-          className="flex flex-col gap-4 rounded-card border border-border bg-card p-5 shadow-card sm:flex-row sm:items-end sm:justify-between sm:p-6"
-        >
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-12 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-            >
-              <History className="size-6" strokeWidth={2} />
-            </span>
+      <div className="space-y-5">
+        <section aria-labelledby="activity-page-heading" className="ledger-rule">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-info-text">
-                Nhật ký
-              </p>
               <h1
                 id="activity-page-heading"
-                className="mt-0.5 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
                 Hoạt động gần đây
               </h1>
-              <p className="mt-0.5 max-w-[520px] text-sm leading-5 text-text-secondary">
+              <p className="mt-1 text-sm leading-5 text-text-secondary">
                 Mọi thay đổi bạn và Milo đã thực hiện, mới nhất ở trên cùng.
               </p>
             </div>
-          </div>
-          <div className="space-y-1.5 sm:w-56">
-            <Label htmlFor="activity-type-filter">Loại hoạt động</Label>
-            <Select
-              id="activity-type-filter"
-              value={entityType ?? ''}
-              onChange={(event) => setFilter(event.target.value)}
-            >
-              <option value="">Tất cả</option>
-              {ACTIVITY_FILTERS.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </Select>
+            <div className="space-y-1 sm:w-56">
+              <Label htmlFor="activity-type-filter" className="text-xs text-text-secondary">
+                Loại hoạt động
+              </Label>
+              <Select
+                id="activity-type-filter"
+                value={entityType ?? ''}
+                onChange={(event) => setFilter(event.target.value)}
+              >
+                <option value="">Tất cả</option>
+                {ACTIVITY_FILTERS.map((filter) => (
+                  <option key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
         </section>
 
@@ -152,7 +142,7 @@ export function ActivityPage() {
             }
           />
         ) : items.length === 0 ? (
-          <section className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card">
+          <section className="rounded-card border border-border bg-card px-6 py-10 text-center">
             <p className="text-sm font-semibold text-navy-950">
               Không có hoạt động nào thuộc loại này
             </p>
@@ -171,7 +161,7 @@ export function ActivityPage() {
         ) : (
           <section
             aria-label="Danh sách hoạt động"
-            className="rounded-card border border-border bg-card px-4 py-2 shadow-card sm:px-5"
+            className="rounded-card border border-border bg-card px-4 sm:px-5"
           >
             <ul className="divide-y divide-border">
               {items.map((item) => (

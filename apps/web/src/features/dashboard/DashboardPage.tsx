@@ -1,28 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE } from '@finmate/contracts';
-import { PiggyBank, ShoppingCart, Sparkles, Target, Wallet } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { DashboardPageSkeleton } from '@/components/layout/PageSkeleton';
+import { Button } from '@/components/ui/button';
 import { PageGuide } from '@/components/ui/page-guide';
 import { useAuth } from '@/features/auth/auth-context';
 import { DailyBudgetDashboardCard } from '@/features/budget/DailyBudgetDashboardCard';
 import { AnnualGoalCard } from './components/AnnualGoalCard';
-import { CategoryDonutCard } from './components/CategoryDonutCard';
+import { CategorySpendCard } from './components/CategorySpendCard';
 import { FinanceChartCard } from './components/FinanceChartCard';
 import { GettingStartedCard } from './components/GettingStartedCard';
+import { MonthSummary } from './components/MonthSummary';
 import { QuickCaptureCard } from './components/QuickCaptureCard';
 import { RecentActivityCard } from './components/RecentActivityCard';
 import { ShoppingPlanCard } from './components/ShoppingPlanCard';
 import { SpendingAlertBanner } from './components/SpendingAlertBanner';
-import { StatCard, type StatCardProps } from './components/StatCard';
 import { UpcomingEventsCard } from './components/UpcomingEventsCard';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import { dateKeyInZone, fetchDashboard, toDashboardData } from './dashboard-api';
 import { dashboardDemoData } from './demo-data';
-import { formatVnd } from './format';
 import { shellData } from './shell-data';
 import type { DashboardData } from './types';
 
@@ -48,7 +47,7 @@ const KPI_INFO = {
   budget:
     'Hạn mức trong ngân sách tháng này trừ số đã chi ở các danh mục có trong ngân sách. Thanh tiến độ là % hạn mức đã dùng; số âm nghĩa là đã chi vượt.',
   noBudget:
-    'Bạn chưa lập ngân sách cho tháng này. Bấm vào thẻ để đặt mức chi tối đa cho từng danh mục.',
+    'Bạn chưa lập ngân sách cho tháng này. Bấm vào “Chưa đặt” để đặt mức chi tối đa cho từng danh mục.',
 };
 
 const DASHBOARD_GUIDE_STEPS = [
@@ -62,7 +61,7 @@ const DASHBOARD_GUIDE_STEPS = [
     .
   </>,
   'Ngân sách còn lại = hạn mức tháng này − số đã chi ở các danh mục có ngân sách; hiện “Chưa đặt” nếu bạn chưa lập.',
-  'Bấm vào một thẻ để mở trang chi tiết; nút (i) ở góc thẻ giải thích cách tính con số đó.',
+  'Bấm vào một con số để mở trang chi tiết; nút (i) bên cạnh giải thích cách tính con số đó.',
 ];
 
 /**
@@ -72,7 +71,6 @@ const DASHBOARD_GUIDE_STEPS = [
  */
 function DashboardView({ data, showGettingStarted = false }: DashboardViewProps) {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -87,56 +85,9 @@ function DashboardView({ data, showGettingStarted = false }: DashboardViewProps)
 
   const { kpis } = data;
 
-  const statCards: StatCardProps[] = [
-    {
-      tone: 'income',
-      label: 'Thu nhập',
-      value: formatVnd(kpis.income.amount),
-      icon: Wallet,
-      deltaPct: kpis.income.deltaPct,
-      to: '/transactions?type=INCOME',
-      info: KPI_INFO.income,
-    },
-    {
-      tone: 'expense',
-      label: 'Chi tiêu',
-      value: formatVnd(kpis.expense.amount),
-      icon: ShoppingCart,
-      deltaPct: kpis.expense.deltaPct,
-      to: '/transactions?type=EXPENSE',
-      info: KPI_INFO.expense,
-    },
-    {
-      tone: 'savings',
-      label: 'Tiết kiệm',
-      value: formatVnd(kpis.savings.amount),
-      icon: PiggyBank,
-      deltaPct: kpis.savings.deltaPct,
-      to: '/financial',
-      info: KPI_INFO.savings,
-    },
-    kpis.budget
-      ? {
-          tone: 'budget',
-          label: 'Ngân sách còn lại',
-          value: formatVnd(kpis.budget.remaining),
-          icon: Target,
-          budgetProgress: { pct: kpis.budget.usedPct },
-          to: '/budgets',
-          info: KPI_INFO.budget,
-        }
-      : {
-          tone: 'budget',
-          label: 'Ngân sách còn lại',
-          value: 'Chưa đặt',
-          icon: Target,
-          to: '/budgets',
-          info: KPI_INFO.noBudget,
-        },
-  ];
-
   return (
     <AppShell
+      heroMode="full"
       profile={{ displayName: user?.displayName ?? data.profile.displayName }}
       asOfDate={data.asOfDate}
       notifications={data.notifications}
@@ -149,20 +100,17 @@ function DashboardView({ data, showGettingStarted = false }: DashboardViewProps)
           steps={DASHBOARD_GUIDE_STEPS}
         />
 
-        <QuickCaptureCard />
-
         {showGettingStarted ? <GettingStartedCard hasBudget={kpis.budget !== null} /> : null}
 
-        <section
-          aria-label="Tóm tắt tài chính tháng này"
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          {statCards.map((card) => (
-            <StatCard key={card.tone} {...card} />
-          ))}
-        </section>
+        <MonthSummary kpis={kpis} info={KPI_INFO} />
 
-        <DailyBudgetDashboardCard />
+        {data.alert ? <SpendingAlertBanner alert={data.alert} /> : null}
+
+        {/* The daily budget card renders nothing until it is enabled; the capture card then takes the row. */}
+        <div className="grid gap-5 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
+          <QuickCaptureCard />
+          <DailyBudgetDashboardCard />
+        </div>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
           <FinanceChartCard
@@ -170,36 +118,19 @@ function DashboardView({ data, showGettingStarted = false }: DashboardViewProps)
             months={data.financeYear.months}
             highlightMonth={data.financeYear.highlightMonth}
           />
-          <UpcomingEventsCard
-            events={data.upcomingEvents}
-            onViewAll={() => navigate('/calendar')}
-          />
+          <UpcomingEventsCard events={data.upcomingEvents} />
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2 3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <AnnualGoalCard
-            goal={data.annualGoal}
-            onViewDetail={() => navigate(`/goals?year=${data.annualGoal.year}`)}
-          />
-          <CategoryDonutCard categories={data.categories} />
-          <ShoppingPlanCard
-            items={data.shoppingPlan}
-            onViewAll={() => navigate('/shopping')}
-            className="md:col-span-2 3xl:col-span-1"
+        {/* `xl`: the goal bar takes a row of its own above the lists. Phones show three rows per list. */}
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <AnnualGoalCard goal={data.annualGoal} className="xl:col-span-3" />
+          <CategorySpendCard categories={data.categories} />
+          <ShoppingPlanCard items={data.shoppingPlan} />
+          <RecentActivityCard
+            items={data.recentActivity}
+            timeZone={user?.timezone ?? DEFAULT_TIMEZONE}
           />
         </div>
-
-        {data.alert ? (
-          <SpendingAlertBanner
-            alert={data.alert}
-            onViewDetail={() => navigate(data.alert?.linkPath ?? '/budgets')}
-          />
-        ) : null}
-
-        <RecentActivityCard
-          items={data.recentActivity}
-          timeZone={user?.timezone ?? DEFAULT_TIMEZONE}
-        />
       </div>
 
       {toast && (
@@ -207,8 +138,7 @@ function DashboardView({ data, showGettingStarted = false }: DashboardViewProps)
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-6"
         >
-          <p className="flex max-w-md items-center gap-2 rounded-pill bg-navy-950 px-4 py-2.5 text-[12.5px] font-medium leading-5 text-white shadow-popover">
-            <Sparkles className="size-4 shrink-0 text-mint-400" aria-hidden="true" />
+          <p className="max-w-md rounded-inner border border-border bg-card px-4 py-2.5 text-[13px] font-medium leading-5 text-navy-950 shadow-popover">
             {toast.message}
           </p>
         </div>
@@ -244,6 +174,7 @@ function ApiDashboard() {
   if (query.isError) {
     return (
       <AppShell
+        heroMode="full"
         profile={{ displayName: user?.displayName ?? shellData.fallbackName }}
         asOfDate={shellData.asOfDate}
         notifications={shellData.notifications}
@@ -251,17 +182,13 @@ function ApiDashboard() {
       >
         <div
           role="alert"
-          className="rounded-card border border-danger/30 bg-danger-bg p-5 text-[13px] text-danger-text shadow-card"
+          className="rounded-card border border-danger/30 bg-danger-bg p-5 text-[13px] text-danger-text"
         >
           <p className="font-semibold">Không tải được dữ liệu Dashboard.</p>
           <p className="mt-1">{getApiErrorMessage(query.error)}</p>
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            className="mt-3 rounded-pill bg-navy-950 px-4 py-2 text-[12.5px] font-semibold text-white"
-          >
+          <Button variant="outline" className="mt-3" onClick={() => void query.refetch()}>
             Thử lại
-          </button>
+          </Button>
         </div>
       </AppShell>
     );

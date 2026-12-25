@@ -9,7 +9,7 @@ export interface TransactionsEmptyStateProps {
 }
 
 /**
- * Example integration #1 — empty state for a transaction list with no entries.
+ * Example integration #1: empty state for a transaction list with no entries.
  * Milo is curled up asleep until the first transaction arrives.
  */
 export function TransactionsEmptyState({

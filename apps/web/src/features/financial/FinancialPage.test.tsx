@@ -168,7 +168,7 @@ describe('Financial overview page', () => {
     expect(within(foodRow).getByText('2.000.000đ')).toBeInTheDocument();
     expect(within(foodRow).getByText('3.500.000đ')).toBeInTheDocument();
     const previousOnly = within(compare).getByRole('row', { name: /Giải trí/ });
-    expect(within(previousOnly).getByText('—')).toBeInTheDocument();
+    expect(within(previousOnly).getByText('-')).toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: /Mở báo cáo đầy đủ/ })).toHaveAttribute(
       'href',

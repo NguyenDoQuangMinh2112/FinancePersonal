@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SavingsContributionDto, SavingsDirection, SavingsGoalDto } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -27,7 +26,7 @@ import {
   updateContribution,
   type ContributionResult,
 } from '../goals-api';
-import { Modal } from './Modal';
+import { Modal, ModalActions } from './Modal';
 
 interface SavingsEntryDialogProps {
   goal: Pick<SavingsGoalDto, 'id' | 'name' | 'currentBalance' | 'targetAmount' | 'account'>;
@@ -46,7 +45,7 @@ interface FormErrors {
 
 /**
  * Contribution / withdrawal form. Both are transfers between one of the user's
- * accounts and the fund's savings account — never income or expense.
+ * accounts and the fund's savings account, never income or expense.
  */
 export function SavingsEntryDialog({
   goal,
@@ -159,53 +158,57 @@ export function SavingsEntryDialog({
           </AlertBanner>
         ) : null}
 
-        <div className="flex items-start gap-2.5 rounded-inner border border-border bg-surface-subtle px-3 py-2.5">
-          <span
-            aria-hidden="true"
-            className={
-              isContribution
-                ? 'flex size-8 shrink-0 items-center justify-center rounded-control bg-success-bg text-success-text'
-                : 'flex size-8 shrink-0 items-center justify-center rounded-control bg-warning-bg text-warning-text'
-            }
-          >
-            {isContribution ? (
-              <ArrowDownToLine className="size-4" />
-            ) : (
-              <ArrowUpFromLine className="size-4" />
-            )}
-          </span>
-          <div className="min-w-0 text-[12px] leading-5 text-text-secondary">
-            <p className="font-semibold text-navy-950">
-              Số dư quỹ hiện tại: {formatVndMoney(goal.currentBalance)}
-            </p>
-            <p>
-              Thao tác này chuyển tiền bằng lệnh chuyển khoản. Nó không được tính là thu nhập hay
-              chi tiêu.
-            </p>
-          </div>
+        <div className="rounded-inner bg-surface-subtle px-3 py-2.5 text-[12px] leading-5 text-text-secondary">
+          <p className="text-[13px] font-semibold text-navy-950 tabular-nums">
+            Số dư quỹ hiện tại: {formatVndMoney(goal.currentBalance)}
+          </p>
+          <p>
+            Thao tác này chuyển tiền bằng lệnh chuyển khoản. Nó không được tính là thu nhập hay chi
+            tiêu.
+          </p>
         </div>
 
-        <FormField
-          id="savings-entry-amount"
-          label="Số tiền"
-          required
-          hint={
-            isContribution
-              ? 'Số tiền chuyển vào quỹ lần này, tính bằng đồng (VNĐ).'
-              : 'Số tiền lấy ra khỏi quỹ, tối đa bằng số dư quỹ hiện tại.'
-          }
-          error={errors.amount}
-        >
-          {(field) => (
-            <MoneyInput
-              {...field}
-              value={amountDigits}
-              onValueChange={setAmountDigits}
-              placeholder="1.000.000"
-              autoFocus
-            />
-          )}
-        </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="savings-entry-amount"
+            label="Số tiền"
+            required
+            hint={
+              isContribution
+                ? 'Số tiền chuyển vào quỹ lần này, tính bằng đồng (VNĐ).'
+                : 'Số tiền lấy ra khỏi quỹ, tối đa bằng số dư quỹ hiện tại.'
+            }
+            error={errors.amount}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={amountDigits}
+                onValueChange={setAmountDigits}
+                placeholder="1.000.000"
+                autoFocus
+              />
+            )}
+          </FormField>
+
+          <FormField
+            id="savings-entry-date"
+            label="Ngày"
+            hint="Ngày chuyển tiền; dùng để xếp lịch sử quỹ và tính tiến độ mục tiêu năm liên kết (nếu có)."
+            error={errors.date}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                value={date}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                }}
+              />
+            )}
+          </FormField>
+        </div>
 
         <FormField
           id="savings-entry-account"
@@ -249,24 +252,6 @@ export function SavingsEntryDialog({
         </FormField>
 
         <FormField
-          id="savings-entry-date"
-          label="Ngày"
-          hint="Ngày chuyển tiền; dùng để xếp lịch sử quỹ và tính tiến độ mục tiêu năm liên kết (nếu có)."
-          error={errors.date}
-        >
-          {(field) => (
-            <Input
-              {...field}
-              type="date"
-              value={date}
-              onChange={(event) => {
-                setDate(event.target.value);
-              }}
-            />
-          )}
-        </FormField>
-
-        <FormField
           id="savings-entry-note"
           label="Ghi chú"
           hint="Tuỳ chọn, hiện trong lịch sử nạp/rút của quỹ."
@@ -294,7 +279,7 @@ export function SavingsEntryDialog({
               {formatVndMoney(goal.targetAmount)} ({formatPercent(preview.progress)})
               {isPositiveMoney(preview.remaining)
                 ? `, còn thiếu ${formatVndMoney(preview.remaining)}.`
-                : ' — đủ mục tiêu!'}
+                : ', đủ mục tiêu!'}
             </p>
             <p className="mt-1">
               {isContribution
@@ -304,7 +289,7 @@ export function SavingsEntryDialog({
           </AlertBanner>
         ) : null}
 
-        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+        <ModalActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             Huỷ
           </Button>
@@ -317,7 +302,7 @@ export function SavingsEntryDialog({
                   ? 'Xác nhận nạp'
                   : 'Xác nhận rút'}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

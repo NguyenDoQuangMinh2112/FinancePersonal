@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PiggyBank, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
@@ -40,7 +40,7 @@ function parseStatusFilter(value: string | null): StatusFilter {
 }
 
 /**
- * `/savings` — savings funds from `GET /savings-goals` filtered by `?status=`
+ * `/savings`: savings funds from `GET /savings-goals` filtered by `?status=`
  * (active by default). Detail and contribution history live on `/savings/:id`.
  */
 export function SavingsPage() {
@@ -118,7 +118,7 @@ export function SavingsPage() {
           />
         </section>
       ) : (
-        <div className="rounded-card border border-border bg-card px-6 py-8 text-center shadow-card">
+        <div className="rounded-card border border-border bg-card px-6 py-8 text-center">
           <p className="text-[12.5px] leading-5 text-text-secondary">
             Không có quỹ nào ở trạng thái “{SAVINGS_GOAL_STATUS_LABELS[statusFilter]}”.
           </p>
@@ -136,7 +136,10 @@ export function SavingsPage() {
       );
   } else {
     content = (
-      <section aria-label="Danh sách quỹ tiết kiệm" className="grid gap-4 md:grid-cols-2">
+      <section
+        aria-label="Danh sách quỹ tiết kiệm"
+        className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      >
         {goals.map((goal) => (
           <SavingsGoalCard
             key={goal.id}
@@ -164,89 +167,45 @@ export function SavingsPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-5xl space-y-5">
-        <section
-          aria-labelledby="savings-page-heading"
-          className="relative overflow-hidden rounded-card border border-[#bfe7d8] p-5 shadow-card sm:p-6"
-          style={{
-            backgroundImage:
-              'radial-gradient(360px 220px at 90% 0%, rgba(53, 185, 151, 0.3), transparent 70%), radial-gradient(320px 200px at 0% 100%, rgba(79, 125, 243, 0.14), transparent 72%), linear-gradient(120deg, #e2f8ef 0%, #f1fcf7 52%, #ebf3ff 100%)',
-          }}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 220 220"
-            className="pointer-events-none absolute -bottom-16 -right-12 size-60 opacity-50"
-          >
-            <circle cx="110" cy="110" r="96" fill="none" stroke="#9adcc8" strokeWidth="2" />
-            <circle cx="110" cy="110" r="72" fill="none" stroke="#b5e7d7" strokeWidth="2" />
-            <circle cx="110" cy="110" r="48" fill="none" stroke="#8fd0e8" strokeWidth="2" />
-            <circle cx="110" cy="110" r="14" fill="#35b997" />
-          </svg>
-
-          <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(250px,320px)] lg:items-center">
+      <div className="space-y-5">
+        <section aria-labelledby="savings-page-heading" className="ledger-rule">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <div className="flex items-start gap-3">
-                <span
-                  aria-hidden="true"
-                  className="flex size-12 shrink-0 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#35b997_0%,#0e9384_100%)] text-white shadow-[0_10px_22px_rgba(14,147,132,0.28)]"
-                >
-                  <PiggyBank className="size-6" strokeWidth={2} />
-                </span>
-                <div>
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-success-text">
-                    Sổ tiết kiệm
-                  </p>
-                  <h1
-                    id="savings-page-heading"
-                    className="mt-0.5 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
-                  >
-                    Tiết kiệm
-                  </h1>
-                  <p className="mt-0.5 max-w-[520px] text-sm leading-5 text-text-secondary">
-                    Các quỹ tiết kiệm, tiến độ và lịch sử nạp/rút — tách biệt với chi tiêu.
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Select
-                  aria-label="Lọc trạng thái quỹ"
-                  value={statusFilter}
-                  onChange={(event) => {
-                    handleStatusChange(event.target.value);
-                  }}
-                  wrapperClassName="w-[180px]"
-                >
-                  {SAVINGS_GOAL_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {SAVINGS_GOAL_STATUS_LABELS[status]}
-                    </option>
-                  ))}
-                  <option value="ALL">Tất cả</option>
-                </Select>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setDialog({ goal: null });
-                  }}
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Tạo quỹ tiết kiệm
-                </Button>
-              </div>
+              <h1
+                id="savings-page-heading"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+              >
+                Tiết kiệm
+              </h1>
+              <p className="mt-0.5 text-sm leading-5 text-text-secondary">
+                Các quỹ tiết kiệm, tiến độ và lịch sử nạp/rút, tách biệt với chi tiêu.
+              </p>
             </div>
-
-            <div className="rounded-inner border border-white/75 bg-white/70 p-4 backdrop-blur-sm">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-success-text">
-                Tổng đã tiết kiệm
-              </p>
-              <p className="mt-0.5 font-display text-[28px] font-extrabold leading-9 tracking-[-0.02em] text-navy-950 tabular-nums">
-                {summary ? formatVndMoney(summary.totalBalance) : '—'}
-              </p>
-              <p className="mt-1.5 text-[11.5px] leading-4 text-text-secondary">
-                Khoản nạp không tính là chi tiêu.
-              </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <Select
+                aria-label="Lọc trạng thái quỹ"
+                value={statusFilter}
+                onChange={(event) => {
+                  handleStatusChange(event.target.value);
+                }}
+                wrapperClassName="min-w-0 flex-1 sm:w-[164px] sm:flex-none"
+              >
+                {SAVINGS_GOAL_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {SAVINGS_GOAL_STATUS_LABELS[status]}
+                  </option>
+                ))}
+                <option value="ALL">Tất cả</option>
+              </Select>
+              <Button
+                type="button"
+                onClick={() => {
+                  setDialog({ goal: null });
+                }}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Tạo quỹ tiết kiệm
+              </Button>
             </div>
           </div>
         </section>
@@ -264,35 +223,37 @@ export function SavingsPage() {
         />
 
         {summary ? (
-          <section aria-label="Tổng quan tiết kiệm" className="grid gap-4 sm:grid-cols-3">
+          <section
+            aria-label="Tổng quan tiết kiệm"
+            className="grid divide-y divide-border rounded-card border border-border bg-card lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+          >
             <SummaryTile
-              tone="savings"
+              variant="lead"
               label="Tổng đã tiết kiệm"
               value={formatVndMoney(summary.totalBalance)}
-              hint="Tổng số dư các quỹ trong bộ lọc."
+              hint="Tổng số dư các quỹ trong bộ lọc. Khoản nạp không tính là chi tiêu."
             />
-            <SummaryTile
-              tone="savings"
-              label="Tổng mục tiêu"
-              value={formatVndMoney(summary.totalTarget)}
-              hint="Tổng mục tiêu các quỹ trong bộ lọc."
-            />
-            <SummaryTile
-              tone="savings"
-              label="Quỹ đang hoạt động"
-              value={String(summary.activeCount)}
-            />
+            <div className="grid grid-cols-2 divide-x divide-border">
+              <SummaryTile
+                variant="cell"
+                label="Tổng mục tiêu"
+                value={formatVndMoney(summary.totalTarget)}
+                hint="Tổng mục tiêu các quỹ trong bộ lọc."
+              />
+              <SummaryTile
+                variant="cell"
+                label="Quỹ đang hoạt động"
+                value={String(summary.activeCount)}
+              />
+            </div>
           </section>
         ) : null}
 
         {content}
 
-        <p className="flex items-start gap-2 rounded-card border border-border bg-surface-subtle px-4 py-3 text-[12px] leading-5 text-text-secondary">
-          <PiggyBank className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-          <span>
-            Nạp/rút quỹ là lệnh chuyển khoản giữa tài khoản của bạn và tài khoản tiết kiệm của quỹ —
-            không tính là thu nhập hay chi tiêu. Mở chi tiết một quỹ để xem lịch sử.
-          </span>
+        <p className="text-[12px] leading-5 text-text-secondary">
+          Nạp/rút quỹ là lệnh chuyển khoản giữa tài khoản của bạn và tài khoản tiết kiệm của quỹ,
+          không tính là thu nhập hay chi tiêu. Mở chi tiết một quỹ để xem lịch sử.
         </p>
       </div>
 

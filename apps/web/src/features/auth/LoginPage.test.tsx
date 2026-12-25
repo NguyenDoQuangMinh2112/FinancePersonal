@@ -80,9 +80,7 @@ describe('Login screen', () => {
     ]) {
       expect(screen.getByText(feature)).toBeInTheDocument();
     }
-    expect(screen.getByText('Dữ liệu riêng tư')).toBeInTheDocument();
-    expect(screen.getByText('Danh mục chi tiêu')).toBeInTheDocument();
-    expect(screen.getByText('Trợ lý AI')).toBeInTheDocument();
+    expect(screen.getByText(/Có sẵn 15 danh mục thu chi/)).toBeInTheDocument();
 
     const email = screen.getByLabelText(/Email/);
     expect(email).toHaveAttribute('type', 'email');

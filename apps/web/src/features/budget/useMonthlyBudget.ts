@@ -8,7 +8,7 @@ import type {
 import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { useAuth } from '@/features/auth/auth-context';
 
-/** `GET /budgets?year=&month=` — at most one budget per month plus its month summary. */
+/** `GET /budgets?year=&month=`: at most one budget per month plus its month summary. */
 export function fetchMonthlyBudget(year: number, month: number): Promise<BudgetListResponse> {
   return apiRequest<BudgetListResponse>('/budgets', { query: { year, month } });
 }

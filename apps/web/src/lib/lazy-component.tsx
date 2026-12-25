@@ -124,7 +124,11 @@ export function createLazyComponent<P extends object>(
 
   function LazyComponent(props: P) {
     const [attempt, setAttempt] = useState(0);
-    const Preloaded = registry.get(loader)?.loaded as unknown as ComponentType<P> | undefined;
+    // Decided once per mount: switching branches after the chunk arrives would remount the page
+    // and drop its state (an open form, a pending save).
+    const [Preloaded] = useState(
+      () => registry.get(loader)?.loaded as unknown as ComponentType<P> | undefined,
+    );
 
     const Lazy = useMemo(() => {
       if (Preloaded) return null;

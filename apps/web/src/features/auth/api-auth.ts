@@ -65,6 +65,7 @@ function toAuthUser(user: UserDto, onboarded: boolean): AuthUser {
     timezone: user.timezone,
     locale: user.locale,
     birthDate: user.birthDate ?? null,
+    appearance: user.appearance,
     onboarded,
   };
 }
@@ -199,11 +200,8 @@ export async function apiUpdateProfile(
   try {
     const profile = await apiRequest<MeResponse>('/users/me', {
       method: 'PATCH',
-      body: {
-        displayName: input.displayName.trim(),
-        timezone: input.timezone,
-        ...(input.birthDate !== undefined ? { birthDate: input.birthDate } : {}),
-      },
+      // JSON drops undefined fields, so the API only sees what changed.
+      body: { ...input, displayName: input.displayName?.trim() },
     });
     return toAuthUser(profile.user, user.onboarded);
   } catch (error) {

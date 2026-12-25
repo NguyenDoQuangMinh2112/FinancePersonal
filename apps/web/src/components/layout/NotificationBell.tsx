@@ -112,13 +112,13 @@ export function NotificationBell({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onToggle}
-        className="relative flex size-10 items-center justify-center rounded-full bg-white/85 text-navy-900 shadow-card backdrop-blur-sm transition-colors hover:bg-white"
+        className="relative flex size-11 items-center justify-center rounded-control border border-border bg-card text-navy-900 transition-colors hover:bg-surface-hover sm:size-10"
       >
         <Bell className="size-[18px]" aria-hidden="true" />
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+            className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none text-danger-foreground ring-2 ring-card"
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
@@ -133,7 +133,7 @@ export function NotificationBell({
         >
           <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
             <p className="font-display text-sm font-bold text-navy-950">Thông báo</p>
-            <span className="rounded-pill bg-info-bg px-2 py-0.5 text-[10.5px] font-semibold text-info-text">
+            <span className="text-[12px] font-medium text-text-secondary tabular-nums">
               {unreadCount} mới
             </span>
           </div>
@@ -188,7 +188,7 @@ export function NotificationBell({
                       <span className="mt-0.5 block text-[11.5px] leading-4 text-text-secondary">
                         {item.body}
                       </span>
-                      <span className="mt-1 block text-[10.5px] text-text-tertiary">
+                      <span className="mt-1 block text-[11px] text-text-tertiary">
                         {item.timeLabel}
                       </span>
                     </span>
@@ -203,7 +203,7 @@ export function NotificationBell({
               type="button"
               onClick={readAll}
               disabled={unreadCount === 0 || markAll.isPending}
-              className="w-full rounded-inner px-2 py-2 text-left text-[12px] font-semibold text-primary transition-colors hover:bg-info-bg disabled:pointer-events-none disabled:text-text-disabled"
+              className="w-full rounded-inner px-2 py-2 text-left text-[12px] font-semibold text-primary transition-colors hover:bg-info-bg disabled:bg-transparent disabled:text-text-disabled"
             >
               Đánh dấu tất cả đã đọc
             </button>

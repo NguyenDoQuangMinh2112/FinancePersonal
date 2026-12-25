@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Clock,
+  Lightbulb,
   MapPin,
+  MessageCircle,
   Plus,
-  Sparkles,
-  Target,
+  ShoppingBag,
 } from 'lucide-react';
 import type { HolidayPlanResponse, HolidaySuggestionItemDto } from '@finmate/contracts';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -22,7 +21,6 @@ import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
-import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { intentPrefetch } from '@/lib/lazy-component';
@@ -32,6 +30,7 @@ import { moneyStringToNumber } from './calendar-api';
 import { EventDraftDialog } from './components/EventDraftDialog';
 import { LazyEventFormDialog, preloadEventFormDialog } from './components/EventFormDialog.lazy';
 import { HolidayCatalogCard } from './components/HolidayCatalogCard';
+import { SummaryPanel } from './components/SummaryPanel';
 import {
   addDays,
   buildMonthGrid,
@@ -59,7 +58,6 @@ import {
   EVENT_CATEGORY_OPTIONS,
   EVENT_STATUS_LABELS,
   EVENT_STATUS_OPTIONS,
-  PREVIEW_CALENDAR_MONTH,
   type CalendarEvent,
   type CalendarView,
   type EventCategory,
@@ -114,8 +112,26 @@ function eventChipClass(event: CalendarEvent): string {
   return palette.chip;
 }
 
+function EventRow({ event, detail }: { event: CalendarEvent; detail: string }) {
+  return (
+    <Link
+      to={`/events/${event.id}`}
+      className="flex items-start gap-2.5 px-1 py-2.5 transition-colors hover:bg-surface-hover"
+    >
+      <span
+        className={cn('mt-1.5 size-2 shrink-0 rounded-full', EVENT_PALETTES[event.category].dot)}
+        aria-hidden="true"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-semibold text-navy-950">{event.title}</p>
+        <p className="truncate text-[12px] tabular-nums text-text-secondary">{detail}</p>
+      </div>
+    </Link>
+  );
+}
+
 /**
- * `/calendar` — Life Planner & Calendar preview: month/week/day/agenda views,
+ * `/calendar`: Life Planner & Calendar preview with month/week/day/agenda views,
  * category & status filters, quick create on any day and links to event detail.
  */
 export function CalendarPage() {
@@ -137,18 +153,14 @@ export function CalendarPage() {
   const view: CalendarView = CALENDAR_VIEW_OPTIONS.some((option) => option.value === rawView)
     ? (rawView as CalendarView)
     : 'month';
-  const monthParts = parseMonthKey(searchParams.get('month')) ??
-    parseMonthKey(PREVIEW_CALENDAR_MONTH) ?? {
-      year: 2027,
-      month: 3,
-    };
+  const today = todayDateKey();
+  const monthParts =
+    parseMonthKey(searchParams.get('month')) ?? parseMonthKey(monthKeyFromDate(today))!;
   const monthKey = `${monthParts.year}-${String(monthParts.month).padStart(2, '0')}`;
-  const defaultFocus =
-    monthKey === PREVIEW_CALENDAR_MONTH ? `${PREVIEW_CALENDAR_MONTH}-20` : `${monthKey}-01`;
+  const defaultFocus = monthKey === monthKeyFromDate(today) ? today : `${monthKey}-01`;
   const rawDate = searchParams.get('date');
   const focusDate = rawDate && isValidDateKey(rawDate) ? rawDate : defaultFocus;
 
-  const today = todayDateKey();
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | EventCategory>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | EventStatus>('ALL');
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -219,17 +231,12 @@ export function CalendarPage() {
     setStatusFilter('ALL');
   };
 
-  const upcomingEvents = useMemo(
-    () =>
-      data.events
-        .filter(
-          (event) =>
-            event.endDate >= today && (event.status === 'PLANNED' || event.status === 'POSTPONED'),
-        )
-        .slice()
-        .sort(compareEvents),
-    [data.events, today],
-  );
+  const upcomingEvents = data.events
+    .filter(
+      (event) =>
+        event.endDate >= today && (event.status === 'PLANNED' || event.status === 'POSTPONED'),
+    )
+    .sort(compareEvents);
 
   // Milo adds holidays to the calendar itself, so the card lists every upcoming one (to plan
   // for), while the empty-agenda shortcut below only offers the few still missing.
@@ -281,11 +288,8 @@ export function CalendarPage() {
     return { total, done, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
   }, [data.events]);
 
-  const monthWeeks = useMemo(
-    () => buildMonthGrid(monthParts.year, monthParts.month),
-    [monthParts.year, monthParts.month],
-  );
-  const weekDays = useMemo(() => buildWeekDays(focusDate), [focusDate]);
+  const monthWeeks = buildMonthGrid(monthParts.year, monthParts.month);
+  const weekDays = buildWeekDays(focusDate);
 
   const periodTitle =
     view === 'month'
@@ -488,7 +492,6 @@ export function CalendarPage() {
 
   const agendaEvents = useMemo(() => filteredEvents.slice().sort(compareEvents), [filteredEvents]);
 
-  const nextEvent = upcomingEvents[0] ?? null;
   const plannedHolidayEvent =
     planState?.status === 'ready' ? holidayEvent(planState.holiday) : null;
 
@@ -507,128 +510,47 @@ export function CalendarPage() {
           label="Đang tải lịch & sự kiện…"
         />
       ) : (
-        <div className="mx-auto max-w-6xl space-y-5">
-          <section
-            aria-labelledby="calendar-page-heading"
-            className="relative overflow-hidden rounded-card border border-[#f4d5bd] p-5 shadow-card sm:p-6"
-            style={{
-              backgroundImage:
-                'radial-gradient(420px 220px at 92% 8%, rgba(246, 165, 36, 0.3), transparent 68%), radial-gradient(340px 200px at 4% 100%, rgba(241, 107, 120, 0.16), transparent 70%), linear-gradient(115deg, #fff3e4 0%, #ffeef0 50%, #f3efff 100%)',
-            }}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 200 200"
-              className="pointer-events-none absolute -right-10 -top-12 size-56 opacity-45"
-            >
-              <rect
-                x="32"
-                y="36"
-                width="136"
-                height="128"
-                rx="20"
-                fill="none"
-                stroke="#f2c18b"
-                strokeWidth="2"
-              />
-              <line x1="32" y1="72" x2="168" y2="72" stroke="#f2c18b" strokeWidth="2" />
-              <circle cx="66" cy="98" r="8" fill="#f9d6ae" />
-              <circle cx="100" cy="98" r="8" fill="#f9d6ae" />
-              <circle cx="134" cy="98" r="8" fill="#f6a524" />
-              <circle cx="66" cy="130" r="8" fill="#f9d6ae" />
-              <circle cx="100" cy="130" r="8" fill="#f4a6b4" />
-            </svg>
-
-            <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(240px,285px)] lg:items-center">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-pill border border-[#f4d5bd] bg-white/75 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#a55a08]">
-                  <CalendarDays className="size-3.5" aria-hidden="true" />
-                  Kế hoạch đời sống
-                </span>
-                <h1
-                  id="calendar-page-heading"
-                  className="mt-2 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+        <div className="space-y-5">
+          <section aria-labelledby="calendar-page-heading" className="ledger-rule">
+            {/* The description spans the full width under the h1 and actions, so it stays on one line. */}
+            <div className="grid gap-x-6 gap-y-1 lg:grid-cols-[minmax(0,1fr)_auto]">
+              <h1
+                id="calendar-page-heading"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+              >
+                Lịch &amp; Sự kiện
+              </h1>
+              <p className="text-sm leading-5 text-text-secondary lg:col-span-2 lg:row-start-2">
+                Sắp xếp sự kiện, chuyến đi và cột mốc quan trọng, kèm chi phí dự kiến, checklist và
+                lời nhắc để bạn không bỏ lỡ.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 lg:col-start-2 lg:row-start-1 lg:mt-0">
+                <Button
+                  type="button"
+                  {...prefetchEventDialog}
+                  onClick={() => {
+                    openCreate(view === 'day' ? focusDate : undefined);
+                  }}
                 >
-                  Lịch &amp; Sự kiện
-                </h1>
-                <p className="mt-0.5 max-w-[540px] text-sm leading-5 text-text-secondary">
-                  Sắp xếp sự kiện, chuyến đi và cột mốc quan trọng — kèm chi phí dự kiến, checklist
-                  và lời nhắc để bạn không bỏ lỡ.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    {...prefetchEventDialog}
-                    onClick={() => {
-                      openCreate(view === 'day' ? focusDate : undefined);
-                    }}
-                  >
-                    <Plus className="size-4" aria-hidden="true" />
-                    Thêm sự kiện
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      setDraftDialogOpen(true);
-                    }}
-                  >
-                    <Sparkles className="size-4" aria-hidden="true" />
-                    Tạo bằng trợ lý
-                  </Button>
-                  <Link
-                    to="/shopping"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-control border border-white/75 bg-white/70 px-3.5 text-[12.5px] font-semibold text-navy-950 transition-colors hover:bg-white"
-                  >
-                    Danh sách mua sắm
+                  <Plus className="size-4 max-sm:hidden" aria-hidden="true" />
+                  Thêm sự kiện
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setDraftDialogOpen(true);
+                  }}
+                >
+                  <MessageCircle className="size-4 max-sm:hidden" aria-hidden="true" />
+                  Tạo bằng trợ lý
+                </Button>
+                <Button asChild variant="ghost" className="max-sm:px-3.5">
+                  <Link to="/shopping">
+                    <ShoppingBag className="size-4 sm:hidden" aria-hidden="true" />
+                    <span className="max-sm:sr-only">Danh sách mua sắm</span>
                   </Link>
-                </div>
-              </div>
-
-              <div className="rounded-inner border border-white/75 bg-white/65 p-3.5 backdrop-blur-sm">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#a55a08]">
-                  Sự kiện gần nhất
-                </p>
-                {nextEvent ? (
-                  <>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <span
-                        className={cn(
-                          'flex size-9 shrink-0 items-center justify-center rounded-inner',
-                          EVENT_PALETTES[nextEvent.category].tile,
-                        )}
-                        aria-hidden="true"
-                      >
-                        <CalendarDays className="size-[18px]" strokeWidth={2} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-navy-950">
-                          {nextEvent.title}
-                        </p>
-                        <p className="truncate text-[11.5px] text-text-secondary">
-                          {formatEventWhen(nextEvent)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-                          EVENT_PALETTES[nextEvent.category].chip,
-                        )}
-                      >
-                        {EVENT_CATEGORY_LABELS[nextEvent.category]}
-                      </span>
-                      <span className="rounded-pill border border-[#f4d5bd] bg-white/80 px-2 py-0.5 text-[10.5px] font-semibold text-[#a55a08]">
-                        {formatDaysUntil(nextEvent, today)}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-1.5 text-[12.5px] leading-5 text-text-secondary">
-                    Chưa có sự kiện nào sắp tới. Thêm một sự kiện mới để bắt đầu nhé!
-                  </p>
-                )}
+                </Button>
               </div>
             </div>
           </section>
@@ -645,292 +567,82 @@ export function CalendarPage() {
             ]}
           />
 
-          <section
-            aria-label="Tổng quan lịch và sự kiện"
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-          >
-            <SummaryTile
-              tone="calendar"
-              label={`Sự kiện tháng ${monthParts.month}`}
-              value={String(monthEvents.length)}
-              hint={`${monthEvents.filter((event) => event.status !== 'CANCELLED').length} sự kiện đang theo dõi`}
-            />
-            <SummaryTile
-              tone="calendar"
-              label="Sự kiện sắp tới"
-              value={String(upcomingEvents.length)}
-              hint="Chưa hoàn thành hoặc chưa huỷ."
-            />
-            <SummaryTile
-              tone="calendar"
-              label="Chi phí dự kiến"
-              value={formatVnd(plannedCost)}
-              hint="Từ các sự kiện đang lên kế hoạch."
-            />
-            <SummaryTile
-              tone="calendar"
-              label="Checklist"
-              value={`${checklistTotals.done}/${checklistTotals.total}`}
-              hint={`${checklistTotals.pct}% việc đã hoàn thành`}
-              progress={{ pct: checklistTotals.pct, label: 'Tiến độ checklist sự kiện' }}
-            />
-          </section>
+          <SummaryPanel
+            label="Tổng quan lịch và sự kiện"
+            figures={[
+              {
+                label: 'Chi phí dự kiến',
+                value: formatVnd(plannedCost),
+                hint: 'Từ các sự kiện đang lên kế hoạch.',
+              },
+              {
+                label: `Sự kiện tháng ${monthParts.month}`,
+                value: String(monthEvents.length),
+                hint: `${monthEvents.filter((event) => event.status !== 'CANCELLED').length} sự kiện đang theo dõi`,
+              },
+              {
+                label: 'Sự kiện sắp tới',
+                value: String(upcomingEvents.length),
+                hint: 'Chưa hoàn thành hoặc chưa huỷ.',
+              },
+              {
+                label: 'Checklist',
+                value: `${checklistTotals.done}/${checklistTotals.total}`,
+                hint: `${checklistTotals.pct}% việc đã hoàn thành`,
+                progress: { pct: checklistTotals.pct, label: 'Tiến độ checklist sự kiện' },
+              },
+            ]}
+          />
 
-          <section
-            aria-labelledby="calendar-holidays-heading"
-            className="rounded-card border border-[#f4d5bd] bg-[linear-gradient(135deg,#fff8ef_0%,#fffdf9_55%,#fff4f5_100%)] p-4 shadow-card sm:p-5"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-inner border border-[#f4d5bd] bg-white/80"
-                >
-                  <img
-                    src="/milo/CELEBRATION.webp"
-                    alt=""
-                    draggable={false}
-                    decoding="async"
-                    className="size-8 object-contain"
-                  />
-                </span>
-                <div>
-                  <h2
-                    id="calendar-holidays-heading"
-                    className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-                  >
-                    Milo gợi ý dịp lễ sắp tới
-                  </h2>
-                  <p className="mt-0.5 max-w-[640px] text-[11.5px] leading-4 text-text-secondary">
-                    Milo tự thêm các dịp lễ (ngày Dương lịch và Âm lịch được tính chính xác) vào
-                    lịch của bạn trước một năm. Bấm “Milo lập kế hoạch” để có ngân sách và checklist
-                    gợi ý.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {holidaysLoading ? (
-              <p className="mt-3 text-[12px] text-text-secondary">
-                Milo đang tìm các dịp lễ sắp tới…
-              </p>
-            ) : holidaysError ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-white/70 px-3 py-2.5">
-                <p className="text-[12px] text-text-secondary">{holidaysError}</p>
-                <Button type="button" size="sm" variant="secondary" onClick={retryHolidays}>
-                  Thử lại
-                </Button>
-              </div>
-            ) : upcomingHolidayCards.length === 0 ? (
-              <p className="mt-3 text-[12px] leading-5 text-text-secondary">
-                Không có dịp lễ nào trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện mới.
-              </p>
-            ) : (
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {upcomingHolidayCards.map((holiday) => (
-                  <li key={holiday.key}>
-                    <article
-                      aria-label={holiday.title}
-                      className="flex h-full flex-col rounded-inner border border-border bg-white/85 p-3"
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <img
-                          src={MILO_IMAGES[holiday.miloMood]}
-                          alt={MILO_ALT_TEXT[holiday.miloMood]}
-                          draggable={false}
-                          decoding="async"
-                          className="size-10 shrink-0 rounded-inner bg-[#FFF8EC] object-contain"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-semibold leading-5 text-navy-950">
-                            {holiday.title}
-                          </p>
-                          <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
-                            {formatDateVi(holiday.date)}
-                            {holiday.lunarLabel ? ` · ${holiday.lunarLabel}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-pill border border-[#f4d5bd] bg-[#fff6ea] px-2 py-0.5 text-[10.5px] font-semibold text-[#a55a08]">
-                          {formatHolidayCountdown(holiday.daysUntil)}
-                        </span>
-                        <span
-                          className={cn(
-                            'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-                            EVENT_PALETTES[holiday.category].chip,
-                          )}
-                        >
-                          {EVENT_CATEGORY_LABELS[holiday.category]}
-                        </span>
-                      </div>
-                      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
-                        {holiday.isAdded || hiddenHolidayKeys.has(holiday.key) ? (
-                          <span className="inline-flex items-center gap-1 rounded-pill border border-[#bfe7d8] bg-[#f2fcf8] px-2.5 py-1 text-[11.5px] font-semibold text-success-text">
-                            <CalendarCheck className="size-3.5" aria-hidden="true" />
-                            Đã có trong lịch
-                          </span>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              openHolidayQuickAdd(holiday);
-                            }}
-                          >
-                            <Plus className="size-3.5" aria-hidden="true" />
-                            Thêm nhanh
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={
-                            planState?.status === 'loading' && planState.holiday.key === holiday.key
-                          }
-                          onClick={() => {
-                            void handlePlanHoliday(holiday);
-                          }}
-                        >
-                          <Sparkles className="size-3.5" aria-hidden="true" />
-                          Milo lập kế hoạch
-                        </Button>
-                      </div>
-                    </article>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {planState?.status === 'loading' ? (
-              <div className="mt-3 rounded-inner border border-[#f4d5bd] bg-white/80 px-3.5 py-3">
-                <MiloLoader variant="chat" message="Milo đang tính ngân sách & checklist..." />
-              </div>
-            ) : null}
-
-            {planState?.status === 'error' ? (
-              <div
-                role="alert"
-                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-danger/30 bg-danger-bg px-3.5 py-2.5"
-              >
-                <p className="text-[12px] text-danger-text">{planState.error}</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    void handlePlanHoliday(planState.holiday);
-                  }}
-                >
-                  Thử lại
-                </Button>
-              </div>
-            ) : null}
-
-            {planState?.status === 'ready' ? (
-              <section
-                aria-label={`Kế hoạch Milo cho ${planState.holiday.title}`}
-                className="mt-3 rounded-inner border border-[#bfe7d8] bg-[#f2fcf8] p-3.5"
-              >
-                <div className="flex flex-wrap items-start gap-3">
-                  <img
-                    src={MILO_IMAGES[planState.plan.miloMood]}
-                    alt={MILO_ALT_TEXT[planState.plan.miloMood]}
-                    draggable={false}
-                    decoding="async"
-                    className="size-12 shrink-0 rounded-inner bg-white object-contain"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-success-text">
-                      Kế hoạch của Milo · {planState.holiday.title}
-                    </p>
-                    <p className="mt-1 text-[12.5px] leading-5 text-navy-950">
-                      {planState.plan.miloAdvice}
-                    </p>
-                  </div>
-                </div>
-
-                <dl className="mt-3 grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-inner border border-[#bfe7d8] bg-white/80 px-3 py-2">
-                    <dt className="text-[10.5px] font-medium text-text-tertiary">
-                      Ngân sách gợi ý
-                    </dt>
-                    <dd className="mt-0.5 text-[13.5px] font-bold tabular-nums text-navy-950">
-                      {formatVnd(moneyStringToNumber(planState.plan.suggestedBudget))}
-                    </dd>
-                  </div>
-                  <div className="rounded-inner border border-[#bfe7d8] bg-white/80 px-3 py-2">
-                    <dt className="text-[10.5px] font-medium text-text-tertiary">
-                      Tiết kiệm mỗi tuần
-                    </dt>
-                    <dd className="mt-0.5 text-[13.5px] font-bold tabular-nums text-navy-950">
-                      {formatVnd(moneyStringToNumber(planState.plan.weeklySavingTarget))}
-                    </dd>
-                  </div>
-                  <div className="rounded-inner border border-[#bfe7d8] bg-white/80 px-3 py-2">
-                    <dt className="text-[10.5px] font-medium text-text-tertiary">Ngày diễn ra</dt>
-                    <dd className="mt-0.5 text-[13.5px] font-bold text-navy-950">
-                      {formatDateVi(planState.plan.date)}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-3">
-                  <p className="text-[11.5px] font-semibold text-navy-950">Checklist gợi ý</p>
-                  <ul className="mt-1.5 space-y-1">
-                    {planState.plan.checklist.map((item, index) => (
-                      <li
-                        key={`${planState.holiday.key}-plan-${index}`}
-                        className="flex items-start gap-1.5 text-[12px] leading-5 text-text-secondary"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="mt-2 size-1.5 shrink-0 rounded-full bg-success"
-                        />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#bfe7d8] pt-3">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      if (plannedHolidayEvent) {
-                        openHolidayPlanOnEvent(plannedHolidayEvent, planState.plan);
-                      } else {
-                        openHolidayPlanInDialog(planState.holiday, planState.plan);
-                      }
-                    }}
-                  >
-                    {plannedHolidayEvent ? 'Áp dụng vào sự kiện' : 'Áp dụng & Tạo sự kiện'}
-                  </Button>
-                  <Button type="button" size="sm" variant="secondary" onClick={cancelHolidayPlan}>
-                    Huỷ
-                  </Button>
-                  <p className="text-[11px] leading-4 text-text-secondary">
-                    Bạn sẽ xem lại và có thể chỉnh sửa trước khi lưu vào lịch.
-                  </p>
-                </div>
-              </section>
-            ) : null}
-          </section>
-
-          <HolidayCatalogCard key={monthParts.year} year={monthParts.year} notify={notify} />
-
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,330px)]">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,330px)]">
             <section
               aria-label="Lịch sự kiện"
-              className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+              className="rounded-card border border-border bg-card p-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
+                <h2 className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
+                  {periodTitle}
+                </h2>
+                <div
+                  role="group"
+                  aria-label="Điều hướng thời gian"
+                  className="flex items-center gap-1 sm:gap-1.5"
+                >
+                  <button
+                    type="button"
+                    aria-label={navLabels.prev}
+                    onClick={() => {
+                      shiftPeriod(-1);
+                    }}
+                    className="flex size-11 items-center justify-center rounded-control border border-border bg-card text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
+                  >
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goToday}
+                    className="h-11 rounded-control border border-border bg-card px-1.5 text-[11.5px] sm:px-3 font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
+                  >
+                    Hôm nay
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={navLabels.next}
+                    onClick={() => {
+                      shiftPeriod(1);
+                    }}
+                    className="flex size-11 items-center justify-center rounded-control border border-border bg-card text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
+                  >
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <div
                   role="group"
                   aria-label="Chế độ xem lịch"
-                  className="flex flex-wrap items-center gap-1 rounded-inner border border-border bg-surface-subtle p-1"
+                  className="flex items-center gap-1 rounded-inner border border-border bg-surface-subtle p-1 max-sm:w-full"
                 >
                   {CALENDAR_VIEW_OPTIONS.map((option) => {
                     const active = option.value === view;
@@ -943,10 +655,10 @@ export function CalendarPage() {
                           handleViewChange(option.value);
                         }}
                         className={cn(
-                          'h-8 rounded-control px-3 text-[12px] font-semibold transition-colors',
+                          'h-11 rounded-control px-3 text-[12px] font-semibold transition-colors max-sm:flex-1 lg:h-10',
                           active
-                            ? 'bg-[linear-gradient(135deg,#f6a524_0%,#e8763a_100%)] text-white shadow-[0_6px_14px_rgba(232,118,58,0.28)]'
-                            : 'text-text-secondary hover:bg-white hover:text-navy-950',
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-text-secondary hover:bg-surface-hover hover:text-navy-950',
                         )}
                       >
                         {option.label}
@@ -954,55 +666,15 @@ export function CalendarPage() {
                     );
                   })}
                 </div>
-
-                <div
-                  role="group"
-                  aria-label="Điều hướng thời gian"
-                  className="flex items-center gap-1.5"
-                >
-                  <button
-                    type="button"
-                    aria-label={navLabels.prev}
-                    onClick={() => {
-                      shiftPeriod(-1);
-                    }}
-                    className="flex size-8 items-center justify-center rounded-full border border-border bg-white text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
-                  >
-                    <ChevronLeft className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={goToday}
-                    className="h-8 rounded-pill border border-border bg-white px-2.5 text-[11.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
-                  >
-                    Hôm nay
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={navLabels.next}
-                    onClick={() => {
-                      shiftPeriod(1);
-                    }}
-                    className="flex size-8 items-center justify-center rounded-full border border-border bg-white text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
-                  >
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
-                  {periodTitle}
-                </h2>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 max-sm:w-full">
                   <Select
                     aria-label="Lọc theo danh mục"
                     value={categoryFilter}
                     onChange={(event) => {
                       setCategoryFilter(event.target.value as 'ALL' | EventCategory);
                     }}
-                    wrapperClassName="w-[132px]"
-                    className="h-9 text-[12px]"
+                    wrapperClassName="max-sm:flex-1 sm:w-[158px]"
+                    className="text-[12px]"
                   >
                     <option value="ALL">Tất cả danh mục</option>
                     {EVENT_CATEGORY_OPTIONS.map((option) => (
@@ -1017,8 +689,8 @@ export function CalendarPage() {
                     onChange={(event) => {
                       setStatusFilter(event.target.value as 'ALL' | EventStatus);
                     }}
-                    wrapperClassName="w-[136px]"
-                    className="h-9 text-[12px]"
+                    wrapperClassName="max-sm:flex-1 sm:w-[158px]"
+                    className="text-[12px]"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     {EVENT_STATUS_OPTIONS.map((option) => (
@@ -1031,10 +703,10 @@ export function CalendarPage() {
               </div>
 
               {view === 'month' ? (
-                <div className="mt-4 overflow-x-auto">
+                <>
                   <table
                     aria-label={`Lịch tháng ${monthParts.month} năm ${monthParts.year}`}
-                    className="w-full min-w-[640px] table-fixed border-separate border-spacing-1"
+                    className="mt-3 w-full table-fixed border-separate border-spacing-0.5 sm:border-spacing-1"
                   >
                     <thead>
                       <tr>
@@ -1042,7 +714,7 @@ export function CalendarPage() {
                           <th
                             key={weekday}
                             scope="col"
-                            className="pb-1 text-center text-[10.5px] font-semibold uppercase tracking-[0.05em] text-text-tertiary"
+                            className="pb-1 text-center text-[11px] font-semibold text-text-tertiary"
                           >
                             {weekday}
                           </th>
@@ -1061,11 +733,11 @@ export function CalendarPage() {
                               <td key={date} className="p-0 align-top">
                                 <div
                                   className={cn(
-                                    'flex min-h-[108px] flex-col rounded-[12px] border p-1.5',
+                                    'flex min-h-14 flex-col rounded-inner border sm:min-h-[76px] sm:p-1',
                                     inMonth
-                                      ? 'border-border bg-white'
+                                      ? 'border-border bg-card'
                                       : 'border-transparent bg-surface-subtle/60',
-                                    isToday && 'border-[#f2a541] ring-1 ring-[#f2a541]/30',
+                                    isToday && 'border-primary ring-1 ring-primary/30',
                                   )}
                                 >
                                   <div className="flex items-center justify-between gap-1">
@@ -1077,30 +749,31 @@ export function CalendarPage() {
                                       aria-label={`Thêm sự kiện ngày ${formatDateVi(date)}`}
                                       title="Thêm sự kiện vào ngày này"
                                       className={cn(
-                                        'flex size-6 items-center justify-center rounded-full text-[11px] font-bold tabular-nums transition-colors',
+                                        'flex h-11 w-full items-center justify-center rounded-control text-[11px] font-bold tabular-nums transition-colors sm:w-11 lg:size-10',
                                         isToday
-                                          ? 'bg-[#f6a524] text-white'
+                                          ? 'bg-primary text-primary-foreground'
                                           : inMonth
-                                            ? 'text-navy-950 hover:bg-warning-bg hover:text-warning-text'
+                                            ? 'text-navy-950 hover:bg-surface-hover'
                                             : 'text-text-tertiary hover:bg-surface-hover',
                                       )}
                                     >
                                       {dayNumber}
                                     </button>
                                     {dayEvents.length > 0 ? (
-                                      <span className="text-[9px] font-semibold text-text-tertiary">
+                                      <span className="pr-1 text-[11px] font-semibold tabular-nums text-text-tertiary max-sm:hidden">
                                         {dayEvents.length}
                                       </span>
                                     ) : null}
                                   </div>
 
-                                  <div className="mt-1 space-y-1">
+                                  {/* Below sm a title cannot fit a cell: colour bars here, titles in the list below. */}
+                                  <div className="space-y-1 max-sm:px-1 max-sm:pb-1">
                                     {dayEvents.slice(0, 3).map((event) => (
                                       <Link
                                         key={`${date}-${event.id}`}
                                         to={`/events/${event.id}`}
                                         className={cn(
-                                          'block truncate rounded-[7px] border px-1.5 py-1 text-[10px] font-semibold leading-3.5 transition-opacity hover:opacity-80',
+                                          'block truncate rounded-control border px-1.5 py-1 text-[11px] font-semibold leading-4 transition-colors hover:border-current max-sm:h-2 max-sm:border-0 max-sm:bg-current max-sm:p-0 max-sm:indent-[-999px]',
                                           eventChipClass(event),
                                         )}
                                         title={`${event.title} · ${formatEventWhen(event)}`}
@@ -1110,7 +783,7 @@ export function CalendarPage() {
                                       </Link>
                                     ))}
                                     {dayEvents.length > 3 ? (
-                                      <p className="px-1 text-[9.5px] font-semibold text-text-tertiary">
+                                      <p className="truncate px-1 text-[11px] font-semibold text-text-tertiary">
                                         +{dayEvents.length - 3} sự kiện
                                       </p>
                                     ) : null}
@@ -1123,7 +796,19 @@ export function CalendarPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                  <ul
+                    aria-label={`Sự kiện trong tháng ${monthParts.month}`}
+                    className="mt-2 divide-y divide-border sm:hidden"
+                  >
+                    {agendaEvents
+                      .filter((event) => event.startDate <= monthEnd && event.endDate >= monthStart)
+                      .map((event) => (
+                        <li key={event.id}>
+                          <EventRow event={event} detail={formatEventWhen(event)} />
+                        </li>
+                      ))}
+                  </ul>
+                </>
               ) : null}
 
               {view === 'week' ? (
@@ -1138,15 +823,15 @@ export function CalendarPage() {
                       <div
                         key={date}
                         className={cn(
-                          'flex min-h-[150px] flex-col rounded-inner border p-2',
+                          'flex flex-col rounded-inner border p-2 md:min-h-[150px]',
                           isToday
-                            ? 'border-[#f2a541] bg-warning-bg/40'
-                            : 'border-border bg-surface-subtle/40',
+                            ? 'border-primary bg-card ring-1 ring-primary/30'
+                            : 'border-border bg-card',
                         )}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <div>
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
+                            <p className="text-[11px] font-semibold text-text-tertiary">
                               {weekdayShortVi(date)}
                             </p>
                             <p className="font-display text-[15px] font-bold text-navy-950 tabular-nums">
@@ -1159,26 +844,26 @@ export function CalendarPage() {
                               openCreate(date);
                             }}
                             aria-label={`Thêm sự kiện ngày ${formatDateVi(date)}`}
-                            className="flex size-7 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-white hover:text-navy-950"
+                            className="flex size-11 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
                           >
                             <Plus className="size-3.5" aria-hidden="true" />
                           </button>
                         </div>
                         <div className="mt-2 space-y-1.5">
                           {dayEvents.length === 0 ? (
-                            <p className="text-[10.5px] text-text-tertiary">Trống</p>
+                            <p className="text-[11px] text-text-tertiary">Trống</p>
                           ) : (
                             dayEvents.map((event) => (
                               <Link
                                 key={event.id}
                                 to={`/events/${event.id}`}
                                 className={cn(
-                                  'block rounded-[8px] border px-2 py-1.5 text-[10.5px] font-semibold leading-4 transition-opacity hover:opacity-80',
+                                  'block rounded-control border px-2 py-1.5 text-[11px] font-semibold leading-4 transition-colors hover:border-current',
                                   eventChipClass(event),
                                 )}
                               >
                                 <span className="block truncate">{event.title}</span>
-                                <span className="block text-[9.5px] font-medium opacity-80">
+                                <span className="block font-medium">
                                   {event.allDay ? 'Cả ngày' : event.startTime}
                                 </span>
                               </Link>
@@ -1195,7 +880,7 @@ export function CalendarPage() {
                 <div className="mt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-inner border border-border bg-surface-subtle px-3.5 py-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#a55a08]">
+                      <p className="text-[11px] font-semibold text-text-secondary">
                         {weekdayShortVi(focusDate)} · {formatDateVi(focusDate)}
                       </p>
                       <p className="mt-0.5 text-[12px] text-text-secondary">
@@ -1214,7 +899,7 @@ export function CalendarPage() {
                       Thêm vào ngày này
                     </Button>
                   </div>
-                  <ul className="mt-3 space-y-2">
+                  <ul className="mt-3 divide-y divide-border">
                     {eventsOnDate(filteredEvents, focusDate).length === 0 ? (
                       <li className="rounded-inner border border-dashed border-border-strong px-4 py-8 text-center text-[12.5px] text-text-secondary">
                         Chưa có sự kiện nào trong ngày này.
@@ -1224,10 +909,7 @@ export function CalendarPage() {
                         <li key={event.id}>
                           <Link
                             to={`/events/${event.id}`}
-                            className={cn(
-                              'flex items-start gap-3 rounded-inner border border-border border-l-4 bg-white p-3 transition-shadow hover:shadow-card',
-                              EVENT_PALETTES[event.category].accentBorder,
-                            )}
+                            className="flex items-start gap-3 px-1 py-3 transition-colors hover:bg-surface-hover"
                           >
                             <span
                               className={cn(
@@ -1248,7 +930,7 @@ export function CalendarPage() {
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <span
                                   className={cn(
-                                    'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
+                                    'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
                                     EVENT_PALETTES[event.category].chip,
                                   )}
                                 >
@@ -1256,7 +938,7 @@ export function CalendarPage() {
                                 </span>
                                 <span
                                   className={cn(
-                                    'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
+                                    'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
                                     eventStatusChip(event.status),
                                   )}
                                 >
@@ -1273,7 +955,7 @@ export function CalendarPage() {
               ) : null}
 
               {view === 'agenda' ? (
-                <ul className="mt-4 space-y-2">
+                <ul className="mt-4 divide-y divide-border">
                   {agendaEvents.length === 0 ? (
                     <li className="rounded-inner border border-dashed border-border-strong px-4 py-8 text-center text-[12.5px] text-text-secondary">
                       {filtersActive ? (
@@ -1293,7 +975,7 @@ export function CalendarPage() {
                         <>
                           <p>
                             Chưa có sự kiện nào. Tạo sự kiện đầu tiên hoặc thêm ngày lễ từ thẻ “Ngày
-                            lễ Việt Nam” ở trên.
+                            lễ Việt Nam” ở dưới.
                           </p>
                           <Button
                             type="button"
@@ -1319,8 +1001,7 @@ export function CalendarPage() {
                           <Link
                             to={`/events/${event.id}`}
                             className={cn(
-                              'flex flex-wrap items-center gap-3 rounded-inner border border-border border-l-4 bg-white p-3 transition-shadow hover:shadow-card sm:flex-nowrap',
-                              EVENT_PALETTES[event.category].accentBorder,
+                              'flex flex-wrap items-center gap-3 px-1 py-3 transition-colors hover:bg-surface-hover sm:flex-nowrap',
                               (isPast || event.status === 'CANCELLED') && 'opacity-65',
                             )}
                           >
@@ -1330,7 +1011,7 @@ export function CalendarPage() {
                                 EVENT_PALETTES[event.category].tile,
                               )}
                             >
-                              <span className="text-[9px] font-semibold uppercase tracking-[0.04em]">
+                              <span className="text-[11px] font-semibold">
                                 T{dateParts?.month ?? ''}
                               </span>
                               <span className="mt-0.5 font-display text-[17px] font-extrabold tabular-nums">
@@ -1353,7 +1034,7 @@ export function CalendarPage() {
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <span
                                   className={cn(
-                                    'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
+                                    'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
                                     EVENT_PALETTES[event.category].chip,
                                   )}
                                 >
@@ -1361,7 +1042,7 @@ export function CalendarPage() {
                                 </span>
                                 <span
                                   className={cn(
-                                    'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
+                                    'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
                                     eventStatusChip(event.status),
                                   )}
                                 >
@@ -1370,9 +1051,7 @@ export function CalendarPage() {
                               </div>
                             </div>
                             <div className="ml-auto shrink-0 text-right">
-                              <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
-                                Dự kiến
-                              </p>
+                              <p className="text-[11px] text-text-tertiary">Dự kiến</p>
                               <p className="mt-0.5 font-display text-[13px] font-bold text-navy-950 tabular-nums">
                                 {formatVnd(
                                   event.costLines.reduce(
@@ -1381,7 +1060,7 @@ export function CalendarPage() {
                                   ),
                                 )}
                               </p>
-                              <p className="mt-0.5 text-[10.5px] font-medium text-text-secondary">
+                              <p className="mt-0.5 text-[11px] font-medium text-text-secondary">
                                 {formatDaysUntil(event, today)}
                               </p>
                             </div>
@@ -1405,32 +1084,24 @@ export function CalendarPage() {
               ) : view === 'month' && !filtersActive && monthEvents.length === 0 ? (
                 // DESIGN_SYSTEM §9.7 "no events in period" helper strip.
                 <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5 text-[12px] leading-5 text-text-secondary">
-                  Chưa có sự kiện trong tháng {monthParts.month} — chạm vào một ngày để lên kế hoạch
+                  Chưa có sự kiện trong tháng {monthParts.month}. Chạm vào một ngày để lên kế hoạch
                 </p>
               ) : null}
             </section>
 
-            <aside className="space-y-4">
+            <aside className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-1">
               <section
                 aria-labelledby="calendar-upcoming-heading"
-                className="rounded-card border border-border bg-card p-4 shadow-card"
+                className="rounded-card border border-border bg-card p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="flex size-8 items-center justify-center rounded-inner bg-warning-bg text-warning-text"
-                    >
-                      <Clock className="size-4" strokeWidth={2} />
-                    </span>
-                    <h2
-                      id="calendar-upcoming-heading"
-                      className="font-display text-[15px] font-bold text-navy-950"
-                    >
-                      Sự kiện sắp tới
-                    </h2>
-                  </div>
-                  <span className="rounded-pill bg-warning-bg px-2 py-0.5 text-[10.5px] font-semibold text-warning-text">
+                  <h2
+                    id="calendar-upcoming-heading"
+                    className="font-display text-[15px] font-bold text-navy-950"
+                  >
+                    Sự kiện sắp tới
+                  </h2>
+                  <span className="rounded-control bg-surface-track px-2 py-0.5 text-[11px] font-semibold tabular-nums text-text-secondary">
                     {upcomingEvents.length}
                   </span>
                 </div>
@@ -1440,6 +1111,8 @@ export function CalendarPage() {
                     <img
                       src="/milo/SLEEPING.webp"
                       alt="Milo đang ngủ"
+                      width={56}
+                      height={56}
                       draggable={false}
                       decoding="async"
                       className="mx-auto size-14 object-contain"
@@ -1461,7 +1134,7 @@ export function CalendarPage() {
                                 openHolidayQuickAdd(holiday);
                               }}
                               aria-label={`Thêm nhanh ${holiday.title} vào ngày ${formatDateVi(holiday.date)}`}
-                              className="rounded-pill border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+                              className="inline-flex h-11 items-center rounded-control border border-border bg-card px-3 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
                             >
                               {holiday.title} · {formatDateVi(holiday.date)}
                             </button>
@@ -1471,31 +1144,13 @@ export function CalendarPage() {
                     ) : null}
                   </div>
                 ) : (
-                  <ul className="mt-3 space-y-1.5">
+                  <ul className="mt-2 divide-y divide-border">
                     {upcomingEvents.slice(0, 5).map((event) => (
                       <li key={event.id}>
-                        <Link
-                          to={`/events/${event.id}`}
-                          className="flex items-center gap-2.5 rounded-inner px-1.5 py-2 transition-colors hover:bg-surface-hover"
-                        >
-                          <span
-                            className={cn(
-                              'flex size-9 shrink-0 items-center justify-center rounded-inner',
-                              EVENT_PALETTES[event.category].tile,
-                            )}
-                            aria-hidden="true"
-                          >
-                            <CalendarDays className="size-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[12.5px] font-semibold text-navy-950">
-                              {event.title}
-                            </p>
-                            <p className="truncate text-[11px] text-text-secondary">
-                              {formatDateVi(event.startDate)} · {formatDaysUntil(event, today)}
-                            </p>
-                          </div>
-                        </Link>
+                        <EventRow
+                          event={event}
+                          detail={`${formatDateVi(event.startDate)} · ${formatDaysUntil(event, today)}`}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -1504,22 +1159,14 @@ export function CalendarPage() {
 
               <section
                 aria-labelledby="calendar-legend-heading"
-                className="rounded-card border border-border bg-card p-4 shadow-card"
+                className="rounded-card border border-border bg-card p-4"
               >
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-8 items-center justify-center rounded-inner bg-warning-bg text-warning-text"
-                  >
-                    <Target className="size-4" strokeWidth={2} />
-                  </span>
-                  <h2
-                    id="calendar-legend-heading"
-                    className="font-display text-[15px] font-bold text-navy-950"
-                  >
-                    Màu theo danh mục
-                  </h2>
-                </div>
+                <h2
+                  id="calendar-legend-heading"
+                  className="font-display text-[15px] font-bold text-navy-950"
+                >
+                  Màu theo danh mục
+                </h2>
                 <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
                   {(Object.keys(EVENT_CATEGORY_LABELS) as EventCategory[]).map((category) => (
                     <li
@@ -1537,16 +1184,230 @@ export function CalendarPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 flex items-start gap-1.5 rounded-inner bg-surface-subtle px-3 py-2 text-[11px] leading-4 text-text-secondary">
-                  <Sparkles className="mt-px size-3.5 shrink-0 text-[#f6a524]" aria-hidden="true" />
-                  <span>
-                    Nhắc lịch dùng thông báo trong ứng dụng. Chi phí sự kiện chỉ là kế hoạch, không
-                    trừ vào số dư.
-                  </span>
+                <p className="mt-3 border-t border-border pt-3 text-[12px] leading-4 text-text-secondary">
+                  Nhắc lịch dùng thông báo trong ứng dụng. Chi phí sự kiện chỉ là kế hoạch, không
+                  trừ vào số dư.
                 </p>
               </section>
             </aside>
           </div>
+
+          <section
+            aria-labelledby="calendar-holidays-heading"
+            className="rounded-card border border-border bg-card p-4 sm:p-5"
+          >
+            <h2
+              id="calendar-holidays-heading"
+              className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+            >
+              Milo gợi ý dịp lễ sắp tới
+            </h2>
+            <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
+              Milo tự thêm các dịp lễ (ngày Dương lịch và Âm lịch được tính chính xác) vào lịch của
+              bạn trước một năm. Bấm “Milo lập kế hoạch” để có ngân sách và checklist gợi ý.
+            </p>
+
+            {holidaysLoading ? (
+              <p className="mt-3 text-[12.5px] text-text-secondary">
+                Milo đang tìm các dịp lễ sắp tới…
+              </p>
+            ) : holidaysError ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
+                <p className="text-[12.5px] text-text-secondary">{holidaysError}</p>
+                <Button type="button" size="sm" variant="secondary" onClick={retryHolidays}>
+                  Thử lại
+                </Button>
+              </div>
+            ) : upcomingHolidayCards.length === 0 ? (
+              <p className="mt-3 text-[12.5px] leading-5 text-text-secondary">
+                Không có dịp lễ nào trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện mới.
+              </p>
+            ) : (
+              <ul className="mt-3 grid gap-x-8 lg:grid-cols-2">
+                {upcomingHolidayCards.map((holiday) => (
+                  <li key={holiday.key} className="border-t border-border">
+                    <article
+                      aria-label={holiday.title}
+                      className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-3"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <img
+                          src={MILO_IMAGES[holiday.miloMood]}
+                          alt={MILO_ALT_TEXT[holiday.miloMood]}
+                          width={40}
+                          height={40}
+                          draggable={false}
+                          decoding="async"
+                          className="size-10 shrink-0 object-contain"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13.5px] font-semibold leading-5 text-navy-950">
+                            {holiday.title}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-4 text-text-secondary">
+                            <span className="tabular-nums">
+                              {formatDateVi(holiday.date)}
+                              {holiday.lunarLabel ? ` · ${holiday.lunarLabel}` : ''}
+                            </span>
+                            <span className="font-semibold text-navy-950">
+                              {formatHolidayCountdown(holiday.daysUntil)}
+                            </span>
+                            <span
+                              className={cn(
+                                'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
+                                EVENT_PALETTES[holiday.category].chip,
+                              )}
+                            >
+                              {EVENT_CATEGORY_LABELS[holiday.category]}
+                            </span>
+                            {holiday.isAdded || hiddenHolidayKeys.has(holiday.key) ? (
+                              <span className="inline-flex items-center gap-1 font-semibold text-success-text">
+                                <CalendarCheck className="size-3.5" aria-hidden="true" />
+                                Đã có trong lịch
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 pl-[52px] md:pl-0 lg:flex-col lg:items-stretch 2xl:flex-row">
+                        {holiday.isAdded || hiddenHolidayKeys.has(holiday.key) ? null : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              openHolidayQuickAdd(holiday);
+                            }}
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            Thêm nhanh
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={
+                            planState?.status === 'loading' && planState.holiday.key === holiday.key
+                          }
+                          onClick={() => {
+                            void handlePlanHoliday(holiday);
+                          }}
+                        >
+                          <Lightbulb className="size-3.5" aria-hidden="true" />
+                          Milo lập kế hoạch
+                        </Button>
+                      </div>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {planState?.status === 'loading' ? (
+              <div className="mt-3 border-t border-border pt-3">
+                <MiloLoader variant="chat" message="Milo đang tính ngân sách & checklist..." />
+              </div>
+            ) : null}
+
+            {planState?.status === 'error' ? (
+              <div
+                role="alert"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-danger/30 bg-danger-bg px-3.5 py-2.5"
+              >
+                <p className="text-[12.5px] text-danger-text">{planState.error}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    void handlePlanHoliday(planState.holiday);
+                  }}
+                >
+                  Thử lại
+                </Button>
+              </div>
+            ) : null}
+
+            {planState?.status === 'ready' ? (
+              <section
+                aria-label={`Kế hoạch Milo cho ${planState.holiday.title}`}
+                className="mt-3 rounded-inner border border-border bg-surface-subtle p-3.5"
+              >
+                <div className="flex items-start gap-3">
+                  <img
+                    src={MILO_IMAGES[planState.plan.miloMood]}
+                    alt={MILO_ALT_TEXT[planState.plan.miloMood]}
+                    width={48}
+                    height={48}
+                    draggable={false}
+                    decoding="async"
+                    className="size-12 shrink-0 object-contain"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold text-navy-950">
+                      Kế hoạch của Milo · {planState.holiday.title}
+                    </p>
+                    <p className="mt-1 text-[12.5px] leading-5 text-text-secondary">
+                      {planState.plan.miloAdvice}
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="mt-3 divide-y divide-border border-y border-border text-[12.5px] leading-5">
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-text-secondary">Ngân sách gợi ý</dt>
+                    <dd className="font-semibold tabular-nums text-navy-950">
+                      {formatVnd(moneyStringToNumber(planState.plan.suggestedBudget))}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-text-secondary">Tiết kiệm mỗi tuần</dt>
+                    <dd className="font-semibold tabular-nums text-navy-950">
+                      {formatVnd(moneyStringToNumber(planState.plan.weeklySavingTarget))}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-text-secondary">Ngày diễn ra</dt>
+                    <dd className="font-semibold tabular-nums text-navy-950">
+                      {formatDateVi(planState.plan.date)}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p className="mt-3 text-[12.5px] font-semibold text-navy-950">Checklist gợi ý</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12.5px] leading-5 text-text-secondary">
+                  {planState.plan.checklist.map((item, index) => (
+                    <li key={`${planState.holiday.key}-plan-${index}`}>{item}</li>
+                  ))}
+                </ul>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      if (plannedHolidayEvent) {
+                        openHolidayPlanOnEvent(plannedHolidayEvent, planState.plan);
+                      } else {
+                        openHolidayPlanInDialog(planState.holiday, planState.plan);
+                      }
+                    }}
+                  >
+                    {plannedHolidayEvent ? 'Áp dụng vào sự kiện' : 'Áp dụng & Tạo sự kiện'}
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" onClick={cancelHolidayPlan}>
+                    Huỷ
+                  </Button>
+                  <p className="text-[12px] leading-4 text-text-secondary">
+                    Bạn sẽ xem lại và có thể chỉnh sửa trước khi lưu vào lịch.
+                  </p>
+                </div>
+              </section>
+            ) : null}
+          </section>
+
+          <HolidayCatalogCard key={monthParts.year} year={monthParts.year} notify={notify} />
         </div>
       )}
 

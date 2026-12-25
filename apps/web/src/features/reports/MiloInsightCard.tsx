@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import type { AiInsightsResponse } from '@finmate/contracts';
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { MiloMascot } from '@/components/milo/MiloMascot';
@@ -14,7 +14,7 @@ export interface MiloInsightCardProps {
 }
 
 /**
- * "✨ Milo phân tích" block: a button the user presses (never auto-runs, so no
+ * "Milo phân tích" block: a button the user presses (never auto-runs, so no
  * background LLM calls). The server caches by dataHash, so pressing again on
  * unchanged data costs 0 LLM calls.
  */
@@ -45,25 +45,25 @@ export function MiloInsightCard({
   return (
     <section
       aria-label="Milo phân tích"
-      className="rounded-card border border-[#72CDB1]/40 bg-[#FFF8EC] p-4 shadow-card"
+      className="rounded-card border border-border bg-card p-4 sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-full bg-[#72CDB1]/20 text-[#172541]"
-          >
-            <Sparkles className="size-4" />
-          </span>
-          <div>
-            <p className="text-[13px] font-semibold text-[#172541]">Milo phân tích</p>
-            <p className="text-[11.5px] text-[#172541]/70">
-              Nhận xét tháng {month} từ số liệu thật, có cache theo dữ liệu.
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h2 className="font-display text-[15px] font-bold leading-6 text-navy-950">
+            Milo phân tích
+          </h2>
+          <p className="text-[12px] leading-[18px] text-text-secondary">
+            Nhận xét tháng {month} từ số liệu thật, có cache theo dữ liệu.
+          </p>
         </div>
-        <Button type="button" size="sm" onClick={() => void run()} disabled={loading}>
-          <Sparkles className="size-4" aria-hidden="true" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void run()}
+          disabled={loading}
+        >
+          <MessageCircle className="size-4" aria-hidden="true" />
           {loading ? 'Đang phân tích...' : label}
         </Button>
       </div>
@@ -81,25 +81,23 @@ export function MiloInsightCard({
       ) : null}
 
       {data && !loading ? (
-        <div className="mt-3 flex items-start gap-3">
+        <div className="mt-3 flex items-start gap-3 border-t border-border pt-3">
           <MiloMascot mood={data.miloMood} size="sm" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-[13px] font-semibold text-[#172541]">{data.headline}</p>
-            <ul className="list-disc space-y-1 pl-4 text-[12px] leading-5 text-[#172541]/85">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-5 text-navy-950">{data.headline}</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[12.5px] leading-5 text-text-secondary">
               {data.highlights.map((item, index) => (
                 <li key={index}>{item}</li>
               ))}
             </ul>
-            <div className="rounded-inner bg-white/70 p-2">
-              <p className="text-[11px] font-semibold text-[#172541]/70">Gợi ý điều chỉnh</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-5 text-[#172541]/85">
-                {data.actionableTips.map((tip, index) => (
-                  <li key={index}>{tip}</li>
-                ))}
-              </ul>
-            </div>
+            <p className="mt-3 text-[12.5px] font-semibold text-navy-950">Gợi ý điều chỉnh</p>
+            <ul className="mt-1 list-disc space-y-1 pl-4 text-[12.5px] leading-5 text-text-secondary">
+              {data.actionableTips.map((tip, index) => (
+                <li key={index}>{tip}</li>
+              ))}
+            </ul>
             {data.cached ? (
-              <p className="text-[10.5px] text-[#172541]/55">
+              <p className="mt-2 text-[11px] text-text-tertiary">
                 Kết quả đã lưu cho dữ liệu này (không tốn lượt AI mới).
               </p>
             ) : null}

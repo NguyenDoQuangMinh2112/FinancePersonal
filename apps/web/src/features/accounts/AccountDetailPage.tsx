@@ -58,7 +58,7 @@ function activityTypeLabel(item: AccountActivityItemDto): string {
 }
 
 /**
- * `/accounts/:id` — balance composition and the unified activity feed with
+ * `/accounts/:id`: balance composition and the unified activity feed with
  * running balances (DESIGN_SYSTEM §9.5). Date range and page live in the URL.
  */
 export function AccountDetailPage() {
@@ -146,7 +146,7 @@ export function AccountDetailPage() {
   const backLink = (
     <Link
       to="/accounts"
-      className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary hover:text-primary"
+      className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary hover:text-primary lg:min-h-0"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       Tài khoản
@@ -156,7 +156,7 @@ export function AccountDetailPage() {
   let content: ReactNode;
   if (detailQuery.isError && isMissingAccountError(detailQuery.error)) {
     content = (
-      <section className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card">
+      <section className="rounded-card border border-border bg-card px-6 py-10 text-center">
         <h1 className="font-display text-[20px] font-bold text-navy-950">
           Không tìm thấy tài khoản
         </h1>
@@ -196,47 +196,28 @@ export function AccountDetailPage() {
 
     content = (
       <>
-        <section
-          aria-labelledby="account-detail-heading"
-          className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6"
-        >
+        <section aria-labelledby="account-detail-heading" className="ledger-rule">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-3">
-              <AccountTypeIcon
-                type={account.type}
-                color={account.color}
-                className="size-12 [&_svg]:size-6"
-              />
+            <div className="flex min-w-0 items-start gap-3">
+              <AccountTypeIcon type={account.type} color={account.color} />
               <div className="min-w-0">
                 <h1
                   id="account-detail-heading"
-                  className="font-display text-[24px] font-bold leading-8 tracking-[-0.02em] text-navy-950"
+                  className="break-words font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
                 >
                   {account.name}
                 </h1>
-                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-text-secondary">
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm leading-5 text-text-secondary">
                   {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
                   {account.isArchived ? (
-                    <span className="rounded-pill bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning-text">
+                    <span className="rounded-control bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning-text">
                       Đã lưu trữ
                     </span>
                   ) : null}
                 </p>
-                <div className="mt-3 flex items-center gap-0.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                    Số dư hiện tại
-                  </p>
-                  <InfoTooltip label="Giải thích: Số dư hiện tại">
-                    Số dư đầu kỳ (số dư ban đầu bạn nhập khi tạo tài khoản) + Thu nhập + Hoàn tiền −
-                    Chi tiêu + Chuyển vào − Chuyển ra, như các ô bên dưới.
-                  </InfoTooltip>
-                </div>
-                <p className="font-display text-[30px] font-extrabold leading-10 tracking-[-0.02em] text-navy-950 tabular-nums">
-                  {formatVndMoney(account.balance)}
-                </p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
                 <Pencil className="size-4" aria-hidden="true" />
                 Sửa
@@ -266,34 +247,52 @@ export function AccountDetailPage() {
               </Button>
             </div>
           </div>
+        </section>
 
-          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <section
+          aria-label="Số dư hiện tại"
+          className="grid gap-3 rounded-card border border-border bg-card p-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-0.5">
+              <p className="text-[12px] font-medium text-text-secondary">Số dư hiện tại</p>
+              <InfoTooltip label="Giải thích: Số dư hiện tại">
+                Số dư đầu kỳ (số dư ban đầu bạn nhập khi tạo tài khoản) + Thu nhập + Hoàn tiền − Chi
+                tiêu + Chuyển vào − Chuyển ra, như các dòng trong bảng này.
+              </InfoTooltip>
+            </div>
+            <p className="break-words font-display text-[30px] font-bold leading-10 tracking-[-0.02em] text-navy-950 tabular-nums">
+              {formatVndMoney(account.balance)}
+            </p>
+            <Link
+              to={`/transactions?accountId=${account.id}&period=all`}
+              className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-primary hover:underline lg:mt-1 lg:min-h-0"
+            >
+              <ReceiptText className="size-4" aria-hidden="true" />
+              Xem giao dịch của tài khoản
+            </Link>
+          </div>
+          {/* Two columns of three: opening balance and money in, then money out and transfers. */}
+          <dl className="grid grid-flow-col grid-cols-2 grid-rows-3 gap-x-4 sm:gap-x-8">
             {compositionRows.map((row) => (
               <div
                 key={row.label}
-                className="rounded-inner border border-border bg-surface-subtle px-3 py-2.5"
+                className="flex flex-col border-t border-border py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:[&:nth-child(3n+1)]:border-t-0"
               >
-                <dt className="text-[11.5px] font-medium text-text-secondary">{row.label}</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-navy-950 tabular-nums">
+                <dt className="text-[12.5px] text-text-secondary">{row.label}</dt>
+                <dd className="text-sm font-semibold text-navy-950 tabular-nums">
                   {formatVndMoney(row.value)}
                 </dd>
               </div>
             ))}
           </dl>
-          <Link
-            to={`/transactions?accountId=${account.id}&period=all`}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-primary hover:underline"
-          >
-            <ReceiptText className="size-4" aria-hidden="true" />
-            Xem giao dịch của tài khoản
-          </Link>
         </section>
 
         <section
           aria-labelledby="account-activity-heading"
-          className="rounded-card border border-border bg-card shadow-card"
+          className="rounded-card border border-border bg-card"
         >
-          <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+          <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-end sm:justify-between sm:px-5">
             <h2
               id="account-activity-heading"
               className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
@@ -393,22 +392,23 @@ export function AccountDetailPage() {
                   return (
                     <li
                       key={`${item.kind}-${item.id}`}
-                      className="flex items-start justify-between gap-3 px-4 py-3 sm:px-6"
+                      className="relative flex items-start justify-between gap-3 px-4 py-2 sm:px-5 lg:items-center"
                     >
-                      <div className="min-w-0">
-                        <p className="text-[11.5px] text-text-tertiary">
+                      {/* From lg one line per entry: date and type, description, then the action. */}
+                      <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:gap-4">
+                        <p className="text-[11.5px] text-text-tertiary lg:w-[250px] lg:shrink-0 lg:truncate">
                           {formatDateDisplay(item.businessDate)} · {activityTypeLabel(item)}
                           {item.category ? ` · ${item.category.name}` : ''}
                         </p>
                         {item.kind === 'TRANSACTION' ? (
                           <Link
                             to={`/transactions/${item.id}`}
-                            className="mt-0.5 block truncate text-sm font-semibold text-navy-950 hover:text-primary hover:underline"
+                            className="block truncate text-sm font-semibold text-navy-950 after:absolute after:inset-0 hover:text-primary hover:underline"
                           >
                             {item.description}
                           </Link>
                         ) : (
-                          <p className="mt-0.5 truncate text-sm font-semibold text-navy-950">
+                          <p className="truncate text-sm font-semibold text-navy-950">
                             {item.description}
                           </p>
                         )}
@@ -417,7 +417,7 @@ export function AccountDetailPage() {
                             type="button"
                             onClick={() => editTransfer(item)}
                             aria-label={`Sửa chuyển khoản ${item.description}`}
-                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline"
+                            className="-mb-2 inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-primary hover:underline lg:mb-0 lg:min-h-0 lg:shrink-0"
                           >
                             <Pencil className="size-3.5" aria-hidden="true" />
                             Sửa chuyển khoản
@@ -425,24 +425,24 @@ export function AccountDetailPage() {
                         ) : item.kind === 'TRANSFER' ? (
                           <Link
                             to="/savings"
-                            className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-text-secondary hover:text-primary hover:underline"
+                            className="-mb-2 inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-text-secondary hover:text-primary hover:underline lg:mb-0 lg:min-h-0 lg:shrink-0"
                           >
                             <Lock className="size-3.5" aria-hidden="true" />
                             Quản lý trong Tiết kiệm
                           </Link>
                         ) : null}
                       </div>
-                      <div className="shrink-0 text-right tabular-nums">
+                      <div className="shrink-0 text-right tabular-nums lg:flex lg:items-center">
                         <p
                           className={cn(
-                            'text-sm font-bold',
-                            item.direction === 'IN' ? 'text-success-text' : 'text-navy-950',
+                            'text-sm font-bold lg:w-[130px]',
+                            item.direction === 'IN' ? 'text-income' : 'text-expense',
                           )}
                         >
                           {item.direction === 'IN' ? '+' : '-'}
                           {formatVndMoney(item.amount)}
                         </p>
-                        <p className="text-[11.5px] text-text-tertiary">
+                        <p className="text-[11.5px] text-text-tertiary lg:w-[160px]">
                           Số dư: {formatVndMoney(item.runningBalance)}
                         </p>
                       </div>
@@ -450,7 +450,7 @@ export function AccountDetailPage() {
                   );
                 })}
               </ul>
-              <div className="flex flex-col gap-2 border-t border-border px-4 py-3 text-[12.5px] text-text-secondary sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="flex flex-col gap-2 border-t border-border px-4 py-3 text-[12.5px] text-text-secondary sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <p>
                   Hiển thị {rangeStart}–{rangeEnd} trên {activity.meta.total}
                 </p>
@@ -494,7 +494,7 @@ export function AccountDetailPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-5xl space-y-5">
+      <div className="space-y-5">
         {backLink}
         {content}
       </div>

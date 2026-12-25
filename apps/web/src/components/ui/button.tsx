@@ -5,25 +5,24 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-card hover:bg-primary-hover',
+        default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
         secondary:
           'border border-border bg-secondary text-secondary-foreground hover:bg-surface-hover',
         outline: 'border border-input bg-card text-text-primary hover:bg-surface-hover',
         ghost: 'text-text-primary hover:bg-surface-hover',
-        destructive: 'bg-danger text-white hover:bg-danger/90',
-        brand:
-          'bg-[linear-gradient(100deg,#a78bfa_0%,#7c8cf8_48%,#4f7df3_100%)] text-white shadow-[0_10px_24px_rgba(79,125,243,0.32)] hover:brightness-[1.04] active:brightness-95',
+        destructive: 'bg-danger text-danger-foreground hover:bg-danger/90',
+        brand: 'bg-primary text-primary-foreground hover:bg-primary-hover',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-9 px-3',
-        lg: 'h-11 px-6 text-[15px]',
-        icon: 'size-10',
+        default: 'h-11 px-4 py-2 lg:h-10',
+        sm: 'h-11 px-3 lg:h-9',
+        lg: 'h-12 px-6 text-[15px] lg:h-11',
+        icon: 'size-11 lg:size-10',
       },
     },
     defaultVariants: {

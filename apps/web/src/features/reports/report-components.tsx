@@ -14,7 +14,7 @@ import {
 import { barPercent, formatPercent } from '@/features/goals/format';
 import { formatVndMoney } from '@/features/transactions/format';
 import { cn } from '@/lib/utils';
-import { formatSignedMoney, isNegativeMoney } from './report-format';
+import { formatSignedMoney, isNegativeMoney, isZeroMoney } from './report-format';
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 const YEARS = Array.from(
@@ -41,7 +41,8 @@ export function ReportCard({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn('rounded-card border border-border bg-card p-4 shadow-card sm:p-5', className)}
+      // min-w-0: as a grid item, wide tables must scroll inside the card, not widen the page.
+      className={cn('min-w-0 rounded-card border border-border bg-card p-4 sm:p-5', className)}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -56,6 +57,112 @@ export function ReportCard({
         {action}
       </div>
       <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+export interface SummaryFigure {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  /** How the figure is computed, behind an (i) button next to the label. */
+  info?: string;
+  /** Text colour class; only for a real state (surplus, deficit). */
+  tone?: string;
+  progress?: { pct: number; label: string; barClass: string };
+}
+
+function FigureLabel({ label, info }: Pick<SummaryFigure, 'label' | 'info'>) {
+  return (
+    <dt className="flex items-center gap-1 text-[12.5px] font-medium leading-5 text-text-secondary">
+      {label}
+      {info ? <InfoTooltip label={`Giải thích: ${label}`}>{info}</InfoTooltip> : null}
+    </dt>
+  );
+}
+
+/**
+ * Overview of a period laid out like a statement: the figure the page is about on
+ * one side, the figures behind it as ledger rows on the other (two columns of rows
+ * on wide screens, unless the panel sits in a `narrow` column itself).
+ */
+export function SummaryPanel({
+  label,
+  lead,
+  figures,
+  narrow = false,
+}: {
+  label: string;
+  lead: SummaryFigure;
+  figures: ReadonlyArray<SummaryFigure>;
+  narrow?: boolean;
+}) {
+  return (
+    <section
+      aria-label={label}
+      className={cn(
+        'grid divide-y divide-border rounded-card border border-border bg-card md:grid-cols-[2fr_3fr] md:divide-x md:divide-y-0',
+        !narrow && 'xl:grid-cols-[1fr_2fr]',
+      )}
+    >
+      <dl className="flex flex-col justify-center p-4 sm:p-5">
+        <FigureLabel label={lead.label} info={lead.info} />
+        <dd
+          className={cn(
+            'mt-1 font-display text-[28px] font-bold leading-9 tracking-[-0.02em] tabular-nums sm:text-[32px] sm:leading-10',
+            lead.tone ?? 'text-navy-950',
+          )}
+        >
+          {lead.value}
+        </dd>
+        {lead.hint ? (
+          <dd className="mt-1 text-[12.5px] leading-5 text-text-secondary">{lead.hint}</dd>
+        ) : null}
+      </dl>
+      <dl className={cn('px-4 sm:px-5', !narrow && 'xl:grid xl:grid-cols-2 xl:gap-x-8')}>
+        {figures.map(({ label: figureLabel, value, hint, info, tone, progress }) => (
+          <div
+            key={figureLabel}
+            className={cn(
+              'flex flex-wrap content-start items-center justify-between gap-x-4 border-t border-border py-2.5 first:border-t-0',
+              // Two columns: figure 2 is in the top row, so no line above it; an odd last one spans both.
+              !narrow && 'xl:nth-2:border-t-0 xl:last:odd:col-span-2',
+            )}
+          >
+            <FigureLabel label={figureLabel} info={info} />
+            <dd
+              className={cn(
+                'ml-auto text-right text-[15px] font-semibold leading-6 tabular-nums',
+                tone ?? 'text-navy-950',
+              )}
+            >
+              {value}
+            </dd>
+            {progress ? (
+              <dd className="mt-1.5 w-full">
+                <div
+                  role="progressbar"
+                  aria-label={progress.label}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress.pct}
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-surface-track"
+                >
+                  <div
+                    className={cn('h-full rounded-full', progress.barClass)}
+                    style={{ width: `${progress.pct}%` }}
+                  />
+                </div>
+              </dd>
+            ) : null}
+            {hint ? (
+              <dd className="mt-0.5 w-full text-[12px] leading-[18px] text-text-secondary">
+                {hint}
+              </dd>
+            ) : null}
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -84,7 +191,7 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
       : null;
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Button
         type="button"
         variant="outline"
@@ -96,8 +203,9 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
         <ChevronLeft className="size-4" aria-hidden="true" />
       </Button>
       {monthly ? (
-        <div className="space-y-1">
-          <Label htmlFor={`${idPrefix}-month`} className="text-xs text-text-secondary">
+        <div>
+          {/* The options already read "Tháng 12" and "2026", so the labels stay out of the toolbar row. */}
+          <Label htmlFor={`${idPrefix}-month`} className="sr-only">
             Tháng
           </Label>
           <Select
@@ -114,8 +222,8 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
           </Select>
         </div>
       ) : null}
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-year`} className="text-xs text-text-secondary">
+      <div>
+        <Label htmlFor={`${idPrefix}-year`} className="sr-only">
           Năm
         </Label>
         <Select
@@ -145,7 +253,11 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
   );
 }
 
-/** Category allocation table (the accessible "view as table" of the spec's donut). */
+/**
+ * Category allocation table (the accessible "view as table" of the spec's donut).
+ * On phones the gross and refund columns fold into a line under the name, shown only
+ * when there is a refund: without one, gross and net are the same figure.
+ */
 export function CategoryTable({
   categories,
   caption,
@@ -162,23 +274,23 @@ export function CategoryTable({
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] border-collapse text-left text-[12.5px]">
+      <table className="w-full border-collapse text-left text-[12.5px] sm:min-w-[480px]">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-border text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
+          <tr className="border-b border-border text-[11.5px] font-semibold text-text-secondary">
             <th scope="col" className="py-2 pr-3">
               Danh mục
             </th>
-            <th scope="col" className="py-2 pr-3 text-right">
+            <th scope="col" className="hidden py-2 pr-3 text-right sm:table-cell">
               Chi tiêu
             </th>
-            <th scope="col" className="py-2 pr-3 text-right">
+            <th scope="col" className="hidden py-2 pr-3 text-right sm:table-cell">
               Hoàn tiền
             </th>
             <th scope="col" className="py-2 pr-3 text-right">
               Chi tiêu ròng
             </th>
-            <th scope="col" className="w-[160px] py-2">
+            <th scope="col" className="py-2 text-right sm:w-[140px] sm:text-left">
               Tỷ trọng
             </th>
           </tr>
@@ -187,42 +299,49 @@ export function CategoryTable({
           {categories.map((row) => (
             <tr key={row.category.id} className="border-b border-border last:border-0">
               <th scope="row" className="py-2.5 pr-3 font-semibold text-navy-950">
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: row.category.color ?? 'var(--blue-500)' }}
-                  />
-                  <span className="truncate">{row.category.name}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: row.category.color ?? 'var(--category-other)' }}
+                    />
+                    {row.category.name}
+                  </span>
                   {isNegativeMoney(row.netExpenses) ? (
-                    <span className="shrink-0 rounded-pill bg-success-bg px-2 py-0.5 text-[10.5px] font-semibold text-success-text">
+                    <span className="shrink-0 rounded-control bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success-text">
                       Hoàn tiền ròng
                     </span>
                   ) : null}
                 </span>
+                {isZeroMoney(row.refunds) ? null : (
+                  <span className="mt-0.5 block text-[11.5px] font-normal tabular-nums text-text-secondary sm:hidden">
+                    Chi {formatVndMoney(row.grossExpenses)} · Hoàn {formatVndMoney(row.refunds)}
+                  </span>
+                )}
               </th>
-              <td className="py-2.5 pr-3 text-right tabular-nums text-text-secondary">
+              <td className="hidden py-2.5 pr-3 text-right tabular-nums text-text-secondary sm:table-cell">
                 {formatVndMoney(row.grossExpenses)}
               </td>
-              <td className="py-2.5 pr-3 text-right tabular-nums text-text-secondary">
+              <td className="hidden py-2.5 pr-3 text-right tabular-nums text-text-secondary sm:table-cell">
                 {formatVndMoney(row.refunds)}
               </td>
               <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-navy-950">
                 {formatVndMoney(row.netExpenses)}
               </td>
               <td className="py-2.5">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-end gap-2">
                   <div
                     aria-hidden="true"
-                    className="h-2 flex-1 overflow-hidden rounded-pill bg-surface-track"
+                    className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-surface-track sm:block"
                   >
                     <div
-                      className="h-full rounded-pill bg-primary"
+                      className="h-full rounded-full bg-chart-expense"
                       style={{ width: `${barPercent(row.sharePercent)}%` }}
                     />
                   </div>
                   <span className="w-12 text-right tabular-nums text-text-secondary">
-                    {formatPercent(row.sharePercent)}
+                    {row.sharePercent === null ? '-' : formatPercent(row.sharePercent)}
                   </span>
                 </div>
               </td>
@@ -235,8 +354,8 @@ export function CategoryTable({
 }
 
 /**
- * 12-month net cash flow columns (surplus blue up, deficit coral down). Each bar
- * is a button so the chart doubles as a month switcher.
+ * 12-month net cash flow columns (surplus up, deficit down). Each bar is a button
+ * named with its month and amount, so the chart doubles as a month switcher.
  */
 export function NetCashFlowBars({
   months,
@@ -252,60 +371,72 @@ export function NetCashFlowBars({
   // Display scaling only: bar heights never feed back into any money figure.
   const magnitudes = months.map((point) => Math.abs(Number(point.netCashFlow)) || 0);
   const max = Math.max(...magnitudes, 0);
+  // The half below the baseline only takes space in a year that has a deficit month.
+  const hasDeficit = months.some((point) => isNegativeMoney(point.netCashFlow));
 
   return (
-    <div className="flex h-44 items-stretch gap-1 sm:gap-2">
-      {months.map((point, index) => {
-        const height = max > 0 ? Math.max(2, ((magnitudes[index] ?? 0) / max) * 100) : 0;
-        const negative = isNegativeMoney(point.netCashFlow);
-        const selected = point.month === selectedMonth;
-        return (
-          <button
-            key={point.month}
-            type="button"
-            aria-label={`Tháng ${point.month}/${year}: dòng tiền ròng ${formatSignedMoney(point.netCashFlow)}`}
-            aria-pressed={selectedMonth === undefined ? undefined : selected}
-            onClick={() => onSelect(point.month)}
-            className={cn(
-              'group flex min-w-0 flex-1 flex-col rounded-inner px-0.5 pb-1 transition-colors hover:bg-surface-hover',
-              selected && 'bg-info-bg',
-            )}
-          >
-            <span className="flex flex-1 items-end justify-center">
-              {!negative && height > 0 ? (
-                <span
-                  className={cn(
-                    'w-full max-w-6 rounded-t-[4px] bg-primary',
-                    !selected && 'opacity-80',
-                  )}
-                  style={{ height: `${height}%` }}
-                />
-              ) : null}
-            </span>
-            <span aria-hidden="true" className="h-px w-full bg-border" />
-            <span className="flex flex-1 items-start justify-center">
-              {negative ? (
-                <span
-                  className={cn(
-                    'w-full max-w-6 rounded-b-[4px] bg-danger',
-                    !selected && 'opacity-80',
-                  )}
-                  style={{ height: `${height}%` }}
-                />
-              ) : null}
-            </span>
-            <span
-              aria-hidden="true"
+    <>
+      <div
+        className={cn('flex items-stretch gap-1 sm:gap-2', hasDeficit ? 'h-44' : 'h-32 sm:h-36')}
+      >
+        {months.map((point, index) => {
+          const height = max > 0 ? Math.max(2, ((magnitudes[index] ?? 0) / max) * 100) : 0;
+          const negative = isNegativeMoney(point.netCashFlow);
+          const selected = point.month === selectedMonth;
+          return (
+            <button
+              key={point.month}
+              type="button"
+              aria-label={`Tháng ${point.month}/${year}: dòng tiền ròng ${formatSignedMoney(point.netCashFlow)}`}
+              aria-pressed={selectedMonth === undefined ? undefined : selected}
+              onClick={() => onSelect(point.month)}
               className={cn(
-                'mt-1 text-center text-[10.5px] font-semibold text-text-tertiary',
-                selected && 'text-primary',
+                'flex min-w-0 flex-1 flex-col rounded-inner px-0.5 pb-1 transition-colors hover:bg-surface-hover',
+                selected && 'bg-info-bg',
               )}
             >
-              T{point.month}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+              <span className="flex flex-1 items-end justify-center">
+                {!negative && height > 0 ? (
+                  <span
+                    className="w-full max-w-6 rounded-t-sm bg-chart-income"
+                    style={{ height: `${height}%` }}
+                  />
+                ) : null}
+              </span>
+              <span aria-hidden="true" className="h-px w-full bg-input" />
+              {hasDeficit ? (
+                <span className="flex flex-1 items-start justify-center">
+                  {negative ? (
+                    <span
+                      className="w-full max-w-6 rounded-b-sm bg-chart-expense"
+                      style={{ height: `${height}%` }}
+                    />
+                  ) : null}
+                </span>
+              ) : null}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'mt-1 text-center text-[11px] font-semibold text-text-tertiary',
+                  selected && 'text-info-text',
+                )}
+              >
+                T{point.month}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-text-secondary">
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-chart-income" />
+          Tháng dư tiền
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-chart-expense" />
+          Tháng chi nhiều hơn thu
+        </li>
+      </ul>
+    </>
   );
 }

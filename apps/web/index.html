@@ -9,9 +9,28 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta
       name="description"
-      content="FinMate — quản lý tài chính cá nhân với trợ lý AI ghi chi tiêu bằng văn bản hoặc giọng nói."
+      content="FinMate: quản lý tài chính cá nhân với trợ lý AI ghi chi tiêu bằng văn bản hoặc giọng nói."
     />
-    <title>FinMate</title>
+    <title>FinMate: Tài chính cá nhân</title>
+    <script>
+      // First paint in the user's colours; src/lib/appearance.ts owns this key and takes over.
+      (function () {
+        var stored = {};
+        try {
+          stored = JSON.parse(localStorage.getItem('finmate:appearance')) || {};
+        } catch (error) {
+          // Blocked or damaged storage: fall through to the device setting.
+        }
+        var root = document.documentElement;
+        root.dataset.theme =
+          stored.mode === 'light' || stored.mode === 'dark'
+            ? stored.mode
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        root.dataset.accent = stored.accent || 'blue';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

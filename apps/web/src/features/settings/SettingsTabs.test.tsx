@@ -116,7 +116,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Settings — tabs', () => {
+describe('Settings: tabs', () => {
   it('syncs the tab with ?tab= and cycles all tabs with the arrow keys', async () => {
     stubApi(() => undefined);
     const user = userEvent.setup();
@@ -166,7 +166,7 @@ describe('Settings — tabs', () => {
   });
 });
 
-describe('Settings — Danh mục', () => {
+describe('Settings: Danh mục', () => {
   it('lists categories and creates a new expense category', async () => {
     const calls = stubApi(({ method, path }) => {
       if (method === 'GET' && path === '/categories') return { data: [CAT_FOOD, CAT_SALARY] };
@@ -223,7 +223,7 @@ describe('Settings — Danh mục', () => {
   });
 });
 
-describe('Settings — Giao dịch định kỳ', () => {
+describe('Settings: Giao dịch định kỳ', () => {
   it('lists rules and creates a monthly expense rule with the canonical payload', async () => {
     const calls = stubApi(({ method, path }) => {
       if (method === 'GET' && path === '/recurring-transactions') return { data: [SALARY_RULE] };

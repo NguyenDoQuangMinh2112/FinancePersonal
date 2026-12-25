@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { onAuthFailure } from '@/lib/api-client';
+import { applyAppearance } from '@/lib/appearance';
 import { USE_PREVIEW_STORES } from '@/lib/runtime-mode';
 import {
   apiChangePassword,
@@ -43,6 +44,11 @@ interface AuthProviderProps {
  */
 const USE_DEMO_ADAPTER = USE_PREVIEW_STORES;
 
+/** A session starts with the look saved to that account, whoever used this browser before. */
+function applyAccountAppearance(user: AuthUser | null) {
+  if (user?.appearance) applyAppearance(user.appearance);
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(() =>
     USE_DEMO_ADAPTER ? readStoredSession() : null,
@@ -69,6 +75,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     void apiRestoreSession()
       .then((restored) => {
         if (cancelled) return;
+        applyAccountAppearance(restored);
         setUser(restored);
         setInitializing(false);
       })
@@ -92,6 +99,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const login = useCallback(
     async (input: LoginInput) => {
       const nextUser = USE_DEMO_ADAPTER ? await demoLogin(input) : await apiLogin(input);
+      applyAccountAppearance(nextUser);
       if (USE_DEMO_ADAPTER && input.remember === false) {
         // Unchecked “Ghi nhớ đăng nhập”: keep the in-memory session only.
         writeStoredSession(null);
@@ -107,6 +115,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const register = useCallback(
     async (input: RegisterInput) => {
       const nextUser = USE_DEMO_ADAPTER ? await demoRegister(input) : await apiRegister(input);
+      applyAccountAppearance(nextUser);
       persist(nextUser);
       return nextUser;
     },
@@ -143,10 +152,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const nextUser = USE_DEMO_ADAPTER
         ? await demoUpdateProfile(user, input)
         : await apiUpdateProfile(user, input);
-      persist(nextUser);
+      if (USE_DEMO_ADAPTER) writeStoredSession(nextUser);
+      // Appearance saves run in the background: one that lands after sign-out must not sign back in.
+      setUser((current) => (current?.id === nextUser.id ? nextUser : current));
       return nextUser;
     },
-    [persist, user],
+    [user],
   );
 
   const changePassword = useCallback(async (input: ChangePasswordInput) => {

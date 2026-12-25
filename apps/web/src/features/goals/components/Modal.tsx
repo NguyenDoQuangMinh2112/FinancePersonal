@@ -53,7 +53,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-navy-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -68,7 +68,7 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={(event) => trapTabKey(event, panelRef.current)}
         className={cn(
-          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-modal bg-card shadow-popover outline-none sm:rounded-modal',
+          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-modal bg-card shadow-popover sm:rounded-modal',
           size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
@@ -90,14 +90,27 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="flex size-9 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+            className="-my-1.5 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
           >
             <X className="size-[18px]" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">{children}</div>
+        {/* scroll-pb: a focused field must not stop underneath the sticky ModalActions bar. */}
+        <div className="min-h-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+          {children}
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** Form buttons that stay visible at the bottom of the dialog while its fields scroll. */
+export function ModalActions({ children }: { children: ReactNode }) {
+  return (
+    // Negative offsets cancel the dialog body's padding, so nothing shows below or beside the bar.
+    <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 flex justify-end gap-2 border-t border-border bg-card px-4 py-3 *:flex-1 sm:-mx-6 sm:px-6 sm:*:flex-none">
+      {children}
     </div>
   );
 }

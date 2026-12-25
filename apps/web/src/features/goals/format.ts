@@ -57,9 +57,9 @@ export function statusBadgeClass(status: AnnualGoalStatus | SavingsGoalStatus): 
   }
 }
 
-/** Server percent string ("104.0", "33.3") → "104%" / "33,3%"; null → "—". */
+/** Server percent string ("104.0", "33.3") → "104%" / "33,3%"; null → "Chưa có". */
 export function formatPercent(value: string | null): string {
-  if (value === null) return '—';
+  if (value === null) return 'Chưa có';
   return `${value.replace(/\.0$/, '').replace('.', ',')}%`;
 }
 

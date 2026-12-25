@@ -6,7 +6,6 @@ import { MiloMascot } from '@/components/milo/MiloMascot';
 import { accountKeys, fetchAccounts } from '@/features/accounts/accounts-api';
 import { fetchSavingsGoals, goalKeys } from '@/features/goals/goals-api';
 import { fetchTransactionList } from '@/features/transactions/api';
-import { cn } from '@/lib/utils';
 
 export const GETTING_STARTED_STORAGE_KEY = 'finmate:getting-started';
 
@@ -100,7 +99,7 @@ export function GettingStartedCard({ hasBudget }: GettingStartedCardProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+      className="rounded-card border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex items-start gap-3">
         <MiloMascot mood="welcome" size="sm" className="hidden shrink-0 sm:inline-flex" />
@@ -112,8 +111,8 @@ export function GettingStartedCard({ hasBudget }: GettingStartedCardProps) {
             Bắt đầu từ đâu?
           </h2>
           <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-            Mình là Milo! Làm xong vài bước dưới đây là Dashboard sẽ hiện đúng tình hình tiền của
-            bạn. Bước nào xong sẽ tự được đánh dấu.
+            Làm xong bốn bước này, Dashboard sẽ hiện đúng tình hình tiền của bạn. Bước nào xong sẽ
+            tự được đánh dấu.
           </p>
           <p className="mt-1 text-[12px] font-semibold leading-4 text-text-secondary tabular-nums">
             Đã xong {doneCount}/{steps.length} bước
@@ -126,45 +125,39 @@ export function GettingStartedCard({ hasBudget }: GettingStartedCardProps) {
             writeHidden();
             setHidden(true);
           }}
-          className="-mr-1 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]"
+          className="-mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-9"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
 
-      <ol className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+      <ol className="mt-3 divide-y divide-border border-t border-border">
         {steps.map((step, index) => (
-          <li
-            key={step.to}
-            className={cn(
-              'rounded-inner border p-3',
-              step.done ? 'border-success/25 bg-success-bg' : 'border-border bg-surface-subtle',
-            )}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <li key={step.to} className="flex items-center gap-3 py-2">
+            <div className="min-w-0 flex-1">
               {step.done ? (
-                <p className="text-[13px] font-semibold leading-5 text-navy-950">
+                <p className="py-1 text-[13px] font-medium leading-5 text-text-secondary">
                   {index + 1}. {step.title}
                 </p>
               ) : (
-                <Link
-                  to={step.to}
-                  className="inline-flex items-center gap-1 rounded-control text-[13px] font-semibold leading-5 text-link-teal hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]"
-                >
-                  {index + 1}. {step.title}
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
+                <>
+                  <Link
+                    to={step.to}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-control text-[13px] font-semibold leading-5 text-primary hover:underline lg:min-h-7"
+                  >
+                    {index + 1}. {step.title}
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                  <p className="text-[12.5px] leading-5 text-text-secondary">{step.description}</p>
+                </>
               )}
-              {step.done ? (
-                <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-success-text">
-                  <CircleCheck className="size-3.5" aria-hidden="true" />
-                  Đã xong
-                </span>
-              ) : null}
             </div>
-            <p className="mt-1 text-[12px] leading-[18px] text-text-secondary">
-              {step.description}
-            </p>
+            {step.done ? (
+              <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-success-text">
+                <CircleCheck className="size-4" aria-hidden="true" />
+                Đã xong
+              </span>
+            ) : null}
           </li>
         ))}
       </ol>

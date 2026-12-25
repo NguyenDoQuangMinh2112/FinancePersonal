@@ -106,7 +106,7 @@ export function BudgetFormModal({
   const [copying, setCopying] = useState(false);
   const [copyNote, setCopyNote] = useState<string | null>(() =>
     initialItems.some((item) => !isActiveCategory(item.categoryId))
-      ? 'Một số danh mục trong ngân sách đã được lưu trữ — hãy chọn danh mục khác hoặc xoá dòng đó.'
+      ? 'Một số danh mục trong ngân sách đã được lưu trữ. Hãy chọn danh mục khác hoặc xoá dòng đó.'
       : null,
   );
   const formRef = useRef<HTMLFormElement>(null);
@@ -281,7 +281,7 @@ export function BudgetFormModal({
               rows={3}
               maxLength={500}
               placeholder="Ví dụ: Tháng có sinh nhật mẹ, hạn chế ăn ngoài"
-              className="flex min-h-[88px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger aria-invalid:focus-visible:ring-[rgba(241,107,120,0.24)]"
+              className="flex min-h-[88px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary aria-invalid:border-danger"
             />
           )}
         </FormField>
@@ -340,16 +340,13 @@ export function BudgetFormModal({
 
           <FieldMessage id="budget-items-error" message={errors.items} />
 
-          <div className="space-y-3">
+          <div className="divide-y divide-border border-y border-border">
             {rows.map((row, index) => {
               const rowErrors = errors.rows[row.key];
               const position = index + 1;
 
               return (
-                <div
-                  key={row.key}
-                  className="rounded-inner border border-border bg-surface-subtle/60 p-3"
-                >
+                <div key={row.key} className="py-3">
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,190px)_auto] sm:items-start">
                     <FormField
                       id={`budget-item-category-${row.key}`}

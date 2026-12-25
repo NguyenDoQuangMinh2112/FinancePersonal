@@ -1,15 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import {
-  Bell,
-  BellRing,
-  CircleCheck,
-  Mail,
-  MessageCircle,
-  Send,
-  type LucideIcon,
-} from 'lucide-react';
+import { CircleCheck, Send } from 'lucide-react';
 import {
   EXTERNAL_NOTIFICATION_TYPES,
   type ExternalNotificationType,
@@ -74,11 +66,10 @@ const ZALO_LINK_FAILED = 'Không thể liên kết Zalo. Vui lòng thử lại.'
 const CHANNEL_CARDS: ReadonlyArray<{
   pref: NotificationPreferenceChannel;
   label: string;
-  Icon: LucideIcon;
 }> = [
-  { pref: 'webPush', label: 'Web Push', Icon: BellRing },
-  { pref: 'email', label: 'Email', Icon: Mail },
-  { pref: 'zalo', label: 'Zalo ZNS', Icon: MessageCircle },
+  { pref: 'webPush', label: 'Web Push' },
+  { pref: 'email', label: 'Email' },
+  { pref: 'zalo', label: 'Zalo ZNS' },
 ];
 
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
@@ -93,7 +84,6 @@ function touchedChannel(
 
 function CardHeader({
   id,
-  Icon,
   title,
   badge,
   helper,
@@ -101,7 +91,6 @@ function CardHeader({
   action,
 }: {
   id: string;
-  Icon: LucideIcon;
   title: string;
   badge?: ReactNode;
   helper?: string | null;
@@ -110,37 +99,29 @@ function CardHeader({
 }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-          aria-hidden="true"
-        >
-          <Icon className="size-[18px]" strokeWidth={2} />
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id={id}
-              className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-            >
-              {title}
-            </h2>
-            {badge}
-          </div>
-          {helper ? (
-            <p id={helperId} className="text-[12px] leading-4 text-text-secondary">
-              {helper}
-            </p>
-          ) : null}
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2
+            id={id}
+            className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+          >
+            {title}
+          </h2>
+          {badge}
         </div>
+        {helper ? (
+          <p id={helperId} className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
+            {helper}
+          </p>
+        ) : null}
       </div>
       {action}
     </div>
   );
 }
 
-const cardClass = 'rounded-card border border-border bg-card p-4 shadow-card sm:p-6';
-const subPanelClass = 'mt-4 rounded-inner border border-border p-3';
+const cardClass = 'rounded-card border border-border bg-card p-4 sm:p-6';
+const subPanelClass = 'mt-4 border-t border-border pt-4';
 
 function TestSendButton({
   pref,
@@ -169,7 +150,7 @@ function TestSendButton({
         else if (isCode(error, 'RATE_LIMITED'))
           setFeedback({
             banner: false,
-            message: 'Bạn thao tác quá nhanh — vui lòng thử lại sau ít phút.',
+            message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.',
           });
         else
           setFeedback({
@@ -185,7 +166,7 @@ function TestSendButton({
 
   return (
     <div className="mt-4 border-t border-border pt-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] text-text-secondary">
           {disabledReason ?? 'Gửi một thông báo thử để kiểm tra kênh này.'}
         </p>
@@ -193,7 +174,6 @@ function TestSendButton({
           type="button"
           variant="secondary"
           size="sm"
-          className="self-start sm:self-auto"
           disabled={Boolean(disabledReason) || test.isPending}
           title={disabledReason ?? undefined}
           onClick={send}
@@ -247,7 +227,7 @@ function WebPushSection({ available }: { available: boolean }) {
       if (permission !== 'granted') {
         setMessage({
           tone: 'warning',
-          text: 'Quyền thông báo bị từ chối — hãy bật lại trong cài đặt trình duyệt.',
+          text: 'Quyền thông báo bị từ chối. Hãy bật lại trong cài đặt trình duyệt.',
         });
         return;
       }
@@ -307,7 +287,7 @@ function WebPushSection({ available }: { available: boolean }) {
 
   return (
     <div className={subPanelClass}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           className={cn(
             'flex items-center gap-1.5 text-[12.5px] font-medium',
@@ -326,7 +306,6 @@ function WebPushSection({ available }: { available: boolean }) {
             type="button"
             variant="outline"
             size="sm"
-            className="self-start sm:self-auto"
             disabled={busy !== null}
             onClick={() => void disableHere()}
           >
@@ -337,7 +316,6 @@ function WebPushSection({ available }: { available: boolean }) {
             type="button"
             variant="outline"
             size="sm"
-            className="self-start sm:self-auto"
             disabled={!available || !publicKey || support !== 'supported' || busy !== null}
             onClick={() => void enableHere()}
           >
@@ -471,7 +449,7 @@ function ZaloSection({
           {error}
         </AlertBanner>
       ) : null}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p
             className={cn(
@@ -495,7 +473,6 @@ function ZaloSection({
             type="button"
             variant="outline"
             size="sm"
-            className="self-start sm:self-auto"
             disabled={!available || unlink.isPending}
             onClick={() => {
               setError(null);
@@ -509,7 +486,6 @@ function ZaloSection({
             type="button"
             variant="secondary"
             size="sm"
-            className="self-start sm:self-auto"
             disabled={!available || start.isPending || redirecting || complete.isPending}
             onClick={() => {
               setError(null);
@@ -614,157 +590,164 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
         </AlertBanner>
       ) : null}
 
-      <section aria-labelledby="notifications-in-app-heading" className={cardClass}>
-        <CardHeader
-          id="notifications-in-app-heading"
-          Icon={Bell}
-          title="Trong ứng dụng"
-          helper="Luôn bật — nguồn thông báo chính thức của FinMate."
-          helperId="notifications-in-app-helper"
-          action={
-            <Switch
-              checked
-              disabled
-              aria-label="Thông báo trong ứng dụng"
-              aria-describedby="notifications-in-app-helper"
-            />
-          }
-        />
-      </section>
-
-      {CHANNEL_CARDS.map(({ pref, label, Icon }) => {
-        const { enabled, available } = prefs.channels[pref];
-        const types = prefs.types[pref];
-        const pending = pendingChannel === pref;
-        const headingId = `notifications-${pref}-heading`;
-        const helperId = `notifications-${pref}-helper`;
-        const setTypes = (type: ExternalNotificationType, checked: boolean) => {
-          const next = EXTERNAL_NOTIFICATION_TYPES.filter((item) =>
-            item === type ? checked : types.includes(item),
-          );
-          save(pref, { types: { [pref]: next } });
-        };
-        const testBlocked = !enabled
-          ? 'Bật kênh để gửi thử.'
-          : pref === 'zalo' && !zaloLinked
-            ? 'Liên kết Zalo để gửi thử.'
-            : null;
-
-        return (
-          <section key={pref} aria-labelledby={headingId} className={cardClass}>
+      {/* Two independent stacks: channels on the left, what applies across them on the right. */}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="min-w-0 space-y-5">
+          <section aria-labelledby="notifications-in-app-heading" className={cardClass}>
             <CardHeader
-              id={headingId}
-              Icon={Icon}
-              title={label}
-              badge={
-                <span
-                  className={cn(
-                    'rounded-pill px-2 py-0.5 text-[10.5px] font-semibold',
-                    available
-                      ? 'bg-success-bg text-success-text'
-                      : 'bg-warning-bg text-warning-text',
-                  )}
-                >
-                  {available ? 'Khả dụng' : 'Chưa khả dụng'}
-                </span>
-              }
-              helper={available ? null : 'Kênh này chưa được máy chủ bật.'}
-              helperId={helperId}
+              id="notifications-in-app-heading"
+              title="Trong ứng dụng"
+              helper="Luôn bật: nguồn thông báo chính thức của FinMate."
+              helperId="notifications-in-app-helper"
               action={
                 <Switch
-                  checked={enabled}
-                  disabled={!available || pending}
-                  aria-label={`Gửi thông báo qua ${label}`}
-                  aria-describedby={available ? undefined : helperId}
-                  onCheckedChange={(next) => save(pref, { channels: { [pref]: next } })}
+                  checked
+                  disabled
+                  aria-label="Thông báo trong ứng dụng"
+                  aria-describedby="notifications-in-app-helper"
                 />
               }
             />
-            {channelErrors[pref] ? (
-              <p role="alert" className="mt-2 text-[12px] font-medium text-danger-text">
-                {channelErrors[pref]}
-              </p>
-            ) : null}
-
-            <fieldset
-              disabled={!enabled || !available || pending}
-              aria-labelledby={`notifications-${pref}-types`}
-              className="mt-4 min-w-0"
-            >
-              {/* A disabled fieldset leaves its first legend's controls enabled: the (i) still works. */}
-              <legend className="text-[12.5px] font-semibold text-navy-950">
-                <span id={`notifications-${pref}-types`}>Loại thông báo</span>{' '}
-                <InfoTooltip label="Giải thích: Loại thông báo">
-                  {NOTIFICATION_TYPE_HELP}
-                </InfoTooltip>
-              </legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {EXTERNAL_NOTIFICATION_TYPES.map((type) => (
-                  <label
-                    key={type}
-                    className={cn(
-                      'flex min-h-9 items-center gap-2 text-[13px]',
-                      enabled && available ? 'text-navy-900' : 'text-text-disabled',
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={types.includes(type)}
-                      onChange={(event) => setTypes(type, event.target.checked)}
-                      className="size-4 shrink-0 accent-[var(--blue-500)]"
-                    />
-                    {EXTERNAL_TYPE_LABELS[type]}
-                  </label>
-                ))}
-              </div>
-              {!enabled ? (
-                <p className="mt-2 text-[12px] text-text-secondary">
-                  Bật kênh để chọn loại thông báo.
-                </p>
-              ) : types.length === 0 ? (
-                <p className="mt-2 text-[12px] text-warning-text">
-                  Chưa chọn loại thông báo nào — sẽ không có thông báo bên ngoài được gửi.
-                </p>
-              ) : null}
-            </fieldset>
-
-            {pref === 'webPush' ? <WebPushSection available={available} /> : null}
-            {pref === 'email' ? (
-              <div className={subPanelClass}>
-                <p className="text-[12px] text-text-secondary">Gửi tới</p>
-                <p className="mt-0.5 truncate text-[13px] font-semibold text-navy-950">
-                  {user?.email}
-                </p>
-                <p className="mt-1 text-[12px] text-text-secondary">
-                  Email được gửi tới địa chỉ tài khoản của bạn.
-                </p>
-              </div>
-            ) : null}
-            {pref === 'zalo' ? (
-              <ZaloSection
-                available={available}
-                enabled={enabled}
-                linked={zaloLinked}
-                onNotify={onNotify}
-              />
-            ) : null}
-
-            {available ? (
-              <TestSendButton pref={pref} disabledReason={testBlocked} onNotify={onNotify} />
-            ) : null}
           </section>
-        );
-      })}
 
-      <EmailDigestCard onNotify={onNotify} />
+          {CHANNEL_CARDS.map(({ pref, label }) => {
+            const { enabled, available } = prefs.channels[pref];
+            const types = prefs.types[pref];
+            const pending = pendingChannel === pref;
+            const headingId = `notifications-${pref}-heading`;
+            const helperId = `notifications-${pref}-helper`;
+            const setTypes = (type: ExternalNotificationType, checked: boolean) => {
+              const next = EXTERNAL_NOTIFICATION_TYPES.filter((item) =>
+                item === type ? checked : types.includes(item),
+              );
+              save(pref, { types: { [pref]: next } });
+            };
+            const testBlocked = !enabled
+              ? 'Bật kênh để gửi thử.'
+              : pref === 'zalo' && !zaloLinked
+                ? 'Liên kết Zalo để gửi thử.'
+                : null;
 
-      <QuietHoursCard
-        key={`${prefs.quietHours.enabled}-${prefs.quietHours.start}-${prefs.quietHours.end}`}
-        quietHours={prefs.quietHours}
-        onNotify={onNotify}
-      />
+            return (
+              <section key={pref} aria-labelledby={headingId} className={cardClass}>
+                <CardHeader
+                  id={headingId}
+                  title={label}
+                  badge={
+                    <span
+                      className={cn(
+                        'rounded-control px-2 py-0.5 text-[11px] font-semibold',
+                        available
+                          ? 'bg-success-bg text-success-text'
+                          : 'bg-warning-bg text-warning-text',
+                      )}
+                    >
+                      {available ? 'Khả dụng' : 'Chưa khả dụng'}
+                    </span>
+                  }
+                  helper={available ? null : 'Kênh này chưa được máy chủ bật.'}
+                  helperId={helperId}
+                  action={
+                    <Switch
+                      checked={enabled}
+                      disabled={!available || pending}
+                      aria-label={`Gửi thông báo qua ${label}`}
+                      aria-describedby={available ? undefined : helperId}
+                      onCheckedChange={(next) => save(pref, { channels: { [pref]: next } })}
+                    />
+                  }
+                />
+                {channelErrors[pref] ? (
+                  <p role="alert" className="mt-2 text-[12px] font-medium text-danger-text">
+                    {channelErrors[pref]}
+                  </p>
+                ) : null}
 
-      <DeliveryHistoryCard />
+                <fieldset
+                  disabled={!enabled || !available || pending}
+                  aria-labelledby={`notifications-${pref}-types`}
+                  className="mt-4 min-w-0"
+                >
+                  {/* A disabled fieldset leaves its first legend's controls enabled: the (i) still works. */}
+                  <legend className="text-[12.5px] font-semibold text-navy-950">
+                    <span id={`notifications-${pref}-types`}>Loại thông báo</span>{' '}
+                    <InfoTooltip label="Giải thích: Loại thông báo">
+                      {NOTIFICATION_TYPE_HELP}
+                    </InfoTooltip>
+                  </legend>
+                  <div className="mt-1 grid grid-cols-2 gap-x-2">
+                    {EXTERNAL_NOTIFICATION_TYPES.map((type) => (
+                      <label
+                        key={type}
+                        className={cn(
+                          'flex min-h-11 items-center gap-2 text-[13px] lg:min-h-9',
+                          enabled && available ? 'text-navy-900' : 'text-text-disabled',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={types.includes(type)}
+                          onChange={(event) => setTypes(type, event.target.checked)}
+                          className="size-4 shrink-0 accent-primary"
+                        />
+                        {EXTERNAL_TYPE_LABELS[type]}
+                      </label>
+                    ))}
+                  </div>
+                  {!enabled ? (
+                    <p className="mt-2 text-[12px] text-text-secondary">
+                      Bật kênh để chọn loại thông báo.
+                    </p>
+                  ) : types.length === 0 ? (
+                    <p className="mt-2 text-[12px] text-warning-text">
+                      Chưa chọn loại thông báo nào nên sẽ không có thông báo bên ngoài được gửi.
+                    </p>
+                  ) : null}
+                </fieldset>
+
+                {pref === 'webPush' ? <WebPushSection available={available} /> : null}
+                {pref === 'email' ? (
+                  <div className={subPanelClass}>
+                    <div className="flex items-baseline gap-1.5">
+                      <p className="shrink-0 text-[12px] text-text-secondary">Gửi tới</p>
+                      <p className="truncate text-[13px] font-semibold text-navy-950">
+                        {user?.email}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-[12px] text-text-secondary">
+                      Email được gửi tới địa chỉ tài khoản của bạn.
+                    </p>
+                  </div>
+                ) : null}
+                {pref === 'zalo' ? (
+                  <ZaloSection
+                    available={available}
+                    enabled={enabled}
+                    linked={zaloLinked}
+                    onNotify={onNotify}
+                  />
+                ) : null}
+
+                {available ? (
+                  <TestSendButton pref={pref} disabledReason={testBlocked} onNotify={onNotify} />
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+
+        <div className="min-w-0 space-y-5">
+          <EmailDigestCard onNotify={onNotify} />
+
+          <QuietHoursCard
+            key={`${prefs.quietHours.enabled}-${prefs.quietHours.start}-${prefs.quietHours.end}`}
+            quietHours={prefs.quietHours}
+            onNotify={onNotify}
+          />
+
+          <DeliveryHistoryCard />
+        </div>
+      </div>
     </div>
   );
 }

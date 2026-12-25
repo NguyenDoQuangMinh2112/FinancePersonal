@@ -15,7 +15,7 @@ export function Switch({ checked, onCheckedChange, className, ...props }: Switch
       aria-checked={checked}
       onClick={() => onCheckedChange?.(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-pill transition-colors after:absolute after:-inset-y-2.5 after:inset-x-0 disabled:cursor-not-allowed disabled:opacity-50',
+        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-control transition-colors after:absolute after:-inset-y-2.5 after:inset-x-0 disabled:cursor-not-allowed disabled:opacity-50',
         checked ? 'bg-primary' : 'bg-input',
         className,
       )}
@@ -24,7 +24,7 @@ export function Switch({ checked, onCheckedChange, className, ...props }: Switch
       <span
         aria-hidden="true"
         className={cn(
-          'size-5 rounded-full bg-white shadow-card transition-transform',
+          'size-5 rounded-full bg-card transition-transform',
           checked ? 'translate-x-[22px]' : 'translate-x-0.5',
         )}
       />

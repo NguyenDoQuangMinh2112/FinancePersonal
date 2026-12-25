@@ -137,7 +137,7 @@ describe('Forecast page', () => {
     const bodies = stubSimulate();
     renderForecast();
 
-    expect(await screen.findByText('Ước tính — không phải số liệu thực tế')).toBeInTheDocument();
+    expect(await screen.findByText('Ước tính, không phải số liệu thực tế')).toBeInTheDocument();
     expect(bodies).toEqual([
       {
         horizonMonths: 12,
@@ -163,7 +163,7 @@ describe('Forecast page', () => {
     const bodies = stubSimulate();
     const user = userEvent.setup();
     renderForecast();
-    await screen.findByText('Ước tính — không phải số liệu thực tế');
+    await screen.findByText('Ước tính, không phải số liệu thực tế');
 
     expect(screen.getByRole('region', { name: 'Hướng dẫn nhanh' })).toHaveTextContent(
       'Lập kế hoạch cho các tháng tới',
@@ -206,7 +206,7 @@ describe('Forecast page', () => {
     const bodies = stubSimulate();
     const user = userEvent.setup();
     renderForecast();
-    await screen.findByText('Ước tính — không phải số liệu thực tế');
+    await screen.findByText('Ước tính, không phải số liệu thực tế');
 
     // Switching the baseline mode re-runs immediately, prefilled from the last baseline.
     await user.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
@@ -220,7 +220,7 @@ describe('Forecast page', () => {
     await user.click(screen.getByRole('button', { name: 'Chuyến du lịch thêm' }));
     await user.type(screen.getByLabelText('Số tiền điều chỉnh 1'), '20000000');
     await user.selectOptions(screen.getByLabelText('Tháng bắt đầu 1'), '2027-03');
-    expect(screen.getByText('Kết quả cũ — chạy lại để cập nhật')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả cũ, chạy lại để cập nhật')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Chạy dự báo' }));
     await waitFor(() => expect(bodies).toHaveLength(3));
@@ -236,7 +236,7 @@ describe('Forecast page', () => {
       ],
     });
     await waitFor(() =>
-      expect(screen.queryByText('Kết quả cũ — chạy lại để cập nhật')).not.toBeInTheDocument(),
+      expect(screen.queryByText('Kết quả cũ, chạy lại để cập nhật')).not.toBeInTheDocument(),
     );
   });
 
@@ -266,7 +266,7 @@ describe('Forecast page', () => {
     );
     const user = userEvent.setup();
     renderForecast();
-    await screen.findByText('Ước tính — không phải số liệu thực tế');
+    await screen.findByText('Ước tính, không phải số liệu thực tế');
 
     await user.click(screen.getByRole('button', { name: 'Thêm điều chỉnh' }));
     await user.click(screen.getByRole('button', { name: 'Chạy dự báo' }));
@@ -283,6 +283,6 @@ describe('Forecast page', () => {
     expect(await screen.findByText('Chọn tháng bắt đầu trong khoảng dự báo.')).toBeInTheDocument();
     expect(bodies).toHaveLength(2);
     // The previous results stay on screen, marked stale.
-    expect(screen.getByText('Kết quả cũ — chạy lại để cập nhật')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả cũ, chạy lại để cập nhật')).toBeInTheDocument();
   });
 });

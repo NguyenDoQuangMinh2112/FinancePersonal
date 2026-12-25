@@ -9,17 +9,7 @@ import {
   type RecurringType,
   type UpdateRecurringInput,
 } from '@finmate/contracts';
-import {
-  History,
-  LoaderCircle,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  Repeat,
-  Save,
-  Trash2,
-} from 'lucide-react';
+import { History, LoaderCircle, Pause, Pencil, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -657,36 +647,25 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
 
   return (
     <div className="space-y-5">
-      <section
-        aria-labelledby="settings-recurring-heading"
-        className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6"
-      >
+      <section aria-labelledby="settings-recurring-heading">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-success-bg text-success"
-              aria-hidden="true"
-            >
-              <Repeat className="size-[18px]" strokeWidth={2} />
-            </span>
-            <div>
-              <div className="flex items-center gap-1">
-                <h2
-                  id="settings-recurring-heading"
-                  className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-                >
-                  Giao dịch định kỳ
-                </h2>
-                <InfoTooltip label="Giải thích: Giao dịch định kỳ">
-                  Đến ngày hẹn, FinMate tự ghi một giao dịch mang đúng ngày đó vào sổ. “Tạm dừng”
-                  ngừng ghi; khi “Tiếp tục”, các kỳ trong lúc dừng không được ghi bù. Xoá quy tắc
-                  không xoá các giao dịch đã ghi.
-                </InfoTooltip>
-              </div>
-              <p className="text-[12px] leading-4 text-text-secondary">
-                Tự động ghi các khoản thu chi lặp lại như lương, tiền nhà, hoá đơn.
-              </p>
+          <div>
+            <div className="flex items-center gap-1">
+              <h2
+                id="settings-recurring-heading"
+                className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+              >
+                Giao dịch định kỳ
+              </h2>
+              <InfoTooltip label="Giải thích: Giao dịch định kỳ">
+                Đến ngày hẹn, FinMate tự ghi một giao dịch mang đúng ngày đó vào sổ. “Tạm dừng”
+                ngừng ghi; khi “Tiếp tục”, các kỳ trong lúc dừng không được ghi bù. Xoá quy tắc
+                không xoá các giao dịch đã ghi.
+              </InfoTooltip>
             </div>
+            <p className="text-[12.5px] leading-5 text-text-secondary">
+              Tự động ghi các khoản thu chi lặp lại như lương, tiền nhà, hoá đơn.
+            </p>
           </div>
           <Button type="button" onClick={() => setFormRule(null)} className="w-full sm:w-auto">
             <Plus className="size-4" aria-hidden="true" />
@@ -714,7 +693,7 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
       ) : (
         <section
           aria-label="Danh sách quy tắc định kỳ"
-          className="rounded-card border border-border bg-card shadow-card"
+          className="rounded-card border border-border bg-card"
         >
           <ul className="divide-y divide-border">
             {rules.map((rule) => {
@@ -722,56 +701,57 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
               const togglePending =
                 toggleMutation.isPending && toggleMutation.variables?.id === rule.id;
               return (
-                <li key={rule.id} className="flex flex-col gap-3 px-4 py-3.5 sm:px-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="break-words text-sm font-semibold text-navy-950">
-                          {rule.description}
-                        </span>
-                        <span
-                          className={cn(
-                            'rounded-pill px-2 py-0.5 text-[11px] font-semibold',
-                            rule.type === 'INCOME'
-                              ? 'bg-success-bg text-success-text'
-                              : 'bg-warning-bg text-warning-text',
-                          )}
-                        >
-                          {categoryKindLabel(rule.type)}
-                        </span>
-                        <span
-                          className={cn(
-                            'rounded-pill px-2 py-0.5 text-[11px] font-medium',
-                            rule.isActive
-                              ? 'bg-info-bg text-info-text'
-                              : 'bg-surface-subtle text-text-secondary',
-                          )}
-                        >
-                          {rule.isActive ? 'Đang chạy' : ended ? 'Đã kết thúc' : 'Tạm dừng'}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[12px] text-text-tertiary">
-                        {rule.category.name} · {rule.account.name}
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-text-secondary">
-                        {formatRecurringSchedule(rule.frequency, rule.interval)}
-                        {rule.isActive
-                          ? ` · kế tiếp ${formatDateOnlyVi(rule.nextOccurrenceDate)}`
-                          : ''}
-                        {rule.endDate ? ` · đến ${formatDateOnlyVi(rule.endDate)}` : ''}
-                      </p>
+                <li
+                  key={rule.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 sm:px-5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="break-words text-sm font-semibold text-navy-950">
+                        {rule.description}
+                      </span>
+                      <span
+                        className={cn(
+                          'rounded-control px-2 py-0.5 text-[11px] font-semibold',
+                          rule.type === 'INCOME'
+                            ? 'bg-success-bg text-success-text'
+                            : 'bg-surface-track text-text-secondary',
+                        )}
+                      >
+                        {categoryKindLabel(rule.type)}
+                      </span>
+                      <span
+                        className={cn(
+                          'rounded-control px-2 py-0.5 text-[11px] font-medium',
+                          rule.isActive
+                            ? 'bg-info-bg text-info-text'
+                            : 'border border-border text-text-secondary',
+                        )}
+                      >
+                        {rule.isActive ? 'Đang chạy' : ended ? 'Đã kết thúc' : 'Tạm dừng'}
+                      </span>
                     </div>
-                    <span
-                      className={cn(
-                        'shrink-0 text-sm font-semibold tabular-nums',
-                        rule.type === 'INCOME' ? 'text-success-text' : 'text-navy-950',
-                      )}
-                    >
-                      {formatSignedTransactionAmount(rule.type, rule.amount)}
-                    </span>
+                    <p className="mt-1 text-[12px] text-text-tertiary">
+                      {rule.category.name} · {rule.account.name}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-text-secondary">
+                      {formatRecurringSchedule(rule.frequency, rule.interval)}
+                      {rule.isActive
+                        ? ` · kế tiếp ${formatDateOnlyVi(rule.nextOccurrenceDate)}`
+                        : ''}
+                      {rule.endDate ? ` · đến ${formatDateOnlyVi(rule.endDate)}` : ''}
+                    </p>
                   </div>
+                  <span
+                    className={cn(
+                      'shrink-0 text-sm font-semibold tabular-nums',
+                      rule.type === 'INCOME' ? 'text-income' : 'text-expense',
+                    )}
+                  >
+                    {formatSignedTransactionAmount(rule.type, rule.amount)}
+                  </span>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex basis-full items-center gap-1.5 sm:basis-auto">
                     <Button
                       type="button"
                       variant="ghost"
@@ -806,10 +786,11 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                       variant="ghost"
                       size="sm"
                       aria-label={`Xem các lần đã tạo của ${rule.description}`}
+                      title="Các lần đã tạo"
                       onClick={() => setHistoryRule(rule)}
                     >
                       <History className="size-4" aria-hidden="true" />
-                      Các lần đã tạo
+                      <span className="hidden xl:inline">Các lần đã tạo</span>
                     </Button>
                     <Button
                       type="button"
@@ -817,13 +798,14 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                       size="sm"
                       className="text-danger-text hover:bg-danger-bg"
                       aria-label={`Xoá quy tắc ${rule.description}`}
+                      title="Xoá"
                       onClick={() => {
                         setDeleteError(null);
                         setDeleteTarget(rule);
                       }}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
-                      Xoá
+                      <span className="hidden xl:inline">Xoá</span>
                     </Button>
                   </div>
                 </li>

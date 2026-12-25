@@ -24,6 +24,7 @@ import {
   todayDateKey,
 } from '@/features/transactions/format';
 import { getApiErrorMessage } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 import { SAVINGS_GOAL_STATUS_LABELS, SAVINGS_GOAL_TYPE_LABELS, formatPercent } from '../format';
 import { formatMonthYear, savingsPlanPreview } from '../goal-preview';
 import {
@@ -34,7 +35,7 @@ import {
   invalidateGoalQueries,
   updateSavingsGoal,
 } from '../goals-api';
-import { Modal } from './Modal';
+import { Modal, ModalActions } from './Modal';
 
 interface SavingsGoalFormDialogProps {
   goal: SavingsGoalDto | null;
@@ -50,7 +51,7 @@ interface FormErrors {
 }
 
 const TEXTAREA_CLASS =
-  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
+  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary';
 
 const defaultAccountName = (goalName: string) => `Tiết kiệm - ${goalName}`.slice(0, 60);
 
@@ -226,50 +227,26 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
               </Select>
             )}
           </FormField>
-          {goal ? (
-            <FormField
-              id="savings-status"
-              label="Trạng thái"
-              hint="Chỉ quỹ “Đang tích luỹ” mới nạp thêm được; đổi trạng thái không xoá số dư hay lịch sử."
-            >
-              {(field) => (
-                <Select
-                  {...field}
-                  value={status}
-                  onChange={(event) => {
-                    setStatus(event.target.value as SavingsGoalStatus);
-                  }}
-                >
-                  {SAVINGS_GOAL_STATUSES.map((option) => (
-                    <option key={option} value={option}>
-                      {SAVINGS_GOAL_STATUS_LABELS[option]}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </FormField>
-          ) : null}
+          <FormField
+            id="savings-target"
+            label="Số tiền mục tiêu"
+            required
+            hint="Tổng số tiền bạn cần tích luỹ để hoàn thành mục tiêu, tính bằng đồng (VNĐ)."
+            error={errors.targetAmount}
+          >
+            {(field) => (
+              <MoneyInput
+                {...field}
+                value={targetDigits}
+                onValueChange={setTargetDigits}
+                placeholder="50.000.000"
+              />
+            )}
+          </FormField>
         </div>
 
-        <FormField
-          id="savings-target"
-          label="Số tiền mục tiêu"
-          required
-          hint="Tổng số tiền bạn cần tích luỹ để hoàn thành mục tiêu, tính bằng đồng (VNĐ)."
-          error={errors.targetAmount}
-        >
-          {(field) => (
-            <MoneyInput
-              {...field}
-              value={targetDigits}
-              onValueChange={setTargetDigits}
-              placeholder="50.000.000"
-            />
-          )}
-        </FormField>
-
         <div className="space-y-1.5">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="savings-start-date">Ngày bắt đầu</Label>
               <Input
@@ -304,31 +281,56 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
           <FieldMessage id="savings-dates-error" message={errors.dates} />
         </div>
 
-        <FormField
-          id="savings-linked-goal"
-          label="Mục tiêu năm liên kết"
-          hint="Tiền nạp (trừ tiền rút) vào quỹ trong thời gian của mục tiêu năm được cộng vào tiến độ mục tiêu đó."
-        >
-          {(field) => (
-            <Select
-              {...field}
-              value={annualGoalId}
-              onChange={(event) => {
-                setAnnualGoalId(event.target.value);
-              }}
+        <div className={cn('grid gap-4', goal && 'sm:grid-cols-2')}>
+          <FormField
+            id="savings-linked-goal"
+            label="Mục tiêu năm liên kết"
+            hint="Tiền nạp (trừ tiền rút) vào quỹ trong thời gian của mục tiêu năm được cộng vào tiến độ mục tiêu đó."
+          >
+            {(field) => (
+              <Select
+                {...field}
+                value={annualGoalId}
+                onChange={(event) => {
+                  setAnnualGoalId(event.target.value);
+                }}
+              >
+                <option value="">Không liên kết</option>
+                {amountGoals.map((annualGoal) => (
+                  <option key={annualGoal.id} value={annualGoal.id}>
+                    {annualGoal.title} · {annualGoal.planYear}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          {goal ? (
+            <FormField
+              id="savings-status"
+              label="Trạng thái"
+              hint="Chỉ quỹ “Đang tích luỹ” mới nạp thêm được; đổi trạng thái không xoá số dư hay lịch sử."
             >
-              <option value="">Không liên kết</option>
-              {amountGoals.map((annualGoal) => (
-                <option key={annualGoal.id} value={annualGoal.id}>
-                  {annualGoal.title} · {annualGoal.planYear}
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormField>
+              {(field) => (
+                <Select
+                  {...field}
+                  value={status}
+                  onChange={(event) => {
+                    setStatus(event.target.value as SavingsGoalStatus);
+                  }}
+                >
+                  {SAVINGS_GOAL_STATUSES.map((option) => (
+                    <option key={option} value={option}>
+                      {SAVINGS_GOAL_STATUS_LABELS[option]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+          ) : null}
+        </div>
 
         {goal ? (
-          <p className="rounded-inner border border-border bg-surface-subtle px-3 py-2 text-[12px] leading-5 text-text-secondary">
+          <p className="rounded-inner bg-surface-subtle px-3 py-2 text-[12px] leading-5 text-text-secondary">
             Tài khoản tiết kiệm: <span className="font-semibold">{goal.account.name}</span>
           </p>
         ) : (
@@ -340,7 +342,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
               Tiền nạp vào quỹ được chuyển vào tài khoản tiết kiệm này; tài khoản cũng hiện trong
               trang Tài khoản.
             </p>
-            <label className="flex items-center gap-2 text-[12.5px] text-text-primary">
+            <label className="flex min-h-11 items-center gap-2 text-[12.5px] text-text-primary lg:min-h-10">
               <input
                 type="radio"
                 name="savings-account-mode"
@@ -348,7 +350,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                 onChange={() => {
                   setAccountMode('new');
                 }}
-                className="size-4 accent-[var(--blue-500)]"
+                className="size-4 accent-primary"
               />
               Tạo tài khoản tiết kiệm mới
             </label>
@@ -372,7 +374,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                 )}
               </FormField>
             ) : null}
-            <label className="flex items-center gap-2 text-[12.5px] text-text-primary">
+            <label className="flex min-h-11 items-center gap-2 text-[12.5px] text-text-primary lg:min-h-10">
               <input
                 type="radio"
                 name="savings-account-mode"
@@ -381,7 +383,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                 onChange={() => {
                   setAccountMode('existing');
                 }}
-                className="size-4 accent-[var(--blue-500)]"
+                className="size-4 accent-primary"
               />
               Dùng tài khoản tiết kiệm hiện có
               {savingsAccounts.length === 0 ? (
@@ -477,7 +479,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
           </AlertBanner>
         ) : null}
 
-        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+        <ModalActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             Huỷ
           </Button>
@@ -485,7 +487,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
             <Save className="size-4" aria-hidden="true" />
             {submitting ? 'Đang lưu…' : 'Lưu quỹ'}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

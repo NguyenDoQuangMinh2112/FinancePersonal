@@ -17,10 +17,10 @@ import { describeDraftWhen } from '../event-draft-form';
 import { EVENT_DRAFT_STATUS_LABELS, EVENT_DRAFTS_KEY, fetchEventDrafts } from '../event-drafts-api';
 
 const STATUS_CHIP: Record<AgentEventDraftStatus, string> = {
-  PENDING: 'border-info/25 bg-info-bg text-info-text',
-  CONFIRMED: 'border-success/25 bg-success-bg text-success-text',
-  DISCARDED: 'border-border bg-surface-subtle text-text-secondary',
-  EXPIRED: 'border-border bg-surface-subtle text-text-tertiary',
+  PENDING: 'bg-info-bg text-info-text',
+  CONFIRMED: 'bg-success-bg text-success-text',
+  DISCARDED: 'bg-surface-track text-text-secondary',
+  EXPIRED: 'bg-surface-track text-text-secondary',
 };
 
 interface EventDraftHistoryProps {
@@ -46,13 +46,10 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
   const totalPages = query.data?.meta.totalPages ?? 1;
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-card border border-border bg-card p-4 shadow-card"
-    >
-      <h3 id={headingId} className="font-display text-[15px] font-bold text-navy-950">
+    <section aria-labelledby={headingId} className="rounded-card border border-border bg-card p-4">
+      <h2 id={headingId} className="font-display text-[15px] font-bold text-navy-950">
         Lịch sử bản nháp sự kiện
-      </h3>
+      </h2>
       <div className="mt-2 space-y-1">
         <Label htmlFor={filterId} className="text-[11.5px] text-text-secondary">
           Lọc theo trạng thái
@@ -87,7 +84,7 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
         </div>
       ) : items.length === 0 ? (
         <p className="mt-3 text-[12px] leading-5 text-text-secondary">
-          Chưa có bản nháp sự kiện nào — hãy mô tả sự kiện ở khung bên cạnh.
+          Chưa có bản nháp sự kiện nào. Hãy mô tả sự kiện ở khung bên cạnh.
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-border">
@@ -99,7 +96,6 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
                 className={cn(
                   'py-2.5',
                   item.id === activeId && 'rounded-inner bg-surface-subtle px-2',
-                  (item.status === 'DISCARDED' || item.status === 'EXPIRED') && 'opacity-70',
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -111,7 +107,7 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
                   </div>
                   <span
                     className={cn(
-                      'shrink-0 rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
+                      'shrink-0 rounded-control px-2 py-0.5 text-[11px] font-semibold',
                       STATUS_CHIP[item.status],
                     )}
                   >
@@ -134,7 +130,7 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
                   <Link
                     to={`/events/${item.createdEventId}`}
                     aria-label={`Xem sự kiện ${label}`}
-                    className="mt-1.5 inline-block text-[12px] font-semibold text-primary hover:underline"
+                    className="inline-flex min-h-11 items-center text-[12.5px] font-semibold text-primary hover:underline lg:min-h-10"
                   >
                     Xem sự kiện
                   </Link>

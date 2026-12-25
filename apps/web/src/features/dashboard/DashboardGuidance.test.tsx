@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
 import { AnnualGoalCard } from './components/AnnualGoalCard';
-import { CategoryDonutCard } from './components/CategoryDonutCard';
+import { CategorySpendCard } from './components/CategorySpendCard';
 import { GETTING_STARTED_STORAGE_KEY, GettingStartedCard } from './components/GettingStartedCard';
 import { ShoppingPlanCard } from './components/ShoppingPlanCard';
 import { UpcomingEventsCard } from './components/UpcomingEventsCard';
@@ -170,9 +170,9 @@ describe('Dashboard empty states', () => {
   it('tells a new user what to do next on each empty card', () => {
     render(
       <MemoryRouter>
-        <CategoryDonutCard categories={{ total: 0, periodLabel: 'Tháng này', items: [] }} />
-        <UpcomingEventsCard events={[]} onViewAll={() => undefined} />
-        <ShoppingPlanCard items={[]} onViewAll={() => undefined} />
+        <CategorySpendCard categories={{ total: 0, periodLabel: 'Tháng này', items: [] }} />
+        <UpcomingEventsCard events={[]} />
+        <ShoppingPlanCard items={[]} />
         <AnnualGoalCard
           goal={{
             year: 2027,
@@ -184,7 +184,6 @@ describe('Dashboard empty states', () => {
             statusTitle: 'Chưa đặt mục tiêu tiết kiệm năm',
             statusNote: '',
           }}
-          onViewDetail={() => undefined}
         />
       </MemoryRouter>,
     );

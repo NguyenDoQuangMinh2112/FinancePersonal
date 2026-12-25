@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Flag, LoaderCircle, Plus, RotateCcw, Trash2, TrendingUp } from 'lucide-react';
+import { Flag, LoaderCircle, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import {
   forecastSimulateSchema,
@@ -24,7 +24,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { MiloInsightCard } from '@/features/reports/MiloInsightCard';
-import { SummaryTile } from '@/features/goals/components/SummaryTile';
+import { ReportCard, SummaryPanel } from '@/features/reports/report-components';
+import { signedMoneyTone } from '@/features/reports/report-format';
 import { Toast } from '@/features/goals/components/Toast';
 import { formatVndMoney, parseMoneyToCents, todayDateKey } from '@/features/transactions/format';
 import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
@@ -91,7 +92,7 @@ interface ToastState {
 }
 
 /**
- * `/forecast` — what-if cash-flow simulation (DESIGN_SYSTEM §9.13). Every
+ * `/forecast`: what-if cash-flow simulation (DESIGN_SYSTEM §9.13). Every
  * figure comes from `POST /forecast/simulate`, which never writes data; the
  * page only renders the server's decimal strings.
  */
@@ -249,37 +250,18 @@ export function ForecastPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-6xl space-y-5">
-        <section
-          aria-labelledby="forecast-page-heading"
-          className="relative overflow-hidden rounded-card border border-[#c9d6fb] p-5 shadow-card sm:p-6"
-          style={{
-            backgroundImage:
-              'radial-gradient(360px 200px at 92% 0%, rgba(79, 125, 243, 0.22), transparent 70%), radial-gradient(320px 180px at 0% 100%, rgba(53, 185, 151, 0.12), transparent 72%), linear-gradient(120deg, #e6edff 0%, #f3f6ff 52%, #eefaf5 100%)',
-          }}
-        >
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-12 shrink-0 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#4f7df3_0%,#3e6be0_100%)] text-white shadow-[0_10px_22px_rgba(62,107,224,0.28)]"
-            >
-              <TrendingUp className="size-6" strokeWidth={2} />
-            </span>
-            <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-info-text">
-                Giả lập
-              </p>
-              <h1
-                id="forecast-page-heading"
-                className="mt-0.5 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
-              >
-                Dự báo tài chính
-              </h1>
-              <p className="mt-0.5 text-sm leading-5 text-text-secondary">
-                {formatMonthLabel(firstMonth)} – {formatMonthLabel(lastMonth)}
-              </p>
-            </div>
-          </div>
+      <div className="space-y-5">
+        <section aria-labelledby="forecast-page-heading" className="ledger-rule">
+          <h1
+            id="forecast-page-heading"
+            className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+          >
+            Dự báo tài chính
+          </h1>
+          <p className="mt-1 text-sm leading-5 text-text-secondary">
+            {formatMonthLabel(firstMonth)} – {formatMonthLabel(lastMonth)}. Chỉ là ước tính, dự báo
+            không bao giờ thay đổi giao dịch, ngân sách hay mục tiêu của bạn.
+          </p>
         </section>
 
         <PageGuide
@@ -310,18 +292,40 @@ export function ForecastPage() {
           ]}
         />
 
-        <AlertBanner tone="info">
-          Chỉ là ước tính — dự báo không bao giờ thay đổi giao dịch, ngân sách hay mục tiêu của bạn.
-        </AlertBanner>
+        {/* xl, not lg: at 1024px beside the sidebar the month table has no room for the form. */}
+        <div className="grid items-start gap-5 xl:grid-cols-12">
+          <section aria-label="Kết quả dự báo" className="min-w-0 space-y-4 xl:col-span-8">
+            {hasFieldErrors ? (
+              <AlertBanner tone="danger" title="Dữ liệu chưa hợp lệ">
+                Sửa dữ liệu để cập nhật kết quả dự báo.
+              </AlertBanner>
+            ) : null}
+            {requestError && data ? <AlertBanner tone="danger">{requestError}</AlertBanner> : null}
 
-        <MiloInsightCard month={todayDateKey().slice(0, 7)} label="Milo phân tích tháng này" />
+            {!data ? (
+              <DataLoadState
+                loading={isPending || (!requestError && !hasFieldErrors)}
+                error={requestError}
+                onRetry={() => run(form)}
+                label="Đang chạy dự báo…"
+              />
+            ) : (
+              <ForecastResults
+                data={data}
+                stale={stale}
+                showAllWarnings={showAllWarnings}
+                onShowAllWarnings={() => setShowAllWarnings(true)}
+              />
+            )}
+          </section>
 
-        <div className="grid items-start gap-5 lg:grid-cols-12">
+          {/* Not sticky: the form is taller than a laptop screen, which would hide its submit button. */}
           <form
+            id="forecast-assumptions"
             aria-labelledby="forecast-assumptions-heading"
             noValidate
             onSubmit={handleSubmit}
-            className="space-y-4 rounded-card border border-border bg-card p-4 shadow-card sm:p-5 lg:sticky lg:top-4 lg:col-span-4"
+            className="scroll-mt-4 space-y-4 rounded-card border border-border bg-card p-4 sm:p-5 xl:col-span-4"
           >
             <h2
               id="forecast-assumptions-heading"
@@ -367,7 +371,7 @@ export function ForecastPage() {
                     aria-pressed={form.baselineMode === option.value}
                     onClick={() => changeBaseline(option.value)}
                     className={cn(
-                      'h-9 flex-1 rounded-pill border px-3 text-[12.5px] font-semibold transition-colors',
+                      'h-11 flex-1 rounded-control border px-3 text-[12.5px] font-semibold transition-colors lg:h-10',
                       form.baselineMode === option.value
                         ? 'border-primary bg-info-bg text-info-text'
                         : 'border-border bg-card text-text-secondary hover:bg-surface-hover',
@@ -395,7 +399,7 @@ export function ForecastPage() {
                     <p className="mt-1 text-[11.5px] text-text-secondary">
                       {trailing.trailingMonths.length > 0
                         ? `Trung bình ${trailing.trailingMonths.map(formatMonthLabel).join(', ')}`
-                        : 'Chưa có tháng nào hoàn chỉnh — mức cơ sở là 0. Chọn “Tùy chỉnh” để tự nhập.'}
+                        : 'Chưa có tháng nào hoàn chỉnh, mức cơ sở là 0. Chọn “Tùy chỉnh” để tự nhập.'}
                     </p>
                   ) : null}
                 </div>
@@ -468,7 +472,7 @@ export function ForecastPage() {
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto px-0 text-[12px]"
+                  className="px-0 text-[12px]"
                   onClick={() => update({ openingDigits: '' })}
                 >
                   Dùng số dư hiện tại
@@ -494,7 +498,7 @@ export function ForecastPage() {
 
             <div className="space-y-2 text-sm">
               <div>
-                <label className="flex items-center gap-2">
+                <label className="flex min-h-11 items-center gap-2 lg:min-h-10">
                   <input
                     type="checkbox"
                     className="size-4 accent-[var(--info)]"
@@ -514,7 +518,7 @@ export function ForecastPage() {
                 </p>
               </div>
               <div>
-                <label className="flex items-center gap-2">
+                <label className="flex min-h-11 items-center gap-2 lg:min-h-10">
                   <input
                     type="checkbox"
                     className="size-4 accent-[var(--info)]"
@@ -707,7 +711,7 @@ export function ForecastPage() {
                       key={preset.label}
                       type="button"
                       onClick={() => addAdjustment(preset)}
-                      className="h-9 rounded-pill border border-border bg-card px-3 text-[12px] font-medium text-text-secondary hover:bg-surface-hover"
+                      className="h-11 rounded-control border border-border bg-card px-3 text-[12px] font-medium text-text-secondary transition-colors hover:bg-surface-hover lg:h-10"
                     >
                       {preset.label}
                     </button>
@@ -729,32 +733,9 @@ export function ForecastPage() {
               </Button>
             </div>
           </form>
-
-          <section aria-label="Kết quả dự báo" className="space-y-4 lg:col-span-8">
-            {hasFieldErrors ? (
-              <AlertBanner tone="danger" title="Dữ liệu chưa hợp lệ">
-                Sửa dữ liệu để cập nhật kết quả dự báo.
-              </AlertBanner>
-            ) : null}
-            {requestError && data ? <AlertBanner tone="danger">{requestError}</AlertBanner> : null}
-
-            {!data ? (
-              <DataLoadState
-                loading={isPending || (!requestError && !hasFieldErrors)}
-                error={requestError}
-                onRetry={() => run(form)}
-                label="Đang chạy dự báo…"
-              />
-            ) : (
-              <ForecastResults
-                data={data}
-                stale={stale}
-                showAllWarnings={showAllWarnings}
-                onShowAllWarnings={() => setShowAllWarnings(true)}
-              />
-            )}
-          </section>
         </div>
+
+        <MiloInsightCard month={todayDateKey().slice(0, 7)} label="Milo phân tích tháng này" />
       </div>
       <Toast message={toast?.message ?? null} />
     </AppShell>
@@ -783,134 +764,156 @@ function ForecastResults({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-pill bg-info-bg px-3 py-1 text-[12px] font-semibold text-info-text">
-          Ước tính — không phải số liệu thực tế
+        <span className="rounded-control bg-info-bg px-2.5 py-1 text-[12px] font-semibold text-info-text">
+          Ước tính, không phải số liệu thực tế
         </span>
         {stale ? (
           <span
             role="status"
-            className="rounded-pill bg-warning-bg px-3 py-1 text-[12px] font-semibold text-warning-text"
+            className="rounded-control bg-warning-bg px-2.5 py-1 text-[12px] font-semibold text-warning-text"
           >
-            Kết quả cũ — chạy lại để cập nhật
+            Kết quả cũ, chạy lại để cập nhật
           </span>
         ) : null}
+        {/* Below `xl` the form sits under every result, so it needs a way down to it. */}
+        <a
+          href="#forecast-assumptions"
+          className="ml-auto inline-flex min-h-11 items-center text-[12.5px] font-semibold text-primary hover:underline xl:hidden"
+        >
+          Sửa giả định
+        </a>
       </div>
 
       <div className={cn('space-y-4 transition-opacity', stale && 'opacity-60')}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SummaryTile
-            label="Dòng tiền ròng"
-            value={formatVndMoney(totals.netCashFlow)}
-            hint={`Thu ${formatVndMoney(totals.income)} · Chi ${formatVndMoney(totals.expenses)}`}
-            info="Tổng thu nhập − tổng chi tiêu dự kiến của cả khoảng dự báo. Số dương là phần dự kiến để dành được."
-          />
-          <SummaryTile
-            label="Số dư khả dụng cuối kỳ"
-            value={formatVndMoney(totals.endingLiquidBalance)}
-            info="Số dư dự kiến vào cuối tháng cuối cùng: số dư đầu kỳ cộng dòng tiền ròng của cả khoảng dự báo."
-          />
-          <SummaryTile
-            label="Số dư thấp nhất"
-            value={formatVndMoney(totals.minimumLiquidBalance)}
-            hint={lowestMonth ? formatMonthLabel(lowestMonth.month) : undefined}
-            info="Số dư cuối tháng thấp nhất trong khoảng dự báo: tháng bạn cần để ý nhất."
-          />
-          <SummaryTile
-            label="Số tháng dòng tiền âm"
-            value={String(totals.negativeCashFlowMonths.length)}
-            info="Số tháng dự kiến chi nhiều hơn thu."
-            hint={
-              totals.negativeCashFlowMonths.length > 0
-                ? totals.negativeCashFlowMonths.map(formatMonthLabel).join(', ')
-                : 'Không có tháng nào.'
-            }
-          />
-        </div>
+        <SummaryPanel
+          narrow
+          label="Tổng quan dự báo"
+          lead={{
+            label: 'Số dư khả dụng cuối kỳ',
+            value: formatVndMoney(totals.endingLiquidBalance),
+            tone: isNegative(totals.endingLiquidBalance) ? 'text-danger-text' : undefined,
+            info: 'Số dư dự kiến vào cuối tháng cuối cùng: số dư đầu kỳ cộng dòng tiền ròng của cả khoảng dự báo.',
+          }}
+          figures={[
+            {
+              label: 'Dòng tiền ròng',
+              value: formatVndMoney(totals.netCashFlow),
+              tone: signedMoneyTone(totals.netCashFlow),
+              hint: `Thu ${formatVndMoney(totals.income)} · Chi ${formatVndMoney(totals.expenses)}`,
+              info: 'Tổng thu nhập − tổng chi tiêu dự kiến của cả khoảng dự báo. Số dương là phần dự kiến để dành được.',
+            },
+            {
+              label: 'Số dư thấp nhất',
+              value: formatVndMoney(totals.minimumLiquidBalance),
+              tone: isNegative(totals.minimumLiquidBalance) ? 'text-danger-text' : undefined,
+              hint: lowestMonth ? formatMonthLabel(lowestMonth.month) : undefined,
+              info: 'Số dư cuối tháng thấp nhất trong khoảng dự báo: tháng bạn cần để ý nhất.',
+            },
+            {
+              label: 'Số tháng dòng tiền âm',
+              value: String(totals.negativeCashFlowMonths.length),
+              info: 'Số tháng dự kiến chi nhiều hơn thu.',
+              hint:
+                totals.negativeCashFlowMonths.length > 0
+                  ? totals.negativeCashFlowMonths.map(formatMonthLabel).join(', ')
+                  : 'Không có tháng nào.',
+            },
+          ]}
+        />
 
-        {data.annualAssessment.map((year) => {
-          const noTarget = (parseMoneyToCents(year.annualSavingsTarget) ?? 0n) === 0n;
-          const pct = year.attainmentPercent === null ? 0 : Number(year.attainmentPercent);
-          const shortfall = isNegative(year.variance);
-          return (
-            <article
-              key={year.year}
-              aria-label={`Đánh giá năm ${year.year}`}
-              className="rounded-card border border-border bg-card p-4 shadow-card"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
-                  <h3 className="font-display text-[15px] font-bold text-navy-950">
-                    Năm {year.year}
-                  </h3>
-                  <InfoTooltip label={`Giải thích: Đánh giá năm ${year.year}`}>
-                    Tiết kiệm dự kiến = dòng tiền ròng dự báo của các tháng thuộc năm này, cộng phần
-                    đã để dành từ đầu năm nếu là năm nay. Mục tiêu năm là tổng các mục tiêu năm theo
-                    số tiền. “Một phần”: khoảng dự báo chưa phủ hết năm đó.
-                  </InfoTooltip>
-                </div>
-                <span className="rounded-pill bg-surface-subtle px-2.5 py-0.5 text-[11.5px] font-semibold text-text-secondary">
-                  {year.complete ? 'Hoàn chỉnh' : 'Một phần'}
-                </span>
-              </div>
-              <p className="mt-1 text-[12.5px] text-text-secondary">
-                Tiết kiệm dự kiến{' '}
-                <span className="font-semibold text-navy-950 tabular-nums">
-                  {formatVndMoney(year.projectedAnnualSavings)}
-                </span>
-                {noTarget
-                  ? ' · Chưa có mục tiêu năm'
-                  : ` / mục tiêu năm ${formatVndMoney(year.annualSavingsTarget)}`}
-              </p>
-              {noTarget ? null : (
-                <>
-                  <div
-                    role="progressbar"
-                    aria-label={`Mức đạt mục tiêu năm ${year.year}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.min(100, Math.max(0, pct))}
-                    className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-surface-track"
-                  >
-                    <div
-                      className="h-full rounded-pill bg-success"
-                      style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
-                    />
+        {data.warnings.length > 0 ? (
+          <AlertBanner tone="warning">
+            <ul className="space-y-1">
+              {warnings.map((warning) => (
+                <li key={`${warning.code}-${warning.month}`}>
+                  {formatMonthLabel(warning.month)}: {WARNING_COPY[warning.code]}
+                </li>
+              ))}
+            </ul>
+            {!showAllWarnings && data.warnings.length > 3 ? (
+              <button
+                type="button"
+                className="min-h-11 font-semibold underline lg:min-h-10"
+                onClick={onShowAllWarnings}
+              >
+                Xem thêm {data.warnings.length - 3} cảnh báo
+              </button>
+            ) : null}
+          </AlertBanner>
+        ) : null}
+
+        {data.annualAssessment.length > 0 ? (
+          <div className="divide-y divide-border rounded-card border border-border bg-card px-4 sm:px-5">
+            {data.annualAssessment.map((year) => {
+              const noTarget = (parseMoneyToCents(year.annualSavingsTarget) ?? 0n) === 0n;
+              const pct = Math.min(100, Math.max(0, Number(year.attainmentPercent ?? 0)));
+              const shortfall = isNegative(year.variance);
+              return (
+                <article key={year.year} aria-label={`Đánh giá năm ${year.year}`} className="py-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <h2 className="font-display text-[15px] font-bold text-navy-950">
+                        Năm {year.year}
+                      </h2>
+                      <InfoTooltip label={`Giải thích: Đánh giá năm ${year.year}`}>
+                        Tiết kiệm dự kiến = dòng tiền ròng dự báo của các tháng thuộc năm này, cộng
+                        phần đã để dành từ đầu năm nếu là năm nay. Mục tiêu năm là tổng các mục tiêu
+                        năm theo số tiền. “Một phần”: khoảng dự báo chưa phủ hết năm đó.
+                      </InfoTooltip>
+                    </div>
+                    <span className="rounded-control bg-surface-subtle px-2 py-0.5 text-[11.5px] font-semibold text-text-secondary">
+                      {year.complete ? 'Hoàn chỉnh' : 'Một phần'}
+                    </span>
                   </div>
-                  <p
-                    className={cn(
-                      'mt-1.5 text-[12px] font-medium',
-                      shortfall ? 'text-danger-text' : 'text-success-text',
-                    )}
-                  >
-                    {shortfall
-                      ? `Còn thiếu ${formatVndMoney(year.variance.replace('-', ''))}`
-                      : /[1-9]/.test(year.variance)
-                        ? `Vượt mục tiêu ${formatVndMoney(year.variance)}`
-                        : 'Đạt đúng mục tiêu'}
+                  <p className="mt-1 text-[12.5px] text-text-secondary">
+                    Tiết kiệm dự kiến{' '}
+                    <span className="font-semibold text-navy-950 tabular-nums">
+                      {formatVndMoney(year.projectedAnnualSavings)}
+                    </span>
+                    {noTarget
+                      ? ' · Chưa có mục tiêu năm'
+                      : ` / mục tiêu năm ${formatVndMoney(year.annualSavingsTarget)}`}
                   </p>
-                </>
-              )}
-            </article>
-          );
-        })}
-
-        <section
-          aria-labelledby="forecast-chart-heading"
-          className="rounded-card border border-border bg-card p-4 shadow-card"
-        >
-          <div className="mb-2 flex items-center gap-1">
-            <h3
-              id="forecast-chart-heading"
-              className="font-display text-[15px] font-bold text-navy-950"
-            >
-              Biểu đồ số dư khả dụng
-            </h3>
-            <InfoTooltip label="Giải thích: Biểu đồ số dư khả dụng">
-              Trục ngang là các tháng dự báo, trục dọc là số dư khả dụng cuối mỗi tháng (tr = triệu
-              đồng). Đường ngang liền là mức 0đ; nếu bạn đặt mức an toàn, nó hiện thành đường nét
-              đứt.
-            </InfoTooltip>
+                  {noTarget ? null : (
+                    <>
+                      <div
+                        role="progressbar"
+                        aria-label={`Mức đạt mục tiêu năm ${year.year}`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={pct}
+                        className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-track"
+                      >
+                        <div
+                          className="h-full rounded-full bg-success"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p
+                        className={cn(
+                          'mt-1.5 text-[12px] font-medium',
+                          shortfall ? 'text-danger-text' : 'text-success-text',
+                        )}
+                      >
+                        {shortfall
+                          ? `Còn thiếu ${formatVndMoney(year.variance.replace('-', ''))}`
+                          : /[1-9]/.test(year.variance)
+                            ? `Vượt mục tiêu ${formatVndMoney(year.variance)}`
+                            : 'Đạt đúng mục tiêu'}
+                      </p>
+                    </>
+                  )}
+                </article>
+              );
+            })}
           </div>
+        ) : null}
+
+        <ReportCard
+          title="Biểu đồ số dư khả dụng"
+          titleId="forecast-chart-heading"
+          info="Trục ngang là các tháng dự báo, trục dọc là số dư khả dụng cuối mỗi tháng (tr = triệu đồng). Đường ngang liền là mức 0đ; nếu bạn đặt mức an toàn, nó hiện thành đường nét đứt."
+        >
           <LazyForecastChart
             // Chart points are display-only numbers; amounts stay decimal strings everywhere else.
             points={data.months.map((month) => ({
@@ -919,62 +922,42 @@ function ForecastResults({
             }))}
             buffer={Number(data.assumptions.safetyBuffer)}
           />
-        </section>
+        </ReportCard>
 
-        {data.warnings.length > 0 ? (
-          <div className="space-y-2">
-            {warnings.map((warning) => (
-              <AlertBanner key={`${warning.code}-${warning.month}`} tone="warning">
-                {formatMonthLabel(warning.month)}: {WARNING_COPY[warning.code]}
-              </AlertBanner>
-            ))}
-            {!showAllWarnings && data.warnings.length > 3 ? (
-              <Button type="button" variant="link" size="sm" onClick={onShowAllWarnings}>
-                Xem thêm {data.warnings.length - 3} cảnh báo
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-
-        <section
-          aria-labelledby="forecast-table-heading"
-          className="rounded-card border border-border bg-card shadow-card"
-        >
-          <div className="flex items-center gap-1 px-4 pt-4">
-            <h3
-              id="forecast-table-heading"
-              className="font-display text-[15px] font-bold text-navy-950"
-            >
-              Bảng dự báo theo tháng
-            </h3>
-            <InfoTooltip label="Giải thích: Bảng dự báo theo tháng">
+        <ReportCard
+          title="Bảng dự báo theo tháng"
+          titleId="forecast-table-heading"
+          info={
+            <>
               Chi tiêu = mức cơ sở + mua sắm + sự kiện + điều chỉnh (cả kỳ: mua sắm{' '}
               {formatVndMoney(totals.plannedShopping)}, sự kiện{' '}
               {formatVndMoney(totals.plannedEvents)}, điều chỉnh{' '}
               {formatVndMoney(totals.adjustmentExpenses)}). Số dư cuối kỳ = số dư đầu kỳ + thu nhập
               − chi tiêu. Biểu tượng cờ đánh dấu tháng có dòng tiền âm hoặc số dư âm.
-            </InfoTooltip>
-          </div>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-right text-[12.5px] tabular-nums">
-              <thead className="sticky top-0 bg-card text-[11px] uppercase tracking-[0.04em] text-text-tertiary">
+            </>
+          }
+        >
+          <div className="overflow-x-auto">
+            {/* Phones: month, net and closing balance; the other columns fold under those two. */}
+            <table className="w-full text-right text-[12.5px] tabular-nums sm:min-w-[580px]">
+              <thead className="text-[11.5px] text-text-secondary">
                 <tr>
-                  <th scope="col" className="px-4 py-2 text-left font-semibold">
+                  <th scope="col" className="px-1 py-2 sm:px-1.5 text-left font-semibold">
                     Tháng
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className="hidden px-1.5 py-2 font-semibold sm:table-cell">
                     Số dư đầu kỳ
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className="hidden px-1.5 py-2 font-semibold sm:table-cell">
                     Thu nhập
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className="hidden px-1.5 py-2 font-semibold sm:table-cell">
                     Chi tiêu
                   </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
+                  <th scope="col" className="px-1 py-2 sm:px-1.5 font-semibold">
                     Dòng tiền ròng
                   </th>
-                  <th scope="col" className="px-4 py-2 font-semibold">
+                  <th scope="col" className="px-1 py-2 sm:px-1.5 font-semibold">
                     Số dư cuối kỳ
                   </th>
                 </tr>
@@ -987,32 +970,47 @@ function ForecastResults({
                       key={month.month}
                       className={cn('border-t border-border', flagged && 'bg-danger-bg')}
                     >
-                      <th scope="row" className="px-4 py-2 text-left font-medium text-navy-950">
-                        <span className="inline-flex items-center gap-1.5">
+                      <th
+                        scope="row"
+                        className="px-1 py-2 sm:px-1.5 text-left font-medium text-navy-950 max-sm:align-top"
+                      >
+                        <span className="inline-flex flex-wrap items-center gap-x-1.5">
                           {formatMonthLabel(month.month)}
                           {flagged ? (
                             <Flag className="size-3.5 text-danger-text" aria-label="Cần chú ý" />
                           ) : null}
                         </span>
                       </th>
-                      <td className="px-3 py-2">{formatVndMoney(month.openingLiquidBalance)}</td>
-                      <td className="px-3 py-2">{formatVndMoney(month.totalIncome)}</td>
+                      <td className="hidden px-1.5 py-2 sm:table-cell">
+                        {formatVndMoney(month.openingLiquidBalance)}
+                      </td>
+                      <td className="hidden px-1.5 py-2 sm:table-cell">
+                        {formatVndMoney(month.totalIncome)}
+                      </td>
                       <td
-                        className="px-3 py-2"
+                        className="hidden px-1.5 py-2 sm:table-cell"
                         title={`Cơ sở ${formatVndMoney(month.baselineExpenses)} · Mua sắm ${formatVndMoney(month.plannedShopping)} · Sự kiện ${formatVndMoney(month.plannedEvents)} · Điều chỉnh ${formatVndMoney(month.adjustmentExpenses)}`}
                       >
                         {formatVndMoney(month.totalExpenses)}
                       </td>
                       <td
                         className={cn(
-                          'px-3 py-2 font-semibold',
+                          'px-1 py-2 sm:px-1.5 font-semibold max-sm:align-top',
                           isNegative(month.netCashFlow) ? 'text-danger-text' : 'text-success-text',
                         )}
                       >
                         {formatVndMoney(month.netCashFlow)}
+                        <span className="mt-0.5 block text-[11.5px] font-normal leading-[18px] whitespace-nowrap text-text-secondary sm:hidden">
+                          Thu {formatVndMoney(month.totalIncome)}
+                          <br />
+                          Chi {formatVndMoney(month.totalExpenses)}
+                        </span>
                       </td>
-                      <td className="px-4 py-2 font-semibold text-navy-950">
+                      <td className="px-1 py-2 sm:px-1.5 font-semibold text-navy-950 max-sm:align-top">
                         {formatVndMoney(month.closingLiquidBalance)}
+                        <span className="mt-0.5 block text-[11.5px] font-normal leading-[18px] whitespace-nowrap text-text-secondary sm:hidden">
+                          Đầu kỳ {formatVndMoney(month.openingLiquidBalance)}
+                        </span>
                       </td>
                     </tr>
                   );
@@ -1020,7 +1018,7 @@ function ForecastResults({
               </tbody>
             </table>
           </div>
-        </section>
+        </ReportCard>
       </div>
     </div>
   );

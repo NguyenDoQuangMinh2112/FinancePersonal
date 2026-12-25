@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { History, Mic, Plus, SendHorizontal, Trash2 } from 'lucide-react';
+import { Bookmark, History, Mic, Plus, SendHorizontal, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { MiloLoader } from '@/components/milo/MiloLoader';
@@ -18,6 +18,7 @@ import {
 } from '@/features/transactions/api';
 import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { MemoryDialog } from './MemoryDialog';
 import { streamChat } from './sse-client';
 import type {
   ChartData,
@@ -97,6 +98,9 @@ const EXAMPLE_GROUPS = [
   },
 ] as const;
 
+/** Lines cards, links and examples up with Milo's text (36px avatar + 10px gap). */
+const MILO_COLUMN_CLASS = 'sm:pl-[46px]';
+
 const timeFormatter = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 /** The card is still a draft, and until when it can be approved. */
@@ -107,8 +111,17 @@ function approvalNote(expiresAt: string): string {
     : 'Chưa ghi vào sổ';
 }
 
-/** Milo palette shared by the chat summary card and Recharts charts. */
-const MILO_CHART_PALETTE = ['#72CDB1', '#A78BFA', '#F5A9C7', '#172541', '#FFF8EC'] as const;
+/** Slices whose category has no colour of its own; every slice is also labelled in the legend. */
+const CHART_PALETTE = [
+  'var(--category-transport)',
+  'var(--category-food)',
+  'var(--category-fun)',
+  'var(--category-shopping)',
+  'var(--category-other)',
+] as const;
+
+const PRIMARY_SERIES_COLOR = 'var(--primary)';
+const SECONDARY_SERIES_COLOR = 'var(--category-other)';
 
 const APPROVE_INVALIDATED_QUERIES: ReadonlyArray<ReadonlyArray<string>> = [
   ...TRANSACTION_INVALIDATION_PREFIXES,
@@ -118,34 +131,29 @@ const APPROVE_INVALIDATED_QUERIES: ReadonlyArray<ReadonlyArray<string>> = [
   ['events'],
   ['upcoming-holidays'],
   ['reporting'],
+  ['ai-memories'],
 ];
 
 const BUDGET_STATUS_META: Record<
   'OK' | 'WARNING' | 'OVER',
-  { label: string; color: string; badgeClassName: string }
+  { label: string; barClassName: string; badgeClassName: string }
 > = {
   OK: {
     label: 'Ổn định',
-    color: '#72CDB1',
-    badgeClassName: 'border-[#72CDB1]/60 bg-[#72CDB1]/20 text-[#172541]',
+    barClassName: 'bg-success',
+    badgeClassName: 'bg-success-bg text-success-text',
   },
   WARNING: {
     label: 'Sắp chạm giới hạn',
-    color: '#A78BFA',
-    badgeClassName: 'border-[#A78BFA]/60 bg-[#A78BFA]/15 text-[#172541]',
+    barClassName: 'bg-warning',
+    badgeClassName: 'bg-warning-bg text-warning-text',
   },
   OVER: {
     label: 'Vượt ngân sách',
-    color: '#F5A9C7',
-    badgeClassName: 'border-[#F5A9C7]/70 bg-[#F5A9C7]/25 text-[#172541]',
+    barClassName: 'bg-danger',
+    badgeClassName: 'bg-danger-bg text-danger-text',
   },
 };
-
-const BADGE_TONES = {
-  saved: 'border-[#72CDB1]/60 bg-[#72CDB1]/20 text-[#172541]',
-  cancelled: 'border-[#A78BFA]/60 bg-[#A78BFA]/15 text-[#172541]',
-  expired: 'border-[#F5A9C7]/70 bg-[#F5A9C7]/25 text-[#172541]',
-} as const;
 
 const vndFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
@@ -177,17 +185,17 @@ function formatIsoDatesVi(text: string): string {
 }
 
 function chartPointColor(point: ChartDataPoint, index: number): string {
-  return point.color ?? MILO_CHART_PALETTE[index % MILO_CHART_PALETTE.length]!;
+  return point.color ?? CHART_PALETTE[index % CHART_PALETTE.length]!;
 }
 
 const STATUS_BADGES: Record<
   Exclude<ProposalStatus, 'PENDING'>,
-  { label: string; tone: keyof typeof BADGE_TONES }
+  { label: string; className: string }
 > = {
-  APPROVED: { label: 'Đã lưu', tone: 'saved' },
-  REJECTED: { label: 'Đã huỷ', tone: 'cancelled' },
-  EXPIRED: { label: 'Hết hạn', tone: 'expired' },
-  FAILED: { label: 'Không lưu được', tone: 'expired' },
+  APPROVED: { label: 'Đã lưu', className: 'bg-success-bg text-success-text' },
+  REJECTED: { label: 'Đã bỏ qua', className: 'bg-surface-track text-text-secondary' },
+  EXPIRED: { label: 'Hết hạn', className: 'bg-warning-bg text-warning-text' },
+  FAILED: { label: 'Không lưu được', className: 'bg-danger-bg text-danger-text' },
 };
 
 function isActionable(proposal: ProposalHistoryDto, now: number): boolean {
@@ -209,9 +217,9 @@ function statusAfterError(proposal: ProposalHistoryDto, error: unknown): Proposa
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[10px] bg-white/70 px-2 py-1">
-      <p className="text-[10px] font-medium text-[#172541]/60">{label}</p>
-      <p className="font-semibold tabular-nums text-[#172541]">{value}</p>
+    <div className="flex items-baseline justify-between gap-3 py-1.5">
+      <dt className="text-text-secondary">{label}</dt>
+      <dd className="font-semibold tabular-nums text-navy-950">{value}</dd>
     </div>
   );
 }
@@ -237,18 +245,16 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
   const titleHasPeriod = /\d{1,2}\/\d{4}/.test(card.title);
 
   return (
-    <div className="rounded-[16px] border border-[#72CDB1]/40 bg-[#FFF8EC] p-3.5 text-[12px] text-[#172541] shadow-[0_6px_18px_rgba(23,37,65,0.08)]">
+    <div className="p-3.5 text-[12.5px] text-navy-950">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <p className="text-[12.5px] font-bold">{card.title}</p>
+        <p className="text-[13px] font-semibold">{card.title}</p>
         {!titleHasPeriod ? (
-          <p className="shrink-0 text-[10.5px] font-medium tabular-nums text-[#172541]/60">
-            {dateRangeText}
-          </p>
+          <p className="shrink-0 text-[11.5px] tabular-nums text-text-secondary">{dateRangeText}</p>
         ) : null}
       </div>
 
       {hasStats ? (
-        <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11.5px]">
+        <dl className="mt-1.5 divide-y divide-border border-t border-border">
           {card.totalExpense !== undefined ? (
             <SummaryStat label="Chi tiêu" value={formatMoney(card.totalExpense)} />
           ) : null}
@@ -261,30 +267,30 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
           {card.transactionCount !== undefined ? (
             <SummaryStat label="Giao dịch" value={String(card.transactionCount)} />
           ) : null}
-        </div>
+        </dl>
       ) : null}
 
       {progress && statusMeta ? (
         <div className="mt-2.5">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-medium">
+          <div className="flex items-center justify-between gap-2 text-[12px]">
             <span>
               Đã dùng {formatMoney(progress.actual)} / {formatMoney(progress.planned)}
             </span>
             <span className="shrink-0 font-semibold tabular-nums">
-              {progress.utilizationPercent ? `${progress.utilizationPercent}%` : '—'}
+              {progress.utilizationPercent ? `${progress.utilizationPercent}%` : 'Chưa có tỷ lệ'}
             </span>
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#172541]/10">
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-track">
             <div
-              className="h-full rounded-full"
-              style={{ width: `${barWidth}%`, backgroundColor: statusMeta.color }}
+              className={cn('h-full rounded-full', statusMeta.barClassName)}
+              style={{ width: `${barWidth}%` }}
             />
           </div>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#172541]/70">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[12px] text-text-secondary">
             <span>Còn lại {formatMoney(progress.remaining)}</span>
             <span
               className={cn(
-                'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
+                'rounded-control px-2 py-0.5 text-[11px] font-semibold',
                 statusMeta.badgeClassName,
               )}
             >
@@ -317,10 +323,8 @@ function ChartDataView({ chart }: { chart: ChartData }) {
 
   if (chart.type === 'pie') {
     return (
-      <figure className="rounded-[16px] border border-[#72CDB1]/40 bg-white/85 p-3">
-        <figcaption className="text-[11.5px] font-semibold text-[#172541]">
-          {chart.title}
-        </figcaption>
+      <figure className="p-3.5">
+        <figcaption className="text-[13px] font-semibold text-navy-950">{chart.title}</figcaption>
         <div className="mt-1.5 flex flex-wrap items-center gap-3">
           <div className="shrink-0" role="img" aria-label={`${chart.title}: ${summaryLabel}`}>
             <PieChart width={148} height={148}>
@@ -346,10 +350,10 @@ function ChartDataView({ chart }: { chart: ChartData }) {
             {chart.data.map((point, index) => (
               <li
                 key={`${point.label}-${index}`}
-                className="flex items-start gap-2 text-[11px] leading-snug text-[#172541]"
+                className="flex items-start gap-2 text-[12px] leading-snug text-navy-950"
               >
                 <span
-                  className="mt-[5px] size-2 shrink-0 rounded-full"
+                  className="mt-1 size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: chartPointColor(point, index) }}
                   aria-hidden="true"
                 />
@@ -369,8 +373,8 @@ function ChartDataView({ chart }: { chart: ChartData }) {
   const [primaryLabel, secondaryLabel] = chart.seriesLabels ?? ['Giá trị', 'So sánh'];
 
   return (
-    <figure className="rounded-[16px] border border-[#72CDB1]/40 bg-white/85 p-3">
-      <figcaption className="text-[11.5px] font-semibold text-[#172541]">{chart.title}</figcaption>
+    <figure className="p-3.5">
+      <figcaption className="text-[13px] font-semibold text-navy-950">{chart.title}</figcaption>
       <div
         className="mt-1.5 w-full overflow-x-auto"
         role="img"
@@ -382,35 +386,32 @@ function ChartDataView({ chart }: { chart: ChartData }) {
           data={chart.data}
           margin={{ top: 6, right: 8, left: 0, bottom: 0 }}
         >
-          <CartesianGrid
-            vertical={false}
-            stroke="#172541"
-            strokeOpacity={0.1}
-            strokeDasharray="3 5"
-          />
+          <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="label"
             axisLine={false}
             tickLine={false}
             interval={0}
-            tick={{ fill: '#172541', fontSize: 10.5 }}
+            tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
           />
           <YAxis hide />
           <Tooltip
+            cursor={{ fill: 'var(--surface-hover)' }}
             formatter={(value) => formatWholeVnd(Number(value))}
-            labelStyle={{ color: '#172541', fontSize: 11, fontWeight: 600 }}
+            labelStyle={{ color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}
+            itemStyle={{ color: 'var(--text-primary)' }}
             contentStyle={{
-              borderRadius: 12,
-              border: '1px solid rgba(114, 205, 177, 0.5)',
-              background: '#FFF8EC',
-              fontSize: 11,
-              color: '#172541',
+              borderRadius: 8,
+              border: '1px solid var(--border)',
+              background: 'var(--card)',
+              fontSize: 12,
+              color: 'var(--text-primary)',
             }}
           />
           <Bar
             dataKey="value"
             name={primaryLabel}
-            fill="#72CDB1"
+            fill={PRIMARY_SERIES_COLOR}
             radius={[4, 4, 0, 0]}
             maxBarSize={26}
             isAnimationActive={false}
@@ -419,7 +420,7 @@ function ChartDataView({ chart }: { chart: ChartData }) {
             <Bar
               dataKey="secondaryValue"
               name={secondaryLabel}
-              fill="#A78BFA"
+              fill={SECONDARY_SERIES_COLOR}
               radius={[4, 4, 0, 0]}
               maxBarSize={26}
               isAnimationActive={false}
@@ -428,9 +429,9 @@ function ChartDataView({ chart }: { chart: ChartData }) {
         </BarChart>
       </div>
       {hasSecondary ? (
-        <div className="mt-1 flex flex-wrap items-center gap-3 text-[10.5px] text-[#172541]/75">
-          <ChartLegendDot color="#72CDB1" label={primaryLabel} />
-          <ChartLegendDot color="#A78BFA" label={secondaryLabel} />
+        <div className="mt-1 flex flex-wrap items-center gap-3 text-[11.5px] text-text-secondary">
+          <ChartLegendDot color={PRIMARY_SERIES_COLOR} label={primaryLabel} />
+          <ChartLegendDot color={SECONDARY_SERIES_COLOR} label={secondaryLabel} />
         </div>
       ) : null}
     </figure>
@@ -441,19 +442,16 @@ function ChartDataView({ chart }: { chart: ChartData }) {
 function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
   const headingId = useId();
   return (
-    <section
-      aria-labelledby={headingId}
-      className="max-w-[440px] rounded-card border border-border bg-card p-3.5 shadow-card sm:ml-[74px]"
-    >
-      <h3 id={headingId} className="text-[12.5px] font-semibold text-navy-950">
+    <section aria-labelledby={headingId} className={MILO_COLUMN_CLASS}>
+      <h2 id={headingId} className="font-display text-[15px] font-bold text-navy-950">
         Bạn có thể nhắn Milo
-      </h3>
-      <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+      </h2>
+      <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
         Chọn một câu mẫu để điền vào ô nhắn, sửa lại cho đúng rồi gửi.
       </p>
       {EXAMPLE_GROUPS.map((group) => (
-        <div key={group.title} className="mt-3">
-          <p className="text-[11.5px] leading-4 text-text-secondary">
+        <div key={group.title} className="mt-3 border-t border-border pt-3">
+          <p className="text-[12.5px] leading-5 text-text-secondary">
             <span className="font-semibold text-navy-950">{group.title}</span> · {group.note}
           </p>
           <div role="group" aria-label={group.title} className="mt-1.5 flex flex-wrap gap-1.5">
@@ -462,7 +460,7 @@ function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
                 key={example}
                 type="button"
                 onClick={() => onPick(example)}
-                className="rounded-pill border border-border bg-surface-subtle px-2.5 py-1 text-left text-[11.5px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+                className="min-h-11 rounded-control border border-border bg-card px-3 py-1.5 text-left text-[12.5px] text-navy-950 transition-colors hover:bg-surface-hover lg:min-h-10"
               >
                 {example}
               </button>
@@ -470,7 +468,7 @@ function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
           </div>
         </div>
       ))}
-      <p className="mt-3 text-[11.5px] leading-4 text-text-secondary">
+      <p className="mt-3 border-t border-border pt-3 text-[12.5px] leading-5 text-text-secondary">
         Muốn lên lịch sinh nhật hay ngày lễ? Chọn chế độ “Sự kiện” ở phía trên.
       </p>
     </section>
@@ -480,7 +478,7 @@ function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
 function MiloUiPayload({ payload }: { payload: UiPayload }) {
   if (!payload.summary_card && !payload.chart_data) return null;
   return (
-    <div className="mt-1 space-y-2">
+    <div className="divide-y divide-border rounded-inner border border-border bg-surface-subtle">
       {payload.summary_card ? <SummaryCardView card={payload.summary_card} /> : null}
       {payload.chart_data ? <ChartDataView chart={payload.chart_data} /> : null}
     </div>
@@ -505,6 +503,12 @@ interface ProposalPayloadFields {
 type ProposalEdits = Omit<ProposalPayloadFields, 'type'>;
 type ProposalAction = 'approve' | 'reject';
 
+const APPROVED_TEXT: Record<ProposalHistoryDto['actionType'], string> = {
+  create_transaction: 'Đã lưu vào sổ giao dịch!',
+  create_event: 'Đã thêm sự kiện vào Lịch & Sự kiện!',
+  create_memory: 'Mình đã ghi nhớ! Bạn xem, sửa hoặc xoá ở nút “Ghi nhớ” phía trên.',
+};
+
 const EVENT_CATEGORY_LABELS: Record<string, string> = {
   HOLIDAY: 'Ngày lễ',
   BIRTHDAY: 'Sinh nhật',
@@ -516,7 +520,7 @@ const EVENT_CATEGORY_LABELS: Record<string, string> = {
   OTHER: 'Khác',
 };
 
-/** "Chi 20.000đ — Ăn sáng": the date sits in the subtitle, so it isn't repeated here. */
+/** "Chi 20.000đ: Ăn sáng"; the date has its own line on the card, so it isn't repeated here. */
 function proposalTitle(proposal: ProposalHistoryDto): string {
   const payload = proposal.payload as ProposalPayloadFields;
   if (proposal.actionType === 'create_event') {
@@ -525,7 +529,7 @@ function proposalTitle(proposal: ProposalHistoryDto): string {
   }
   const { type, amount, description } = payload;
   if (!amount || !description) return formatIsoDatesVi(proposal.summaryVi);
-  return `${type === 'INCOME' ? 'Thu' : 'Chi'} ${formatMoney(amount)} — ${description}`;
+  return `${type === 'INCOME' ? 'Thu' : 'Chi'} ${formatMoney(amount)}: ${description}`;
 }
 
 /** "Lưu tất cả (2 khoản · 55.000đ)"; a turn mixing income and expense shows both. */
@@ -553,20 +557,93 @@ function batchLabel(proposals: ProposalHistoryDto[]): string {
   return `Lưu tất cả (${count} ${noun}${moneyPart})`;
 }
 
+interface ProposalSlipProps {
+  title: string;
+  /** Labelled ledger lines; a line without a value is left out. */
+  lines?: ReadonlyArray<readonly [label: string, value: string | null | undefined]>;
+  /** Says the slip is not saved yet and until when it can be. */
+  note: string;
+  busy: ProposalAction | null;
+  disabled: boolean;
+  onRespond: (action: ProposalAction) => void;
+  editing?: boolean;
+  /** Omitted when the proposal has nothing to edit. */
+  onToggleEditing?: () => void;
+  /** The edit form, shown in place of the lines while editing. */
+  children?: ReactNode;
+}
+
+/** The ledger slip every proposal shares: what would be written, then Lưu or Bỏ qua. */
+function ProposalSlip({
+  title,
+  lines = [],
+  note,
+  busy,
+  disabled,
+  onRespond,
+  editing = false,
+  onToggleEditing,
+  children,
+}: ProposalSlipProps) {
+  const noteId = useId();
+  const shownLines = lines.filter(([, value]) => value);
+  return (
+    <div className="rounded-card border border-border bg-card">
+      <div className="p-3.5">
+        <p className="break-words text-[13.5px] font-semibold leading-5 text-navy-950">{title}</p>
+        {editing ? (
+          <div className="mt-3 space-y-2.5">{children}</div>
+        ) : shownLines.length > 0 ? (
+          <dl className="mt-2 divide-y divide-border border-y border-border text-[12.5px] leading-5">
+            {shownLines.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3 py-1.5">
+                <dt className="shrink-0 text-text-secondary">{label}</dt>
+                <dd className="min-w-0 break-words text-right font-medium tabular-nums text-navy-950">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <p id={noteId} className="mt-2 text-[12px] leading-4 text-text-secondary">
+          {note}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-t border-border px-3.5 py-2.5">
+        <Button
+          size="sm"
+          onClick={() => onRespond('approve')}
+          disabled={disabled}
+          aria-describedby={noteId}
+        >
+          {busy === 'approve' ? 'Đang lưu...' : 'Lưu'}
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => onRespond('reject')} disabled={disabled}>
+          {busy === 'reject' ? 'Đang bỏ qua...' : 'Bỏ qua'}
+        </Button>
+        {onToggleEditing ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={onToggleEditing}
+            disabled={disabled}
+          >
+            {editing ? 'Thu gọn' : 'Chỉnh sửa'}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function EventApprovalCard({
   proposal,
   busy,
   disabled,
   onRespond,
   onEditingChange,
-}: {
-  proposal: ProposalHistoryDto;
-  busy: ProposalAction | null;
-  disabled: boolean;
-  onRespond: (action: ProposalAction, edits?: ProposalEdits) => Promise<string | null>;
-  onEditingChange: (editing: boolean) => void;
-}) {
-  const noteId = useId();
+}: ApprovalCardProps) {
   const payload = proposal.payload as ProposalPayloadFields;
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(payload.title ?? '');
@@ -595,102 +672,71 @@ function EventApprovalCard({
     if (error) setEditError(error);
   };
 
-  const subtitle = [
-    EVENT_CATEGORY_LABELS[payload.category ?? 'OTHER'] ?? payload.category,
-    payload.date ? formatDateVi(payload.date) : undefined,
-    payload.estimatedCost && payload.estimatedCost !== '0.00'
-      ? formatMoney(payload.estimatedCost)
-      : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
-    <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
-      <p className="text-[12.5px] font-semibold text-navy-950">{payload.title ?? 'Sự kiện'}</p>
-      {!isEditing && subtitle ? (
-        <p className="mt-1 text-[12px] text-text-secondary">{subtitle}</p>
-      ) : null}
-      <p id={noteId} className="mt-1.5 text-[11.5px] leading-4 text-text-secondary">
-        Chưa thêm vào lịch · Hết hạn {timeFormatter.format(Date.parse(proposal.expiresAt))}
-      </p>
-
-      {isEditing ? (
-        <div className="mt-3 space-y-2.5">
-          <div className="space-y-1">
-            <Label htmlFor={`${proposal.proposalId}-title`}>Tên sự kiện</Label>
-            <Input
-              id={`${proposal.proposalId}-title`}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${proposal.proposalId}-date`}>Ngày</Label>
-            <Input
-              id={`${proposal.proposalId}-date`}
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor={`${proposal.proposalId}-category`}>Loại</Label>
-              <Select
-                id={`${proposal.proposalId}-category`}
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-              >
-                {Object.entries(EVENT_CATEGORY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${proposal.proposalId}-cost`}>Chi phí dự kiến</Label>
-              <MoneyInput
-                id={`${proposal.proposalId}-cost`}
-                value={estimatedCost}
-                onValueChange={setEstimatedCost}
-              />
-            </div>
-          </div>
-          {editError ? (
-            <FieldError id={`${proposal.proposalId}-edit-error`} message={editError} />
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="mt-3 flex items-center gap-2">
-        <Button
-          size="sm"
-          onClick={() => void respond('approve')}
-          disabled={disabled}
-          aria-describedby={noteId}
-        >
-          {busy === 'approve' ? 'Đang lưu...' : 'Lưu'}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void respond('reject')}
-          disabled={disabled}
-        >
-          {busy === 'reject' ? 'Đang hủy...' : 'Hủy'}
-        </Button>
-        <button
-          type="button"
-          className="ml-auto text-[11.5px] font-medium text-primary hover:underline disabled:opacity-50"
-          onClick={toggleEditing}
-          disabled={disabled}
-        >
-          {isEditing ? 'Thu gọn' : 'Chỉnh sửa'}
-        </button>
+    <ProposalSlip
+      title={payload.title ?? 'Sự kiện'}
+      lines={[
+        ['Loại', EVENT_CATEGORY_LABELS[payload.category ?? 'OTHER'] ?? payload.category],
+        ['Ngày', payload.date && formatDateVi(payload.date)],
+        [
+          'Chi phí dự kiến',
+          payload.estimatedCost && payload.estimatedCost !== '0.00'
+            ? formatMoney(payload.estimatedCost)
+            : null,
+        ],
+      ]}
+      note={`Chưa thêm vào lịch · Hết hạn ${timeFormatter.format(Date.parse(proposal.expiresAt))}`}
+      busy={busy}
+      disabled={disabled}
+      onRespond={(action) => void respond(action)}
+      editing={isEditing}
+      onToggleEditing={toggleEditing}
+    >
+      <div className="space-y-1">
+        <Label htmlFor={`${proposal.proposalId}-title`}>Tên sự kiện</Label>
+        <Input
+          id={`${proposal.proposalId}-title`}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </div>
-    </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${proposal.proposalId}-date`}>Ngày</Label>
+        <Input
+          id={`${proposal.proposalId}-date`}
+          type="date"
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <Label htmlFor={`${proposal.proposalId}-category`}>Loại</Label>
+          <Select
+            id={`${proposal.proposalId}-category`}
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            {Object.entries(EVENT_CATEGORY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${proposal.proposalId}-cost`}>Chi phí dự kiến</Label>
+          <MoneyInput
+            id={`${proposal.proposalId}-cost`}
+            value={estimatedCost}
+            onValueChange={setEstimatedCost}
+          />
+        </div>
+      </div>
+      {editError ? (
+        <FieldError id={`${proposal.proposalId}-edit-error`} message={editError} />
+      ) : null}
+    </ProposalSlip>
   );
 }
 
@@ -705,8 +751,22 @@ interface ApprovalCardProps {
   onEditingChange: (editing: boolean) => void;
 }
 
-/** Renders the right card for the proposal's action type (transaction or event). */
+/** Something Milo was asked to remember; its wording can be edited later under "Ghi nhớ". */
+function MemoryApprovalCard({ proposal, busy, disabled, onRespond }: ApprovalCardProps) {
+  return (
+    <ProposalSlip
+      title={proposal.summaryVi}
+      note={`Chưa ghi nhớ · Hết hạn ${timeFormatter.format(Date.parse(proposal.expiresAt))}`}
+      busy={busy}
+      disabled={disabled}
+      onRespond={(action) => void onRespond(action)}
+    />
+  );
+}
+
+/** Renders the right card for the proposal's action type (transaction, event or memory). */
 function ApprovalCard(props: ApprovalCardProps) {
+  if (props.proposal.actionType === 'create_memory') return <MemoryApprovalCard {...props} />;
   return props.proposal.actionType === 'create_event' ? (
     <EventApprovalCard {...props} />
   ) : (
@@ -721,7 +781,6 @@ function TransactionApprovalCard({
   onRespond,
   onEditingChange,
 }: ApprovalCardProps) {
-  const noteId = useId();
   const payload = proposal.payload as ProposalPayloadFields;
   const kind: TransactionCreateType = payload.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
 
@@ -740,13 +799,6 @@ function TransactionApprovalCard({
   const categories = lookups.categories
     .filter((category) => category.kind === kind)
     .map((category) => ({ value: category.id, label: category.name }));
-  const subtitle = [
-    lookups.categories.find((category) => category.id === payload.categoryId)?.name,
-    lookups.accounts.find((account) => account.id === payload.accountId)?.name,
-    payload.transactionDate ? formatDateVi(payload.transactionDate) : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   const toggleEditing = () => {
     setIsEditing(!isEditing);
@@ -765,109 +817,86 @@ function TransactionApprovalCard({
   };
 
   return (
-    <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
-      <p className="text-[12.5px] font-semibold text-navy-950">{proposalTitle(proposal)}</p>
-      {!isEditing && subtitle ? (
-        <p className="mt-1 text-[12px] text-text-secondary">{subtitle}</p>
-      ) : null}
-      <p id={noteId} className="mt-1.5 text-[11.5px] leading-4 text-text-secondary">
-        {approvalNote(proposal.expiresAt)}
-      </p>
-
-      {isEditing ? (
-        <div className="mt-3 space-y-2.5">
-          <div className="space-y-1">
-            <Label htmlFor={`${proposal.proposalId}-amount`}>Số tiền</Label>
-            <MoneyInput
-              id={`${proposal.proposalId}-amount`}
-              value={amountDigits}
-              onValueChange={setAmountDigits}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${proposal.proposalId}-date`}>Ngày</Label>
-            <Input
-              id={`${proposal.proposalId}-date`}
-              type="date"
-              value={transactionDate}
-              onChange={(event) => setTransactionDate(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${proposal.proposalId}-desc`}>Ghi chú</Label>
-            <Input
-              id={`${proposal.proposalId}-desc`}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor={`${proposal.proposalId}-account`}>Tài khoản</Label>
-              <Select
-                id={`${proposal.proposalId}-account`}
-                value={accountId}
-                disabled={optionsLoading || accounts.length === 0}
-                onChange={(event) => setAccountId(event.target.value)}
-              >
-                {accounts.length === 0 ? <option value="">Đang tải…</option> : null}
-                {accounts.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${proposal.proposalId}-category`}>Danh mục</Label>
-              <Select
-                id={`${proposal.proposalId}-category`}
-                value={categoryId}
-                disabled={optionsLoading || categories.length === 0}
-                onChange={(event) => setCategoryId(event.target.value)}
-              >
-                {categories.length === 0 ? <option value="">Đang tải…</option> : null}
-                {categories.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          {editError ? (
-            <FieldError id={`${proposal.proposalId}-edit-error`} message={editError} />
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="mt-3 flex items-center gap-2">
-        <Button
-          size="sm"
-          onClick={() => void respond('approve')}
-          disabled={disabled}
-          aria-describedby={noteId}
-        >
-          {busy === 'approve' ? 'Đang lưu...' : 'Lưu'}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void respond('reject')}
-          disabled={disabled}
-        >
-          {busy === 'reject' ? 'Đang hủy...' : 'Hủy'}
-        </Button>
-        <button
-          type="button"
-          className="ml-auto text-[11.5px] font-medium text-primary hover:underline disabled:opacity-50"
-          onClick={toggleEditing}
-          disabled={disabled}
-        >
-          {isEditing ? 'Thu gọn' : 'Chỉnh sửa'}
-        </button>
+    <ProposalSlip
+      title={proposalTitle(proposal)}
+      lines={[
+        [
+          'Danh mục',
+          lookups.categories.find((category) => category.id === payload.categoryId)?.name,
+        ],
+        ['Tài khoản', lookups.accounts.find((account) => account.id === payload.accountId)?.name],
+        ['Ngày', payload.transactionDate && formatDateVi(payload.transactionDate)],
+      ]}
+      note={approvalNote(proposal.expiresAt)}
+      busy={busy}
+      disabled={disabled}
+      onRespond={(action) => void respond(action)}
+      editing={isEditing}
+      onToggleEditing={toggleEditing}
+    >
+      <div className="space-y-1">
+        <Label htmlFor={`${proposal.proposalId}-amount`}>Số tiền</Label>
+        <MoneyInput
+          id={`${proposal.proposalId}-amount`}
+          value={amountDigits}
+          onValueChange={setAmountDigits}
+        />
       </div>
-    </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${proposal.proposalId}-date`}>Ngày</Label>
+        <Input
+          id={`${proposal.proposalId}-date`}
+          type="date"
+          value={transactionDate}
+          onChange={(event) => setTransactionDate(event.target.value)}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${proposal.proposalId}-desc`}>Ghi chú</Label>
+        <Input
+          id={`${proposal.proposalId}-desc`}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <Label htmlFor={`${proposal.proposalId}-account`}>Tài khoản</Label>
+          <Select
+            id={`${proposal.proposalId}-account`}
+            value={accountId}
+            disabled={optionsLoading || accounts.length === 0}
+            onChange={(event) => setAccountId(event.target.value)}
+          >
+            {accounts.length === 0 ? <option value="">Đang tải…</option> : null}
+            {accounts.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${proposal.proposalId}-category`}>Danh mục</Label>
+          <Select
+            id={`${proposal.proposalId}-category`}
+            value={categoryId}
+            disabled={optionsLoading || categories.length === 0}
+            onChange={(event) => setCategoryId(event.target.value)}
+          >
+            {categories.length === 0 ? <option value="">Đang tải…</option> : null}
+            {categories.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+      {editError ? (
+        <FieldError id={`${proposal.proposalId}-edit-error`} message={editError} />
+      ) : null}
+    </ProposalSlip>
   );
 }
 
@@ -916,14 +945,8 @@ function ProposalGroup({
       const result = await post(proposal, action, edits);
       if (action === 'approve') invalidateLedger();
       const transactionId = result?.transaction?.id;
-      const isEvent = proposal.actionType === 'create_event';
       onResolve(new Map([[proposal.proposalId, action === 'approve' ? 'APPROVED' : 'REJECTED']]), {
-        text:
-          action === 'approve'
-            ? isEvent
-              ? 'Đã thêm sự kiện vào Lịch & Sự kiện!'
-              : 'Đã lưu vào sổ giao dịch!'
-            : 'Đã hủy đề xuất này.',
+        text: action === 'approve' ? APPROVED_TEXT[proposal.actionType] : 'Đã bỏ qua đề xuất này.',
         mood: action === 'approve' ? 'celebration' : 'thinking',
         ...(transactionId ? { transactionId } : {}),
       });
@@ -959,7 +982,7 @@ function ProposalGroup({
       } catch (error) {
         const status = statusAfterError(proposal, error);
         if (status) statuses.set(proposal.proposalId, status);
-        failures.push(`- ${proposalTitle(proposal)}: ${getApiErrorMessage(error)}`);
+        failures.push(`- ${proposalTitle(proposal)}. ${getApiErrorMessage(error)}`);
       }
     }
     busyRef.current = false;
@@ -1011,12 +1034,12 @@ function ProposalGroup({
         return (
           <p
             key={proposal.proposalId}
-            className="flex items-start gap-1.5 text-[11.5px] leading-5 text-text-secondary"
+            className="flex items-start gap-2 text-[12.5px] leading-5 text-text-secondary"
           >
             <span
               className={cn(
-                'inline-flex shrink-0 items-center rounded-pill border px-2 text-[10.5px] font-semibold',
-                BADGE_TONES[badge.tone],
+                'inline-flex shrink-0 items-center rounded-control px-2 text-[11px] font-semibold',
+                badge.className,
               )}
             >
               {badge.label}
@@ -1028,7 +1051,7 @@ function ProposalGroup({
       {actionable.length >= 2 ? (
         <Button
           size="sm"
-          className="h-auto min-h-9 w-full whitespace-normal py-2"
+          className="h-auto min-h-11 w-full whitespace-normal py-2 lg:h-auto lg:min-h-10"
           onClick={() => void approveAll()}
           disabled={busy !== null || isEditingAny}
         >
@@ -1053,6 +1076,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   const [clock, setClock] = useState(() => Date.now());
   const [mood, setMood] = useState<MiloMood>('welcome');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummaryDto[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [listening, setListening] = useState(false);
@@ -1381,12 +1405,13 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   };
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col rounded-card border border-border bg-[#fafbff] shadow-card">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+    <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-card">
+      {/* Below sm the three labels only fit on one line without their icons. */}
+      <div className="relative flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1.5 sm:px-3 max-sm:[&>button>svg]:hidden max-sm:[&>button]:px-2.5 max-sm:[&>button]:text-[12.5px]">
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="ghost"
           onClick={startNewConversation}
           className="gap-1.5"
         >
@@ -1396,81 +1421,93 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="ghost"
+          onClick={() => setMemoryOpen(true)}
+          aria-haspopup="dialog"
+          className="ml-auto gap-1.5"
+        >
+          <Bookmark className="size-3.5" aria-hidden="true" />
+          Ghi nhớ
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
           onClick={toggleHistory}
           aria-expanded={historyOpen}
-          className="ml-auto gap-1.5"
+          className="gap-1.5"
         >
           <History className="size-3.5" aria-hidden="true" />
           Lịch sử
         </Button>
+
+        {historyOpen ? (
+          <div className="absolute right-2 top-full z-20 mt-1 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
+            <p className="px-2 pb-1 pt-1 text-[12.5px] font-semibold text-navy-950">
+              Cuộc trò chuyện đã lưu
+            </p>
+            {historyLoading ? (
+              <p className="px-2 py-2 text-[12.5px] text-text-secondary">Đang tải…</p>
+            ) : conversations.length === 0 ? (
+              <p className="px-2 py-2 text-[12.5px] text-text-secondary">
+                Chưa có cuộc trò chuyện nào được lưu.
+              </p>
+            ) : (
+              <ul className="max-h-64 divide-y divide-border overflow-y-auto">
+                {conversations.map((conversation) => (
+                  <li key={conversation.id} className="flex items-center gap-1 py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => void openConversation(conversation.id)}
+                      className="min-h-11 min-w-0 flex-1 rounded-control px-2 py-1 text-left text-[12.5px] text-navy-950 hover:bg-surface-hover"
+                    >
+                      <span className="block truncate font-medium">
+                        {conversation.title?.trim() || 'Chưa có nội dung'}
+                      </span>
+                      <span className="block text-[11px] tabular-nums text-text-tertiary">
+                        {formatIsoDatesVi(conversation.updatedAt.slice(0, 10))}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Xoá cuộc trò chuyện ${conversation.title?.trim() || ''}`.trim()}
+                      onClick={() => void deleteConversation(conversation.id)}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-tertiary hover:bg-danger-bg hover:text-danger-text lg:size-10"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
       </div>
 
-      {historyOpen ? (
-        <div className="absolute right-2 top-12 z-20 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
-          <p className="px-1 pb-1 text-[11.5px] font-semibold text-navy-950">
-            Cuộc trò chuyện đã lưu
-          </p>
-          {historyLoading ? (
-            <p className="px-1 py-2 text-[11.5px] text-text-secondary">Đang tải…</p>
-          ) : conversations.length === 0 ? (
-            <p className="px-1 py-2 text-[11.5px] text-text-secondary">
-              Chưa có cuộc trò chuyện nào được lưu.
-            </p>
-          ) : (
-            <ul className="max-h-64 space-y-1 overflow-y-auto">
-              {conversations.map((conversation) => (
-                <li key={conversation.id} className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => void openConversation(conversation.id)}
-                    className="min-w-0 flex-1 rounded-inner px-2 py-1.5 text-left text-[11.5px] text-text-secondary hover:bg-surface-hover hover:text-navy-950"
-                  >
-                    <span className="block truncate font-medium">
-                      {conversation.title?.trim() || 'Cuộc trò chuyện'}
-                    </span>
-                    <span className="block text-[10.5px] text-text-tertiary">
-                      {formatIsoDatesVi(conversation.updatedAt.slice(0, 10))}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Xoá cuộc trò chuyện ${conversation.title?.trim() || ''}`.trim()}
-                    onClick={() => void deleteConversation(conversation.id)}
-                    className="shrink-0 rounded-inner p-1.5 text-text-tertiary hover:bg-surface-hover hover:text-danger"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      {memoryOpen ? <MemoryDialog onClose={() => setMemoryOpen(false)} /> : null}
 
-      <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={cn('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}
-          >
-            {message.role === 'assistant' ? (
-              <div className="flex min-w-0 max-w-full flex-col gap-1.5">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+        <div className="mx-auto max-w-[720px] space-y-5">
+          {messages.map((message) =>
+            message.role === 'assistant' ? (
+              <div key={message.id} className="space-y-2.5">
+                {/* A small still avatar beside plain text on the page: no bubble, no tail. */}
                 <MiloMascot
                   mood={message.mood ?? mood}
                   size="sm"
                   speechBubble={formatIsoDatesVi(message.text)}
-                  speechBubbleClassName="max-w-[min(78vw,420px)]"
+                  className="flex flex-nowrap items-start [&>[data-slot=milo-figure]]:size-9"
+                  speechBubbleClassName="min-w-0 max-w-[600px] flex-1 border-0 bg-transparent px-0 py-2 text-[14px] font-normal [&>span]:hidden"
                 />
                 {message.uiPayloads && message.uiPayloads.length > 0 ? (
-                  <div className="w-full max-w-[440px] space-y-2 pl-0 sm:pl-[74px]">
+                  <div className={cn('max-w-[486px] space-y-2.5', MILO_COLUMN_CLASS)}>
                     {message.uiPayloads.map((payload, index) => (
                       <MiloUiPayload key={index} payload={payload} />
                     ))}
                   </div>
                 ) : null}
                 {message.proposals && message.proposals.length > 0 ? (
-                  <div className="pl-0 sm:pl-[74px]">
+                  <div className={MILO_COLUMN_CLASS}>
                     <ProposalGroup
                       proposals={message.proposals}
                       now={clock}
@@ -1479,34 +1516,43 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
                   </div>
                 ) : null}
                 {message.transactionId ? (
-                  <Link
-                    to={`/transactions/${message.transactionId}`}
-                    className="ml-0 w-fit text-[12px] font-semibold text-primary hover:underline sm:ml-[74px]"
-                  >
-                    Xem giao dịch
-                  </Link>
+                  <div className={MILO_COLUMN_CLASS}>
+                    <Link
+                      to={`/transactions/${message.transactionId}`}
+                      className="inline-flex min-h-11 items-center text-[13px] font-semibold text-primary hover:underline lg:min-h-10"
+                    >
+                      Xem giao dịch
+                    </Link>
+                  </div>
                 ) : null}
               </div>
             ) : (
-              <p className="max-w-[320px] rounded-[18px] bg-primary px-3.5 py-2.5 text-[12.5px] font-medium leading-5 text-primary-foreground">
+              <p
+                key={message.id}
+                className="ml-auto w-fit max-w-[85%] break-words rounded-inner bg-surface-track px-3.5 py-2 text-[14px] leading-5 text-navy-950 sm:max-w-[440px]"
+              >
                 {message.text}
               </p>
-            )}
-          </div>
-        ))}
-        {showExamples ? <ExamplePrompts onPick={pickExample} /> : null}
-        {isSending ? (
-          <MiloLoader variant="chat" message={statusMessage ?? 'Milo đang soạn câu trả lời...'} />
-        ) : null}
+            ),
+          )}
+          {showExamples ? <ExamplePrompts onPick={pickExample} /> : null}
+          {isSending ? (
+            <MiloLoader variant="chat" message={statusMessage ?? 'Milo đang soạn câu trả lời...'} />
+          ) : null}
+        </div>
       </div>
 
       <div className="border-t border-border p-3">
+        {/* One scrolling row, so the prompts don't take height from the conversation. */}
         <div
           role="group"
           aria-labelledby={`${inputId}-quick`}
-          className="mb-2 flex flex-wrap items-center gap-1.5"
+          className="scrollbar-none -mx-1.5 mb-0.5 flex items-center gap-1.5 overflow-x-auto p-1.5"
         >
-          <span id={`${inputId}-quick`} className="text-[11.5px] font-medium text-text-secondary">
+          <span
+            id={`${inputId}-quick`}
+            className="shrink-0 text-[12px] font-medium text-text-secondary"
+          >
             Hỏi nhanh:
           </span>
           {SUGGESTIONS.map((suggestion) => (
@@ -1514,7 +1560,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
               key={suggestion}
               type="button"
               onClick={() => void send(suggestion)}
-              className="rounded-pill border border-border bg-card px-2.5 py-1 text-[11.5px] text-text-secondary hover:bg-surface-hover"
+              className="h-11 shrink-0 whitespace-nowrap rounded-control border border-border bg-card px-3 text-[12.5px] text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10 lg:px-2.5"
             >
               {suggestion}
             </button>
@@ -1541,11 +1587,11 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
               aria-label={listening ? 'Dừng nhập giọng nói' : 'Nhập bằng giọng nói'}
               aria-pressed={listening}
             >
-              <Mic />
+              <Mic aria-hidden="true" />
             </Button>
           ) : null}
           <Button type="submit" size="icon" disabled={isSending || !input.trim()} aria-label="Gửi">
-            <SendHorizontal />
+            <SendHorizontal aria-hidden="true" />
           </Button>
         </form>
       </div>

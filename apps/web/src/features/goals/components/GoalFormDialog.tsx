@@ -36,7 +36,7 @@ import {
   invalidateGoalQueries,
   updateAnnualGoal,
 } from '../goals-api';
-import { Modal } from './Modal';
+import { Modal, ModalActions } from './Modal';
 
 interface GoalFormDialogProps {
   year: number;
@@ -55,7 +55,7 @@ interface FormErrors {
 }
 
 const TEXTAREA_CLASS =
-  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
+  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary';
 
 function integerInRange(value: string, min: number, max: number): number | null {
   if (!/^\d+$/.test(value.trim())) return null;
@@ -257,10 +257,10 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                     setMetric(option);
                   }}
                   className={cn(
-                    'flex items-center gap-2 rounded-inner border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed',
+                    'flex min-h-11 items-center gap-2 rounded-control border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed',
                     selected
                       ? 'border-primary/40 bg-info-bg text-navy-950'
-                      : 'border-border bg-white text-text-secondary hover:bg-surface-hover disabled:opacity-60',
+                      : 'border-border bg-card text-text-secondary hover:bg-surface-hover disabled:opacity-60',
                   )}
                 >
                   <Icon
@@ -351,7 +351,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
         </div>
 
         <div className="space-y-1.5">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="goal-start-date">Ngày bắt đầu</Label>
               <Input
@@ -463,8 +463,8 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                         className={cn(
                           'flex cursor-pointer items-start gap-2 rounded-inner border px-3 py-2 text-[12.5px] transition-colors',
                           checked
-                            ? 'border-primary/40 bg-info-bg/60 text-navy-950'
-                            : 'border-border bg-white text-text-secondary hover:bg-surface-hover',
+                            ? 'border-primary/40 bg-info-bg text-navy-950'
+                            : 'border-border bg-card text-text-secondary hover:bg-surface-hover',
                         )}
                       >
                         <input
@@ -474,7 +474,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                           onChange={() => {
                             toggleLinked(savingsGoal.id);
                           }}
-                          className="mt-0.5 size-4 shrink-0 accent-[var(--blue-500)]"
+                          className="mt-0.5 size-4 shrink-0 accent-primary"
                         />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{savingsGoal.name}</span>
@@ -582,13 +582,13 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
               {allocationDigits ? 'theo số bạn nhập' : `mục tiêu ÷ ${preview.periodMonths} tháng`}
               ).{' '}
               {linkedIds.length === 0
-                ? 'Chưa chọn quỹ liên kết nên tiến độ sẽ ở 0% — hãy liên kết quỹ để tiền nạp được tính.'
+                ? 'Chưa chọn quỹ liên kết nên tiến độ sẽ ở 0%, hãy liên kết quỹ để tiền nạp được tính.'
                 : 'Sau khi lưu, tiến độ cập nhật mỗi khi bạn nạp tiền vào quỹ liên kết.'}
             </p>
           </AlertBanner>
         ) : null}
 
-        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+        <ModalActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             Huỷ
           </Button>
@@ -596,7 +596,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
             <Save className="size-4" aria-hidden="true" />
             {submitting ? 'Đang lưu…' : 'Lưu mục tiêu'}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

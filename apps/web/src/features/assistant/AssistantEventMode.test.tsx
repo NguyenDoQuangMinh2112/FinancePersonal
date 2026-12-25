@@ -118,7 +118,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Assistant — event mode (D20)', () => {
+describe('Assistant: event mode (D20)', () => {
   it('opens in event mode from ?mode=event and lists the draft history', async () => {
     const user = userEvent.setup();
     const calls = stubApi(historyOnly);

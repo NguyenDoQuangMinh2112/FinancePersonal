@@ -187,6 +187,23 @@ describe('TransactionsPage', () => {
     expect(screen.getByRole('button', { name: 'Bỏ lọc Loại: Chi tiêu' })).toBeInTheDocument();
   });
 
+  it('opens the extra filters on demand and keeps them open while one is in use', async () => {
+    stubApi((call) => (isList(call) ? json({ data: [listItem], meta: ONE_PAGE }) : undefined));
+    const user = userEvent.setup();
+    renderAt('/transactions');
+
+    const toggle = await screen.findByRole('button', { name: 'Bộ lọc' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.selectOptions(screen.getByLabelText('Loại'), 'EXPENSE');
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));
+    expect(toggle).toBeDisabled();
+  });
+
   it('shows the first-run empty state when nothing was ever recorded', async () => {
     stubApi((call) =>
       isList(call)

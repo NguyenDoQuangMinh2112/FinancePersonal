@@ -7,7 +7,7 @@ interface BrandAssetProps {
 }
 
 /**
- * FinMate icon mark — cropped from the official logo asset in `/logo` and
+ * FinMate icon mark - cropped from the official logo asset in `/logo` and
  * optimized to WebP. Used next to visible brand text, so it stays decorative.
  */
 export function BrandMark({ className }: BrandAssetProps) {
@@ -15,8 +15,11 @@ export function BrandMark({ className }: BrandAssetProps) {
     <img
       src={brandMarkUrl}
       alt=""
+      width={256}
+      height={256}
       aria-hidden="true"
       draggable={false}
+      decoding="async"
       className={cn('size-10 shrink-0 select-none object-contain', className)}
     />
   );
@@ -24,14 +27,19 @@ export function BrandMark({ className }: BrandAssetProps) {
 
 /**
  * Full FinMate lockup (icon + wordmark + tagline) for light surfaces such as
- * the auth card and onboarding header.
+ * the auth card and onboarding header. It is the only above-the-fold image on
+ * those screens, so it asks for high fetch priority.
  */
 export function BrandLogo({ className }: BrandAssetProps) {
   return (
     <img
       src={brandLogoUrl}
-      alt="FinMate — Tài chính cá nhân"
+      alt="FinMate - Tài chính cá nhân"
+      width={768}
+      height={241}
       draggable={false}
+      fetchPriority="high"
+      decoding="async"
       className={cn('h-auto w-auto max-w-full select-none object-contain', className)}
     />
   );
