@@ -4,8 +4,10 @@ import { parseVnMemoryRequest } from './vn-memory-request';
 
 describe('parseVnMemoryRequest', () => {
   it.each([
-    ['Nhớ giúp mình ăn uống trừ vào ví MoMo', 'ăn uống trừ vào ví MoMo', 'PREFERENCE'],
-    ['nho giup minh an uong tru vao MoMo', 'an uong tru vao MoMo', 'PREFERENCE'],
+    // A default wallet for a kind of spending is a rule, however it is phrased.
+    ['Nhớ giúp mình ăn uống trừ vào ví MoMo', 'ăn uống trừ vào ví MoMo', 'RULE'],
+    ['nho giup minh an uong tru vao MoMo', 'an uong tru vao MoMo', 'RULE'],
+    ['Nhớ giúp mình là mình thích cà phê sáng', 'mình thích cà phê sáng', 'PREFERENCE'],
     ['Milo ơi, ghi nhớ là mình đang để dành mua xe', 'mình đang để dành mua xe', 'GOAL_CONTEXT'],
     ['Từ giờ mặc định ăn uống trừ vào MoMo', 'Từ giờ mặc định ăn uống trừ vào MoMo', 'RULE'],
   ])('%s', (message, value, category) => {

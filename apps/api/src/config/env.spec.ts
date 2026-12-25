@@ -29,6 +29,14 @@ describe('envSchema / validateEnv', () => {
     expect(env.TRANSCRIPTION_PROVIDER).toBe('none');
     expect(env.OPENROUTER_MODEL).toBe('openrouter/free');
     expect(env.SCHEDULER_INTERVAL_MINUTES).toBeUndefined();
+    expect(env.AI_TURN_TIMEOUT_MS).toBe(25_000);
+  });
+
+  it('caps a whole Milo turn at 30 seconds', () => {
+    expect(validateEnv({ ...baseEnv, AI_TURN_TIMEOUT_MS: '30000' }).AI_TURN_TIMEOUT_MS).toBe(
+      30_000,
+    );
+    expect(() => validateEnv({ ...baseEnv, AI_TURN_TIMEOUT_MS: '30001' })).toThrow();
   });
 
   it('strips unknown variables such as Compose-only POSTGRES_* keys', () => {

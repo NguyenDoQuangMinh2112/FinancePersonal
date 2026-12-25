@@ -162,6 +162,69 @@ describe('ProposalService canonical payload hashing', () => {
   });
 });
 
+describe('ProposalService.create idempotency', () => {
+  const input: CreateProposalInput = {
+    userId: USER_ID,
+    conversationId: CONVERSATION_ID,
+    actionType: 'create_transaction',
+    summaryVi: TRANSACTION_SUMMARY,
+    payload: transactionPayload,
+    idempotencyKey: 'req_1:0',
+  };
+
+  /** Just enough of the table to hold rows and look one up by user and key. */
+  function makeTable() {
+    type Row = { userId: string; idempotencyKey: string; status: string; expiresAt: Date };
+    const rows: Row[] = [];
+    const db = {
+      aiActionProposal: {
+        create: async ({ data }: { data: Row }) => rows.push({ ...data, status: 'PENDING' }),
+        findFirst: async ({ where }: { where: Pick<Row, 'userId' | 'idempotencyKey'> }) =>
+          rows.find(
+            (row) => row.userId === where.userId && row.idempotencyKey === where.idempotencyKey,
+          ) ?? null,
+      },
+    };
+    const none = {} as never;
+    const service = new ProposalService(none, none, none, none, none);
+    const create = (overrides: Partial<CreateProposalInput> = {}) =>
+      service.create(db as never, { ...input, ...overrides } as CreateProposalInput);
+    return { rows, create };
+  }
+
+  it('writes one row for a repeated request and returns the same proposal', async () => {
+    const { rows, create } = makeTable();
+    const first = await create();
+    const second = await create();
+
+    expect(second).toEqual(first);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('keeps other users, positions and payloads apart', async () => {
+    const { rows, create } = makeTable();
+    await create();
+    await create({ userId: 'user-2' });
+    await create({ idempotencyKey: 'req_1:1' });
+    await create({ payload: { ...transactionPayload, amount: '50000' } } as never);
+
+    expect(rows).toHaveLength(4);
+    expect(new Set(rows.map((row) => row.idempotencyKey)).size).toBe(4);
+  });
+
+  it.each([
+    ['answered', { status: 'APPROVED' }],
+    ['expired', { expiresAt: new Date(0) }],
+  ])('asks again once the first proposal is %s', async (_label, change) => {
+    const { rows, create } = makeTable();
+    const first = await create();
+    Object.assign(rows[0]!, change);
+
+    expect((await create()).proposalId).not.toBe(first.proposalId);
+    expect(rows).toHaveLength(2);
+  });
+});
+
 describe('ProposalService atomic approval', () => {
   it('claims the proposal atomically inside one transaction and passes that tx to the writer', async () => {
     const created = await createRecord({

@@ -116,6 +116,23 @@ describe('Settings — Profile & Security', () => {
     ).toBeInTheDocument();
   });
 
+  it('explains AI privacy in the Security tab and opens what Milo remembers', async () => {
+    seedSession();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ data: [] })),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings?tab=security');
+
+    const card = screen.getByRole('region', { name: 'Quyền riêng tư AI' });
+    expect(card).toHaveTextContent(/dịch vụ AI bên thứ ba/);
+    expect(card).toHaveTextContent(/lưu tới 30 ngày/);
+
+    await user.click(within(card).getByRole('button', { name: 'Quản lý Ghi nhớ' }));
+    expect(await screen.findByRole('dialog', { name: 'Milo ghi nhớ' })).toBeInTheDocument();
+  });
+
   it('validates password rules and confirms a successful password change', async () => {
     seedSession();
     const user = userEvent.setup();

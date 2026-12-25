@@ -1,4 +1,4 @@
-import { callOpenAiCompatible, MAX_COMPLETION_TOKENS } from './openai-compatible';
+import { callOpenAiCompatible, completionLimit } from './openai-compatible';
 import type { LlmChatRequest, LlmTurnResult } from './types';
 
 export const REQUESTY_ENDPOINT = 'https://router.requesty.ai/v1/chat/completions';
@@ -18,7 +18,7 @@ export async function callRequesty(
     apiKey,
     request,
     signal,
-    params: { model, temperature: 0.4, max_tokens: MAX_COMPLETION_TOKENS },
+    params: { model, temperature: 0.4, max_tokens: completionLimit(request, true) },
   });
   return turn;
 }

@@ -1,5 +1,13 @@
+import type { HistoryMessage } from '../../../domain/assistant/conversation-history';
+import type { AssistantDomain } from '../../../domain/assistant/vn-intent-router';
 import { runAgentLoop, type AgentLoopDeps } from '../agent-loop';
-import type { AssistantOutcome, AssistantUsage } from '../assistant-types';
+import {
+  newTurnSpans,
+  type AnswerVerification,
+  type AssistantOutcome,
+  type AssistantUsage,
+  type RouterSource,
+} from '../assistant-types';
 import type { LlmRouting } from '../llm/types';
 import { ToolRegistryService } from '../tool-registry.service';
 import type { ToolContext } from '../tools/types';
@@ -8,7 +16,16 @@ export interface EvalCase {
   message: string;
   /** Any one of these must be used; empty means Milo must not propose anything. */
   tools: string[];
+  /** Earlier messages of the conversation, oldest first. */
+  history?: HistoryMessage[];
+  /** What the previous turn was routed to, as the orchestrator would pass it on. */
+  previousDomains?: AssistantDomain[];
 }
+
+const said = (user: string, milo: string): HistoryMessage[] => [
+  { role: 'user', content: user },
+  { role: 'assistant', content: milo },
+];
 
 /** Fixed questions, no real user's data. The router must offer every expected tool (see spec). */
 export const EVAL_CASES: EvalCase[] = [
@@ -42,6 +59,58 @@ export const EVAL_CASES: EvalCase[] = [
   // Vague.
   { message: 'Milo ơi giúp mình với', tools: [] },
   { message: 'Cái đó thế nào rồi?', tools: [] },
+  // Follow-ups that only make sense after the previous turn.
+  {
+    message: 'còn tháng trước thì sao?',
+    history: said('Ngân sách tháng này thế nào?', 'Bạn đã dùng 8.200.000đ, còn 1.800.000đ.'),
+    previousDomains: ['budget'],
+    tools: ['get_budget_status'],
+  },
+  {
+    message: 'thế còn ví kia?',
+    history: said('Ví MoMo còn bao nhiêu tiền?', 'Ví MoMo còn 2.500.000đ.'),
+    previousDomains: ['ledger'],
+    tools: ['get_account_balances', 'get_account_activity'],
+  },
+  {
+    message: 'chi tiết hơn đi',
+    history: said('Hôm nay tiêu bao nhiêu?', 'Hôm nay bạn đã chi 860.000đ.'),
+    previousDomains: ['ledger'],
+    tools: ['get_transactions', 'get_spending_summary'],
+  },
+  {
+    message: 'so với tháng trước?',
+    history: said('Báo cáo tháng này', 'Tháng này bạn thu 20.000.000đ, chi 8.200.000đ.'),
+    previousDomains: ['reports'],
+    tools: ['compare_periods', 'get_monthly_report'],
+  },
+  {
+    message: 'quỹ đó còn thiếu bao nhiêu?',
+    history: said('Quỹ du lịch thế nào rồi?', 'Quỹ du lịch đang có 6.000.000đ.'),
+    previousDomains: ['goals_savings'],
+    tools: ['get_savings_goals', 'get_goal_contributions'],
+  },
+  // No keyword matches these: they are what the small classifier call is for.
+  {
+    message: 'Dạo này mình có hoang phí quá không?',
+    tools: ['get_spending_summary', 'get_budget_status', 'get_monthly_report', 'compare_periods'],
+  },
+  {
+    message: 'Mình có đang ổn về tài chính không?',
+    tools: ['get_financial_overview', 'get_monthly_report', 'get_account_balances'],
+  },
+  {
+    message: 'Netflix với Spotify đang ngốn của mình cỡ nào?',
+    tools: ['get_recurring_rules', 'get_recurring_burden', 'get_transactions'],
+  },
+  {
+    message: 'Mình sắp mua được nhà chưa nhỉ?',
+    tools: ['get_savings_goals', 'get_annual_goals', 'simulate_forecast'],
+  },
+  {
+    message: 'Mình có hẹn với ai sắp rồi nhỉ?',
+    tools: ['get_upcoming_events'],
+  },
 ];
 
 /** The same made-up figures for every provider: tool -> [data for the model, its own answer]. */
@@ -168,6 +237,10 @@ export interface LaneReport {
   /** Answers the verifier checked (a proposal is not one), and those that passed unedited. */
   verified: number;
   verifiedFirstTime: number;
+  /** Checked answers that never gave one wallet, category or fund the figure of another. */
+  entityBound: number;
+  /** How the answered questions were routed. */
+  routerSources: Partial<Record<RouterSource, number>>;
   latencyMs: number;
   promptTokens: number;
   completionTokens: number;
@@ -191,6 +264,8 @@ export async function runLane(
     correctTools: 0,
     verified: 0,
     verifiedFirstTime: 0,
+    entityBound: 0,
+    routerSources: {},
     latencyMs: 0,
     promptTokens: 0,
     completionTokens: 0,
@@ -199,14 +274,33 @@ export async function runLane(
     mistakes: [],
   };
 
-  const ask = async (message: string) => {
+  const ask = async ({ message, history, previousDomains }: EvalCase) => {
     const startedAt = Date.now();
+    const spans = newTurnSpans();
     let outcome: AssistantOutcome | null = null;
-    let trace: { usage?: AssistantUsage; routing?: LlmRouting } = {};
+    let trace: {
+      usage?: AssistantUsage;
+      routing?: LlmRouting;
+      verification?: AnswerVerification;
+    } = {};
     let rejected = false;
     for await (const event of runAgentLoop(
-      { message, ctx: EVAL_CONTEXT, categoryNames: ['Ăn uống', 'Di chuyển'], requestId: 'eval' },
-      { gateway, registry },
+      {
+        message,
+        history,
+        previousDomains,
+        ctx: EVAL_CONTEXT,
+        categoryNames: ['Ăn uống', 'Di chuyển'],
+        requestId: 'eval',
+        spans,
+      },
+      {
+        gateway: {
+          generate: (request, ...rest) =>
+            gateway.generate({ ...request, feature: 'eval' }, ...rest),
+        },
+        registry,
+      },
     )) {
       if (event.type === 'answer') outcome = trace = event.outcome;
       else if (event.type === 'fallback') {
@@ -222,15 +316,23 @@ export async function runLane(
     if (trace.usage?.estimatedNeurons !== undefined) {
       report.estimatedNeurons = (report.estimatedNeurons ?? 0) + trace.usage.estimatedNeurons;
     }
-    return { outcome, rejected, latencyMs: Date.now() - startedAt, routing: trace.routing };
+    return {
+      outcome,
+      rejected,
+      latencyMs: Date.now() - startedAt,
+      routing: trace.routing,
+      issues: trace.verification?.issues ?? [],
+      routerSource: spans.routerSource,
+    };
   };
 
-  for (const [index, { message, tools }] of cases.entries()) {
-    let result = await ask(message);
+  for (const [index, question] of cases.entries()) {
+    const { message, tools } = question;
+    let result = await ask(question);
     const limited = /rate_limited|cooldown/.test(result.routing?.fallbackReason ?? '');
     if (!result.outcome && !result.rejected && limited) {
       await new Promise((resolve) => setTimeout(resolve, waitMs));
-      result = await ask(message);
+      result = await ask(question);
     }
     const { outcome, rejected } = result;
     if (!outcome && !rejected) {
@@ -243,6 +345,8 @@ export async function runLane(
       continue;
     }
     report.latencyMs += result.latencyMs;
+    report.routerSources[result.routerSource] =
+      (report.routerSources[result.routerSource] ?? 0) + 1;
     const used = outcome?.toolsUsed ?? [];
     const correct =
       tools.length > 0
@@ -253,6 +357,7 @@ export async function runLane(
     if (rejected || outcome?.verification) {
       report.verified += 1;
       if (outcome?.verification?.status === 'passed') report.verifiedFirstTime += 1;
+      if (!result.issues.includes('ENTITY_AMOUNT_MISMATCH')) report.entityBound += 1;
     }
   }
   return report;

@@ -1,6 +1,7 @@
 # Audit kiến trúc AI của FinMate: tóm tắt
 
 > Ngày 24/12/2026. Nhánh `feat/next-phase-phase-a`, commit `4cfbbf8` cộng thay đổi chưa commit.
+> **Cập nhật 25/12/2026:** các vấn đề P0 trong bảng bên dưới đã được sửa, và F-11, F-17, F-26, F-29 cũng vậy. Nội dung còn lại là ảnh chụp lúc audit.
 > Phạm vi: chỉ đọc và phân tích. Không sửa code, cấu hình, database; không tích hợp Requesty; không gọi LLM thật.
 
 ## Kết luận

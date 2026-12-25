@@ -27,13 +27,50 @@ const CATEGORY_LABELS: Record<MemoryCategory, string> = {
   HABIT: 'Thói quen',
 };
 
+/** How long to remember; `keep` is the end date of the memory being edited. */
+type Expiry = 'never' | '7days' | '30days' | 'month' | 'keep';
+
 interface MemoryForm {
   key: string;
   value: string;
   category: MemoryCategory;
+  expiry: Expiry;
+  currentExpiresAt: string | null;
 }
 
-const EMPTY_FORM: MemoryForm = { key: '', value: '', category: 'PREFERENCE' };
+const EMPTY_FORM: MemoryForm = {
+  key: '',
+  value: '',
+  category: 'PREFERENCE',
+  expiry: 'never',
+  currentExpiresAt: null,
+};
+
+/** The midnight that ends the last day a memory is used. */
+function expiresAtOf({ expiry, currentExpiresAt }: MemoryForm): string | null {
+  const now = new Date();
+  const [year, month, day] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  switch (expiry) {
+    case 'never':
+      return null;
+    case '7days':
+      return new Date(year, month, day + 8).toISOString();
+    case '30days':
+      return new Date(year, month, day + 31).toISOString();
+    case 'month':
+      return new Date(year, month + 1, 1).toISOString();
+    case 'keep':
+      return currentExpiresAt;
+  }
+}
+
+const dayFormatter = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+/** The last day it counts: an end at midnight belongs to the day before. */
+const lastDay = (expiresAt: string) => dayFormatter.format(Date.parse(expiresAt) - 1);
 
 /** What Milo remembers: view, add, edit and delete. Nothing here is written without a click. */
 export function MemoryDialog({ onClose }: { onClose: () => void }) {
@@ -52,8 +89,11 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
     setEditing(false);
   };
   const save = useMutation({
-    mutationFn: (body: MemoryForm) =>
-      apiRequest<MemoryDto>('/ai/memories', { method: 'PUT', body }),
+    mutationFn: (memory: MemoryForm) => {
+      const { key, value, category } = memory;
+      const body = { key, value, category, expiresAt: expiresAtOf(memory) };
+      return apiRequest<MemoryDto>('/ai/memories', { method: 'PUT', body });
+    },
     onSuccess: () => {
       reset();
       return refresh();
@@ -109,17 +149,34 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
                 <div className="min-w-0 flex-1 break-words text-[12.5px]">
                   <p className="font-semibold text-navy-950">
                     {memory.key}{' '}
-                    <span className="font-normal text-text-secondary">
-                      · {CATEGORY_LABELS[memory.category]}
-                    </span>
+                    {memory.defaultAccountRule ? (
+                      <span className="rounded-control bg-info-bg px-1.5 py-0.5 text-[11px] font-medium text-info-text">
+                        Quy tắc mặc định
+                      </span>
+                    ) : (
+                      <span className="font-normal text-text-secondary">
+                        · {CATEGORY_LABELS[memory.category]}
+                      </span>
+                    )}
                   </p>
                   <p className="text-text-secondary">{memory.value}</p>
+                  {memory.expiresAt ? (
+                    <p className="text-[12px] text-text-secondary">
+                      Nhớ đến hết {lastDay(memory.expiresAt)}
+                    </p>
+                  ) : null}
                 </div>
                 <button
                   type="button"
                   aria-label={`Sửa ghi nhớ ${memory.key}`}
                   onClick={() => {
-                    setForm({ key: memory.key, value: memory.value, category: memory.category });
+                    setForm({
+                      key: memory.key,
+                      value: memory.value,
+                      category: memory.category,
+                      expiry: memory.expiresAt ? 'keep' : 'never',
+                      currentExpiresAt: memory.expiresAt,
+                    });
                     setEditing(true);
                   }}
                   className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
@@ -182,6 +239,22 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
               placeholder="Ăn uống thì trừ vào ví MoMo"
               onChange={(event) => setForm({ ...form, value: event.target.value })}
             />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-expiry`}>Thời hạn</Label>
+            <Select
+              id={`${id}-expiry`}
+              value={form.expiry}
+              onChange={(event) => setForm({ ...form, expiry: event.target.value as Expiry })}
+            >
+              {form.currentExpiresAt ? (
+                <option value="keep">Giữ nguyên, đến hết {lastDay(form.currentExpiresAt)}</option>
+              ) : null}
+              <option value="never">Không hết hạn</option>
+              <option value="7days">7 ngày</option>
+              <option value="30days">30 ngày</option>
+              <option value="month">Cuối tháng</option>
+            </Select>
           </div>
           {replaces ? (
             <p role="status" className="text-[12px] text-warning-text">

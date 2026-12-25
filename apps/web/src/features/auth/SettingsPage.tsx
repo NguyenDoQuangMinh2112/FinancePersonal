@@ -14,6 +14,7 @@ import { PageGuide } from '@/components/ui/page-guide';
 import { Select } from '@/components/ui/select';
 import { todayDateKey } from '@/features/calendar/date-utils';
 import { shellData } from '@/features/dashboard/shell-data';
+import { AiPrivacyCard } from '@/features/milo-chat/AiPrivacyNotice';
 import { AppearanceTab } from '@/features/settings/AppearanceTab';
 import { CategoriesTab } from '@/features/settings/CategoriesTab';
 import { NotificationsTab } from '@/features/settings/NotificationsTab';
@@ -44,7 +45,7 @@ const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
 const SETTINGS_GUIDE_STEPS = [
   'Hồ sơ: tên hiển thị, ngày sinh và múi giờ. Có ngày sinh, Milo tự thêm sinh nhật vào lịch. Múi giờ quyết định “hôm nay” khi FinMate tính số liệu tháng và ngày đến hạn.',
   'Giao diện: chế độ sáng, tối hoặc theo thiết bị, và màu chủ đạo. Lựa chọn áp dụng ngay và lưu theo tài khoản của bạn.',
-  'Bảo mật: đổi mật khẩu, hoặc đăng xuất khỏi mọi thiết bị nếu nghi tài khoản bị người khác dùng.',
+  'Bảo mật: đổi mật khẩu, đăng xuất khỏi mọi thiết bị nếu nghi tài khoản bị người khác dùng, và xem Milo gửi gì cho dịch vụ AI.',
   'Danh mục: các nhóm thu và chi để phân loại giao dịch, lập ngân sách và xem báo cáo theo danh mục.',
   'Giao dịch định kỳ: khoản lặp lại như lương, tiền nhà; FinMate tự ghi giao dịch vào ngày đến hạn.',
   'Thông báo: chọn kênh nhận nhắc nhở ngoài ứng dụng (Web Push, Email, Zalo), giờ yên tĩnh và email báo cáo.',
@@ -477,6 +478,8 @@ function SecurityPanel({ onSaved }: { onSaved: (message: string) => void }) {
           </div>
         )}
       </section>
+
+      <AiPrivacyCard className="xl:col-span-2" />
     </div>
   );
 }

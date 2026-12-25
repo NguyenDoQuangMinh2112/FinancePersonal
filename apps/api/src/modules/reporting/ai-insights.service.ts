@@ -358,7 +358,12 @@ export class AiInsightsService {
 
     try {
       const outcome = await this.llm.generate(
-        { system, messages: [{ role: 'user', content: data }], tools: [] },
+        {
+          feature: 'report_insights',
+          system,
+          messages: [{ role: 'user', content: data }],
+          tools: [],
+        },
         requestId,
       );
       if (outcome.provider === 'rules' || !outcome.turn?.text) return fallback;

@@ -9,20 +9,18 @@ export const AI_RATE_LIMIT_MESSAGE =
 const MINUTE_MS = 60_000;
 
 /**
- * Per-user AI rate-limit rules, driven by `AI_RATE_LIMIT_MAX` /
- * `AI_RATE_LIMIT_WINDOW_MINUTES` (default 30 requests / 15 minutes). Shared by
- * `POST /ai/chat/stream` and `POST /events/ai-plan-holiday` so one free-tier
- * budget covers every LLM-backed endpoint.
+ * Per-user AI rate limit, driven by `AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MINUTES` (default
+ * 30 requests / 15 minutes). One bucket for chat, report insights, budget suggestions, shopping
+ * verdicts and the holiday planner: they all spend the same free-tier quota.
  */
 export function aiRateLimitRules(
   config: Pick<ConfigService<AppEnv, true>, 'get'>,
-  bucket: string,
 ): RateLimitRule[] {
   const limit = config.get('AI_RATE_LIMIT_MAX', { infer: true });
   const windowMinutes = config.get('AI_RATE_LIMIT_WINDOW_MINUTES', { infer: true });
   return [
     {
-      bucket,
+      bucket: 'ai:user',
       limit,
       windowMs: windowMinutes * MINUTE_MS,
       message: AI_RATE_LIMIT_MESSAGE,

@@ -36,10 +36,24 @@ export type LlmMessage =
   | { role: 'assistant'; content: string; toolCalls?: LlmToolCall[] }
   | { role: 'tool'; toolCallId: string; name: string; content: string };
 
+/** What a gateway call is for; logged so tokens can be added up per feature. */
+export type LlmFeature =
+  | 'milo_chat'
+  | 'intent_classify'
+  | 'conversation_title'
+  | 'report_insights'
+  | 'budget_suggest'
+  | 'shopping_evaluate'
+  | 'holiday_plan'
+  | 'eval';
+
 export interface LlmChatRequest {
+  feature: LlmFeature;
   system: string;
   messages: LlmMessage[];
   tools: LlmToolSpec[];
+  /** Length of the visible answer, for calls that need far less than a chat turn. */
+  maxTokens?: number;
 }
 
 /** Tokens one provider call used, as the provider reported them (reasoning counts as output). */

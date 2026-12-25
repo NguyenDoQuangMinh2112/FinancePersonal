@@ -1,5 +1,5 @@
 import { httpErrorFrom, type LlmHttpError } from './llm-errors';
-import { callOpenAiCompatible, MAX_COMPLETION_TOKENS } from './openai-compatible';
+import { callOpenAiCompatible, completionLimit } from './openai-compatible';
 import type { LlmChatRequest, LlmTurnResult, LlmUsage } from './types';
 
 export const CLOUDFLARE_DEFAULT_CHAT_MODEL = '@cf/zai-org/glm-4.7-flash';
@@ -49,7 +49,7 @@ export async function callCloudflare(
     params: {
       model,
       temperature: 0.4,
-      max_completion_tokens: MAX_COMPLETION_TOKENS,
+      max_completion_tokens: completionLimit(request, !model.includes('/glm-')),
       // GLM thinks by default, which spends neurons and the token budget before the answer.
       ...(model.includes('/glm-') ? { chat_template_kwargs: { enable_thinking: false } } : {}),
     },

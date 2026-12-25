@@ -99,7 +99,9 @@ export const envSchema = z.object({
   // provider's quota is temporarily exhausted. "rules" makes no AI network call at all.
   MILO_LLM_PROVIDER: z.enum(['auto', ...LLM_PROVIDER_NAMES]).default('auto'),
   MILO_LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(12_000),
-  // Free-tier protection for AI endpoints (chat stream + AI holiday planner), per user.
+  // Whole Milo chat turn, every LLM and tool step included; then it answers with what it has.
+  AI_TURN_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(30_000).default(25_000),
+  // Free-tier protection, per user: one budget shared by every AI endpoint.
   AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(30),
   AI_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1_440).default(15),
   // Notification + Email Digest scheduler tick in minutes (unset: 5 and 15). Dividing 60 keeps the

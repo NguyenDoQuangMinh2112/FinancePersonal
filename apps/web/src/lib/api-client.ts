@@ -183,6 +183,8 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   ATTACHMENT_TYPE_NOT_ALLOWED: 'Chỉ hỗ trợ tệp JPEG, PNG, WebP hoặc PDF.',
   ATTACHMENT_LIMIT_REACHED: 'Mỗi mục chỉ có tối đa 5 tệp đính kèm.',
   MEMORY_LIMIT_REACHED: 'Milo đã ghi nhớ tối đa 200 mục. Hãy xoá bớt rồi thử lại.',
+  MEMORY_SENSITIVE_DATA:
+    'Milo không ghi nhớ số thẻ, số CCCD, mật khẩu, mã PIN hay OTP. Hãy bỏ phần đó rồi lưu lại.',
   UNSUPPORTED_MEDIA_TYPE: 'Nội dung tệp không khớp với định dạng cho phép.',
   INTERNAL_ERROR: 'Máy chủ gặp sự cố. Vui lòng thử lại sau ít phút.',
 };

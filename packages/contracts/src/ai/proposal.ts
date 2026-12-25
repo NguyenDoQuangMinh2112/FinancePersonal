@@ -23,6 +23,18 @@ export const ActionProposalSchema = z.object({
 export type ActionProposalDto = z.infer<typeof ActionProposalSchema>;
 
 /**
+ * In a `create_transaction` payload when the wallet the user named is not one of theirs (or fits
+ * several): the payload's account is only a stand-in to change. Dropped when the user approves.
+ */
+export const accountMatchWarningSchema = z.object({
+  requestedAccountName: z.string(),
+  /** Every active account, or the ones the name fits when `ambiguous`. */
+  availableAccountNames: z.array(z.string()),
+  reason: z.enum(['not_found', 'ambiguous']),
+});
+export type AccountMatchWarning = z.infer<typeof accountMatchWarningSchema>;
+
+/**
  * Payload of an L2 `create_event` proposal: a single all-day calendar event.
  * `date` is a local `YYYY-MM-DD` day; `estimatedCost` is the planned budget
  * (canonical 2-decimal money string, default "0.00").

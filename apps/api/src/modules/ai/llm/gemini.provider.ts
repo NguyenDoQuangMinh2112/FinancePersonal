@@ -1,5 +1,6 @@
 import { sanitizeSchemaForGemini } from '../tool-schema';
 import { httpErrorFrom, type LlmHttpError } from './llm-errors';
+import { completionLimit } from './openai-compatible';
 import { usageField, type LlmChatRequest, type LlmToolCall, type LlmTurnResult } from './types';
 
 /** Google's suggested replacement once gemini-2.5-flash was closed to new keys; GEMINI_MODEL overrides. */
@@ -104,7 +105,12 @@ export async function callGemini(
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: request.system }] },
     contents: toGeminiContents(request),
-    generationConfig: { temperature: 0.2 },
+    generationConfig: {
+      temperature: 0.2,
+      ...(request.maxTokens !== undefined
+        ? { maxOutputTokens: completionLimit(request, true) }
+        : {}),
+    },
   };
   if (request.tools.length > 0) {
     body.tools = [

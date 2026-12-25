@@ -122,20 +122,45 @@ fallback replaces it. Percentages are checked too (as returned, or rounded to on
 exact sum or difference of two tool amounts is allowed. A new tool whose figures users should see must
 return them in its `content`/`fallbackText`/`uiPayload` (percentages under a `…Percent` key), or
 correct answers get replaced. The correction round is skipped when Groq reports too few tokens left.
+In chat an amount must also belong to the wallet, category or fund its clause names
+(`ENTITY_AMOUNT_MISMATCH`): names are read from `NAME_KEYS` fields of the tool's JSON `content`.
+Routing: `vn-intent-router.ts` keywords, then the previous turn's `domains`; only a message still on
+`general` costs one small call (`intent-classifier.ts`, no tools, 3 s, Cloudflare first), whose failure
+keeps the default tools. `spans.routerSource`/`routerMs` say which step decided.
+`domain/assistant/ai-eval-gate.spec.ts` guards all of this in `pnpm test` with a hostile fake model.
 Each turn stores `llmCalls`, `promptTokens`, `completionTokens`, `estimatedNeurons`, `fallbackChain`,
-`skippedProviders`, `fallbackReason`, `verification` and `requestId` in `ai_messages.metadata` and logs
-one PII-free `milo_turn` line.
+`skippedProviders`, `fallbackReason`, `verification`, `spans` (timings, parallel and deduped tool
+calls, `abortedBy`) and `requestId` in `ai_messages.metadata` and logs one PII-free `milo_turn` line.
+Turn runtime (`ai-orchestrator.service.ts` + `agent-loop.ts`): the user's message is saved before the
+LLM runs. The prompt gets up to 6 earlier messages (~600 tokens, `domain/assistant/conversation-history.ts`),
+defanged and never evidence for the verifier; a follow-up inherits the previous turn's `domains`. One
+`AbortSignal` runs from the controller to `fetch`: it fires when the client leaves (the response's
+`close`, not the request's; the answer and its proposals are dropped) or after `AI_TURN_TIMEOUT_MS`
+(the last tool's text or `rules` answers). Aborts never count against a provider. Two or more L0 calls
+run in parallel; any L1/L2 call keeps the batch sequential, and L2 ends the turn. A repeated call gets a
+short note instead of a second run. All P0 findings of `docs/ai-architecture-audit` are fixed.
+Every gateway request carries a `feature` (logged). The five AI endpoints share one per-user rate limit
+(`aiRateLimitRules`). What is sent to the LLM is disclosed in `features/milo-chat/AiPrivacyNotice.tsx`
+(`/assistant` banner, Settings → Bảo mật): update it when a prompt starts sending new data, and never
+put database ids in a prompt.
 `LlmGatewayService` tries providers in `LLM_FALLBACK_ORDER`; `ProviderCircuitBreaker` (in memory) skips
 one that is cooling down (429, daily quota, rejected key, repeated 5xx/timeout). Tool schemas go out
-through `compactToolSchema`: limits the server re-checks are not sent to the model.
+through `compactToolSchema`: limits the server re-checks are not sent to the model. Optional calls
+(titles, routing) skip a provider that reported fewer than 3,000 tokens left within the last minute.
+A proposal repeated with the same request id and payload returns the PENDING one instead of a new row.
 `ConversationTitleService` names a conversation after its first saved turn, unawaited: Requesty first,
 then the cascade. Requesty retains requests for 30 days, so it gets only the user's messages with
 amounts hidden, and it stays out of the default chat cascade. Until a title exists (or in `rules`
 mode) the API returns the user's first message as the title and leaves `ai_conversations.title` null.
 Milo's memory (`ai_memories`, `/ai/memories`, "Ghi nhớ" on `/assistant`) is written only by the user's
 own form or an approved `create_memory` proposal, never inferred from chat. At most 8 memories enter the
-prompt, inside `<user_memory>`; above 8 they are ranked by Cloudflare embeddings + pgvector, or by
-keywords when embeddings are unavailable. `embedding` is a `vector` column: raw SQL only.
+prompt, inside `<user_memory>`; above 8 they are ranked by Cloudflare embeddings + pgvector (cosine
+distance ≤ 0.55, related `RULE`s kept), or by keywords when embeddings are unavailable. `embedding` is a
+`vector` column: raw SQL only. A memory past `expires_at` counts as gone and the notification clean-up
+deletes it. Card numbers, citizen ids, passwords, PINs and OTPs are refused (`MEMORY_SENSITIVE_DATA`).
+A `RULE` such as "ăn uống trừ MoMo" sets the default wallet of a drafted expense; it is parsed from the
+text on read (`default-account-rule.ts`), so there is no column for it. A wallet the user names that
+does not exist becomes `accountMatchWarning` on the proposal card.
 **`docs/BACKEND.md` lists several of these as "deferred" — that doc is stale; trust
 `apps/api/src/modules/*` and `apps/api/prisma/schema.prisma` over the prose docs for what is
 actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout status.**
@@ -215,11 +240,13 @@ straight to the deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-
 change over time; so do `CLOUDFLARE_CHAT_MODEL`, `CLOUDFLARE_EMBEDDING_MODEL`, `MISTRAL_MODEL` and
 `CLOUDFLARE_REASONING_MODEL` (eval only). Cloudflare is called directly, never through an AI Gateway
 with logging or caching; `MISTRAL_API_KEY` is for chat only, never Mistral OCR. `LLM_FALLBACK_ORDER`
-(default `groq,cloudflare,mistral,gemini,openrouter,rules`) orders the cascade.
+(default `groq,cloudflare,mistral,gemini,openrouter,rules`) orders the cascade; production should use
+`groq,cloudflare,rules`, because the other free tiers may train on what they receive.
 `MILO_LLM_PROVIDER` (`auto`, a provider name or `rules`, default `auto`) forces a single step instead
 of that cascade (e2e tests force
 `rules`: deleting the API keys from `process.env` is not enough, `ConfigModule` reloads them from
-`.env`); `MILO_LLM_TIMEOUT_MS` (default `12000`) bounds each provider call. Notification channels
+`.env`); `MILO_LLM_TIMEOUT_MS` (default `12000`) bounds each provider call and `AI_TURN_TIMEOUT_MS`
+(default `25000`, max `30000`) a whole chat turn. Notification channels
 are off unless enabled server-side: `NOTIFY_WEB_PUSH_ENABLED` + `VAPID_*`, `NOTIFY_EMAIL_ENABLED` +
 `EMAIL_PROVIDER` (`resend` works; `smtp` reports the provider as unavailable) + `EMAIL_FROM` +
 `RESEND_API_KEY`, `NOTIFY_ZALO_ENABLED` + `ZALO_*` (not functional yet: the link step calls the OA

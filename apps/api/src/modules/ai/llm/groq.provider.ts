@@ -1,4 +1,4 @@
-import { callOpenAiCompatible, MAX_COMPLETION_TOKENS } from './openai-compatible';
+import { callOpenAiCompatible, completionLimit } from './openai-compatible';
 import type { LlmChatRequest, LlmTurnResult } from './types';
 
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
@@ -18,7 +18,7 @@ export async function callGroq(
     params: {
       model,
       temperature: 0.6,
-      max_completion_tokens: MAX_COMPLETION_TOKENS,
+      max_completion_tokens: completionLimit(request, true),
       // gpt-oss only: "low" keeps tool selection cheap/fast; "none" is not supported.
       reasoning_effort: 'low',
       // Never surface gpt-oss's internal reasoning/chain-of-thought to the user or logs.

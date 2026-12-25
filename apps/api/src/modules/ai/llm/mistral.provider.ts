@@ -1,4 +1,4 @@
-import { callOpenAiCompatible, MAX_COMPLETION_TOKENS } from './openai-compatible';
+import { callOpenAiCompatible, completionLimit } from './openai-compatible';
 import type { LlmChatRequest, LlmMessage, LlmTurnResult } from './types';
 
 // Chat only. MISTRAL_API_KEY must not be wired to the Mistral OCR API: Free mode excludes it.
@@ -56,7 +56,7 @@ export async function callMistral(
     apiKey,
     request: { ...request, messages: normalizeMistralMessages(request.messages) },
     signal,
-    params: { model, temperature: 0.4, max_tokens: MAX_COMPLETION_TOKENS },
+    params: { model, temperature: 0.4, max_tokens: completionLimit(request) },
   });
   return turn;
 }

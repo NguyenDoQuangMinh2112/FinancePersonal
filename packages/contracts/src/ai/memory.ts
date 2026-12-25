@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoTimestampSchema } from '../events';
 
 /** What Milo remembers about a user, always with their consent (`/ai/memories`). */
 
@@ -26,8 +27,18 @@ export const saveMemorySchema = z.object({
   key: singleLine(MEMORY_KEY_MAX_CHARS),
   value: singleLine(MEMORY_VALUE_MAX_CHARS),
   category: memoryCategorySchema.default('PREFERENCE'),
+  /** The memory stops being used from this moment; left out or null = no end. */
+  expiresAt: isoTimestampSchema.nullable().optional(),
 });
 export type SaveMemoryInput = z.infer<typeof saveMemorySchema>;
+
+/** A `RULE` memory Milo's tools can apply themselves: this spending is paid from that account. */
+export interface DefaultAccountRule {
+  type: 'DEFAULT_ACCOUNT_FOR_CATEGORY';
+  /** Lowercase, without diacritics. */
+  categoryKeyword: string;
+  accountKeyword: string;
+}
 
 export interface MemoryDto {
   id: string;
@@ -36,6 +47,9 @@ export interface MemoryDto {
   category: MemoryCategory;
   source: MemorySource;
   consentAt: string;
+  expiresAt: string | null;
+  /** Set when Milo applies this `RULE` when it drafts a transaction. */
+  defaultAccountRule: DefaultAccountRule | null;
   createdAt: string;
   updatedAt: string;
 }

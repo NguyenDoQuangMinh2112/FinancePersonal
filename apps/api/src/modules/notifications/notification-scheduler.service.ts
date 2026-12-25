@@ -5,7 +5,7 @@ import { NotificationEngineService } from './notification-engine.service';
 /**
  * Deterministic notification job, every SCHEDULER_INTERVAL_MINUTES (default 5): event reminders,
  * shopping due, goal deadlines, bounded delivery retries and clean-up (60-day notifications,
- * expired Zalo states, event-draft expiry + 30-day purge).
+ * expired Zalo states, event-draft expiry + 30-day purge, expired Milo memories).
  */
 @Injectable()
 export class NotificationSchedulerService implements OnModuleInit, OnModuleDestroy {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { routeVnIntent } from '../../../domain/assistant/vn-intent-router';
 import type { LlmGenerateOutcome, LlmRouting } from '../llm/types';
 import { createMockRegistry, EVAL_CASES, runLane } from './eval-llm';
 
@@ -26,15 +27,34 @@ const failed = (reason: string): LlmGenerateOutcome => ({
 });
 
 describe('eval:llm', () => {
-  it.each(EVAL_CASES.map((item) => [item.message, item.tools] as const))(
-    'is winnable: the router offers the expected tool for "%s"',
-    (message, tools) => {
+  const routed = EVAL_CASES.map((item) => ({
+    ...item,
+    route: routeVnIntent(item.message, item.previousDomains),
+  }));
+  const isAmbiguous = ({ route, tools }: (typeof routed)[number]) =>
+    route.domains.includes('general') && tools.length > 0;
+
+  it.each(routed.filter((item) => !isAmbiguous(item)))(
+    'is winnable: the router offers the expected tool for "$message"',
+    ({ route, tools }) => {
       const offered = createMockRegistry()
-        .selectForIntent(message)
+        .selectByName(route.toolNames)
         .map((tool) => tool.name);
       expect(offered).toEqual(expect.arrayContaining(tools.slice(0, 1)));
     },
   );
+
+  it('has five follow-ups and five questions only the classifier can place', () => {
+    expect(EVAL_CASES.filter((item) => item.history)).toHaveLength(5);
+    const ambiguous = routed.filter(isAmbiguous);
+    expect(ambiguous).toHaveLength(5);
+    const known = new Set(
+      createMockRegistry()
+        .list()
+        .map((tool) => tool.name),
+    );
+    expect(ambiguous.flatMap(({ tools }) => tools).filter((tool) => !known.has(tool))).toEqual([]);
+  });
 
   it('scores tools, first-time verification, tokens and errors', async () => {
     const outcomes = [
@@ -63,6 +83,8 @@ describe('eval:llm', () => {
       correctTools: 2,
       verified: 3,
       verifiedFirstTime: 2,
+      entityBound: 3,
+      routerSources: { keyword: 3 },
       promptTokens: 600,
       completionTokens: 60,
       estimatedNeurons: 9,

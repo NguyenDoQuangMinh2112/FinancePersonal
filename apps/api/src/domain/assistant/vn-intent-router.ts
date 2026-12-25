@@ -31,6 +31,8 @@ export type AssistantDomain =
 export interface VnIntentRoute {
   domains: AssistantDomain[];
   toolNames: string[];
+  /** Set when a follow-up took its domains from the previous turn. */
+  inherited?: true;
 }
 
 /** Hard cap of tool schemas advertised per turn (Free Tier token budget). */
@@ -365,6 +367,25 @@ const META_PHRASES = [
   'milo lam duoc gi',
 ];
 
+/**
+ * Follow-ups that lean on the previous turn: "còn tháng trước thì sao?", "chi tiết hơn đi",
+ * "thế còn ví kia?", "so với tuần trước?". Only read when the message names no domain itself.
+ */
+const FOLLOW_UP_PATTERN = new RegExp(
+  '(?:^|[^a-z0-9])(?:' +
+    [
+      'thi sao',
+      '(?:chi tiet|cu the|ro|ky) hon',
+      '(?:noi|xem|giai thich|liet ke) them',
+      '(?:vi|cai|khoan|muc|quy|tai khoan|su kien|danh muc|viec) (?:kia|do|ay|nay)',
+      'tuong tu',
+    ].join('|') +
+    ')(?![a-z0-9])|^(?:(?:the|vay|va|roi) )?con [a-z0-9]|^(?:tai|vi) sao|^sao (?:vay|the|lai)|^so (?:sanh )?voi ',
+);
+
+/** "so với tuần trước?" matches `reports` on its own, yet what it compares is in the last turn. */
+const BARE_COMPARISON_PATTERN = /^so (?:sanh )?voi /;
+
 function hasPhrase(normalized: string, phrase: string): boolean {
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:^|[^a-z0-9])${escaped}(?![a-z0-9])`).test(normalized);
@@ -374,13 +395,37 @@ function hasAnyPhrase(normalized: string, phrases: readonly string[]): boolean {
   return phrases.some((phrase) => hasPhrase(normalized, phrase));
 }
 
+/** Each domain's primary tool first, so the cap only ever drops secondary tools. */
+function interleavePacks(packs: ReadonlyArray<readonly string[]>): string[] {
+  const tools: string[] = [];
+  for (let i = 0; packs.some((pack) => i < pack.length); i += 1) {
+    for (const pack of packs) {
+      const tool = pack[i];
+      if (tool) tools.push(tool);
+    }
+  }
+  return tools;
+}
+
+/** The route for domains picked some other way than by keywords (the LLM classifier). */
+export function routeForDomains(domains: readonly AssistantDomain[]): VnIntentRoute {
+  const tools = interleavePacks(domains.map((domain) => DOMAIN_TOOL_PACKS[domain]));
+  return { domains: [...domains], toolNames: [...new Set(tools)].slice(0, MAX_TOOLS_PER_TURN) };
+}
+
 /**
  * Multi-intent messages get the union of their domain packs (capped at
  * MAX_TOOLS_PER_TURN). Keeps the amount rules: a single parsable amount without
  * lookup/estimate intent adds `propose_transaction`; "1 triệu dùng cho việc gì"
  * narrows the ledger to `get_transactions`. Greetings get no tools.
+ *
+ * `previousDomains` are the last turn's (read from stored JSON, so any string): a follow-up that
+ * names no domain of its own inherits them.
  */
-export function routeVnIntent(message: string): VnIntentRoute {
+export function routeVnIntent(
+  message: string,
+  previousDomains: readonly string[] = [],
+): VnIntentRoute {
   // Unsupported writes (delete/edit/transfer/goal contribution/refund) must never be
   // advertised a propose_transaction(s) tool; answer deterministically before parsing.
   if (detectUnsupportedWriteIntent(message)) {
@@ -413,6 +458,20 @@ export function routeVnIntent(message: string): VnIntentRoute {
     matched.unshift('goals_savings');
   }
   if (isEstimate && !matched.includes('budget')) matched.unshift('budget');
+  let inherited = false;
+  if (
+    !hasAmount &&
+    !isMultiItem &&
+    (matched.length === 0 || BARE_COMPARISON_PATTERN.test(normalized)) &&
+    FOLLOW_UP_PATTERN.test(normalized)
+  ) {
+    for (const [domain] of DOMAIN_PHRASES) {
+      if (previousDomains.includes(domain) && !matched.includes(domain)) {
+        matched.push(domain);
+        inherited = true;
+      }
+    }
+  }
   const isEventDraft = hasVnEventDraftIntent(message);
   if (isEventDraft && !matched.includes('events_holidays')) matched.unshift('events_holidays');
   // A dated event declaration ("sinh nhật người yêu vào ngày 18 tháng 6 2027") is a
@@ -461,18 +520,16 @@ export function routeVnIntent(message: string): VnIntentRoute {
     if (domain === 'ledger' && isAmountLookup) continue;
     packs.push(DOMAIN_TOOL_PACKS[domain]);
   }
-  // Each domain's primary tool first, so the cap only ever drops secondary tools.
-  for (let i = 0; packs.some((pack) => i < pack.length); i += 1) {
-    for (const pack of packs) {
-      const tool = pack[i];
-      if (tool) tools.push(tool);
-    }
-  }
+  tools.push(...interleavePacks(packs));
 
   if (domains.size === 0) {
     return hasAnyPhrase(normalized, META_PHRASES)
       ? { domains: ['meta'], toolNames: [] }
       : { domains: ['general'], toolNames: [...DOMAIN_TOOL_PACKS.general] };
   }
-  return { domains: [...domains], toolNames: [...new Set(tools)].slice(0, MAX_TOOLS_PER_TURN) };
+  return {
+    domains: [...domains],
+    toolNames: [...new Set(tools)].slice(0, MAX_TOOLS_PER_TURN),
+    ...(inherited ? { inherited: true } : {}),
+  };
 }

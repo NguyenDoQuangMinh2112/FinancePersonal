@@ -137,7 +137,7 @@ function makeRegistry() {
 }
 
 function selectedNames(registry: ToolRegistryService, message: string): string[] {
-  return registry.selectForIntent(message).map((tool) => tool.name);
+  return registry.selectByName(routeVnIntent(message).toolNames).map((tool) => tool.name);
 }
 
 describe('ToolRegistryService', () => {

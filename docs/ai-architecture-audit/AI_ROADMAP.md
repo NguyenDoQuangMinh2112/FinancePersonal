@@ -1,6 +1,7 @@
 # Lộ trình AI đề xuất
 
-> Toàn bộ nội dung file này là **đề xuất, chưa có trong code**. Mã `F-xx`: [TECHNICAL_ASSESSMENT.md](TECHNICAL_ASSESSMENT.md#2-sổ-phát-hiện).
+> **Cập nhật 25/12/2026:** toàn bộ P0 đã có trong code, cùng P1-3, P1-5, P1-9, P1-10 và phần "một bucket AI" của P1-4. Tool đọc chạy song song khi LLM gọi từ 2 tool trở lên. Đợt B cùng ngày thêm P1-1 (router lai), P1-6, P1-7, ghi nhớ có thời hạn, và phần luật của P1-2 (`ai-eval-gate.spec.ts` chạy trong CI). Các dòng còn lại vẫn là **đề xuất**; bảng giữ nguyên như lúc audit.
+> Mã `F-xx`: [TECHNICAL_ASSESSMENT.md](TECHNICAL_ASSESSMENT.md#2-sổ-phát-hiện).
 > Độ phức tạp: **Thấp** sửa trong một vài file; **Trung bình** chạm nhiều module hoặc cần test mới đáng kể; **Cao** cần thiết kế, migration hoặc hạ tầng mới.
 
 ## Nguyên tắc chọn việc
