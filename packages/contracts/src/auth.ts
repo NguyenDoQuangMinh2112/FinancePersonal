@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { birthDateSchema } from './dates';
 
 /** Authentication and profile contracts (docs/API_SPECIFICATION.md §2). */
 
@@ -43,10 +44,29 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const APPEARANCE_MODES = ['light', 'dark', 'system'] as const;
+export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
+
+/** Each id has a `[data-accent='…']` block in `apps/web/src/styles/index.css`. */
+export const ACCENT_COLORS = ['blue', 'indigo', 'teal', 'plum', 'pink', 'graphite'] as const;
+export type AccentColor = (typeof ACCENT_COLORS)[number];
+
+export const appearanceSchema = z.object({
+  mode: z.enum(APPEARANCE_MODES),
+  accent: z.enum(ACCENT_COLORS),
+});
+export type Appearance = z.infer<typeof appearanceSchema>;
+
+/** Same values as the column defaults of `users.theme_mode` and `users.accent_color`. */
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'system', accent: 'blue' };
+
 export const updateProfileSchema = z.object({
   displayName: z.string().trim().min(1).max(50).optional(),
   timezone: timezoneSchema.optional(),
   locale: authLocaleSchema.optional(),
+  /** `null` clears it; Milo then removes the upcoming "Sinh nhật của bạn" events. */
+  birthDate: birthDateSchema.nullable().optional(),
+  appearance: appearanceSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
@@ -72,6 +92,9 @@ export interface UserDto {
   displayName: string;
   timezone: string;
   locale: string;
+  /** `YYYY-MM-DD`, or `null` when the user has not entered one. */
+  birthDate: string | null;
+  appearance: Appearance;
   createdAt: string;
   updatedAt: string;
 }

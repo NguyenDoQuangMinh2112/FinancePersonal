@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CategoryDto,
@@ -6,16 +6,7 @@ import type {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from '@finmate/contracts';
-import {
-  Archive,
-  ArchiveRestore,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  Save,
-  Tag,
-  Trash2,
-} from 'lucide-react';
+import { Archive, ArchiveRestore, LoaderCircle, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
@@ -51,6 +42,9 @@ interface CategoryFormErrors {
 
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+/** Icon-only on phones and in the narrow two-column range; aria-label and title name the button. */
+const SECONDARY_LABEL = 'hidden sm:inline xl:hidden 2xl:inline';
+
 /** The colored icon tile of a category row; the form reuses it as a live preview. */
 function CategoryTile({
   icon,
@@ -67,16 +61,17 @@ function CategoryTile({
       aria-hidden="true"
       className={cn(
         'flex shrink-0 items-center justify-center rounded-inner border border-border text-base',
+        color && 'data-tint',
         className,
       )}
-      style={{ backgroundColor: color ? `${color}1f` : undefined, color: color ?? undefined }}
+      style={color ? ({ '--tint': color } as CSSProperties) : undefined}
     >
       {glyph ? (
         <CategoryIcon icon={glyph} />
       ) : (
         <span
           className="size-3 rounded-full"
-          style={{ backgroundColor: color ?? 'var(--blue-500)' }}
+          style={{ backgroundColor: color ?? 'var(--category-other)' }}
         />
       )}
     </span>
@@ -362,6 +357,9 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
     if (!showArchived && category.isArchived) return false;
     return true;
   });
+  const groups = (['EXPENSE', 'INCOME'] as const)
+    .map((kind) => ({ kind, items: visibleCategories.filter((item) => item.kind === kind) }))
+    .filter((group) => group.items.length > 0);
 
   const loading = categoriesQuery.isLoading;
   const loadError = categoriesQuery.isError
@@ -370,36 +368,26 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
 
   return (
     <div className="space-y-5">
-      <section
-        aria-labelledby="settings-categories-heading"
-        className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6"
-      >
+      {/* Heading and filter sit on the page; only the list below is a card. */}
+      <section aria-labelledby="settings-categories-heading">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-              aria-hidden="true"
-            >
-              <Tag className="size-[18px]" strokeWidth={2} />
-            </span>
-            <div>
-              <div className="flex items-center gap-1">
-                <h2
-                  id="settings-categories-heading"
-                  className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-                >
-                  Danh mục
-                </h2>
-                <InfoTooltip label="Giải thích: Mặc định, lưu trữ và xoá danh mục">
-                  Danh mục “Mặc định” có sẵn từ đầu: đổi được tên, biểu tượng, màu nhưng không lưu
-                  trữ hay xoá được. “Lưu trữ” để ngừng dùng danh mục cho giao dịch mới mà vẫn giữ
-                  lịch sử. Chỉ xoá được danh mục chưa được dùng ở đâu.
-                </InfoTooltip>
-              </div>
-              <p className="text-[12px] leading-4 text-text-secondary">
-                Quản lý danh mục thu nhập và chi tiêu dùng để phân loại giao dịch.
-              </p>
+          <div>
+            <div className="flex items-center gap-1">
+              <h2
+                id="settings-categories-heading"
+                className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+              >
+                Danh mục
+              </h2>
+              <InfoTooltip label="Giải thích: Mặc định, lưu trữ và xoá danh mục">
+                Danh mục “Mặc định” có sẵn từ đầu: đổi được tên, biểu tượng, màu nhưng không lưu trữ
+                hay xoá được. “Lưu trữ” để ngừng dùng danh mục cho giao dịch mới mà vẫn giữ lịch sử.
+                Chỉ xoá được danh mục chưa được dùng ở đâu.
+              </InfoTooltip>
             </div>
+            <p className="text-[12.5px] leading-5 text-text-secondary">
+              Quản lý danh mục thu nhập và chi tiêu dùng để phân loại giao dịch.
+            </p>
           </div>
           <Button type="button" onClick={() => setFormCategory(null)} className="w-full sm:w-auto">
             <Plus className="size-4" aria-hidden="true" />
@@ -407,11 +395,14 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
           </Button>
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1.5 sm:w-56">
-            <Label htmlFor="categories-kind-filter">Loại danh mục</Label>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="categories-kind-filter" className="shrink-0">
+              Loại danh mục
+            </Label>
             <Select
               id="categories-kind-filter"
+              wrapperClassName="w-36"
               value={kindFilter}
               onChange={(event) => {
                 setKindFilter(event.target.value as KindFilter);
@@ -422,14 +413,14 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
               <option value="EXPENSE">Chi tiêu</option>
             </Select>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm text-text-secondary">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-secondary lg:min-h-10">
             <input
               type="checkbox"
               checked={showArchived}
               onChange={(event) => {
                 setShowArchived(event.target.checked);
               }}
-              className="size-4 shrink-0 accent-[var(--blue-500)]"
+              className="size-4 shrink-0 accent-primary"
             />
             Hiện danh mục đã lưu trữ
           </label>
@@ -441,144 +432,129 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
       ) : loading ? (
         <DataLoadState loading label="Đang tải danh mục…" />
       ) : (
-        <section
-          aria-label="Danh sách danh mục"
-          className="rounded-card border border-border bg-card shadow-card"
-        >
+        <section aria-label="Danh sách danh mục" className="grid items-start gap-5 xl:grid-cols-2">
           {visibleCategories.length === 0 ? (
-            <div className="px-5 py-10 text-center">
+            <div className="rounded-card border border-border bg-card px-5 py-10 text-center xl:col-span-2">
               <p className="text-sm font-semibold text-navy-950">Không có danh mục nào</p>
               <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
                 Thử đổi bộ lọc hoặc thêm danh mục mới để bắt đầu phân loại giao dịch.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border">
-              {visibleCategories.map((category) => {
-                const archivePending =
-                  archiveMutation.isPending && archiveMutation.variables?.id === category.id;
-                return (
-                  <li
-                    key={category.id}
-                    className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-                  >
-                    <div className="flex min-w-0 items-start gap-3">
-                      <CategoryTile
-                        icon={category.icon}
-                        color={category.color}
-                        className="mt-0.5 size-9"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="break-words text-sm font-semibold text-navy-950">
-                            {category.name}
-                          </span>
-                          <span
-                            className={cn(
-                              'rounded-pill px-2 py-0.5 text-[11px] font-semibold',
-                              category.kind === 'INCOME'
-                                ? 'bg-success-bg text-success-text'
-                                : 'bg-warning-bg text-warning-text',
-                            )}
-                          >
-                            {categoryKindLabel(category.kind)}
-                          </span>
-                          {category.isSystem ? (
-                            <span
-                              title="Danh mục hệ thống"
-                              className="rounded-pill bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-text-secondary"
-                            >
-                              Mặc định
+            groups.map((group) => (
+              <div key={group.kind} className="rounded-card border border-border bg-card">
+                <h3 className="px-4 py-3 font-display text-[15px] font-bold text-navy-950 sm:px-5">
+                  {categoryKindLabel(group.kind)}
+                </h3>
+                <ul className="divide-y divide-border border-t border-border">
+                  {group.items.map((category) => {
+                    const archivePending =
+                      archiveMutation.isPending && archiveMutation.variables?.id === category.id;
+                    return (
+                      <li
+                        key={category.id}
+                        className="flex items-center justify-between gap-2 px-4 py-2 sm:px-5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <CategoryTile
+                            icon={category.icon}
+                            color={category.color}
+                            className="size-9"
+                          />
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="min-w-0 break-words text-sm font-semibold text-navy-950">
+                              {category.name}
                             </span>
-                          ) : null}
-                          {category.isArchived ? (
-                            <span className="rounded-pill bg-warning-bg px-2 py-0.5 text-[11px] font-medium text-warning-text">
-                              Đã lưu trữ
-                            </span>
-                          ) : null}
+                            {category.isSystem ? (
+                              <span
+                                title="Danh mục hệ thống"
+                                className="rounded-control border border-border px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                              >
+                                Mặc định
+                              </span>
+                            ) : null}
+                            {category.isArchived ? (
+                              <span className="rounded-control bg-warning-bg px-2 py-0.5 text-[11px] font-medium text-warning-text">
+                                Đã lưu trữ
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-text-tertiary">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span
-                              aria-hidden="true"
-                              className="size-3 rounded-full border border-border"
-                              style={{
-                                backgroundColor: category.color ?? 'var(--surface-track)',
-                              }}
-                            />
-                            {category.color ?? 'Chưa chọn màu'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Sửa danh mục ${category.name}`}
-                        onClick={() => setFormCategory(category)}
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                        Sửa
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-label={
-                          category.isArchived
-                            ? `Khôi phục danh mục ${category.name}`
-                            : `Lưu trữ danh mục ${category.name}`
-                        }
-                        title={
-                          category.isSystem
-                            ? 'Không thể lưu trữ danh mục mặc định của hệ thống.'
-                            : undefined
-                        }
-                        disabled={category.isSystem || archivePending}
-                        onClick={() => {
-                          archiveMutation.mutate({
-                            id: category.id,
-                            isArchived: !category.isArchived,
-                          });
-                        }}
-                      >
-                        {archivePending ? (
-                          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                        ) : category.isArchived ? (
-                          <ArchiveRestore className="size-4" aria-hidden="true" />
-                        ) : (
-                          <Archive className="size-4" aria-hidden="true" />
-                        )}
-                        {category.isArchived ? 'Khôi phục' : 'Lưu trữ'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="text-danger-text hover:bg-danger-bg"
-                        aria-label={`Xoá danh mục ${category.name}`}
-                        title={
-                          category.isSystem
-                            ? 'Không thể xoá danh mục mặc định của hệ thống.'
-                            : undefined
-                        }
-                        disabled={category.isSystem || deleteMutation.isPending}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setDeleteTarget(category);
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                        Xoá
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                        <div className="flex shrink-0 items-center lg:gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Sửa danh mục ${category.name}`}
+                            title="Sửa"
+                            onClick={() => setFormCategory(category)}
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                            <span className="hidden sm:inline">Sửa</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-label={
+                              category.isArchived
+                                ? `Khôi phục danh mục ${category.name}`
+                                : `Lưu trữ danh mục ${category.name}`
+                            }
+                            title={
+                              category.isSystem
+                                ? 'Không thể lưu trữ danh mục mặc định của hệ thống.'
+                                : category.isArchived
+                                  ? 'Khôi phục'
+                                  : 'Lưu trữ'
+                            }
+                            disabled={category.isSystem || archivePending}
+                            onClick={() => {
+                              archiveMutation.mutate({
+                                id: category.id,
+                                isArchived: !category.isArchived,
+                              });
+                            }}
+                          >
+                            {archivePending ? (
+                              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                            ) : category.isArchived ? (
+                              <ArchiveRestore className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Archive className="size-4" aria-hidden="true" />
+                            )}
+                            <span className={SECONDARY_LABEL}>
+                              {category.isArchived ? 'Khôi phục' : 'Lưu trữ'}
+                            </span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-danger-text hover:bg-danger-bg"
+                            aria-label={`Xoá danh mục ${category.name}`}
+                            title={
+                              category.isSystem
+                                ? 'Không thể xoá danh mục mặc định của hệ thống.'
+                                : 'Xoá'
+                            }
+                            disabled={category.isSystem || deleteMutation.isPending}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeleteTarget(category);
+                            }}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                            <span className={SECONDARY_LABEL}>Xoá</span>
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
           )}
         </section>
       )}

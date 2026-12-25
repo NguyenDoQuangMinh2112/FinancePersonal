@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { MailX } from 'lucide-react';
 import { BrandLogo } from '@/components/brand/BrandMark';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
@@ -37,17 +36,11 @@ export function EmailDigestUnsubscribePage() {
       <main className="mt-8 w-full max-w-md">
         <section
           aria-labelledby="unsubscribe-heading"
-          className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6"
+          className="rounded-card border border-border bg-card p-5 sm:p-6"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-10 items-center justify-center rounded-inner bg-info-bg text-primary"
-          >
-            <MailX className="size-5" strokeWidth={2} />
-          </span>
           <h1
             id="unsubscribe-heading"
-            className="mt-3 font-display text-[21px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
+            className="font-display text-[21px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
             Hủy nhận báo cáo qua email
           </h1>

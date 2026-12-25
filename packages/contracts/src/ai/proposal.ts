@@ -4,7 +4,7 @@ import { nonNegativeMoneyInputSchema } from '../money';
 
 /** L2-approval action proposals the Milo AI agent can create (docs: finmate_ai_agent_architecture_v2_0.md). */
 
-export const ACTION_TYPES = ['create_transaction', 'create_event'] as const;
+export const ACTION_TYPES = ['create_transaction', 'create_event', 'create_memory'] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 export const actionTypeSchema = z.enum(ACTION_TYPES);
 
@@ -39,8 +39,8 @@ export type CreateEventProposalPayload = z.infer<typeof createEventProposalPaylo
 
 /**
  * Optional edits the user made on the proposal card before clicking "Lưu".
- * The payload shape depends on the proposal's `actionType` (a transaction or
- * an event), so it is accepted as a loose record here and re-validated on the
+ * The payload shape depends on the proposal's `actionType` (a transaction, an
+ * event or a memory), so it is accepted as a loose record here and re-validated on the
  * server with that action's own schema before anything is written.
  */
 export const approveProposalSchema = z.object({

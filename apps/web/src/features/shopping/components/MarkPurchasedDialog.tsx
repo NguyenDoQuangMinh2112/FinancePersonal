@@ -322,8 +322,8 @@ export function MarkPurchasedDialog({
                       ? ` (${formatPercentDisplay(budgetAfter.utilizationPercent)})`
                       : ''}
                     {budgetAfter.remaining.startsWith('-')
-                      ? ` — vượt ${formatVndMoney(budgetAfter.remaining.slice(1))}.`
-                      : ` — còn ${formatVndMoney(budgetAfter.remaining)}.`}
+                      ? `, vượt ${formatVndMoney(budgetAfter.remaining.slice(1))}.`
+                      : `, còn ${formatVndMoney(budgetAfter.remaining)}.`}
                   </li>
                 ) : (
                   <li>

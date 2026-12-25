@@ -21,7 +21,7 @@ describe('monthly budget formatting', () => {
   it('formats and clamps percentages', () => {
     expect(formatPercentDisplay('83.3')).toBe('83,3%');
     expect(formatPercentDisplay('120.0')).toBe('120%');
-    expect(formatPercentDisplay(null)).toBe('—');
+    expect(formatPercentDisplay(null)).toBe('-');
     expect(clampPercent('120.0')).toBe(100);
     expect(clampPercent('-5')).toBe(0);
     expect(clampPercent(null)).toBe(0);

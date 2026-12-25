@@ -141,6 +141,3 @@ export const CALENDAR_VIEW_OPTIONS: ReadonlyArray<{ value: CalendarView; label: 
   { value: 'day', label: 'Ngày' },
   { value: 'agenda', label: 'Agenda' },
 ];
-
-/** The demo plan year follows the Dashboard preview (D16 reference). */
-export const PREVIEW_CALENDAR_MONTH = '2027-03';

@@ -1,14 +1,6 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Download,
-  FileText,
-  ImageIcon,
-  LoaderCircle,
-  Paperclip,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { Download, FileText, ImageIcon, LoaderCircle, Trash2, Upload } from 'lucide-react';
 import {
   ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
@@ -131,20 +123,12 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+      className="rounded-card border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-info-text"
-          >
-            <Paperclip className="size-[18px]" strokeWidth={2} />
-          </span>
-          <h2 id={headingId} className="font-display text-[16px] font-bold text-navy-950">
-            Tệp đính kèm
-          </h2>
-        </div>
+        <h2 id={headingId} className="font-display text-[16px] font-bold text-navy-950">
+          Tệp đính kèm
+        </h2>
         <Button
           type="button"
           variant="outline"
@@ -171,7 +155,7 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
       </div>
       <p id={hintId} className="mt-2 text-[11.5px] text-text-secondary">
         {`JPEG, PNG, WebP hoặc PDF · tối đa ${MAX_SIZE_LABEL} mỗi tệp · ${items.length}/${MAX_ATTACHMENTS_PER_OWNER} tệp`}
-        {full ? '. Đã đủ số tệp — xoá bớt một tệp để thêm tệp mới.' : ''}
+        {full ? '. Đã đủ số tệp, hãy xoá bớt một tệp để thêm tệp mới.' : ''}
       </p>
 
       {error ? (
@@ -187,28 +171,25 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
           {getApiErrorMessage(query.error, 'Không thể tải danh sách tệp đính kèm.')}{' '}
           <button
             type="button"
-            className="font-semibold underline"
+            className="min-h-11 font-semibold underline lg:min-h-10"
             onClick={() => void query.refetch()}
           >
             Thử lại
           </button>
         </AlertBanner>
       ) : items.length === 0 ? (
-        <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
+        <p className="mt-3 border-t border-border pt-3 text-[12.5px] leading-5 text-text-secondary">
           Chưa có tệp nào. Bạn có thể đính kèm hoá đơn, biên lai hoặc ảnh chụp.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-border">
+        <ul className="mt-3 divide-y divide-border border-t border-border">
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 py-2">
-              <span
-                aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-inner bg-surface-subtle text-text-secondary"
-              >
+              <span aria-hidden="true" className="shrink-0 text-text-secondary">
                 {item.mimeType === 'application/pdf' ? (
-                  <FileText className="size-4" />
+                  <FileText className="size-[18px]" />
                 ) : (
-                  <ImageIcon className="size-4" />
+                  <ImageIcon className="size-[18px]" />
                 )}
               </span>
               <span className="min-w-0 flex-1">

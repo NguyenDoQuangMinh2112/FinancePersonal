@@ -1,22 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import {
-  LoaderCircle,
-  Pencil,
-  PiggyBank,
-  Plus,
-  Sparkles,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { LoaderCircle, MessageCircle, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { BudgetDto, BudgetStatus } from '@finmate/contracts';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Modal } from '@/features/goals/components/Modal';
-import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { ApiError, apiRequest, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { BudgetAiSuggestModal } from './BudgetAiSuggestModal';
@@ -77,7 +68,7 @@ function StatusBadge({ status }: { status: BudgetStatus }) {
   return (
     <span
       className={cn(
-        'shrink-0 rounded-pill px-2 py-0.5 text-[11px] font-semibold',
+        'shrink-0 rounded-control px-2 py-0.5 text-[11px] font-semibold',
         STATUS_STYLES[status].badge,
       )}
     >
@@ -104,18 +95,33 @@ function UsageBar({
       aria-valuemax={100}
       aria-valuenow={value}
       aria-valuetext={formatPercentDisplay(percent)}
-      className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-surface-track"
+      className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-track"
     >
       <div
-        className={cn('h-full rounded-pill', STATUS_STYLES[status].bar)}
+        className={cn('h-full rounded-full', STATUS_STYLES[status].bar)}
         style={{ width: `${value}%` }}
       />
     </div>
   );
 }
 
+/** Figure label, with how the figure is computed behind an (i) button when given. */
+function FigureLabel({ label, info }: { label: string; info?: string }) {
+  return (
+    <p className="flex items-center gap-1 text-[12px] font-semibold text-text-secondary">
+      {label}
+      {/* -my-1: the 24px button must not make this label taller than its neighbours. */}
+      {info ? (
+        <InfoTooltip label={`Giải thích: ${label}`} className="-my-1">
+          {info}
+        </InfoTooltip>
+      ) : null}
+    </p>
+  );
+}
+
 /**
- * `/budgets?tab=monthly` — one category budget per month (docs/DESIGN_SYSTEM.md §9.6).
+ * `/budgets?tab=monthly`: one category budget per month (docs/DESIGN_SYSTEM.md §9.6).
  * Every amount, percentage and status comes from `GET /budgets`; the browser never
  * computes money. The period lives in `?year=&month=`.
  */
@@ -209,16 +215,10 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <BudgetPeriodPicker year={year} month={month} onChange={changePeriod} />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setAiSuggestOpen(true)}
-          className="gap-1.5"
-        >
-          <Sparkles className="size-4" aria-hidden="true" />
+        <Button type="button" variant="outline" onClick={() => setAiSuggestOpen(true)}>
+          <MessageCircle className="size-4" aria-hidden="true" />
           Milo gợi ý ngân sách
         </Button>
       </div>
@@ -233,17 +233,11 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
       ) : !budget ? (
         <section
           aria-labelledby="monthly-budget-empty-heading"
-          className="rounded-card border border-border bg-card px-5 py-8 text-center shadow-card sm:px-8"
+          className="rounded-card border border-border bg-card px-5 py-8 text-center sm:px-8"
         >
-          <span
-            aria-hidden="true"
-            className="mx-auto flex size-12 items-center justify-center rounded-inner bg-info-bg text-primary"
-          >
-            <PiggyBank className="size-6" strokeWidth={2} />
-          </span>
           <h2
             id="monthly-budget-empty-heading"
-            className="mt-3 font-display text-[19px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
+            className="font-display text-[19px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
             Chưa có ngân sách tháng {periodLabel}
           </h2>
@@ -265,32 +259,66 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
       ) : (
         <>
           {summary ? (
-            <section aria-label={`Tổng quan ngân sách tháng ${periodLabel}`} className="space-y-2">
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <SummaryTile label="Đã lên kế hoạch" value={formatMoneyDisplay(summary.planned)} />
-                <SummaryTile
-                  label="Thực tế"
-                  value={formatMoneyDisplay(summary.actual)}
-                  hint="Đã trừ hoàn tiền"
-                  info="Tổng khoản chi trong tháng ở các danh mục có trong ngân sách, đã trừ tiền được hoàn lại."
-                />
-                <SummaryTile
-                  label="Còn lại"
-                  value={formatMoneyDisplay(summary.remaining)}
-                  info="Đã lên kế hoạch − Thực tế. Số âm nghĩa là bạn đã chi vượt kế hoạch."
-                />
-                <SummaryTile
-                  label="Tỷ lệ sử dụng"
-                  value={formatPercentDisplay(summary.utilizationPercent)}
-                  hint={`Trạng thái: ${BUDGET_STATUS_LABELS[summary.status]}`}
-                  info="Thực tế ÷ Đã lên kế hoạch × 100. Dưới 80%: Ổn · từ 80% đến 100%: Gần giới hạn · trên 100%: Vượt."
-                  progress={{
-                    pct: clampPercent(summary.utilizationPercent),
-                    label: 'Tỷ lệ sử dụng ngân sách tháng',
-                  }}
-                />
+            <section
+              aria-label={`Tổng quan ngân sách tháng ${periodLabel}`}
+              className="rounded-card border border-border bg-card"
+            >
+              <div className="grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:divide-x md:divide-border">
+                <div className="p-4 sm:px-5 xl:grid xl:grid-cols-2 xl:items-center xl:gap-8">
+                  <div>
+                    <div className="flex items-center justify-between gap-3 xl:justify-start">
+                      <FigureLabel
+                        label="Còn lại"
+                        info="Đã lên kế hoạch − Thực tế. Số âm nghĩa là bạn đã chi vượt kế hoạch."
+                      />
+                      <StatusBadge status={summary.status} />
+                    </div>
+                    <p
+                      className={cn(
+                        'mt-1 font-display text-[28px] font-extrabold leading-9 tracking-[-0.02em] tabular-nums sm:text-[32px] sm:leading-10',
+                        isOverspent(summary.remaining) ? 'text-danger-text' : 'text-navy-950',
+                      )}
+                    >
+                      {formatMoneyDisplay(summary.remaining)}
+                    </p>
+                  </div>
+                  <div className="mt-2 xl:mt-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <FigureLabel
+                        label="Tỷ lệ sử dụng"
+                        info="Thực tế ÷ Đã lên kế hoạch × 100. Dưới 80%: Ổn · từ 80% đến 100%: Gần giới hạn · trên 100%: Vượt."
+                      />
+                      <p className="text-[13px] font-semibold text-navy-950 tabular-nums">
+                        {formatPercentDisplay(summary.utilizationPercent)}
+                      </p>
+                    </div>
+                    <UsageBar
+                      percent={summary.utilizationPercent}
+                      status={summary.status}
+                      label="Tỷ lệ sử dụng ngân sách tháng"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 divide-x divide-border border-t border-border md:border-t-0">
+                  <div className="px-4 py-3 sm:px-5 md:py-4">
+                    <FigureLabel label="Đã lên kế hoạch" />
+                    <p className="mt-1 font-display text-[17px] font-bold leading-6 text-navy-950 tabular-nums">
+                      {formatMoneyDisplay(summary.planned)}
+                    </p>
+                  </div>
+                  <div className="px-4 py-3 sm:px-5 md:py-4">
+                    <FigureLabel
+                      label="Thực tế"
+                      info="Tổng khoản chi trong tháng ở các danh mục có trong ngân sách, đã trừ tiền được hoàn lại."
+                    />
+                    <p className="mt-1 font-display text-[17px] font-bold leading-6 text-navy-950 tabular-nums">
+                      {formatMoneyDisplay(summary.actual)}
+                    </p>
+                    <p className="text-[11.5px] leading-4 text-text-secondary">Đã trừ hoàn tiền</p>
+                  </div>
+                </div>
               </div>
-              <p className="flex flex-wrap items-center gap-x-1 text-[12.5px] leading-5 text-text-secondary">
+              <p className="flex items-center gap-x-1 border-t border-border px-4 py-2.5 text-[12.5px] leading-5 text-text-secondary sm:px-5">
                 {hasUnbudgeted ? (
                   <>
                     <span>
@@ -313,27 +341,21 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
 
           <section
             aria-labelledby="monthly-budget-heading"
-            className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6"
+            className="rounded-card border border-border bg-card p-4 sm:p-5"
           >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <h2
-                  id="monthly-budget-heading"
-                  className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-                >
-                  Ngân sách tháng {periodLabel}
-                </h2>
-                <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary tabular-nums">
-                  Thực tế {formatMoneyDisplay(budget.totals.actual)} /{' '}
-                  {formatMoneyDisplay(budget.totals.planned)}
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="monthly-budget-heading"
+                className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+              >
+                Ngân sách tháng {periodLabel}
+              </h2>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={budget.totals.status} />
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="min-w-11"
                   onClick={() =>
                     openForm({
                       budgetId: budget.id,
@@ -345,52 +367,49 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   }
                 >
                   <Pencil className="size-4" aria-hidden="true" />
-                  Sửa
+                  <span className="max-sm:sr-only">Sửa</span>
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-danger-text hover:bg-danger-bg"
+                  className="min-w-11 text-danger-text hover:bg-danger-bg"
                   onClick={() => {
                     deleteMutation.reset();
                     setConfirmingDelete(true);
                   }}
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
-                  Xóa
+                  <span className="max-sm:sr-only">Xóa</span>
                 </Button>
               </div>
             </div>
 
-            <UsageBar
-              percent={budget.totals.utilizationPercent}
-              status={budget.totals.status}
-              label={`Tỷ lệ sử dụng ngân sách tháng ${periodLabel}`}
-            />
-
             {budget.notes ? (
-              <p className="mt-3 whitespace-pre-line text-[12.5px] leading-5 text-text-secondary">
+              <p className="mt-1 whitespace-pre-line text-[12.5px] leading-5 text-text-secondary">
                 {budget.notes}
               </p>
             ) : null}
 
-            <ul className="mt-4 divide-y divide-border">
+            <ul className="mt-3 grid xl:grid-cols-2 xl:gap-x-8">
               {budget.items.map((item) => (
-                <li key={item.id} className="py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-2 text-sm font-semibold text-navy-950">
+                <li key={item.id} className="min-w-0 border-t border-border py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    {/* The note drops under the name when they do not fit on one line. */}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5">
+                      <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-navy-950">
                         <span
                           aria-hidden="true"
                           className="size-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: item.category.color ?? 'var(--blue-500)' }}
+                          style={{
+                            backgroundColor: item.category.color ?? 'var(--category-other)',
+                          }}
                         />
                         <span className="truncate">{item.category.name}</span>
                         {item.status !== 'OK' ? (
                           <TriangleAlert
                             className={cn(
-                              'size-4 shrink-0',
+                              'hidden size-4 shrink-0 sm:block',
                               item.status === 'OVER' ? 'text-danger-text' : 'text-warning-text',
                             )}
                             aria-hidden="true"
@@ -399,7 +418,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                       </p>
                       <p
                         className={cn(
-                          'mt-0.5 text-[12px] leading-4 tabular-nums',
+                          'text-[12px] leading-5 tabular-nums',
                           isOverspent(item.remaining)
                             ? 'font-semibold text-danger-text'
                             : 'text-text-secondary',
@@ -408,7 +427,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                         {remainingLabel(item.remaining)}
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-x-2 gap-y-0.5 sm:flex-row sm:items-center">
                       <p className="text-sm font-semibold tabular-nums text-navy-950">
                         {formatMoneyDisplay(item.actualAmount)} /{' '}
                         {formatMoneyDisplay(item.plannedAmount)}

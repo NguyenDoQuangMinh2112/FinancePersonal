@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { MessageCircle } from 'lucide-react';
 import type { ShoppingAiEvaluateResponse } from '@finmate/contracts';
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { MiloMascot } from '@/components/milo/MiloMascot';
@@ -20,14 +20,19 @@ const VERDICT_META: Record<
 export interface ShoppingMiloAdviceProps {
   itemId: string;
   itemName: string;
+  /** The item's other action buttons, kept in the same row as "Hỏi Milo". */
+  children?: ReactNode;
 }
 
 /**
  * "Hỏi Milo" on one shopping item: a button the user presses, then a compact
  * card with the deterministic verdict (BUY_NOW / WAIT_NEXT_MONTH / SAVE_WEEKLY)
  * and Milo's 2-sentence advice. Never runs on its own.
+ *
+ * Renders two siblings for a wrapping flex row: the action row and, once asked,
+ * the full-width answer below it.
  */
-export function ShoppingMiloAdvice({ itemId, itemName }: ShoppingMiloAdviceProps) {
+export function ShoppingMiloAdvice({ itemId, itemName, children }: ShoppingMiloAdviceProps) {
   const [data, setData] = useState<ShoppingAiEvaluateResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,44 +54,51 @@ export function ShoppingMiloAdvice({ itemId, itemName }: ShoppingMiloAdviceProps
   };
 
   return (
-    <div className="mt-2">
-      {!data && !loading ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label={`Hỏi Milo về ${itemName}`}
-          onClick={() => void run()}
-          className="h-8 gap-1.5 px-2.5 text-[11.5px]"
-        >
-          <Sparkles className="size-3.5" aria-hidden="true" />
-          Hỏi Milo
-        </Button>
+    <>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {!data && !loading ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`Hỏi Milo về ${itemName}`}
+            onClick={() => void run()}
+            className="gap-1.5 px-2.5 text-[11.5px]"
+          >
+            <MessageCircle className="hidden size-3.5 sm:block" aria-hidden="true" />
+            Hỏi Milo
+          </Button>
+        ) : null}
+        {children}
+      </div>
+
+      {loading ? (
+        <div className="basis-full">
+          <MiloLoader variant="chat" message="Milo đang đánh giá món này..." />
+        </div>
       ) : null}
 
-      {loading ? <MiloLoader variant="chat" message="Milo đang đánh giá món này..." /> : null}
-
       {error ? (
-        <p role="alert" className="mt-1 text-[11.5px] text-danger-text">
+        <p role="alert" className="basis-full text-[11.5px] text-danger-text">
           {error}
         </p>
       ) : null}
 
       {data && !loading ? (
-        <div className="mt-1 rounded-inner border border-[#72CDB1]/40 bg-[#FFF8EC] p-2.5">
+        <div className="basis-full rounded-inner border border-border bg-surface-subtle p-2.5">
           <div className="flex items-start gap-2">
             <MiloMascot mood={data.miloMood} size="sm" />
             <div className="min-w-0 flex-1">
               <span
                 className={cn(
-                  'inline-flex rounded-pill px-2 py-0.5 text-[10.5px] font-semibold',
+                  'inline-flex rounded-control px-2 py-0.5 text-[11px] font-semibold',
                   VERDICT_META[data.verdict].badge,
                 )}
               >
                 {VERDICT_META[data.verdict].label}
               </span>
-              <p className="mt-1 text-[11.5px] leading-4 text-[#172541]">{data.miloAdvice}</p>
-              <p className="mt-1 text-[10.5px] text-[#172541]/65">
+              <p className="mt-1 text-[11.5px] leading-4 text-navy-950">{data.miloAdvice}</p>
+              <p className="mt-1 text-[11px] text-text-secondary">
                 Giá {formatVndMoney(data.impactSummary.price)} · sau khi mua còn{' '}
                 {formatVndMoney(data.impactSummary.balanceAfterPurchase)}
                 {data.weeklySavingTarget
@@ -97,6 +109,6 @@ export function ShoppingMiloAdvice({ itemId, itemName }: ShoppingMiloAdviceProps
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

@@ -26,7 +26,7 @@ const moneyIntegerFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDi
 export function formatMoneyDisplay(value: string): string {
   const trimmed = value.trim();
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(trimmed);
-  if (!match) return trimmed ? `${trimmed}đ` : '—';
+  if (!match) return trimmed ? `${trimmed}đ` : '-';
 
   const sign = match[1] ?? '';
   const whole = match[2] ?? '0';
@@ -40,9 +40,9 @@ export function formatMoneyDisplay(value: string): string {
 
 /** Formats an API percentage string ("83.3", "120.0") as "83,3%" / "120%". */
 export function formatPercentDisplay(value: string | null | undefined): string {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined) return '-';
   const trimmed = value.trim();
-  if (!/^-?\d+(?:\.\d+)?$/.test(trimmed)) return '—';
+  if (!/^-?\d+(?:\.\d+)?$/.test(trimmed)) return '-';
   const [whole = '0', fraction = ''] = trimmed.split('.');
   const fractionTrimmed = fraction.replace(/0+$/, '');
   return fractionTrimmed ? `${whole},${fractionTrimmed}%` : `${whole}%`;

@@ -39,7 +39,7 @@ interface FormErrors {
 }
 
 const TEXTAREA_CLASS =
-  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
+  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-disabled';
 
 /** Joins aria-describedby ids, e.g. a field hint plus an error shared by two fields. */
 function describedBy(...ids: Array<string | false | undefined>): string | undefined {
@@ -147,7 +147,7 @@ export function EventFormDialog({
   return (
     <Modal
       title={event ? 'Sửa sự kiện' : 'Thêm sự kiện'}
-      description="Sự kiện chỉ là kế hoạch — chi phí dự kiến không trừ vào số dư cho tới khi bạn ghi chi thực tế."
+      description="Sự kiện chỉ là kế hoạch: chi phí dự kiến không trừ vào số dư cho tới khi bạn ghi chi thực tế."
       onClose={onClose}
       size="lg"
     >
@@ -272,7 +272,7 @@ export function EventFormDialog({
                 setAllDay(changeEvent.target.checked);
               }}
               aria-describedby="event-all-day-hint"
-              className="size-4 accent-[var(--blue-500)]"
+              className="size-4 accent-primary"
             />
             Cả ngày
           </label>

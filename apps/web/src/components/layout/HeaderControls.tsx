@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { GlobalSearch } from './GlobalSearch';
 import { NotificationBell } from './NotificationBell';
 import { QuickAddMenu } from './QuickAddMenu';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 interface HeaderControlsProps {
   displayName: string;
@@ -79,6 +80,10 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
         onClose={closePanel}
       />
 
+      <ThemeToggle
+        onSaveError={() => notify('Chưa lưu được giao diện vào tài khoản. Hãy thử đổi lại sau.')}
+      />
+
       <div className="relative">
         <button
           ref={accountButtonRef}
@@ -87,11 +92,11 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => toggle('account')}
-          className="flex h-10 items-center gap-1 rounded-pill bg-white/85 p-1 pr-2 shadow-card backdrop-blur-sm transition-colors hover:bg-white"
+          className="flex h-11 items-center gap-1 rounded-control border border-border bg-card p-1 pr-2 transition-colors hover:bg-surface-hover sm:h-10"
         >
           <span
             aria-hidden="true"
-            className="avatar-tone-a flex size-8 items-center justify-center rounded-full text-[11.5px] font-bold text-white ring-2 ring-white"
+            className="avatar-tone-a flex size-8 items-center justify-center rounded-full text-[12px] font-bold"
           >
             {initial}
           </span>
@@ -124,7 +129,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
               type="button"
               role="menuitem"
               onClick={() => handleMenuNavigate('/settings?tab=profile')}
-              className="flex h-9 w-full items-center rounded-inner px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle"
+              className="flex h-11 w-full items-center rounded-control px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle lg:h-9"
             >
               Hồ sơ cá nhân
             </button>
@@ -132,7 +137,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
               type="button"
               role="menuitem"
               onClick={() => handleMenuNavigate('/settings')}
-              className="flex h-9 w-full items-center rounded-inner px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle"
+              className="flex h-11 w-full items-center rounded-control px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle lg:h-9"
             >
               Cài đặt
             </button>
@@ -144,7 +149,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
                 closePanel();
                 setConfirmSignOut(true);
               }}
-              className="flex h-9 w-full items-center rounded-inner px-2.5 text-left text-[13px] font-medium text-danger-text transition-colors hover:bg-danger-bg"
+              className="flex h-11 w-full items-center rounded-control px-2.5 text-left text-[13px] font-medium text-danger-text transition-colors hover:bg-danger-bg lg:h-9"
             >
               Đăng xuất
             </button>

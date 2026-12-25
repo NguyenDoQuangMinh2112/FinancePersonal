@@ -1,20 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  ArrowDownToLine,
-  ArrowLeft,
-  ArrowUpFromLine,
-  Pencil,
-  PiggyBank,
-  Trash2,
-} from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Pencil, Trash2 } from 'lucide-react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { SavingsContributionDto, SavingsDirection, SavingsGoalType } from '@finmate/contracts';
+import type { SavingsContributionDto, SavingsDirection } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
-import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { useAuth } from '@/features/auth/auth-context';
 import { shellData } from '@/features/dashboard/shell-data';
 import { SavingsGoalCelebrationModal } from '@/features/milo/SavingsGoalCelebrationModal';
@@ -30,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { Modal } from './components/Modal';
 import { SavingsEntryDialog } from './components/SavingsEntryDialog';
 import { SavingsGoalFormDialog } from './components/SavingsGoalFormDialog';
+import { SummaryTile } from './components/SummaryTile';
 import { Toast } from './components/Toast';
 import {
   SAVINGS_GOAL_STATUS_LABELS,
@@ -55,74 +48,8 @@ interface ToastState {
   message: string;
 }
 
-interface FundHighlight {
-  border: string;
-  backgroundImage: string;
-  iconBackground: string;
-  ringStroke: string;
-  barFrom: string;
-  barTo: string;
-  chipTone: string;
-}
-
-type FundTint = 'mint' | 'blue' | 'purple' | 'neutral';
-
-const FUND_HIGHLIGHTS: Record<FundTint, FundHighlight> = {
-  mint: {
-    border: 'border-[#bfe7d8]',
-    backgroundImage:
-      'radial-gradient(360px 200px at 92% 0%, rgba(53, 185, 151, 0.3), transparent 70%), linear-gradient(120deg, #e2f8ef 0%, #f1fcf7 55%, #e8f3ff 100%)',
-    iconBackground: 'bg-[linear-gradient(140deg,#35b997_0%,#0e9384_100%)]',
-    ringStroke: '#9adcc8',
-    barFrom: '#35b997',
-    barTo: '#0e9384',
-    chipTone: 'border-[#bfe7d8] bg-white/70 text-success-text',
-  },
-  blue: {
-    border: 'border-[#c8dafc]',
-    backgroundImage:
-      'radial-gradient(360px 200px at 92% 0%, rgba(79, 125, 243, 0.26), transparent 70%), linear-gradient(120deg, #e4edff 0%, #f1f6ff 55%, #eef9ff 100%)',
-    iconBackground: 'bg-[linear-gradient(140deg,#4f7df3_0%,#3559c7_100%)]',
-    ringStroke: '#a9c2fb',
-    barFrom: '#4f7df3',
-    barTo: '#3559c7',
-    chipTone: 'border-[#c8dafc] bg-white/70 text-info-text',
-  },
-  purple: {
-    border: 'border-[#e2d5fb]',
-    backgroundImage:
-      'radial-gradient(360px 200px at 92% 0%, rgba(167, 139, 250, 0.28), transparent 70%), linear-gradient(120deg, #f0eaff 0%, #f8f4ff 55%, #fff2e9 100%)',
-    iconBackground: 'bg-[linear-gradient(140deg,#a78bfa_0%,#7c5cf0_100%)]',
-    ringStroke: '#cdbdf8',
-    barFrom: '#a78bfa',
-    barTo: '#7c5cf0',
-    chipTone: 'border-[#e2d5fb] bg-white/70 text-[#5b4bc4]',
-  },
-  neutral: {
-    border: 'border-[#d5daeb]',
-    backgroundImage:
-      'radial-gradient(360px 200px at 92% 0%, rgba(53, 185, 151, 0.16), transparent 70%), linear-gradient(120deg, #eef1fa 0%, #f6f8ff 55%, #eefaf6 100%)',
-    iconBackground: 'bg-[linear-gradient(140deg,#4f7df3_0%,#35b997_100%)]',
-    ringStroke: '#c5d0ea',
-    barFrom: '#4f7df3',
-    barTo: '#35b997',
-    chipTone: 'border-[#d5daeb] bg-white/70 text-text-secondary',
-  },
-};
-
-/** Each fund type gets a hero tint so detail pages read at a glance. */
-const TYPE_TINT: Record<SavingsGoalType, FundTint> = {
-  EMERGENCY: 'mint',
-  VACATION: 'blue',
-  GADGET: 'purple',
-  HOME: 'purple',
-  EDUCATION: 'neutral',
-  RETIREMENT: 'neutral',
-  OTHER: 'neutral',
-};
-
 /**
- * `/savings/:id` — one fund from `GET /savings-goals/:id` with its paginated
+ * `/savings/:id`: one fund from `GET /savings-goals/:id` with its paginated
  * contribution history. Contributions/withdrawals are transfers; balances and
  * running balances come from the API.
  */
@@ -226,20 +153,14 @@ export function SavingsDetailPage() {
       );
     }
     return appShell(
-      <div className="mx-auto max-w-3xl">
+      <div className="max-w-3xl">
         <section
           aria-labelledby="savings-not-found-heading"
-          className="rounded-card border border-border bg-card px-6 py-10 text-center shadow-card"
+          className="rounded-card border border-border bg-card px-6 py-10 text-center"
         >
-          <span
-            aria-hidden="true"
-            className="mx-auto flex size-12 items-center justify-center rounded-inner bg-surface-subtle text-text-secondary"
-          >
-            <PiggyBank className="size-6" strokeWidth={2} />
-          </span>
           <h1
             id="savings-not-found-heading"
-            className="mt-3 font-display text-[20px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
+            className="font-display text-[20px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
             Không tìm thấy quỹ tiết kiệm
           </h1>
@@ -257,105 +178,60 @@ export function SavingsDetailPage() {
   const barPct = barPercent(goal.progressPercent);
   const canWithdraw = isPositiveMoney(goal.currentBalance);
   const hasHistory = goal.recentContributions.length > 0;
-  const highlight = FUND_HIGHLIGHTS[TYPE_TINT[goal.type]];
   const rows = contributionsQuery.data?.data ?? [];
   const meta = contributionsQuery.data?.meta;
 
   return appShell(
-    <div className="mx-auto max-w-4xl space-y-5">
-      <Link
-        to="/savings"
-        className="inline-flex items-center gap-1.5 rounded-control px-1 py-1 text-[12.5px] font-semibold text-text-secondary transition-colors hover:text-navy-950"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Danh sách quỹ tiết kiệm
-      </Link>
-
-      <section
-        aria-labelledby="savings-detail-heading"
-        className={cn(
-          'relative overflow-hidden rounded-card border p-4 shadow-card sm:p-6',
-          highlight.border,
-        )}
-        style={{ backgroundImage: highlight.backgroundImage }}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 200 200"
-          className="pointer-events-none absolute -right-12 -top-14 size-60 opacity-40"
-        >
-          {[88, 64, 40].map((radius) => (
-            <circle
-              key={radius}
-              cx="100"
-              cy="100"
-              r={radius}
-              fill="none"
-              stroke={highlight.ringStroke}
-              strokeWidth="2"
-            />
-          ))}
-        </svg>
-
-        <div className="relative">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-5">
+      <section aria-labelledby="savings-detail-heading" className="space-y-5">
+        <div className="ledger-rule">
+          <Link
+            to="/savings"
+            className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:text-navy-950 lg:mb-1 lg:min-h-0"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Danh sách quỹ tiết kiệm
+          </Link>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <h1
+                id="savings-detail-heading"
+                className="break-words font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+              >
+                {goal.name}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-text-secondary">
                 <span
                   className={cn(
-                    'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-                    highlight.chipTone,
-                  )}
-                >
-                  {SAVINGS_GOAL_TYPE_LABELS[goal.type]}
-                </span>
-                <span
-                  className={cn(
-                    'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
+                    'rounded-control border px-2 py-0.5 text-[11px] font-semibold leading-4',
                     statusBadgeClass(goal.status),
                   )}
                 >
                   {SAVINGS_GOAL_STATUS_LABELS[goal.status]}
                 </span>
-              </div>
-              <div className="mt-2 flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex size-10 shrink-0 items-center justify-center rounded-inner text-white shadow-[0_8px_18px_rgba(23,37,65,0.14)]',
-                    highlight.iconBackground,
-                  )}
-                >
-                  <PiggyBank className="size-5" strokeWidth={2} />
+                <span>
+                  {SAVINGS_GOAL_TYPE_LABELS[goal.type]}
+                  {' · '}
+                  {goal.deadline
+                    ? `Hạn ${formatDateDisplay(goal.deadline)} · ${formatDeadlineHint(goal.deadline, today)}`
+                    : 'Không có hạn chót, tích lũy theo tốc độ của bạn.'}
                 </span>
-                <h1
-                  id="savings-detail-heading"
-                  className="font-display text-[24px] font-bold leading-8 tracking-[-0.02em] text-navy-950 sm:text-[26px]"
-                >
-                  {goal.name}
-                </h1>
-              </div>
-              <p className="mt-1 text-[12px] leading-5 text-text-secondary">
-                {goal.deadline
-                  ? `Hạn ${formatDateDisplay(goal.deadline)} · ${formatDeadlineHint(goal.deadline, today)}`
-                  : 'Không có hạn chót — tích lũy theo tốc độ của bạn.'}
               </p>
               {goal.annualGoal ? (
-                <p className="mt-0.5 text-[12px] leading-5 text-text-secondary">
+                <p className="text-[13px] leading-5 text-text-secondary">
                   Thuộc mục tiêu năm:{' '}
                   <Link
                     to={`/goals?year=${goal.annualGoal.planYear}`}
-                    className="font-semibold text-link-teal hover:underline"
+                    className="font-semibold text-info-text underline underline-offset-2"
                   >
                     {goal.annualGoal.title} · {goal.annualGoal.planYear}
                   </Link>
                 </p>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button
                 type="button"
-                size="sm"
                 onClick={() => {
                   setEntryDialog({ direction: 'CONTRIBUTE', contribution: null });
                 }}
@@ -366,8 +242,7 @@ export function SavingsDetailPage() {
               </Button>
               <Button
                 type="button"
-                size="sm"
-                variant="secondary"
+                variant="outline"
                 onClick={() => {
                   setEntryDialog({ direction: 'WITHDRAW', contribution: null });
                 }}
@@ -377,97 +252,87 @@ export function SavingsDetailPage() {
                 <ArrowUpFromLine className="size-4" aria-hidden="true" />
                 Rút tiền
               </Button>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => {
                   setEditOpen(true);
                 }}
                 aria-label={`Sửa quỹ ${goal.name}`}
-                className="flex size-9 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-white/70 hover:text-navy-950"
+                className="text-text-secondary hover:text-navy-950"
               >
                 <Pencil className="size-4" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
           </div>
+        </div>
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] lg:items-center">
-            <div>
-              <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-display text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-navy-950 tabular-nums">
-                  {formatVndMoney(goal.currentBalance)}
-                </span>
-                <span className="text-[13px] font-medium text-text-secondary tabular-nums">
-                  / {formatVndMoney(goal.targetAmount)}
-                </span>
-              </p>
-              <div
-                role="progressbar"
-                aria-label={`Tiến độ quỹ ${goal.name}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={barPct}
-                className="mt-2.5 h-3 w-full overflow-hidden rounded-pill bg-white/75"
-              >
-                <div
-                  className="h-full rounded-pill"
-                  style={{
-                    width: `${barPct}%`,
-                    backgroundImage: `linear-gradient(90deg, ${highlight.barFrom} 0%, ${highlight.barTo} 100%)`,
-                  }}
-                />
-              </div>
-              <p className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px] leading-5 text-text-secondary">
-                <span className="font-semibold text-navy-950">
-                  {formatPercent(goal.progressPercent)}
-                </span>
-                <span>
-                  {isPositiveMoney(goal.remainingAmount)
-                    ? `Còn ${formatVndMoney(goal.remainingAmount)}`
-                    : 'Đã đạt mục tiêu'}
-                </span>
-              </p>
+        <div className="grid rounded-card border border-border bg-card lg:grid-cols-2">
+          <div className="p-4 sm:px-5">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-display text-[28px] font-bold leading-9 tracking-[-0.02em] text-navy-950 tabular-nums sm:text-[32px] sm:leading-10">
+                {formatVndMoney(goal.currentBalance)}
+              </span>
+              <span className="text-[13px] font-medium text-text-secondary tabular-nums">
+                / {formatVndMoney(goal.targetAmount)}
+              </span>
+            </p>
+            <div
+              role="progressbar"
+              aria-label={`Tiến độ quỹ ${goal.name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={barPct}
+              className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-track"
+            >
+              <div className="h-full rounded-full bg-success" style={{ width: `${barPct}%` }} />
             </div>
+            <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px] leading-5 text-text-secondary tabular-nums">
+              <span className="font-semibold text-navy-950">
+                {formatPercent(goal.progressPercent)}
+              </span>
+              <span>
+                {isPositiveMoney(goal.remainingAmount)
+                  ? `Còn ${formatVndMoney(goal.remainingAmount)}`
+                  : 'Đã đạt mục tiêu'}
+              </span>
+            </p>
+          </div>
 
-            <div className="grid grid-cols-2 gap-2 text-[12px]">
-              <div className="col-span-2 rounded-inner border border-white/75 bg-white/70 p-3">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-                  Tài khoản tiết kiệm
-                </p>
-                <Link
-                  to={`/accounts/${goal.linkedAccount.id}`}
-                  className="mt-1 block truncate font-display text-[14px] font-bold text-navy-950 hover:underline"
-                >
-                  {goal.linkedAccount.name}
-                </Link>
-                <p className="text-[11.5px] text-text-secondary tabular-nums">
-                  Số dư tài khoản {formatVndMoney(goal.linkedAccount.balance)}
-                </p>
-              </div>
-              <div className="col-span-2 rounded-inner border border-white/75 bg-white/70 p-3">
-                <div className="flex items-center gap-1">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-                    Cần mỗi tháng
-                  </p>
-                  <InfoTooltip label="Giải thích: Cần mỗi tháng" className="-my-1">
-                    Số tiền còn thiếu chia đều cho số tháng từ tháng này đến tháng hạn chót (tính cả
-                    hai tháng), làm tròn lên. Quỹ không có hạn chót thì không tính.
-                  </InfoTooltip>
-                </div>
-                <p className="mt-1 font-display text-[14px] font-bold text-navy-950 tabular-nums">
-                  {goal.monthlyNeeded === null
-                    ? goal.deadline
-                      ? 'Đã qua hạn'
-                      : 'Không có hạn'
-                    : goal.monthlyNeeded === '0.00'
-                      ? 'Đã đủ mục tiêu'
-                      : formatVndMoney(goal.monthlyNeeded)}
-                </p>
-              </div>
+          <div className="grid grid-cols-2 divide-x divide-border border-t border-border lg:border-l lg:border-t-0">
+            <SummaryTile
+              variant="cell"
+              label="Cần mỗi tháng"
+              value={
+                goal.monthlyNeeded === null
+                  ? goal.deadline
+                    ? 'Đã qua hạn'
+                    : 'Không có hạn'
+                  : goal.monthlyNeeded === '0.00'
+                    ? 'Đã đủ mục tiêu'
+                    : formatVndMoney(goal.monthlyNeeded)
+              }
+              info="Số tiền còn thiếu chia đều cho số tháng từ tháng này đến tháng hạn chót (tính cả hai tháng), làm tròn lên. Quỹ không có hạn chót thì không tính."
+            />
+            <div className="relative min-w-0 p-4 sm:px-5">
+              <p className="text-[12px] font-medium leading-4 text-text-secondary">
+                Tài khoản tiết kiệm
+              </p>
+              <Link
+                to={`/accounts/${goal.linkedAccount.id}`}
+                className="mt-1 block truncate text-[14px] font-semibold leading-6 text-info-text underline underline-offset-2 after:absolute after:inset-0"
+              >
+                {goal.linkedAccount.name}
+              </Link>
+              <p className="text-[12px] leading-4 text-text-secondary tabular-nums">
+                Số dư tài khoản {formatVndMoney(goal.linkedAccount.balance)}
+              </p>
             </div>
           </div>
 
           {goal.notes ? (
-            <p className="mt-4 rounded-inner border border-white/75 bg-white/65 px-3 py-2 text-[12px] leading-5 text-text-secondary">
+            <p className="whitespace-pre-line break-words border-t border-border px-4 py-3 text-[13px] lg:col-span-2 leading-5 text-text-secondary sm:px-5">
               {goal.notes}
             </p>
           ) : null}
@@ -476,26 +341,24 @@ export function SavingsDetailPage() {
 
       <section
         aria-labelledby="savings-history-heading"
-        className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+        className="rounded-card border border-border bg-card p-4 sm:p-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="savings-history-heading"
-              className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-            >
-              Lịch sử nạp / rút
-            </h2>
-            <p className="text-[12px] leading-4 text-text-secondary">
-              Mới nhất trước, kèm số dư quỹ sau mỗi giao dịch.
-            </p>
-          </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2
+            id="savings-history-heading"
+            className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+          >
+            Lịch sử nạp / rút
+          </h2>
           {meta ? (
-            <span className="rounded-pill border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-text-secondary">
+            <span className="shrink-0 text-[12px] font-medium text-text-secondary tabular-nums">
               {meta.total} giao dịch
             </span>
           ) : null}
         </div>
+        <p className="text-[12px] leading-4 text-text-secondary">
+          Mới nhất trước, kèm số dư quỹ sau mỗi giao dịch.
+        </p>
 
         {contributionsQuery.isError ? (
           <AlertBanner tone="danger" className="mt-4">
@@ -525,11 +388,15 @@ export function SavingsDetailPage() {
           />
         ) : (
           <>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-left text-[12.5px]">
+            {/* Below sm each row becomes a stacked grid; explicit roles keep it a table for screen readers. */}
+            <div className="mt-2 sm:mt-4 sm:overflow-x-auto">
+              <table
+                role="table"
+                className="block w-full border-collapse text-left text-[12.5px] sm:table sm:min-w-[640px]"
+              >
                 <caption className="sr-only">Lịch sử nạp rút quỹ {goal.name}</caption>
-                <thead>
-                  <tr className="border-b border-border text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
+                <thead className="hidden sm:table-header-group">
+                  <tr className="border-b border-border text-[12px] font-medium text-text-secondary">
                     <th scope="col" className="py-2 pr-3">
                       Ngày
                     </th>
@@ -553,46 +420,68 @@ export function SavingsDetailPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup" className="block sm:table-row-group">
                   {rows.map((row) => {
                     const isContribution = row.direction === 'CONTRIBUTE';
                     const rowLabel = `${isContribution ? 'khoản nạp' : 'khoản rút'} ${formatVndMoney(row.amount)} ngày ${formatDateDisplay(row.contributionDate)}`;
                     return (
-                      <tr key={row.id} className="border-b border-border last:border-0">
-                        <td className="py-2.5 pr-3 text-text-secondary tabular-nums">
+                      <tr
+                        key={row.id}
+                        role="row"
+                        className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-b border-border py-2.5 last:border-0 sm:table-row"
+                      >
+                        <td
+                          role="cell"
+                          className="col-start-1 row-start-2 text-text-secondary tabular-nums sm:py-2.5 sm:pr-3"
+                        >
                           {formatDateDisplay(row.contributionDate)}
                         </td>
-                        <td className="py-2.5 pr-3">
-                          <span
-                            className={cn(
-                              'rounded-pill px-2 py-0.5 text-[10.5px] font-semibold',
-                              isContribution
-                                ? 'bg-success-bg text-success-text'
-                                : 'bg-warning-bg text-warning-text',
-                            )}
-                          >
-                            {isContribution ? 'Nạp tiền' : 'Rút tiền'}
-                          </span>
-                        </td>
-                        <td className="max-w-[200px] truncate py-2.5 pr-3 text-text-secondary">
-                          {row.fromAccount.name} → {row.toAccount.name}
-                        </td>
-                        <td className="max-w-[180px] truncate py-2.5 pr-3 text-text-secondary">
-                          {row.note ?? '—'}
+                        <td
+                          role="cell"
+                          className="col-start-1 row-start-1 font-medium text-navy-950 sm:py-2.5 sm:pr-3"
+                        >
+                          {isContribution ? 'Nạp tiền' : 'Rút tiền'}
                         </td>
                         <td
+                          role="cell"
+                          className="col-start-1 row-start-3 text-text-secondary sm:max-w-[150px] sm:truncate sm:py-2.5 sm:pr-3 xl:max-w-[320px]"
+                          title={`${row.fromAccount.name} → ${row.toAccount.name}`}
+                        >
+                          {row.fromAccount.name} → {row.toAccount.name}
+                        </td>
+                        <td
+                          role="cell"
                           className={cn(
-                            'py-2.5 pr-3 text-right font-semibold tabular-nums',
-                            isContribution ? 'text-success-text' : 'text-warning-text',
+                            'col-span-2 col-start-1 row-start-4 break-words text-text-secondary sm:max-w-[120px] sm:truncate sm:py-2.5 sm:pr-3 xl:max-w-[260px]',
+                            !row.note && 'max-sm:hidden',
+                          )}
+                          title={row.note ?? undefined}
+                        >
+                          {row.note ?? '-'}
+                        </td>
+                        <td
+                          role="cell"
+                          className={cn(
+                            'col-start-2 row-start-1 text-right font-semibold tabular-nums sm:py-2.5 sm:pr-3',
+                            isContribution ? 'text-success-text' : 'text-navy-950',
                           )}
                         >
                           {isContribution ? '+' : '−'}
                           {formatVndMoney(row.amount)}
                         </td>
-                        <td className="py-2.5 pr-3 text-right font-medium text-navy-950 tabular-nums">
+                        <td
+                          role="cell"
+                          className="col-start-2 row-start-2 text-right font-medium text-navy-950 tabular-nums sm:py-2.5 sm:pr-3"
+                        >
+                          <span className="font-normal text-text-secondary sm:hidden">
+                            Số dư sau{' '}
+                          </span>
                           {formatVndMoney(row.runningBalance)}
                         </td>
-                        <td className="py-2.5 text-right">
+                        <td
+                          role="cell"
+                          className="col-start-2 row-start-3 -mr-3 text-right sm:mr-0 sm:py-0.5"
+                        >
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
@@ -600,7 +489,7 @@ export function SavingsDetailPage() {
                                 setEntryDialog({ direction: row.direction, contribution: row });
                               }}
                               aria-label={`Sửa ${rowLabel}`}
-                              className="flex size-8 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+                              className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-surface-hover hover:text-navy-950"
                             >
                               <Pencil className="size-4" aria-hidden="true" />
                             </button>
@@ -611,7 +500,7 @@ export function SavingsDetailPage() {
                                 setContributionToDelete(row);
                               }}
                               aria-label={`Xoá ${rowLabel}`}
-                              className="flex size-8 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text"
+                              className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-danger-bg hover:text-danger-text"
                             >
                               <Trash2 className="size-4" aria-hidden="true" />
                             </button>
@@ -652,12 +541,12 @@ export function SavingsDetailPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <section className="flex flex-col items-start gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-display text-[14px] font-bold leading-5 text-navy-950">
             Xoá quỹ tiết kiệm
           </h2>
-          <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+          <p className="mt-0.5 text-[12px] leading-5 text-text-secondary">
             {hasHistory
               ? 'Quỹ đã có giao dịch nên không thể xoá. Bạn có thể đổi trạng thái sang “Đã đóng” để dừng nạp thêm.'
               : 'Quỹ chưa có giao dịch nên có thể xoá. Hành động này không thể hoàn tác.'}
@@ -665,14 +554,14 @@ export function SavingsDetailPage() {
         </div>
         <Button
           type="button"
-          variant="destructive"
+          variant="outline"
           size="sm"
           disabled={hasHistory}
           onClick={() => {
             setActionError(null);
             setDeleteGoalOpen(true);
           }}
-          className="shrink-0"
+          className="shrink-0 text-danger-text hover:bg-danger-bg"
         >
           <Trash2 className="size-4" aria-hidden="true" />
           Xoá quỹ

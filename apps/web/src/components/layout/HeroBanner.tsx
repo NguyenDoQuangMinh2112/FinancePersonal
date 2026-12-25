@@ -2,7 +2,6 @@ import { CalendarDays, Menu } from 'lucide-react';
 import type { DemoNotification } from '@/features/dashboard/types';
 import { formatLongDateVi } from '@/features/dashboard/format';
 import { HeaderControls } from './HeaderControls';
-import { PersonalSunriseIllustration } from './PersonalSunriseIllustration';
 
 interface HeroBannerProps {
   displayName: string;
@@ -12,6 +11,10 @@ interface HeroBannerProps {
   notify: (message: string) => void;
 }
 
+/**
+ * Dashboard header. Below `lg` the menu and controls take the first row and the greeting the
+ * second; from `lg` the greeting and the controls share one row.
+ */
 export function HeroBanner({
   displayName,
   asOfDate,
@@ -22,44 +25,33 @@ export function HeroBanner({
   const longDate = formatLongDateVi(asOfDate);
 
   return (
-    <header className="hero-surface relative rounded-modal shadow-card">
-      {/* Art is clipped on its own layer so header popovers (bell, menus) can overflow the banner. */}
-      <div
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-modal"
-        aria-hidden="true"
-      >
-        <PersonalSunriseIllustration className="absolute inset-0 h-full w-full opacity-80 sm:opacity-100" />
-        <div className="hero-scrim absolute inset-0" />
-      </div>
+    <header className="border-b border-border bg-background">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-4 px-4 pb-4 pt-3 sm:px-6 lg:flex-nowrap lg:px-8 lg:py-4">
+        <button
+          type="button"
+          aria-label="Mở menu điều hướng"
+          onClick={onOpenSidebar}
+          className="inline-flex h-11 items-center gap-1.5 rounded-control border border-border bg-card px-3 text-[13px] font-semibold text-navy-900 transition-colors hover:bg-surface-hover lg:hidden"
+        >
+          <Menu className="size-[18px]" aria-hidden="true" />
+          <span className="hidden sm:inline">Menu</span>
+        </button>
 
-      <div className="relative z-10 flex min-h-[236px] flex-col px-4 pb-6 pt-4 sm:min-h-[248px] sm:px-7 sm:pb-7 sm:pt-5 lg:min-h-[256px] lg:px-9 lg:pt-6">
-        <div className="flex items-start justify-between gap-3">
-          <button
-            type="button"
-            aria-label="Mở menu điều hướng"
-            onClick={onOpenSidebar}
-            className="flex size-10 items-center justify-center rounded-full bg-white/85 text-navy-900 shadow-card backdrop-blur-sm transition-colors hover:bg-white lg:hidden"
-          >
-            <Menu className="size-[19px]" aria-hidden="true" />
-          </button>
-          <div className="hidden lg:block" aria-hidden="true" />
-          <HeaderControls displayName={displayName} notifications={notifications} notify={notify} />
-        </div>
-
-        <div className="mt-4 max-w-[580px] sm:mt-2 lg:mt-1">
-          <h1 className="font-display text-[27px] font-extrabold leading-tight tracking-[-0.025em] text-navy-950 sm:text-[34px] lg:text-[39px]">
-            Xin chào {displayName}{' '}
-            <span aria-hidden="true" className="inline-block">
-              👋
-            </span>
-          </h1>
-          <p className="mt-1.5 font-display text-[13px] font-medium italic leading-5 text-navy-800/85 sm:text-[15px]">
-            “Hiểu rõ chi tiêu, chủ động chạm tới mọi mục tiêu!”
-          </p>
-          <p className="mt-4 inline-flex items-center gap-2 rounded-pill bg-white/85 px-4 py-2 text-[12px] font-semibold text-navy-900 shadow-card backdrop-blur-sm sm:mt-5 sm:text-[13px]">
-            <CalendarDays className="size-4 text-navy-800" aria-hidden="true" />
+        <div className="order-last w-full min-w-0 lg:order-none lg:w-auto">
+          <p className="flex items-center gap-1.5 text-[12.5px] font-medium leading-5 text-text-secondary">
+            <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
             {longDate}
           </p>
+          <h1 className="mt-0.5 font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-navy-950 sm:text-[32px]">
+            Xin chào {displayName}
+          </h1>
+          <p className="mt-0.5 text-[13.5px] leading-5 text-text-secondary">
+            “Hiểu rõ chi tiêu, chủ động chạm tới mọi mục tiêu!”
+          </p>
+        </div>
+
+        <div className="shrink-0">
+          <HeaderControls displayName={displayName} notifications={notifications} notify={notify} />
         </div>
       </div>
     </header>

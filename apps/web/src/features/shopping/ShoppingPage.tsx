@@ -4,15 +4,12 @@ import {
   Ban,
   CalendarDays,
   CheckCircle2,
-  CircleAlert,
   PiggyBank,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  ShoppingBag,
-  Sparkles,
-  Tag,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -35,7 +32,6 @@ import { useCalendar } from '@/features/calendar/useCalendar';
 import { shellData } from '@/features/dashboard/shell-data';
 import { formatVnd } from '@/features/dashboard/format';
 import { Modal } from '@/features/goals/components/Modal';
-import { SummaryTile } from '@/features/goals/components/SummaryTile';
 import { Toast } from '@/features/goals/components/Toast';
 import { intentPrefetch } from '@/lib/lazy-component';
 import { getApiErrorMessage } from '@/lib/api-client';
@@ -77,24 +73,24 @@ interface ToastState {
 const SAVINGS_GOAL_OPTIONS = USE_PREVIEW_STORES ? PREVIEW_SAVINGS_GOALS : [];
 const SAVINGS_GOAL_BY_ID = new Map(SAVINGS_GOAL_OPTIONS.map((goal) => [goal.id, goal]));
 
-const PRIORITY_CHIP: Record<ShoppingPriority, string> = {
-  HIGH: 'border-danger/25 bg-danger-bg text-danger-text',
-  MEDIUM: 'border-[#f4d5bd] bg-[#fff3e4] text-[#a55a08]',
-  LOW: 'border-border bg-surface-subtle text-text-secondary',
-};
+const NEUTRAL_CHIP = 'border-border bg-surface-subtle text-text-secondary';
 
-const PRIORITY_ACCENT: Record<ShoppingPriority, string> = {
-  HIGH: 'border-l-[#ef6a5b]',
-  MEDIUM: 'border-l-[#f6a524]',
-  LOW: 'border-l-[#cbd2e1]',
+// Only a high priority is tinted; red stays reserved for overdue items.
+const PRIORITY_CHIP: Record<ShoppingPriority, string> = {
+  HIGH: 'border-warning/30 bg-warning-bg text-warning-text',
+  MEDIUM: NEUTRAL_CHIP,
+  LOW: NEUTRAL_CHIP,
 };
 
 function statusChipClass(status: ShoppingStatus): string {
   if (status === 'PURCHASED') return 'border-success/30 bg-success-bg text-success-text';
   if (status === 'CANCELLED')
     return 'border-border bg-surface-track text-text-secondary line-through';
-  return 'border-warning/30 bg-warning-bg text-warning-text';
+  return NEUTRAL_CHIP;
 }
+
+// Phones hide the label of secondary actions, so one line holds every button; aria-label names them.
+const ROW_ACTION = 'min-w-11 px-2.5 text-[12px] sm:min-w-0';
 
 const prefetchItemDialog = intentPrefetch(preloadItemFormDialog);
 const prefetchPurchaseDialog = intentPrefetch(preloadMarkPurchasedDialog);
@@ -109,7 +105,7 @@ function plannedDateLabel(item: ShoppingItem, today: string): string {
 }
 
 /**
- * `/shopping` — Shopping Planner preview (docs/PRD.md §6.9): filters, sorting,
+ * `/shopping`: Shopping Planner preview (docs/PRD.md §6.9): filters, sorting,
  * summary totals, planned/purchased/cancelled items, mark purchased and revert.
  * Planned items never affect balances in the preview.
  */
@@ -151,6 +147,7 @@ export function ShoppingPage() {
   const [dateTo, setDateTo] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sort, setSort] = useState<ShoppingSort>('DATE_ASC');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [dialog, setDialog] = useState<{
     item: ShoppingItem | null;
@@ -214,6 +211,14 @@ export function ShoppingPage() {
     searchQuery.trim() !== '',
   ].filter(Boolean).length;
   const filtersActive = activeFiltersCount > 0;
+  // Phones fold these filters behind “Bộ lọc”; one in use keeps the panel open.
+  const filterPanelOpen =
+    filtersOpen ||
+    priorityFilter !== 'ALL' ||
+    eventFilter !== 'ALL' ||
+    goalFilter !== 'ALL' ||
+    dateFrom !== '' ||
+    dateTo !== '';
 
   const filteredItems = useMemo(
     () =>
@@ -371,136 +376,37 @@ export function ShoppingPage() {
           label="Đang tải kế hoạch mua sắm…"
         />
       ) : (
-        <div className="mx-auto max-w-6xl space-y-5">
-          <section
-            aria-labelledby="shopping-page-heading"
-            className="relative overflow-hidden rounded-card border border-[#f6c6bd] p-5 shadow-card sm:p-6"
-            style={{
-              backgroundImage:
-                'radial-gradient(420px 220px at 92% 8%, rgba(251, 113, 93, 0.28), transparent 68%), radial-gradient(340px 200px at 4% 100%, rgba(253, 186, 116, 0.32), transparent 70%), linear-gradient(115deg, #ffe8e0 0%, #fff2e8 50%, #fff8f1 100%)',
-            }}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 200 200"
-              className="pointer-events-none absolute -right-10 -top-12 size-56 opacity-45"
-            >
-              <rect
-                x="44"
-                y="70"
-                width="112"
-                height="98"
-                rx="22"
-                fill="none"
-                stroke="#f5a895"
-                strokeWidth="2"
-              />
-              <path
-                d="M72 74V58a28 28 0 0 1 56 0v16"
-                fill="none"
-                stroke="#f5a895"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <circle cx="86" cy="104" r="4" fill="#f6a524" />
-              <circle cx="114" cy="104" r="4" fill="#ef6a5b" />
-              <path
-                d="M38 58l26-8 12 22-26 8z"
-                fill="none"
-                stroke="#f5c48a"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <circle cx="55" cy="58" r="3" fill="#f5c48a" />
-            </svg>
-
-            <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(240px,285px)] lg:items-center">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-pill border border-[#f6c6bd] bg-white/75 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#b4442f]">
-                  <Tag className="size-3.5" aria-hidden="true" />
-                  Kế hoạch mua sắm
-                </span>
-                <h1
-                  id="shopping-page-heading"
-                  className="mt-2 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
-                >
-                  Mua sắm
-                </h1>
-                <p className="mt-0.5 max-w-[540px] text-sm leading-5 text-text-secondary">
-                  Lên danh sách món muốn mua, ưu tiên và gắn với sự kiện hoặc quỹ tiết kiệm — chỉ
-                  ghi chi thực tế khi bạn đã mua.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    className="bg-[linear-gradient(135deg,#f9735f_0%,#d94f3a_100%)] shadow-[0_8px_18px_rgba(217,79,58,0.24)] hover:bg-[linear-gradient(135deg,#f47b68_0%,#c94733_100%)]"
-                    {...prefetchItemDialog}
-                    onClick={() => {
-                      setDialog({ item: null, defaultEventId: null });
-                    }}
-                  >
-                    <Plus className="size-4" aria-hidden="true" />
-                    Thêm món đồ
-                  </Button>
-                  <Link
-                    to="/calendar"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-control border border-white/75 bg-white/70 px-3.5 text-[12.5px] font-semibold text-navy-950 transition-colors hover:bg-white"
-                  >
+        <div className="space-y-5">
+          <section aria-labelledby="shopping-page-heading" className="ledger-rule">
+            {/* From sm the actions sit beside the title, so the description gets the full width. */}
+            <div className="sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <h1
+                id="shopping-page-heading"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
+              >
+                Mua sắm
+              </h1>
+              <p className="mt-1 text-sm leading-5 text-text-secondary sm:col-span-2 sm:row-start-2">
+                Lên danh sách món muốn mua, ưu tiên và gắn với sự kiện hoặc quỹ tiết kiệm. Chỉ ghi
+                chi thực tế khi bạn đã mua.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 sm:col-start-2 sm:row-start-1 sm:mt-0">
+                <Button asChild variant="outline">
+                  <Link to="/calendar">
                     <CalendarDays className="size-4" aria-hidden="true" />
                     Lịch &amp; Sự kiện
                   </Link>
-                </div>
-              </div>
-
-              <div className="rounded-inner border border-white/75 bg-white/65 p-3.5 backdrop-blur-sm">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#b4442f]">
-                  Món sắp mua
-                </p>
-                {nextPurchase ? (
-                  <>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <span
-                        className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#fb927f_0%,#e2533f_100%)] text-white shadow-[0_6px_14px_rgba(226,83,63,0.24)]"
-                        aria-hidden="true"
-                      >
-                        <ShoppingBag className="size-[18px]" strokeWidth={2} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-navy-950">
-                          {nextPurchase.name}
-                        </p>
-                        <p className="truncate text-[11.5px] text-text-secondary tabular-nums">
-                          {formatVnd(nextPurchase.estimatedPrice)} ·{' '}
-                          {plannedDateLabel(nextPurchase, today)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
-                          PRIORITY_CHIP[nextPurchase.priority],
-                        )}
-                      >
-                        Ưu tiên {SHOPPING_PRIORITY_LABELS[nextPurchase.priority].toLowerCase()}
-                      </span>
-                      {nextPurchase.eventId && eventById.get(nextPurchase.eventId) ? (
-                        <span className="rounded-pill border border-[#f6c6bd] bg-white/80 px-2 py-0.5 text-[10.5px] font-semibold text-[#b4442f]">
-                          Gắn sự kiện
-                        </span>
-                      ) : null}
-                      {highPriorityCount > 0 ? (
-                        <span className="rounded-pill border border-[#f6c6bd] bg-white/80 px-2 py-0.5 text-[10.5px] font-semibold text-text-secondary">
-                          {highPriorityCount} món ưu tiên cao
-                        </span>
-                      ) : null}
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-1.5 text-[12.5px] leading-5 text-text-secondary">
-                    Chưa có món nào đang lên kế hoạch. Thêm món đầu tiên để bắt đầu nhé!
-                  </p>
-                )}
+                </Button>
+                <Button
+                  type="button"
+                  {...prefetchItemDialog}
+                  onClick={() => {
+                    setDialog({ item: null, defaultEventId: null });
+                  }}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Thêm món đồ
+                </Button>
               </div>
             </div>
           </section>
@@ -519,115 +425,144 @@ export function ShoppingPage() {
 
           <section
             aria-label="Tổng quan mua sắm"
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid rounded-card border border-border bg-card md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:divide-x md:divide-border"
           >
-            <SummaryTile
-              tone="shopping"
-              label="Tổng dự kiến"
-              value={formatVnd(summary.plannedTotal)}
-              hint={`${summary.plannedItems} món đang lên kế hoạch`}
-            />
-            <SummaryTile
-              tone="shopping"
-              label="Quá hạn"
-              value={String(summary.overdueCount)}
-              hint={
-                summary.overdueCount > 0
-                  ? 'Món chưa mua đã qua ngày dự kiến.'
-                  : 'Không có món nào trễ hẹn.'
-              }
-            />
-            <SummaryTile
-              tone="shopping"
-              label="Đã mua tháng này"
-              value={formatVnd(summary.purchasedThisMonth)}
-              hint={`${summary.purchasedThisMonthCount} món · tháng ${today.slice(5, 7).replace(/^0/, '')}`}
-            />
-            <SummaryTile
-              tone="shopping"
-              label="Tiến độ mua"
-              value={`${summary.purchasedSharePct}%`}
-              hint={`${summary.purchasedItems} đã mua · ${summary.cancelledItems} đã huỷ`}
-              progress={{ pct: summary.purchasedSharePct, label: 'Tiến độ mua sắm' }}
-            />
+            <div className="min-w-0 p-4 sm:px-5 xl:grid xl:grid-cols-2 xl:divide-x xl:divide-border">
+              <div className="min-w-0 xl:pr-5">
+                <p className="text-[12px] font-semibold text-text-secondary">Tổng dự kiến</p>
+                <p className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-[-0.02em] text-navy-950 tabular-nums sm:text-[32px] sm:leading-10">
+                  {formatVnd(summary.plannedTotal)}
+                </p>
+                <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
+                  {summary.plannedItems} món đang lên kế hoạch
+                </p>
+              </div>
+
+              <div className="mt-3 min-w-0 border-t border-border pt-3 xl:mt-0 xl:border-t-0 xl:pl-5 xl:pt-0">
+                <p className="text-[12px] font-semibold text-text-secondary">Món sắp mua</p>
+                {nextPurchase ? (
+                  <>
+                    <p className="mt-1 truncate text-sm font-semibold text-navy-950">
+                      {nextPurchase.name}
+                    </p>
+                    <p className="text-[12px] leading-5 text-text-secondary tabular-nums">
+                      {formatVnd(nextPurchase.estimatedPrice)} ·{' '}
+                      {plannedDateLabel(nextPurchase, today)} · Ưu tiên{' '}
+                      {SHOPPING_PRIORITY_LABELS[nextPurchase.priority].toLowerCase()}
+                      {nextPurchase.eventId && eventById.get(nextPurchase.eventId)
+                        ? ' · Gắn sự kiện'
+                        : ''}
+                    </p>
+                    {highPriorityCount > 0 ? (
+                      <p className="text-[12px] leading-5 text-text-secondary">
+                        {highPriorityCount} món ưu tiên cao
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="mt-1 text-[12.5px] leading-5 text-text-secondary">
+                    Chưa có món nào đang lên kế hoạch. Thêm món đầu tiên để bắt đầu nhé!
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col divide-y divide-border border-t border-border md:border-t-0 xl:grid xl:grid-cols-3 xl:divide-x xl:divide-y-0">
+              <div className="flex flex-1 items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 xl:flex-col xl:items-start xl:justify-start xl:py-4">
+                <div>
+                  <p className="text-[12px] font-semibold text-text-secondary">Quá hạn</p>
+                  <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+                    {summary.overdueCount > 0
+                      ? 'Món chưa mua đã qua ngày dự kiến.'
+                      : 'Không có món nào trễ hẹn.'}
+                  </p>
+                </div>
+                <p
+                  className={cn(
+                    'font-display text-[17px] font-bold leading-6 tabular-nums',
+                    summary.overdueCount > 0 ? 'text-danger-text' : 'text-navy-950',
+                  )}
+                >
+                  {summary.overdueCount}
+                </p>
+              </div>
+              <div className="flex flex-1 items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 xl:flex-col xl:items-start xl:justify-start xl:py-4">
+                <div>
+                  <p className="text-[12px] font-semibold text-text-secondary">Đã mua tháng này</p>
+                  <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+                    {summary.purchasedThisMonthCount} món · tháng{' '}
+                    {today.slice(5, 7).replace(/^0/, '')}
+                  </p>
+                </div>
+                <p className="font-display text-[17px] font-bold leading-6 text-navy-950 tabular-nums">
+                  {formatVnd(summary.purchasedThisMonth)}
+                </p>
+              </div>
+              <div className="flex-1 px-4 py-2.5 xl:py-4">
+                <div className="flex items-center justify-between gap-x-4 gap-y-1 xl:flex-col xl:items-start">
+                  <div>
+                    <p className="text-[12px] font-semibold text-text-secondary">Tiến độ mua</p>
+                    <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+                      {summary.purchasedItems} đã mua · {summary.cancelledItems} đã huỷ
+                    </p>
+                  </div>
+                  <p className="font-display text-[17px] font-bold leading-6 text-navy-950 tabular-nums">
+                    {summary.purchasedSharePct}%
+                  </p>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Tiến độ mua sắm"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={summary.purchasedSharePct}
+                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-track"
+                >
+                  <div
+                    className="h-full rounded-full bg-success"
+                    style={{ width: `${summary.purchasedSharePct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
           </section>
 
           <section
             aria-label="Danh sách mua sắm"
-            className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+            className="rounded-card border border-border bg-card p-4 sm:p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#fb927f_0%,#e2533f_100%)] text-white"
-                >
-                  <ShoppingBag className="size-[18px]" strokeWidth={2} />
-                </span>
-                <div>
-                  <h2 className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
-                    Danh sách mua sắm
-                  </h2>
-                  <p className="text-[11.5px] leading-4 text-text-secondary tabular-nums">
-                    Hiển thị {sortedItems.length}/{summary.totalItems} món
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <label
-                  htmlFor="shopping-sort"
-                  className="text-[11.5px] font-semibold text-text-secondary"
-                >
-                  Sắp xếp
-                </label>
-                <Select
-                  id="shopping-sort"
-                  value={sort}
-                  onChange={(changeEvent) => {
-                    setSort(changeEvent.target.value as ShoppingSort);
-                  }}
-                  wrapperClassName="w-[186px]"
-                  className="h-9 text-[12px]"
-                >
-                  {SHOPPING_SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-
-            <div className="mt-3 rounded-inner border border-[#f6ddd4] bg-[#fff8f4] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#b4442f]">
-                  <Tag className="size-3.5" aria-hidden="true" />
-                  Bộ lọc
-                  {activeFiltersCount > 0 ? (
-                    <span className="rounded-pill bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#b4442f]">
-                      {activeFiltersCount}
-                    </span>
-                  ) : null}
+            {/* One toolbar: heading, search, status and sort; the other filters sit in the row below. */}
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
+              <div className="mr-auto">
+                <h2 className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
+                  Danh sách mua sắm
+                </h2>
+                <p className="text-[12px] leading-4 text-text-secondary tabular-nums">
+                  Hiển thị {sortedItems.length}/{summary.totalItems} món
+                  {filtersActive ? <span> · {activeFiltersCount} bộ lọc</span> : null}
                 </p>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  disabled={!filtersActive}
-                  className="rounded-control px-2 py-1 text-[11.5px] font-semibold text-[#b4442f] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
-                >
-                  Xoá bộ lọc
-                </button>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="sm:hidden"
+                aria-expanded={filterPanelOpen}
+                aria-controls="shopping-filters"
+                onClick={() => setFiltersOpen(!filterPanelOpen)}
+              >
+                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                Bộ lọc
+              </Button>
 
-              <div className="mt-2.5 space-y-1">
+              <div className="basis-full space-y-1 sm:min-w-[180px] sm:max-w-sm sm:flex-1 sm:basis-0">
                 <label
                   htmlFor="filter-search"
-                  className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
+                  className="text-[11px] font-semibold text-text-secondary"
                 >
                   Tìm kiếm
                 </label>
-                <div className="relative max-w-xl">
+                <div className="relative">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-tertiary"
                     aria-hidden="true"
@@ -640,7 +575,7 @@ export function ShoppingPage() {
                       setSearchQuery(changeEvent.target.value);
                     }}
                     placeholder="Tìm theo tên, ghi chú hoặc đường dẫn…"
-                    className="h-9 pl-9 pr-9 text-[12px]"
+                    className="pl-9 pr-12 text-[12px] lg:pr-10"
                   />
                   {searchQuery ? (
                     <button
@@ -649,7 +584,7 @@ export function ShoppingPage() {
                         setSearchQuery('');
                       }}
                       aria-label="Xoá từ khoá tìm kiếm"
-                      className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-navy-950"
+                      className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-9"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </button>
@@ -657,11 +592,11 @@ export function ShoppingPage() {
                 </div>
               </div>
 
-              <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                <div className="space-y-1 xl:col-span-1">
+              <div className="grid basis-full grid-cols-2 gap-2.5 sm:basis-auto sm:grid-cols-[164px_186px]">
+                <div className="space-y-1">
                   <label
                     htmlFor="filter-status"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
+                    className="text-[11px] font-semibold text-text-secondary"
                   >
                     Trạng thái
                   </label>
@@ -671,7 +606,7 @@ export function ShoppingPage() {
                     onChange={(changeEvent) => {
                       setStatusFilter(changeEvent.target.value as 'ALL' | ShoppingStatus);
                     }}
-                    className="h-9 text-[12px]"
+                    className="text-[12px]"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     {SHOPPING_STATUS_OPTIONS.map((option) => (
@@ -684,118 +619,158 @@ export function ShoppingPage() {
 
                 <div className="space-y-1">
                   <label
-                    htmlFor="filter-priority"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
+                    htmlFor="shopping-sort"
+                    className="text-[11px] font-semibold text-text-secondary"
                   >
-                    Ưu tiên
+                    Sắp xếp
                   </label>
                   <Select
-                    id="filter-priority"
-                    value={priorityFilter}
+                    id="shopping-sort"
+                    value={sort}
                     onChange={(changeEvent) => {
-                      setPriorityFilter(changeEvent.target.value as 'ALL' | ShoppingPriority);
+                      setSort(changeEvent.target.value as ShoppingSort);
                     }}
-                    className="h-9 text-[12px]"
+                    className="text-[12px]"
                   >
-                    <option value="ALL">Tất cả ưu tiên</option>
-                    {SHOPPING_PRIORITY_OPTIONS.map((option) => (
+                    {SHOPPING_SORT_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
                   </Select>
                 </div>
+              </div>
+            </div>
 
+            <div
+              id="shopping-filters"
+              className={cn(
+                'mt-2.5 grid grid-cols-2 items-end gap-2.5 sm:grid-cols-3 md:grid-cols-[repeat(4,minmax(0,1fr))_auto]',
+                !filterPanelOpen && 'max-sm:hidden',
+              )}
+            >
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-priority"
+                  className="text-[11px] font-semibold text-text-secondary"
+                >
+                  Ưu tiên
+                </label>
+                <Select
+                  id="filter-priority"
+                  value={priorityFilter}
+                  onChange={(changeEvent) => {
+                    setPriorityFilter(changeEvent.target.value as 'ALL' | ShoppingPriority);
+                  }}
+                  className="text-[12px]"
+                >
+                  <option value="ALL">Tất cả ưu tiên</option>
+                  {SHOPPING_PRIORITY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-event"
+                  className="text-[11px] font-semibold text-text-secondary"
+                >
+                  Sự kiện
+                </label>
+                <Select
+                  id="filter-event"
+                  value={eventFilter}
+                  onChange={(changeEvent) => {
+                    setEventParam(changeEvent.target.value);
+                  }}
+                  className="text-[12px]"
+                >
+                  <option value="ALL">Tất cả sự kiện</option>
+                  {calendarData.events.map((event) => (
+                    <option key={event.id} value={event.id}>
+                      {event.title}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {USE_PREVIEW_STORES ? (
                 <div className="space-y-1">
                   <label
-                    htmlFor="filter-event"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
+                    htmlFor="filter-goal"
+                    className="text-[11px] font-semibold text-text-secondary"
                   >
-                    Sự kiện
+                    Quỹ tiết kiệm
                   </label>
                   <Select
-                    id="filter-event"
-                    value={eventFilter}
+                    id="filter-goal"
+                    value={goalFilter}
                     onChange={(changeEvent) => {
-                      setEventParam(changeEvent.target.value);
+                      setGoalFilter(changeEvent.target.value);
                     }}
-                    className="h-9 text-[12px]"
+                    className="text-[12px]"
                   >
-                    <option value="ALL">Tất cả sự kiện</option>
-                    {calendarData.events.map((event) => (
-                      <option key={event.id} value={event.id}>
-                        {event.title}
+                    <option value="ALL">Tất cả quỹ</option>
+                    {SAVINGS_GOAL_OPTIONS.map((goal) => (
+                      <option key={goal.id} value={goal.id}>
+                        {goal.name}
                       </option>
                     ))}
                   </Select>
                 </div>
+              ) : null}
 
-                {USE_PREVIEW_STORES ? (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="filter-goal"
-                      className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
-                    >
-                      Quỹ tiết kiệm
-                    </label>
-                    <Select
-                      id="filter-goal"
-                      value={goalFilter}
-                      onChange={(changeEvent) => {
-                        setGoalFilter(changeEvent.target.value);
-                      }}
-                      className="h-9 text-[12px]"
-                    >
-                      <option value="ALL">Tất cả quỹ</option>
-                      {SAVINGS_GOAL_OPTIONS.map((goal) => (
-                        <option key={goal.id} value={goal.id}>
-                          {goal.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                ) : null}
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="filter-date-from"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
-                  >
-                    Dự kiến từ
-                  </label>
-                  <Input
-                    id="filter-date-from"
-                    type="date"
-                    value={dateFrom}
-                    onChange={(changeEvent) => {
-                      setDateFrom(
-                        isValidDateKey(changeEvent.target.value) ? changeEvent.target.value : '',
-                      );
-                    }}
-                    className="h-9 text-[12px]"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="filter-date-to"
-                    className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-secondary"
-                  >
-                    Đến
-                  </label>
-                  <Input
-                    id="filter-date-to"
-                    type="date"
-                    value={dateTo}
-                    onChange={(changeEvent) => {
-                      setDateTo(
-                        isValidDateKey(changeEvent.target.value) ? changeEvent.target.value : '',
-                      );
-                    }}
-                    className="h-9 text-[12px]"
-                  />
-                </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-date-from"
+                  className="text-[11px] font-semibold text-text-secondary"
+                >
+                  Dự kiến từ
+                </label>
+                <Input
+                  id="filter-date-from"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(changeEvent) => {
+                    setDateFrom(
+                      isValidDateKey(changeEvent.target.value) ? changeEvent.target.value : '',
+                    );
+                  }}
+                  className="text-[12px]"
+                />
               </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-date-to"
+                  className="text-[11px] font-semibold text-text-secondary"
+                >
+                  Đến
+                </label>
+                <Input
+                  id="filter-date-to"
+                  type="date"
+                  value={dateTo}
+                  onChange={(changeEvent) => {
+                    setDateTo(
+                      isValidDateKey(changeEvent.target.value) ? changeEvent.target.value : '',
+                    );
+                  }}
+                  className="text-[12px]"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={resetFilters}
+                disabled={!filtersActive}
+                className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-control px-2.5 py-1 text-[11.5px] font-semibold text-info-text transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent sm:col-span-1 lg:min-h-10"
+              >
+                Xoá bộ lọc
+              </button>
             </div>
 
             {shoppingData.items.length === 0 ? (
@@ -819,14 +794,8 @@ export function ShoppingPage() {
                 }
               />
             ) : sortedItems.length === 0 ? (
-              <div className="mt-4 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-4 py-10 text-center">
-                <span
-                  aria-hidden="true"
-                  className="mx-auto flex size-11 items-center justify-center rounded-inner bg-white text-[#b4442f] shadow-card"
-                >
-                  <ShoppingBag className="size-5" strokeWidth={2} />
-                </span>
-                <p className="mt-2.5 text-[13px] font-semibold text-navy-950">
+              <div className="mt-4 border-t border-border px-4 py-10 text-center">
+                <p className="text-sm font-semibold text-navy-950">
                   Không có món đồ nào khớp bộ lọc
                 </p>
                 <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-text-secondary">
@@ -852,108 +821,70 @@ export function ShoppingPage() {
                 </div>
               </div>
             ) : (
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-4 divide-y divide-border border-t border-border">
                 {sortedItems.map((item) => {
                   const linkedEvent = item.eventId ? eventById.get(item.eventId) : undefined;
                   const linkedGoal = item.savingsGoalId
                     ? SAVINGS_GOAL_BY_ID.get(item.savingsGoalId)
                     : undefined;
                   const overdue = isShoppingItemOverdue(item, today);
-                  const iconTile =
-                    item.status === 'PURCHASED'
-                      ? 'bg-success-bg text-success-text'
-                      : item.status === 'CANCELLED'
-                        ? 'bg-surface-track text-text-tertiary'
-                        : 'bg-[linear-gradient(140deg,#ffb199_0%,#ef6a5b_100%)] text-white';
                   return (
                     <li key={item.id}>
-                      <article
-                        aria-label={item.name}
-                        className={cn(
-                          'rounded-inner border border-border border-l-4 bg-white p-3.5 shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-shadow hover:shadow-card',
-                          PRIORITY_ACCENT[item.priority],
-                          item.status === 'CANCELLED' && 'bg-surface-subtle/60',
-                        )}
-                      >
-                        <div className="flex items-start gap-3">
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'flex size-11 shrink-0 items-center justify-center rounded-inner',
-                              iconTile,
-                            )}
-                          >
-                            {item.status === 'PURCHASED' ? (
-                              <CheckCircle2 className="size-[20px]" strokeWidth={2} />
-                            ) : item.status === 'CANCELLED' ? (
-                              <Ban className="size-[20px]" strokeWidth={2} />
-                            ) : (
-                              <ShoppingBag className="size-[20px]" strokeWidth={2} />
-                            )}
-                          </span>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                              <div className="min-w-0">
-                                <h3
-                                  className={cn(
-                                    'text-[13.5px] font-semibold leading-5 text-navy-950',
-                                    item.status === 'CANCELLED' &&
-                                      'text-text-tertiary line-through',
-                                  )}
-                                >
-                                  {item.name}
-                                </h3>
-                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                  <span
-                                    className={cn(
-                                      'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
-                                      statusChipClass(item.status),
-                                    )}
-                                  >
-                                    {SHOPPING_STATUS_LABELS[item.status]}
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      'rounded-pill border px-2 py-0.5 text-[10px] font-semibold',
-                                      PRIORITY_CHIP[item.priority],
-                                    )}
-                                  >
-                                    Ưu tiên {SHOPPING_PRIORITY_LABELS[item.priority].toLowerCase()}
-                                  </span>
-                                  {overdue ? (
-                                    <span className="inline-flex items-center gap-1 rounded-pill border border-danger/25 bg-danger-bg px-2 py-0.5 text-[10px] font-semibold text-danger-text">
-                                      <CircleAlert className="size-3" aria-hidden="true" />
-                                      Quá hạn
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </div>
-
-                              <div className="text-right">
-                                <p className="font-display text-[15px] font-extrabold leading-5 text-navy-950 tabular-nums">
-                                  {formatVnd(item.estimatedPrice)}
-                                </p>
-                                {item.status === 'PURCHASED' && item.actualPrice !== null ? (
-                                  <p className="text-[10.5px] leading-4 text-success-text tabular-nums">
-                                    Thực tế {formatVnd(item.actualPrice)}
-                                  </p>
-                                ) : (
-                                  <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-text-tertiary">
-                                    Dự kiến
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] leading-4 text-text-secondary">
+                      <article aria-label={item.name} className="py-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <h3
+                              className={cn(
+                                'break-words text-sm font-semibold leading-5 text-navy-950',
+                                item.status === 'CANCELLED' && 'text-text-tertiary line-through',
+                              )}
+                            >
+                              {item.name}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={cn(
-                                  'inline-flex items-center gap-1 tabular-nums',
+                                  'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
+                                  statusChipClass(item.status),
+                                )}
+                              >
+                                {SHOPPING_STATUS_LABELS[item.status]}
+                              </span>
+                              <span
+                                className={cn(
+                                  'rounded-control border px-2 py-0.5 text-[11px] font-semibold',
+                                  PRIORITY_CHIP[item.priority],
+                                )}
+                              >
+                                Ưu tiên {SHOPPING_PRIORITY_LABELS[item.priority].toLowerCase()}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 text-right sm:flex sm:flex-row-reverse sm:items-baseline sm:gap-1.5">
+                            <p className="font-display text-[15px] font-extrabold leading-5 text-navy-950 tabular-nums">
+                              {formatVnd(item.estimatedPrice)}
+                            </p>
+                            {item.status === 'PURCHASED' && item.actualPrice !== null ? (
+                              <p className="text-[11.5px] leading-4 text-success-text tabular-nums">
+                                Thực tế {formatVnd(item.actualPrice)}
+                              </p>
+                            ) : (
+                              <p className="text-[11.5px] leading-4 text-text-tertiary">Dự kiến</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* From sm: details left, every action right; Milo's answer wraps below at full width. */}
+                        <div className="mt-1.5 flex flex-col gap-x-4 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
+                          <div className="min-w-0 sm:min-w-[180px] sm:flex-1">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-4 text-text-secondary">
+                              <span
+                                className={cn(
+                                  'tabular-nums',
                                   overdue && 'font-semibold text-danger-text',
                                 )}
                               >
-                                <CalendarDays className="size-3.5" aria-hidden="true" />
                                 {plannedDateLabel(item, today)}
                                 {item.status === 'PURCHASED' && item.purchasedAt
                                   ? ` · Đã mua ${formatDateVi(item.purchasedAt)}`
@@ -963,14 +894,14 @@ export function ShoppingPage() {
                               {linkedEvent ? (
                                 <Link
                                   to={`/events/${linkedEvent.id}`}
-                                  className="inline-flex items-center gap-1 rounded-control font-semibold text-[#b4442f] transition-colors hover:bg-[#fff1eb] hover:text-[#8f3320]"
+                                  className="inline-flex min-h-11 items-center gap-1 font-semibold text-info-text hover:underline lg:min-h-6"
                                 >
-                                  <Sparkles className="size-3.5" aria-hidden="true" />
+                                  <CalendarDays className="size-3.5" aria-hidden="true" />
                                   {linkedEvent.title}
                                 </Link>
                               ) : item.eventId ? (
                                 <span className="inline-flex items-center gap-1 text-text-tertiary">
-                                  <Sparkles className="size-3.5" aria-hidden="true" />
+                                  <CalendarDays className="size-3.5" aria-hidden="true" />
                                   Sự kiện đã xoá
                                 </span>
                               ) : null}
@@ -978,7 +909,7 @@ export function ShoppingPage() {
                               {linkedGoal ? (
                                 <Link
                                   to="/savings"
-                                  className="inline-flex items-center gap-1 rounded-control font-semibold text-link-teal transition-colors hover:bg-success-bg"
+                                  className="inline-flex min-h-11 items-center gap-1 font-semibold text-info-text hover:underline lg:min-h-6"
                                 >
                                   <PiggyBank className="size-3.5" aria-hidden="true" />
                                   {linkedGoal.name}
@@ -990,7 +921,7 @@ export function ShoppingPage() {
                                   href={item.url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-control font-semibold text-info-text transition-colors hover:bg-info-bg"
+                                  className="inline-flex min-h-11 items-center gap-1 font-semibold text-info-text hover:underline lg:min-h-6"
                                 >
                                   Xem sản phẩm
                                   <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -999,155 +930,149 @@ export function ShoppingPage() {
                             </div>
 
                             {item.notes ? (
-                              <p className="mt-2 whitespace-pre-line rounded-inner bg-surface-subtle px-2.5 py-1.5 text-[11.5px] leading-4 text-text-secondary">
+                              <p className="mt-0.5 whitespace-pre-line text-[12.5px] leading-[18px] text-text-secondary">
                                 {item.notes}
                               </p>
                             ) : null}
-
-                            {item.status === 'PLANNED' ? (
-                              <ShoppingMiloAdvice itemId={item.id} itemName={item.name} />
-                            ) : null}
-
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                              {item.status === 'PLANNED' ? (
-                                <>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    aria-label={`Đánh dấu đã mua ${item.name}`}
-                                    {...prefetchPurchaseDialog}
-                                    onClick={() => {
-                                      setPurchaseTarget(item);
-                                    }}
-                                    className="h-8 bg-[linear-gradient(135deg,#35b997_0%,#0e9384_100%)] px-2.5 text-[11.5px] shadow-[0_6px_12px_rgba(14,147,132,0.2)] hover:bg-[linear-gradient(135deg,#3cc3a2_0%,#0f8577_100%)]"
-                                  >
-                                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                                    Đã mua
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    aria-label={`Sửa ${item.name}`}
-                                    {...prefetchItemDialog}
-                                    onClick={() => {
-                                      setDialog({ item, defaultEventId: null });
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px]"
-                                  >
-                                    <Pencil className="size-3.5" aria-hidden="true" />
-                                    Sửa
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    aria-label={`Huỷ món ${item.name}`}
-                                    onClick={() => {
-                                      handleCancelItem(item);
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px]"
-                                  >
-                                    <Ban className="size-3.5" aria-hidden="true" />
-                                    Huỷ món
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    aria-label={`Xoá ${item.name}`}
-                                    onClick={() => {
-                                      setDeleteTarget(item);
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px] text-danger-text hover:bg-danger-bg"
-                                  >
-                                    <Trash2 className="size-3.5" aria-hidden="true" />
-                                    Xoá
-                                  </Button>
-                                </>
-                              ) : null}
-
-                              {item.status === 'PURCHASED' ? (
-                                <>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    aria-label={`Hoàn tác mua ${item.name}`}
-                                    onClick={() => {
-                                      handleRevert(item);
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px]"
-                                  >
-                                    <RotateCcw className="size-3.5" aria-hidden="true" />
-                                    Hoàn tác mua
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    aria-label={`Sửa ${item.name}`}
-                                    {...prefetchItemDialog}
-                                    onClick={() => {
-                                      setDialog({ item, defaultEventId: null });
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px]"
-                                  >
-                                    <Pencil className="size-3.5" aria-hidden="true" />
-                                    Sửa
-                                  </Button>
-                                  <span className="text-[10.5px] text-text-secondary">
-                                    Hoàn tác mua trước khi xoá.
-                                  </span>
-                                </>
-                              ) : null}
-
-                              {item.status === 'CANCELLED' ? (
-                                <>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    aria-label={`Khôi phục ${item.name}`}
-                                    onClick={() => {
-                                      handleRestoreItem(item);
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px]"
-                                  >
-                                    <RotateCcw className="size-3.5" aria-hidden="true" />
-                                    Khôi phục
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    aria-label={`Sửa ${item.name}`}
-                                    {...prefetchItemDialog}
-                                    onClick={() => {
-                                      setDialog({ item, defaultEventId: null });
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px]"
-                                  >
-                                    <Pencil className="size-3.5" aria-hidden="true" />
-                                    Sửa
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    aria-label={`Xoá ${item.name}`}
-                                    onClick={() => {
-                                      setDeleteTarget(item);
-                                    }}
-                                    className="h-8 px-2.5 text-[11.5px] text-danger-text hover:bg-danger-bg"
-                                  >
-                                    <Trash2 className="size-3.5" aria-hidden="true" />
-                                    Xoá
-                                  </Button>
-                                </>
-                              ) : null}
-                            </div>
                           </div>
+
+                          {item.status === 'PLANNED' ? (
+                            <ShoppingMiloAdvice itemId={item.id} itemName={item.name}>
+                              <Button
+                                type="button"
+                                size="sm"
+                                aria-label={`Đánh dấu đã mua ${item.name}`}
+                                {...prefetchPurchaseDialog}
+                                onClick={() => {
+                                  setPurchaseTarget(item);
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                Đã mua
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Sửa ${item.name}`}
+                                {...prefetchItemDialog}
+                                onClick={() => {
+                                  setDialog({ item, defaultEventId: null });
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <Pencil className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Sửa</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Huỷ món ${item.name}`}
+                                onClick={() => {
+                                  handleCancelItem(item);
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <Ban className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Huỷ món</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Xoá ${item.name}`}
+                                onClick={() => {
+                                  setDeleteTarget(item);
+                                }}
+                                className={cn(ROW_ACTION, 'text-danger-text hover:bg-danger-bg')}
+                              >
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Xoá</span>
+                              </Button>
+                            </ShoppingMiloAdvice>
+                          ) : null}
+
+                          {item.status === 'PURCHASED' ? (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Hoàn tác mua ${item.name}`}
+                                onClick={() => {
+                                  handleRevert(item);
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <RotateCcw className="size-3.5" aria-hidden="true" />
+                                Hoàn tác mua
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Sửa ${item.name}`}
+                                {...prefetchItemDialog}
+                                onClick={() => {
+                                  setDialog({ item, defaultEventId: null });
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <Pencil className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Sửa</span>
+                              </Button>
+                              <span className="text-[11.5px] text-text-secondary">
+                                Hoàn tác mua trước khi xoá.
+                              </span>
+                            </div>
+                          ) : null}
+
+                          {item.status === 'CANCELLED' ? (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Khôi phục ${item.name}`}
+                                onClick={() => {
+                                  handleRestoreItem(item);
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <RotateCcw className="size-3.5" aria-hidden="true" />
+                                Khôi phục
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Sửa ${item.name}`}
+                                {...prefetchItemDialog}
+                                onClick={() => {
+                                  setDialog({ item, defaultEventId: null });
+                                }}
+                                className={ROW_ACTION}
+                              >
+                                <Pencil className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Sửa</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Xoá ${item.name}`}
+                                onClick={() => {
+                                  setDeleteTarget(item);
+                                }}
+                                className={cn(ROW_ACTION, 'text-danger-text hover:bg-danger-bg')}
+                              >
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Xoá</span>
+                              </Button>
+                            </div>
+                          ) : null}
                         </div>
                       </article>
                     </li>
@@ -1156,13 +1081,10 @@ export function ShoppingPage() {
               </ul>
             )}
 
-            <p className="mt-4 flex items-start gap-1.5 rounded-inner bg-surface-subtle px-3 py-2 text-[11px] leading-4 text-text-secondary">
-              <Sparkles className="mt-px size-3.5 shrink-0 text-[#ef6a5b]" aria-hidden="true" />
-              <span>
-                {USE_PREVIEW_STORES
-                  ? 'Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi nối API, “Đã mua” sẽ tạo đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.'
-                  : 'Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi đánh dấu “Đã mua”, FinMate tạo đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.'}
-              </span>
+            <p className="border-t border-border pt-3 text-[12px] leading-[18px] text-text-secondary">
+              {USE_PREVIEW_STORES
+                ? 'Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi nối API, “Đã mua” sẽ tạo đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.'
+                : 'Món đang lên kế hoạch không ảnh hưởng số dư hay báo cáo. Khi đánh dấu “Đã mua”, FinMate tạo đúng một khoản chi và tự thêm chi phí cho sự kiện liên kết.'}
             </p>
           </section>
         </div>

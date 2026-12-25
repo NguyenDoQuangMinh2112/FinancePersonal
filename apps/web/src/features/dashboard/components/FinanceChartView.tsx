@@ -9,7 +9,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { cn } from '@/lib/utils';
 import { formatMillions } from '../format';
 import type { MonthlyFinancePoint } from '../types';
 
@@ -32,6 +31,9 @@ interface FinanceTooltipProps {
   label?: string | number;
 }
 
+// Small amounts still need distinct axis labels ("0,5tr"), so keep up to two decimals.
+const axisFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+
 function TooltipRow({ color, label, value }: { color: string; label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -48,22 +50,10 @@ function FinanceTooltip({ active, payload, label }: FinanceTooltipProps) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 
-  const negative = point.savings < 0;
-
   return (
-    <div className="min-w-[152px] rounded-inner border border-border bg-card/95 px-3 py-2 shadow-popover backdrop-blur-sm">
-      <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-text-tertiary">
-        {label ?? point.label}
-      </p>
-      <p
-        className={cn(
-          'font-display text-[18px] font-extrabold leading-6 tabular-nums',
-          negative ? 'text-danger-text' : 'text-success-text',
-        )}
-      >
-        {formatMillions(point.savings, { sign: true })}
-      </p>
-      <div className="mt-1.5 space-y-1 text-[11px]">
+    <div className="min-w-[164px] rounded-inner border border-border bg-card px-3 py-2 shadow-popover">
+      <p className="text-[12px] font-semibold text-text-secondary">{label ?? point.label}</p>
+      <div className="mt-1 space-y-1 text-[12px]">
         <TooltipRow
           color="var(--chart-income)"
           label="Thu nhập"
@@ -90,15 +80,6 @@ function FinanceTooltip({ active, payload, label }: FinanceTooltipProps) {
  * accessible name and fixed heights to avoid layout shift.
  */
 export function FinanceChartView({ data, range, year, highlightIndex }: FinanceChartViewProps) {
-  // Chart data stays in whole VND; the axis domain and ticks use the same unit so
-  // Recharts never has to mix raw amounts with millions.
-  const hasNegative = data.some((point) => point.savings < 0);
-  const yDomain: [number, number] = hasNegative ? [-10_000_000, 40_000_000] : [0, 40_000_000];
-  const yTicks = hasNegative
-    ? [-10_000_000, 0, 10_000_000, 20_000_000, 30_000_000, 40_000_000]
-    : [0, 10_000_000, 20_000_000, 30_000_000, 40_000_000];
-  const formatAxisTick = (value: number) => `${Math.trunc(value / 1_000_000)}tr`;
-
   return (
     <div
       className="mt-1 h-[250px] w-full sm:h-[268px] xl:h-[282px]"
@@ -123,15 +104,13 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
           <YAxis
             axisLine={false}
             tickLine={false}
-            width={46}
-            domain={yDomain}
-            ticks={yTicks}
-            tickFormatter={formatAxisTick}
-            tick={{ fill: 'var(--text-tertiary)', fontSize: 11.5 }}
+            width={52}
+            tickFormatter={(value: number) => `${axisFormatter.format(value / 1_000_000)}tr`}
+            tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
           />
           <ReferenceLine y={0} stroke="var(--border-strong)" />
           <Tooltip
-            cursor={{ fill: 'rgba(241, 107, 120, 0.08)' }}
+            cursor={{ fill: 'var(--surface-subtle)' }}
             defaultIndex={highlightIndex >= 0 ? highlightIndex : undefined}
             wrapperStyle={{ outline: 'none', zIndex: 20 }}
             content={<FinanceTooltip />}
@@ -140,7 +119,7 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
             dataKey="income"
             name="Thu nhập"
             fill="var(--chart-income)"
-            radius={[5, 5, 0, 0]}
+            radius={[2, 2, 0, 0]}
             maxBarSize={range === 12 ? 11 : 18}
             isAnimationActive={false}
           />
@@ -148,7 +127,7 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
             dataKey="expense"
             name="Chi tiêu"
             fill="var(--chart-expense)"
-            radius={[5, 5, 0, 0]}
+            radius={[2, 2, 0, 0]}
             maxBarSize={range === 12 ? 11 : 18}
             isAnimationActive={false}
           />

@@ -35,7 +35,8 @@ jobs:
     needs: quality
     services:
       postgres:
-        image: postgres:16-alpine
+        # Fresh database every run, so the official (Debian) pgvector image is fine here.
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: finmate
           POSTGRES_PASSWORD: finmate

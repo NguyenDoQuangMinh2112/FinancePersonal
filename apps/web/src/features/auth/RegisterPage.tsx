@@ -13,15 +13,13 @@ import { getRegisterErrorDisplay, type AuthErrorDisplay } from './errors';
 import { registerSchema, type RegisterFormValues } from './register-schema';
 import { resolveReturnTo } from './return-to';
 
-const FIELD_CLASS =
-  'h-12 rounded-[14px] border-[#dfe4f3] bg-[#f8f9ff] pl-11 pr-4 text-sm text-navy-950 shadow-none placeholder:text-[#8a94ae] focus-visible:border-primary focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.18)] lg:h-12';
+const FIELD_CLASS = 'h-12 pl-11 pr-4 lg:h-12';
 const FIELD_ICON_CLASS =
-  'pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-[#7d88aa]';
+  'pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-text-tertiary';
 
 /**
- * Register screen — docs/DESIGN_SYSTEM.md §9.16 with the supplied visual
- * reference. Personal account only; success signs the user in and sends new
- * accounts to `/onboarding`.
+ * Register screen - personal account only; success signs the user in and sends
+ * new accounts to `/onboarding`.
  */
 export function RegisterPage() {
   const { user, register: registerAccount } = useAuth();
@@ -158,7 +156,7 @@ export function RegisterPage() {
                 aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-pressed={showPassword}
                 aria-controls="register-password"
-                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-[#7d88aa] transition-colors hover:text-navy-900"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-control text-text-tertiary transition-colors hover:text-navy-900"
               >
                 {showPassword ? (
                   <EyeOff className="size-[18px]" aria-hidden="true" />
@@ -170,13 +168,7 @@ export function RegisterPage() {
           )}
         </FormField>
 
-        <Button
-          type="submit"
-          variant="brand"
-          size="lg"
-          className="mt-1 h-12 w-full rounded-[14px] text-[15px] font-bold"
-          disabled={isSubmitting}
-        >
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={isSubmitting}>
           {isSubmitting ? (
             <>
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />

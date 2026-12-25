@@ -13,7 +13,7 @@ import type {
 } from '@finmate/contracts';
 import { apiRequest } from '@/lib/api-client';
 
-/** Categories API — includes archived rows so settings can restore them. */
+/** Categories API: includes archived rows so settings can restore them. */
 export function fetchCategories(): Promise<{ data: CategoryDto[] }> {
   return apiRequest<{ data: CategoryDto[] }>('/categories', {
     query: { includeArchived: true },
@@ -32,7 +32,7 @@ export function deleteCategory(id: string): Promise<void> {
   return apiRequest<void>(`/categories/${id}`, { method: 'DELETE' });
 }
 
-/** Accounts API — includes archived rows so edit forms can keep the current account. */
+/** Accounts API: includes archived rows so edit forms can keep the current account. */
 export function fetchAccounts(): Promise<AccountListResponse> {
   return apiRequest<AccountListResponse>('/accounts', {
     query: { includeArchived: true },

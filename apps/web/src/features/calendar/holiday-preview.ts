@@ -24,6 +24,7 @@ export const PREVIEW_HOLIDAYS: HolidaySuggestionItemDto[] = [
       'Dự trù chi phí quà và tiệc',
     ],
     isAdded: false,
+    eventId: null,
   },
   {
     key: 'tet-duong-2027',
@@ -39,6 +40,7 @@ export const PREVIEW_HOLIDAYS: HolidaySuggestionItemDto[] = [
       'Chuẩn bị lời chúc mừng năm mới',
     ],
     isAdded: false,
+    eventId: null,
   },
   {
     key: 'tet-am-2027',
@@ -56,6 +58,7 @@ export const PREVIEW_HOLIDAYS: HolidaySuggestionItemDto[] = [
       'Mua hoa mai hoặc hoa đào',
     ],
     isAdded: false,
+    eventId: null,
   },
   {
     key: 'valentine-2027',
@@ -71,6 +74,7 @@ export const PREVIEW_HOLIDAYS: HolidaySuggestionItemDto[] = [
       'Viết thiệp chúc mừng',
     ],
     isAdded: false,
+    eventId: null,
   },
   {
     key: 'gio-to-hung-vuong-2027',
@@ -87,6 +91,7 @@ export const PREVIEW_HOLIDAYS: HolidaySuggestionItemDto[] = [
       'Lên kế hoạch thăm gia đình',
     ],
     isAdded: false,
+    eventId: null,
   },
   {
     key: 'trung-thu-2027',
@@ -103,6 +108,7 @@ export const PREVIEW_HOLIDAYS: HolidaySuggestionItemDto[] = [
       'Dự trù chi phí quà bánh',
     ],
     isAdded: false,
+    eventId: null,
   },
 ];
 

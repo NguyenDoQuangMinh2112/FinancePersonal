@@ -8,16 +8,21 @@ import {
   Logger,
   Param,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
   approveProposalSchema,
+  saveMemorySchema,
   sendChatMessageSchema,
   UiPayloadSchema,
   type ConversationDetailDto,
+  type ActionType,
   type ConversationSummaryDto,
+  type MemoryDto,
+  type MemoryListResponse,
   type UiPayload,
 } from '@finmate/contracts';
 import { ConfigService } from '@nestjs/config';
@@ -26,11 +31,13 @@ import { notFound } from '../../common/api-error';
 import { requestIdFor } from '../../common/error.filter';
 import { parseInput, parseUuid } from '../../common/zod';
 import type { Prisma } from '@prisma/client';
+import { titleFromFirstMessage } from '../../domain/assistant/conversation-title';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators';
 import { RateLimitService } from '../auth/rate-limit.service';
 import { AI_RATE_LIMIT_MESSAGE, aiRateLimitRules } from '../auth/ai-rate-limit';
 import { AiOrchestratorService } from './ai-orchestrator.service';
+import { MemoryService } from './memory/memory.service';
 import { ProposalService, type ApproveProposalResult } from './proposal.service';
 
 const MINUTE_MS = 60_000;
@@ -95,6 +102,7 @@ export class AiController {
   constructor(
     private readonly orchestrator: AiOrchestratorService,
     private readonly proposals: ProposalService,
+    private readonly memories: MemoryService,
     private readonly prisma: PrismaService,
     private readonly rateLimits: RateLimitService,
     private readonly config: ConfigService<AppEnv, true>,
@@ -151,9 +159,17 @@ export class AiController {
       where: { userId: user.userId },
       orderBy: { updatedAt: 'desc' },
     });
+    const untitled = conversations.filter((conversation) => !conversation.title);
+    const firstMessages = await this.prisma.aiMessage.findMany({
+      where: { conversationId: { in: untitled.map(({ id }) => id) }, role: 'user' },
+      orderBy: { createdAt: 'asc' },
+      distinct: ['conversationId'],
+      select: { conversationId: true, content: true },
+    });
+    const contentById = new Map(firstMessages.map((row) => [row.conversationId, row.content]));
     return conversations.map((conversation) => ({
       id: conversation.id,
-      title: conversation.title,
+      title: conversation.title ?? titleFromFirstMessage(contentById.get(conversation.id)),
       updatedAt: conversation.updatedAt.toISOString(),
     }));
   }
@@ -190,7 +206,11 @@ export class AiController {
     const now = Date.now();
     return {
       id: conversation.id,
-      title: conversation.title,
+      title:
+        conversation.title ??
+        titleFromFirstMessage(
+          conversation.messages.find((message) => message.role === 'user')?.content,
+        ),
       messages: conversation.messages.map((message) => ({
         id: message.id,
         role: message.role as 'user' | 'assistant',
@@ -204,7 +224,7 @@ export class AiController {
       })),
       proposals: conversation.proposals.map((proposal) => ({
         proposalId: proposal.id,
-        actionType: proposal.actionType as 'create_transaction' | 'create_event',
+        actionType: proposal.actionType as ActionType,
         summaryVi: proposal.summaryVi,
         payload: proposal.payload as Record<string, unknown>,
         expiresAt: proposal.expiresAt.toISOString(),
@@ -231,5 +251,31 @@ export class AiController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async reject(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
     await this.proposals.reject(user.userId, parseUuid(id));
+  }
+
+  @Get('memories')
+  async listMemories(@CurrentUser() user: AuthUser): Promise<MemoryListResponse> {
+    this.limitMemoryRequests(user);
+    return { data: await this.memories.list(user.userId) };
+  }
+
+  /** Submitting the form is the user's consent; an existing `key` is replaced. */
+  @Put('memories')
+  async saveMemory(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<MemoryDto> {
+    this.limitMemoryRequests(user);
+    return this.memories.save(user.userId, parseInput(saveMemorySchema, body), 'USER_EXPLICIT');
+  }
+
+  @Delete('memories/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteMemory(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
+    this.limitMemoryRequests(user);
+    await this.memories.remove(user.userId, parseUuid(id));
+  }
+
+  private limitMemoryRequests(user: AuthUser): void {
+    this.rateLimits.consumeRules(user.userId, [
+      { bucket: 'ai:memories:minute', limit: 60, windowMs: MINUTE_MS },
+    ]);
   }
 }

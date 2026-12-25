@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App';
 import { SESSION_STORAGE_KEY } from '@/features/auth/return-to';
 import { calendarStorageKey } from './calendar-storage';
+import { PREVIEW_HOLIDAYS } from './holiday-preview';
 import { createSeedCalendarData } from './seed-data';
 import type { CalendarData, CalendarEvent } from './types';
 
@@ -23,13 +24,34 @@ function renderApp(initialPath: string) {
   );
 }
 
+/** The month and day the seeded events sit around. */
+const MARCH_2027 = '/calendar?month=2027-03&date=2027-03-20';
+
 afterEach(() => {
   window.localStorage.clear();
 });
 
 describe('Calendar page', () => {
-  it('shows the March 2027 month view with seeded events and summary totals', () => {
+  it('opens on the current month and focuses today', async () => {
+    const user = userEvent.setup();
+    const now = new Date();
     renderApp('/calendar');
+
+    expect(
+      screen.getByRole('table', {
+        name: `Lịch tháng ${now.getMonth() + 1} năm ${now.getFullYear()}`,
+      }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ngày' }));
+    expect(
+      screen.getByText(
+        new RegExp(`${now.getDate()} tháng ${now.getMonth() + 1} năm ${now.getFullYear()}`),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the March 2027 month view with seeded events and summary totals', () => {
+    renderApp(MARCH_2027);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lịch & Sự kiện' })).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Lịch tháng 3 năm 2027' });
@@ -47,7 +69,7 @@ describe('Calendar page', () => {
 
   it('switches between week, day, agenda and month views', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     await user.click(screen.getByRole('button', { name: 'Tuần' }));
     expect(screen.getByRole('button', { name: 'Tuần' })).toHaveAttribute('aria-pressed', 'true');
@@ -70,7 +92,7 @@ describe('Calendar page', () => {
 
   it('filters events by category and status', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const categoryFilter = screen.getByRole('combobox', { name: 'Lọc theo danh mục' });
     await user.selectOptions(categoryFilter, 'TRAVEL');
@@ -90,7 +112,7 @@ describe('Calendar page', () => {
 
   it('clears category and status filters from the filtered empty state', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const categoryFilter = screen.getByRole('combobox', { name: 'Lọc theo danh mục' });
     const statusFilter = screen.getByRole('combobox', { name: 'Lọc theo trạng thái' });
@@ -128,7 +150,7 @@ describe('Calendar page', () => {
       events: [...createSeedCalendarData().events, ...extraEvents],
     };
     window.localStorage.setItem(calendarStorageKey(MINH_SESSION.id), JSON.stringify(seeded));
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const table = screen.getByRole('table', { name: 'Lịch tháng 3 năm 2027' });
     // All-day events sort before timed ones, so the three extras fill the cell
@@ -142,7 +164,7 @@ describe('Calendar page', () => {
 
   it('saves a new event and opens its detail page with a flash toast', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     await user.click(screen.getByRole('button', { name: 'Thêm sự kiện' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm sự kiện' });
@@ -163,7 +185,7 @@ describe('Calendar page', () => {
 
   it('creates a new event from the dialog and lists it in the agenda', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     await user.click(screen.getByRole('button', { name: 'Thêm sự kiện' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm sự kiện' });
@@ -184,7 +206,7 @@ describe('Calendar page', () => {
 
   it('validates required event fields in the create dialog', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     await user.click(screen.getByRole('button', { name: 'Thêm sự kiện' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm sự kiện' });
@@ -211,12 +233,12 @@ describe('Calendar page', () => {
       calendarStorageKey(MINH_SESSION.id),
       JSON.stringify({ events: [] }),
     );
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const guide = screen.getByRole('region', { name: 'Hướng dẫn nhanh' });
     expect(guide).toHaveTextContent('Chi phí dự kiến chỉ là kế hoạch, không trừ vào số dư.');
     expect(
-      screen.getByText('Chưa có sự kiện trong tháng 3 — chạm vào một ngày để lên kế hoạch'),
+      screen.getByText('Chưa có sự kiện trong tháng 3. Chạm vào một ngày để lên kế hoạch'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/khớp bộ lọc/)).not.toBeInTheDocument();
 
@@ -230,7 +252,7 @@ describe('Calendar page', () => {
   });
 
   it('shows Milo upcoming holiday suggestions with dates, countdown, lunar labels and actions', () => {
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
     expect(within(region).getByText('Đêm Giáng sinh (Noel) 2026')).toBeInTheDocument();
@@ -249,9 +271,9 @@ describe('Calendar page', () => {
     }
   });
 
-  it('quick-adds a holiday into the event dialog prefilled with its checklist and hides it after save', async () => {
+  it('quick-adds a holiday into the event dialog prefilled with its checklist and marks it added after save', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
     const card = within(region).getByRole('article', { name: 'Đêm Giáng sinh (Noel) 2026' });
@@ -282,16 +304,15 @@ describe('Calendar page', () => {
       'Lên thực đơn bữa tiệc đêm Giáng sinh',
       'Dự trù chi phí quà và tiệc',
     ]);
-    await waitFor(() =>
-      expect(
-        within(region).queryByRole('article', { name: 'Đêm Giáng sinh (Noel) 2026' }),
-      ).not.toBeInTheDocument(),
-    );
+    // The card stays so the holiday can still be planned, but can't be added twice.
+    expect(await within(card).findByText('Đã có trong lịch')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Thêm nhanh' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Milo lập kế hoạch' })).toBeInTheDocument();
   });
 
   it('plans a holiday with the Milo loader, previews budget/checklist and saves only after confirmation', async () => {
     const user = userEvent.setup();
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
     const card = within(region).getByRole('article', { name: 'Tết Nguyên Đán 2027' });
@@ -352,13 +373,59 @@ describe('Calendar page', () => {
     ]);
   });
 
+  it('applies a Milo plan to the holiday event already in the calendar instead of adding another', async () => {
+    const user = userEvent.setup();
+    const tet = PREVIEW_HOLIDAYS.find((holiday) => holiday.key === 'tet-am-2027');
+    if (!tet) throw new Error('Missing the Tết preview holiday');
+    // As if Milo had auto-added it as the seeded Tết event.
+    Object.assign(tet, { isAdded: true, eventId: 'ev-tet-2027' });
+    try {
+      renderApp(MARCH_2027);
+      const region = screen.getByRole('region', { name: 'Milo gợi ý dịp lễ sắp tới' });
+      const card = within(region).getByRole('article', { name: 'Tết Nguyên Đán 2027' });
+      expect(within(card).getByText('Đã có trong lịch')).toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: 'Thêm nhanh' })).not.toBeInTheDocument();
+
+      await user.click(within(card).getByRole('button', { name: 'Milo lập kế hoạch' }));
+      const planRegion = await screen.findByRole('region', {
+        name: 'Kế hoạch Milo cho Tết Nguyên Đán 2027',
+      });
+      await user.click(within(planRegion).getByRole('button', { name: 'Áp dụng vào sự kiện' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa sự kiện' });
+      const description = (within(dialog).getByLabelText('Mô tả') as HTMLTextAreaElement).value;
+      expect(description).toContain('Sum họp gia đình, dọn nhà và chuẩn bị mâm cỗ Tết.');
+      expect(description).toContain('Còn 46 ngày tới Tết Nguyên Đán 2027');
+      await user.click(within(dialog).getByRole('button', { name: 'Lưu sự kiện' }));
+      expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật sự kiện.');
+
+      const stored = JSON.parse(
+        window.localStorage.getItem(calendarStorageKey(MINH_SESSION.id)) ?? 'null',
+      ) as CalendarData | null;
+      const tetEvents = stored?.events.filter((event) => event.startDate === '2027-02-06') ?? [];
+      expect(tetEvents.map((event) => event.id)).toEqual(['ev-tet-2027']);
+      expect(tetEvents[0]?.checklist.map((item) => item.title)).toEqual([
+        'Dọn nhà',
+        'Mua hoa mai',
+        'Chuẩn bị lì xì',
+        'Dọn nhà và trang trí ngày Tết',
+        'Mua vé tàu/xe về quê sớm',
+        'Chuẩn bị tiền lì xì',
+        'Lên thực đơn mâm cỗ Tết',
+        'Mua hoa mai hoặc hoa đào',
+      ]);
+    } finally {
+      Object.assign(tet, { isAdded: false, eventId: null });
+    }
+  });
+
   it('shows sleeping Milo with quick holiday suggestions in the empty upcoming sidebar', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(
       calendarStorageKey(MINH_SESSION.id),
       JSON.stringify({ events: [] }),
     );
-    renderApp('/calendar');
+    renderApp(MARCH_2027);
 
     const sidebar = screen
       .getByRole('heading', { level: 2, name: 'Sự kiện sắp tới' })

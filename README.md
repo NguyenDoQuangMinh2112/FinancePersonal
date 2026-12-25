@@ -1,151 +1,166 @@
-# CoupleOS
+# FinMate
 
-A private financial-and-life planning workspace for two people sharing one Couple Space: transactions, budgets, accounts, savings, annual goals, calendar events, shopping planning, recurring transactions, reports, forecast and a shared dashboard.
+A personal finance and life planning web app for Vietnamese users. It keeps spending, budgets, savings goals and upcoming events in one place, so a trip or a holiday shows up in the plan before it shows up in the bank balance.
 
-> **Status:** Increment 0 (Foundation & tooling) complete. **Dashboard UI preview** (Vietnamese UI, D16 reference) is built with isolated demo data ahead of Increment 1 (Authentication & profile), which is next.
-> Approved product and engineering docs live in [`docs/`](./docs).
+Users can fill in forms or type a sentence such as "ăn trưa 30k, uống nước 35k" to **Milo**, the built-in AI assistant. Milo drafts the entries; nothing is written until the user presses Save.
 
-## Documentation
+**Live app:** <https://finmate-1mr.pages.dev> (free-tier hosting, so the first request can be slow and the deployed version can be older than this branch)
 
-| Document                                             | Contents                                                         |
-| ---------------------------------------------------- | ---------------------------------------------------------------- |
-| [PRD](./docs/PRD.md)                                 | Product requirements, decisions D1–D16, formulas, business rules |
-| [System Architecture](./docs/SYSTEM_ARCHITECTURE.md) | Module design, security, jobs, infrastructure, ADRs              |
-| [Database Design](./docs/DATABASE_DESIGN.md)         | Schema, ERD, constraints, indexes, retention                     |
-| [API Specification](./docs/API_SPECIFICATION.md)     | REST contract under `/api/v1`, error codes, examples             |
-| [Design System](./docs/DESIGN_SYSTEM.md)             | Tokens, components, shell layout, 15 screen specs                |
-| [Development Roadmap](./docs/DEVELOPMENT_ROADMAP.md) | 15 increments (0–14), testing matrix, worked examples, DoD       |
+![Dashboard with the remaining budget, income, spending, savings and upcoming events](./docs/images/dashboard.png)
 
-## Stack
+<table>
+  <tr>
+    <td><img src="./docs/images/milo.png" alt="Milo splits one sentence into two expenses and waits for the user to save each one" /></td>
+    <td><img src="./docs/images/calendar.png" alt="Calendar with holidays, planned events and their expected cost" /></td>
+  </tr>
+  <tr>
+    <td>Milo splits one sentence into two entries and waits for approval</td>
+    <td>Calendar with holidays and the expected cost of each event</td>
+  </tr>
+</table>
 
-- **Monorepo:** pnpm workspaces, TypeScript strict
-- **API (`apps/api`):** Node.js 22, NestJS 11, Prisma 6, PostgreSQL 16, Zod 4
-- **Web (`apps/web`):** React 19, Vite 7, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, React Router, Recharts, React Hook Form, Lucide
-- **Shared contracts (`packages/contracts`):** Zod primitives, constants and inferred types used by both apps
-- **Infrastructure:** Docker Compose (`db`, `api`, `web` with Nginx), GitHub Actions CI
+The interface is in Vietnamese. All figures in the screenshots are sample data.
 
-## Prerequisites
+## What it does
 
-- Node.js 22.x
-- pnpm 10.x (`npm install -g pnpm@10.34.10` if not installed)
-- Docker with Compose v2 (for the full stack or the database)
+- **Money:** accounts, transactions, transfers, monthly budgets, a daily allowance and recurring transactions
+- **Planning:** calendar with Vietnamese solar and lunar holidays, a shopping planner, savings goals and annual goals
+- **Insight:** monthly and yearly reports with Excel and PDF export, a forecast and an activity log
+- **Milo:** answers questions about the user's own data and drafts transactions, events and memories for approval
+- **Notifications:** in-app, Web Push and email, plus an email digest
 
-## Quick start (Docker Compose)
+## Architecture
+
+```mermaid
+flowchart LR
+  Web["Web app<br/>React 19 + Vite"] -->|"REST + SSE"| API["API<br/>NestJS 11"]
+  Contracts["@finmate/contracts<br/>Zod schemas"] -.-> Web
+  Contracts -.-> API
+  API --> DB[("PostgreSQL 16<br/>+ pgvector")]
+  API --> Gateway["LLM gateway"]
+  Gateway --> Providers["Groq, Cloudflare, Mistral,<br/>Gemini, OpenRouter"]
+  Gateway -->|"all unavailable"| Rules["Rules parser<br/>no LLM"]
+```
+
+Every API module follows controller → service → pure domain functions → Prisma. Request and response shapes live once in `packages/contracts`, and both apps import them.
+
+| Layer    | Technology                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Web      | React 19, Vite 7, Tailwind CSS 4, shadcn/ui, TanStack Query, React Router, Recharts              |
+| API      | Node.js 22, NestJS 11, Prisma 6, Zod 4                                                           |
+| Database | PostgreSQL 16 with pgvector and pg_trgm                                                          |
+| Tooling  | pnpm workspaces, strict TypeScript, Vitest, ESLint, Prettier, Docker Compose, GitHub Actions     |
+| Hosting  | Cloudflare Pages, Render and Neon, all on free tiers ([runbook, Vietnamese](docs/DEPLOYMENT.md)) |
+
+## How Milo handles a message
+
+Milo is one agent that calls tools, not a group of agents. Each turn is limited to 8 available tools and 4 rounds of tool calls.
+
+```mermaid
+flowchart TD
+  M["User message"] --> P["Code reads dates and amounts"]
+  P --> R["Keyword router picks up to 8 tools"]
+  R --> L["LLM chooses tools and arguments"]
+  L --> T["Tools query data for the signed-in user"]
+  T --> L
+  L --> V{"Answer verifier"}
+  V -->|"fails"| C["One correction round,<br/>then a deterministic answer"]
+  V -->|"passes"| A["Answer"]
+  T --> Q["Proposal card"]
+  Q -->|"user presses Save"| S["Written to the database"]
+```
+
+## Engineering decisions
+
+| Decision                             | Reason                                                                                                                                          | Code                                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| The AI proposes, the user approves   | A wrong guess must never change someone's records. Milo has no tool that writes directly, and a proposal expires after 15 minutes.              | [proposal.service.ts](apps/api/src/modules/ai/proposal.service.ts)             |
+| Code does the arithmetic             | Totals and relative dates are computed in TypeScript or SQL. The LLM only explains them.                                                        | [agent-loop.ts](apps/api/src/modules/ai/agent-loop.ts)                         |
+| Answers are checked before sending   | Each VND amount must come from a tool result or the user's message, and the answer may not claim that something was saved.                      | [answer-verifier.ts](apps/api/src/domain/assistant/answer-verifier.ts)         |
+| LLM providers are replaceable        | Free tiers run out. The gateway skips a provider that is failing or out of quota, and a rules parser still handles common requests without one. | [llm-gateway.service.ts](apps/api/src/modules/ai/llm/llm-gateway.service.ts)   |
+| The user id comes from the token     | Tools never accept a user id from the model. Another user's record returns the same `404` as a missing one.                                     | [phase-c-isolation.spec.ts](apps/api/src/modules/ai/phase-c-isolation.spec.ts) |
+| Memory needs consent                 | Milo remembers only what the user typed into the memory form or approved.                                                                       | [vn-memory-request.ts](apps/api/src/domain/assistant/vn-memory-request.ts)     |
+| Money is never a floating-point type | Stored as `Decimal(18,2)`, calculated as integers and sent as decimal strings such as `"5000000.00"`.                                           | [money.ts](apps/api/src/common/money.ts)                                       |
+| Refresh tokens rotate                | Short-lived access tokens stay in memory. Reusing an old refresh token revokes its whole token family.                                          | [modules/auth](apps/api/src/modules/auth)                                      |
+
+## Run it
+
+You need Node.js 22 or newer, pnpm 10 and Docker with Compose v2.
+
+### Everything in Docker
 
 ```bash
-cp .env.example .env      # adjust secrets for anything beyond local development
+cp .env.example .env
 docker compose up -d --build
 ```
 
-- Web app (SPA + `/api` proxy): <http://localhost:8080>
-- Health check through the proxy: <http://localhost:8080/api/v1/health> → `{"status":"ok","db":"up","storage":"writable","version":"0.1.0"}`
-- API is internal-only on port `3000`; PostgreSQL is exposed on `${POSTGRES_PORT:-5432}` for tooling.
-- On start the API container runs `prisma migrate deploy`, then `node apps/api/dist/main.js`.
-- Data persists in the `pgdata` and `uploads` volumes. Stop with `docker compose down` (add `-v` to wipe local data).
+Open <http://localhost:8080> and register an account. The API container applies the database migrations when it starts. Stop with `docker compose down`; adding `-v` also deletes the local data.
 
-> If the API logs a database authentication error, verify `DATABASE_URL` in `.env` points at host `db` for Compose. If port 5432 is already used by a local PostgreSQL service, set `POSTGRES_PORT=55432` in `.env` for the host mapping (the API still reaches `db:5432` inside the network).
-
-## Local development (without building containers)
+### Local development
 
 ```bash
 pnpm install
+cp .env.example .env          # in DATABASE_URL, change host "db" to "localhost"
+pnpm db:up                    # PostgreSQL with pgvector, in Docker
+pnpm --filter @finmate/contracts build
 pnpm db:generate
-cp .env.example .env       # set DATABASE_URL to use host localhost instead of db
-pnpm db:up                 # starts only PostgreSQL in Docker
-pnpm dev:api               # NestJS watch mode on http://localhost:3000
-pnpm dev:web               # Vite dev server on http://localhost:5173 (proxies /api to :3000)
+pnpm db:migrate:deploy
+pnpm dev:api                  # http://localhost:3000/api/v1
+pnpm dev:web                  # http://localhost:5173, in a second terminal
 ```
 
-Run migrations: `pnpm db:migrate:deploy`.
+If port 5432 is taken, set `POSTGRES_PORT` in `.env` and use the same port in `DATABASE_URL`.
 
-### Dashboard UI preview
+### Configuration
 
-`pnpm dev:web` serves the Dashboard preview at <http://localhost:5173/dashboard> (the root path redirects there). It renders the D16 reference layout — navy sidebar, hero banner, pastel KPI cards, finance chart (12/6/3-month range plus a table alternative), upcoming events, annual goal, category donut, shopping plan and spending alert — from typed demo data isolated in `apps/web/src/features/dashboard/demo-data.ts`. No API or database is needed to view it; each card is wired to real endpoints as its module lands.
+[`.env.example`](.env.example) describes every variable. The API refuses to start without `DATABASE_URL`, `JWT_ACCESS_SECRET` (at least 32 characters) and `WEB_ORIGIN`. Replace the sample secret and set `COOKIE_SECURE=true` for anything public.
 
-## Root scripts
+LLM keys are optional. Without one, Milo runs on the rules parser. Web Push and email are off until they are enabled on the server.
 
-| Script                         | Purpose                                                                 |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| `pnpm build`                   | Build contracts, API and web (topological order)                        |
-| `pnpm typecheck`               | Build contracts, generate Prisma client, typecheck all packages         |
-| `pnpm test`                    | Unit tests for contracts, API and web (no database required)            |
-| `pnpm test:e2e`                | API e2e tests (requires `DATABASE_URL` pointing to a migrated database) |
-| `pnpm lint`                    | ESLint across the monorepo                                              |
-| `pnpm format` / `format:check` | Prettier write / check                                                  |
-| `pnpm db:generate`             | `prisma generate`                                                       |
-| `pnpm db:migrate:deploy`       | Apply committed migrations                                              |
-| `pnpm dev:api` / `dev:web`     | Local dev servers                                                       |
-| `pnpm stack:up` / `stack:down` | Docker Compose full stack                                               |
-| `pnpm db:up` / `db:down`       | Start / stop only the database container                                |
+## Tests and CI
+
+| Command          | What it covers                                                                    |
+| ---------------- | --------------------------------------------------------------------------------- |
+| `pnpm test`      | Unit and component tests for contracts, API and web; no database needed           |
+| `pnpm test:e2e`  | API tests against a real PostgreSQL; needs `DATABASE_URL` with migrations applied |
+| `pnpm typecheck` | TypeScript in every package                                                       |
+| `pnpm lint`      | ESLint                                                                            |
+| `pnpm build`     | Contracts, API and web, in that order                                             |
+
+Automated tests never call a real LLM: they use mocks or the rules parser. A separate 25-case script, `pnpm --filter @finmate/api eval:llm`, compares real providers. It uses their quota, so it is run by hand.
+
+[CI](.github/workflows/ci.yml) runs formatting, lint, types, unit tests and the build, then migrations and e2e tests on PostgreSQL. Pushes to `main` also build both Docker images.
 
 ## Repository layout
 
 ```text
-coupleos/
-├─ apps/
-│  ├─ api/
-│  │  ├─ prisma/                # schema.prisma, migrations/, seed.ts (dev only, later)
-│  │  ├─ src/
-│  │  │  ├─ config/             # Zod env validation
-│  │  │  ├─ infrastructure/     # prisma, storage adapters
-│  │  │  ├─ modules/            # feature modules (health now; auth, spaces, ... next)
-│  │  │  ├─ common/             # guards, filters, pipes, decorators (later)
-│  │  │  ├─ domain/             # pure finance/date functions (later, no Nest/Prisma imports)
-│  │  │  ├─ jobs/               # schedulers (later)
-│  │  │  ├─ app.module.ts
-│  │  │  └─ main.ts
-│  │  ├─ test/                  # e2e specs
-│  │  ├─ Dockerfile
-│  │  └─ package.json
-│  └─ web/
-│     ├─ src/
-│     │  ├─ app/                # root component; router and providers (next)
-│     │  ├─ components/ui/      # shadcn/ui components
-│     │  ├─ components/layout/  # AppShell, Sidebar, Topbar (later)
-│     │  ├─ components/shared/  # MoneyText, DataTable, EmptyState (later)
-│     │  ├─ features/           # per-module api hooks, forms, pages, components (later)
-│     │  ├─ lib/                # utils, query client, api client, format (later)
-│     │  ├─ styles/index.css    # Tailwind v4 + CoupleOS design tokens
-│     │  └─ test/               # Vitest setup
-│     ├─ nginx.conf
-│     ├─ Dockerfile
-│     └─ components.json        # shadcn/ui config
-├─ packages/
-│  └─ contracts/                # shared Zod primitives, constants, types (src + test)
-├─ docs/                        # approved planning documents
-├─ .github/workflows/ci.yml
-├─ docker-compose.yml
-├─ .env.example
-├─ pnpm-workspace.yaml
-└─ tsconfig.base.json
+apps/api             NestJS API
+  prisma/            schema and migrations
+  src/domain/        pure date, money, forecast and assistant logic
+  src/modules/       one folder per feature
+  test/              e2e tests
+apps/web             React app
+  src/features/      one folder per feature
+  src/styles/        design tokens
+packages/contracts   Zod schemas and types shared by both apps
+docs                 product and engineering documents
 ```
 
-### Conventions
+## Known limits
 
-- **Money** crosses every boundary as a decimal string (`"5000000.00"`); shared schemas validate shape only and never use JS floating-point arithmetic. Server-side Decimal arithmetic arrives with the ledger modules.
-- **Dates** are `YYYY-MM-DD` (`dateOnlySchema`), **months** are `YYYY-MM` (`monthSchema`), **scopes** are `SHARED | PERSONAL_A | PERSONAL_B` (`scopeSchema`), read filters add `COMBINED` (`scopeFilterSchema`).
-- **Feature code** lives in `apps/api/src/modules/<feature>` (controller → service → domain/pure functions → Prisma) and `apps/web/src/features/<feature>`.
-- **Design tokens** are defined once in `apps/web/src/styles/index.css` from `docs/DESIGN_SYSTEM.md`; no arbitrary colors, radii, shadows or font sizes.
-- **Tests:** Vitest everywhere; API tests use `unplugin-swc` for Nest decorator metadata. Domain formulas are unit-tested with exact decimal strings; financial mutations get integration tests against PostgreSQL.
+- Milo sends only the current message to the LLM, so follow-ups such as "and last month?" need the full question.
+- A sentence with several different requests is only partly handled. Several expenses in one sentence do work.
+- Milo can explain savings goals but cannot propose a new one yet.
+- The app does not yet tell users that chat text may go to third-party LLM providers.
+- The LLM evaluation set is small and does not measure quality on real user conversations.
+- Zalo notifications are not functional.
 
-## Environment variables
+## Documentation
 
-See [`.env.example`](./.env.example). Required by the API at boot: `DATABASE_URL`, `JWT_ACCESS_SECRET` (≥ 32 chars), `WEB_ORIGIN`; `COOKIE_SECURE=true` in production (HTTPS). Defaults exist for `PORT=3000`, `ACCESS_TOKEN_TTL=15m`, `REFRESH_TOKEN_TTL_DAYS=30`, `REFRESH_COOKIE_NAME=coupleos_rt`, `UPLOAD_DIR=./uploads`, `MAX_UPLOAD_BYTES=5242880`, `LOG_LEVEL=info`, `SEED_DEMO_DATA=false`. Compose also reads `POSTGRES_*`, `WEB_PORT`, `NODE_ENV`.
+- [Product requirements](docs/PRD.md)
+- [System architecture](docs/SYSTEM_ARCHITECTURE.md), [database design](docs/DATABASE_DESIGN.md) and [API specification](docs/API_SPECIFICATION.md)
+- [AI architecture audit](docs/ai-architecture-audit/EXECUTIVE_SUMMARY.md): how Milo works today, its gaps and the roadmap (Vietnamese)
+- [Design guide](DESIGN.md)
+- [Deployment runbook](docs/DEPLOYMENT.md) (Vietnamese)
 
-## Health endpoint
-
-`GET /api/v1/health` (public) returns:
-
-```json
-{ "status": "ok", "db": "up", "storage": "writable", "version": "0.1.0" }
-```
-
-It returns `503` with `"status": "degraded"` when the database probe or storage write probe fails, and never exposes secrets, stack traces or financial data.
-
-## CI
-
-`.github/workflows/ci.yml` runs on pushes to `main` and pull requests:
-
-1. **Quality:** `pnpm install --frozen-lockfile` → format check → lint → typecheck → unit tests → build.
-2. **Integration:** PostgreSQL 16 service → `prisma migrate deploy` → API e2e tests (`pnpm test:e2e`).
-3. **Docker:** on pushes, validates Compose config and builds both images.
+Some of these were written before the code. When they disagree, trust the code and the Prisma schema.

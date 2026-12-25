@@ -406,6 +406,11 @@ function extractAllAmounts(clause: string): ExtractedAmount[] {
   return results.sort((a, b) => a.index - b.index);
 }
 
+/** Every amount in the text, whole VND (the user's own figures an answer may repeat). */
+export function extractVnAmounts(text: string): number[] {
+  return extractAllAmounts(text).map((entry) => entry.amount);
+}
+
 function detectIncomeCategory(searchText: string): string | null {
   for (const group of INCOME_KEYWORDS) {
     if (includesAnyPhrase(searchText, group.keywords)) return group.categoryName;

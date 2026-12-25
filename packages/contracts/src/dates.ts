@@ -38,6 +38,41 @@ export const dateOnlySchema = z
   .regex(DATE_ONLY_PATTERN, 'Expected a date in YYYY-MM-DD format')
   .refine(isValidDateOnly, 'Expected a valid calendar date');
 
+/** A profile birth date must give an age within these bounds, in whole years. */
+export const BIRTH_DATE_MIN_AGE = 13;
+export const BIRTH_DATE_MAX_AGE = 120;
+
+/** Moves a valid `YYYY-MM-DD` by whole years; Feb 29 lands on Feb 28 in a common year. */
+function shiftYears(dateOnly: string, years: number): string {
+  const year = Number(dateOnly.slice(0, 4)) + years;
+  const month = Number(dateOnly.slice(5, 7));
+  const day = Math.min(Number(dateOnly.slice(8, 10)), daysInMonth(year, month));
+  return `${String(year).padStart(4, '0')}-${dateOnly.slice(5, 7)}-${String(day).padStart(2, '0')}`;
+}
+
+/** Inclusive birth-date range for an age of BIRTH_DATE_MIN_AGE–BIRTH_DATE_MAX_AGE on `today`. */
+export function birthDateBounds(today: string): { min: string; max: string } {
+  return {
+    min: shiftYears(today, -BIRTH_DATE_MAX_AGE),
+    max: shiftYears(today, -BIRTH_DATE_MIN_AGE),
+  };
+}
+
+/** The birthday of `birthDate` in `year`; a Feb 29 birthday falls on Feb 28 in common years. */
+export function birthdayInYear(birthDate: string, year: number): string {
+  return shiftYears(birthDate, year - Number(birthDate.slice(0, 4)));
+}
+
+/**
+ * Profile birth date: a real `YYYY-MM-DD` for an age of 13–120. "Today" is the latest date on
+ * Earth (UTC+14), so the server never rejects a date the user's own calendar accepts.
+ */
+export const birthDateSchema = dateOnlySchema.refine((value) => {
+  const latestToday = new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
+  const { min, max } = birthDateBounds(latestToday);
+  return value >= min && value <= max;
+}, `Expected a past birth date for an age of ${BIRTH_DATE_MIN_AGE}-${BIRTH_DATE_MAX_AGE} years`);
+
 /** A calendar month, e.g. "2026-12". */
 export const monthSchema = z.string().regex(MONTH_PATTERN, 'Expected a month in YYYY-MM format');
 

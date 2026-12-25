@@ -512,10 +512,18 @@ export function normalizeHolidayTitle(value: string): string {
     .trim();
 }
 
-/** True when an existing event title is equivalent to a holiday title. */
+/**
+ * True when an existing event title is equivalent to a holiday title. Years are ignored (the
+ * caller already matches dates), so "Giáng sinh 2026" equals the catalog's "Lễ Giáng sinh".
+ */
 export function isEquivalentHolidayTitle(eventTitle: string, holidayTitle: string): boolean {
-  const event = normalizeHolidayTitle(eventTitle);
-  const holiday = normalizeHolidayTitle(holidayTitle);
+  const withoutYears = (value: string) =>
+    normalizeHolidayTitle(value)
+      .replace(/\b\d{4}\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const event = withoutYears(eventTitle);
+  const holiday = withoutYears(holidayTitle);
   if (!event || !holiday) return false;
   if (event === holiday) return true;
   return event.includes(holiday) || holiday.includes(event);

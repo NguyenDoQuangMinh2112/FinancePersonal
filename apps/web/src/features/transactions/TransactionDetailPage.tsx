@@ -1,16 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import {
-  ArrowLeft,
-  CalendarDays,
-  LoaderCircle,
-  Pencil,
-  ReceiptText,
-  ShoppingBag,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
+import { ArrowLeft, LoaderCircle, Pencil, Trash2, Undo2 } from 'lucide-react';
 import { DEFAULT_TIMEZONE, type TransactionDetailDto } from '@finmate/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { DataLoadState } from '@/components/layout/DataLoadState';
@@ -65,7 +56,7 @@ interface RefundDialogProps {
   onSaved: (message: string) => void;
 }
 
-/** “Thêm hoàn tiền” — the remaining refundable amount comes from the loaded record, never recomputed. */
+/** “Thêm hoàn tiền”: the remaining refundable amount comes from the loaded record, never recomputed. */
 function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProps) {
   const queryClient = useQueryClient();
   const remaining = transaction.remainingRefundable ?? '0.00';
@@ -146,7 +137,7 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
             type="button"
             variant="link"
             size="sm"
-            className="h-auto px-0"
+            className="px-0"
             disabled={submitting}
             onClick={() => {
               setAmountDigits(moneyToWholeDigits(remaining));
@@ -213,21 +204,10 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
   );
 }
 
-function LinkCard({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
+function LinkCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-navy-950">
-        {icon}
-        {title}
-      </h2>
+    <section className="rounded-card border border-border bg-card p-4 sm:p-5">
+      <h2 className="font-display text-[16px] font-bold text-navy-950">{title}</h2>
       <div className="mt-2 text-[12.5px] leading-5 text-text-secondary">{children}</div>
     </section>
   );
@@ -265,7 +245,7 @@ function deleteBlocker(transaction: TransactionDetailDto): ReactNode {
 }
 
 /**
- * `/transactions/:id` — one ledger entry with its refunds and links (DESIGN_SYSTEM §9.4).
+ * `/transactions/:id`: one ledger entry with its refunds and links (DESIGN_SYSTEM §9.4).
  * Edit/refund/delete go through the API; balances and refund totals come from the server.
  */
 export function TransactionDetailPage() {
@@ -325,7 +305,7 @@ export function TransactionDetailPage() {
   let content: ReactNode;
   if (!validId || isNotFoundError(query.error)) {
     content = (
-      <section className="rounded-card border border-border bg-card px-5 py-10 text-center shadow-card">
+      <section className="rounded-card border border-border bg-card px-5 py-10 text-center">
         <h1 className="font-display text-[20px] font-bold text-navy-950">
           Không tìm thấy giao dịch
         </h1>
@@ -352,48 +332,22 @@ export function TransactionDetailPage() {
     const blocker = deleteBlocker(transaction);
     content = (
       <>
-        <section className="rounded-card border border-border bg-card p-5 shadow-card sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="flex size-14 shrink-0 items-center justify-center rounded-inner border border-border text-2xl"
-                style={{
-                  backgroundColor: transaction.category.color
-                    ? `${transaction.category.color}1f`
-                    : undefined,
-                  color: transaction.category.color ?? undefined,
-                }}
-              >
+        <section className="ledger-rule">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0">
+              <h1 className="break-words font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]">
+                {transaction.description}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm leading-5 text-text-secondary">
+                {TRANSACTION_TYPE_LABELS[transaction.type]}
+                <span aria-hidden="true">·</span>
                 {transaction.category.icon ? (
-                  <CategoryIcon icon={transaction.category.icon} className="size-6" />
-                ) : (
-                  <ReceiptText className="size-6 text-primary" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="rounded-pill bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
-                    {TRANSACTION_TYPE_LABELS[transaction.type]}
-                  </span>
-                  <span className="rounded-pill bg-info-bg px-2 py-0.5 text-[11px] font-semibold text-info-text">
-                    {transaction.category.name}
-                  </span>
-                </div>
-                <h1 className="mt-1.5 break-words font-display text-[22px] font-bold leading-8 tracking-[-0.015em] text-navy-950 sm:text-[26px]">
-                  {transaction.description}
-                </h1>
-                <p
-                  className={cn(
-                    'mt-1 font-display text-[26px] font-bold tabular-nums',
-                    AMOUNT_TONE[transaction.type],
-                  )}
-                >
-                  {formatSignedTransactionAmount(transaction.type, transaction.amount)}
-                </p>
-              </div>
+                  <CategoryIcon icon={transaction.category.icon} className="size-4" />
+                ) : null}
+                {transaction.category.name}
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 md:shrink-0">
               <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
                 <Pencil className="size-4" aria-hidden="true" />
                 Sửa
@@ -415,145 +369,165 @@ export function TransactionDetailPage() {
               ) : null}
             </div>
           </div>
-
-          <dl className="mt-5 grid gap-x-6 gap-y-3 border-t border-border pt-4 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <dt className="text-text-tertiary">Ngày</dt>
-              <dd className="font-medium text-navy-950">
-                {formatDateDisplay(transaction.transactionDate)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-text-tertiary">Tài khoản</dt>
-              <dd className="font-medium">
-                <Link
-                  to={`/accounts/${transaction.account.id}`}
-                  className="text-primary hover:underline"
-                >
-                  {transaction.account.name}
-                </Link>
-                {transaction.account.isArchived ? (
-                  <span className="text-text-tertiary"> (đã lưu trữ)</span>
-                ) : null}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-text-tertiary">Tạo lúc</dt>
-              <dd className="font-medium text-navy-950">
-                {formatDateTimeDisplay(transaction.createdAt)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-text-tertiary">Cập nhật lúc</dt>
-              <dd className="font-medium text-navy-950">
-                {formatDateTimeDisplay(transaction.updatedAt)}
-              </dd>
-            </div>
-          </dl>
-
-          {transaction.notes ? (
-            <p className="mt-4 whitespace-pre-line rounded-inner bg-surface-subtle p-3 text-[12.5px] leading-5 text-text-secondary">
-              {transaction.notes}
-            </p>
-          ) : null}
         </section>
 
-        {transaction.type === 'EXPENSE' && transaction.refunds.length > 0 ? (
-          <section
-            aria-labelledby="transaction-refunds-heading"
-            className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
-          >
-            <h2 id="transaction-refunds-heading" className="text-sm font-semibold text-navy-950">
-              Hoàn tiền
-            </h2>
-            <dl className="mt-2 grid grid-cols-2 gap-3 text-[12.5px]">
-              <div className="rounded-inner bg-info-bg p-3">
-                <dt className="text-info-text">Đã hoàn</dt>
-                <dd className="font-semibold tabular-nums text-navy-950">
-                  {formatVndMoney(transaction.refundedAmount)}
-                </dd>
-              </div>
-              <div className="rounded-inner bg-surface-subtle p-3">
-                <dt className="text-text-tertiary">Còn có thể hoàn</dt>
-                <dd className="font-semibold tabular-nums text-navy-950">
-                  {formatVndMoney(transaction.remainingRefundable)}
-                </dd>
-              </div>
-            </dl>
-            <ul className="mt-3 divide-y divide-border">
-              {transaction.refunds.map((refund) => (
-                <li key={refund.id}>
-                  <Link
-                    to={`/transactions/${refund.id}`}
-                    className="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-hover"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium text-navy-950">
-                        {refund.description}
-                      </span>
-                      <span className="text-[11.5px] text-text-tertiary">
-                        {formatDateDisplay(refund.transactionDate)}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-[13px] font-semibold tabular-nums text-info-text">
-                      +{formatVndMoney(refund.amount)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-[11.5px] text-text-secondary">
-              Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.
-            </p>
-          </section>
-        ) : null}
-
-        {transaction.links.originalTransaction ? (
-          <LinkCard
-            icon={<Undo2 className="size-4 text-info-text" aria-hidden="true" />}
-            title="Hoàn tiền cho khoản chi"
-          >
-            <Link
-              to={`/transactions/${transaction.links.originalTransaction.id}`}
-              className="font-semibold text-primary hover:underline"
+        <div className="grid items-start gap-5 lg:grid-cols-12">
+          <div className="min-w-0 space-y-5 lg:col-span-7">
+            <section
+              aria-label="Thông tin giao dịch"
+              className="rounded-card border border-border bg-card p-4 sm:p-5"
             >
-              {transaction.links.originalTransaction.description}
-            </Link>{' '}
-            · {formatVndMoney(transaction.links.originalTransaction.amount)} ·{' '}
-            {formatDateDisplay(transaction.links.originalTransaction.transactionDate)}
-          </LinkCard>
-        ) : null}
+              <p
+                className={cn(
+                  'break-words font-display text-[30px] font-bold leading-10 tracking-[-0.02em] tabular-nums sm:text-[34px]',
+                  AMOUNT_TONE[transaction.type],
+                )}
+              >
+                {formatSignedTransactionAmount(transaction.type, transaction.amount)}
+              </p>
+              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border pt-4 text-[12.5px] sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                <div>
+                  <dt className="text-text-tertiary">Ngày</dt>
+                  <dd className="font-medium text-navy-950">
+                    {formatDateDisplay(transaction.transactionDate)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-text-tertiary">Tài khoản</dt>
+                  <dd className="font-medium">
+                    <Link
+                      to={`/accounts/${transaction.account.id}`}
+                      className="relative text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+                    >
+                      {transaction.account.name}
+                    </Link>
+                    {transaction.account.isArchived ? (
+                      <span className="text-text-tertiary"> (đã lưu trữ)</span>
+                    ) : null}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-text-tertiary">Tạo lúc</dt>
+                  <dd className="font-medium text-navy-950">
+                    {formatDateTimeDisplay(transaction.createdAt)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-text-tertiary">Cập nhật lúc</dt>
+                  <dd className="font-medium text-navy-950">
+                    {formatDateTimeDisplay(transaction.updatedAt)}
+                  </dd>
+                </div>
+              </dl>
 
-        {transaction.links.event ? (
-          <LinkCard
-            icon={<CalendarDays className="size-4 text-primary" aria-hidden="true" />}
-            title="Sự kiện liên kết"
-          >
-            <Link
-              to={`/events/${transaction.links.event.id}`}
-              className="font-semibold text-primary hover:underline"
-            >
-              {transaction.links.event.title}
-            </Link>
-            <p className="mt-1">
-              Hoàn tiền của chi tiêu này cũng làm giảm chi phí thực tế của sự kiện.
-            </p>
-          </LinkCard>
-        ) : null}
+              {transaction.notes ? (
+                <p className="mt-4 whitespace-pre-line break-words border-t border-border pt-4 text-[13px] leading-5 text-text-secondary">
+                  {transaction.notes}
+                </p>
+              ) : null}
+            </section>
 
-        {transaction.links.shoppingItem ? (
-          <LinkCard
-            icon={<ShoppingBag className="size-4 text-primary" aria-hidden="true" />}
-            title="Món mua sắm"
-          >
-            <Link to="/shopping" className="font-semibold text-primary hover:underline">
-              {transaction.links.shoppingItem.name}
-            </Link>
-            <p className="mt-1">Giao dịch được tạo khi đánh dấu món này là đã mua.</p>
-          </LinkCard>
-        ) : null}
+            {transaction.type === 'EXPENSE' && transaction.refunds.length > 0 ? (
+              <section
+                aria-labelledby="transaction-refunds-heading"
+                className="rounded-card border border-border bg-card p-4 sm:p-5"
+              >
+                <h2
+                  id="transaction-refunds-heading"
+                  className="font-display text-[16px] font-bold text-navy-950"
+                >
+                  Hoàn tiền
+                </h2>
+                <dl className="mt-2 grid grid-cols-2 divide-x divide-border text-[12.5px]">
+                  <div className="pr-4">
+                    <dt className="text-text-secondary">Đã hoàn</dt>
+                    <dd className="text-[15px] font-semibold leading-6 tabular-nums text-navy-950">
+                      {formatVndMoney(transaction.refundedAmount)}
+                    </dd>
+                  </div>
+                  <div className="pl-4">
+                    <dt className="text-text-secondary">Còn có thể hoàn</dt>
+                    <dd className="text-[15px] font-semibold leading-6 tabular-nums text-navy-950">
+                      {formatVndMoney(transaction.remainingRefundable)}
+                    </dd>
+                  </div>
+                </dl>
+                <ul className="mt-3 divide-y divide-border border-y border-border">
+                  {transaction.refunds.map((refund) => (
+                    <li key={refund.id}>
+                      <Link
+                        to={`/transactions/${refund.id}`}
+                        className="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-hover"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13px] font-medium text-navy-950">
+                            {refund.description}
+                          </span>
+                          <span className="text-[11.5px] text-text-tertiary">
+                            {formatDateDisplay(refund.transactionDate)}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[13px] font-semibold tabular-nums text-info-text">
+                          +{formatVndMoney(refund.amount)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[11.5px] text-text-secondary">
+                  Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.
+                </p>
+              </section>
+            ) : null}
+          </div>
 
-        <AttachmentsSection ownerType="TRANSACTION" ownerId={transaction.id} onNotify={notify} />
+          <div className="min-w-0 space-y-5 lg:col-span-5">
+            {transaction.links.originalTransaction ? (
+              <LinkCard title="Hoàn tiền cho khoản chi">
+                <Link
+                  to={`/transactions/${transaction.links.originalTransaction.id}`}
+                  className="relative font-semibold text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+                >
+                  {transaction.links.originalTransaction.description}
+                </Link>{' '}
+                · {formatVndMoney(transaction.links.originalTransaction.amount)} ·{' '}
+                {formatDateDisplay(transaction.links.originalTransaction.transactionDate)}
+              </LinkCard>
+            ) : null}
+
+            {transaction.links.event ? (
+              <LinkCard title="Sự kiện liên kết">
+                <Link
+                  to={`/events/${transaction.links.event.id}`}
+                  className="relative font-semibold text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+                >
+                  {transaction.links.event.title}
+                </Link>
+                <p className="mt-1">
+                  Hoàn tiền của chi tiêu này cũng làm giảm chi phí thực tế của sự kiện.
+                </p>
+              </LinkCard>
+            ) : null}
+
+            {transaction.links.shoppingItem ? (
+              <LinkCard title="Món mua sắm">
+                <Link
+                  to="/shopping"
+                  className="relative font-semibold text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+                >
+                  {transaction.links.shoppingItem.name}
+                </Link>
+                <p className="mt-1">Giao dịch được tạo khi đánh dấu món này là đã mua.</p>
+              </LinkCard>
+            ) : null}
+
+            <AttachmentsSection
+              ownerType="TRANSACTION"
+              ownerId={transaction.id}
+              onNotify={notify}
+            />
+          </div>
+        </div>
 
         {dialog === 'edit' ? (
           <TransactionFormDialog
@@ -629,11 +603,11 @@ export function TransactionDetailPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className="space-y-5">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px]">
           <Link
             to="/transactions"
-            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 font-semibold text-info-text hover:underline lg:min-h-10"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Giao dịch

@@ -5,7 +5,6 @@ import type {
   CategorySpend,
   DashboardData,
   EventIcon,
-  EventTone,
   MonthlyFinancePoint,
 } from './types';
 
@@ -42,13 +41,12 @@ function daysBetween(fromKey: string, toKey: string): number {
   );
 }
 
-const EVENT_STYLE: Record<string, { icon: EventIcon; tone: EventTone }> = {
-  HOLIDAY: { icon: 'tree', tone: 'green' },
-  BIRTHDAY: { icon: 'gift', tone: 'purple' },
-  ANNIVERSARY: { icon: 'heart', tone: 'pink' },
-  TRAVEL: { icon: 'plane', tone: 'blue' },
+const EVENT_ICON: Record<string, EventIcon> = {
+  HOLIDAY: 'tree',
+  BIRTHDAY: 'gift',
+  ANNIVERSARY: 'heart',
+  TRAVEL: 'plane',
 };
-const DEFAULT_EVENT_STYLE = { icon: 'heart', tone: 'blue' } as const;
 
 const CATEGORY_COLORS: CategoryColorKey[] = ['food', 'fun', 'shopping', 'transport'];
 
@@ -129,7 +127,7 @@ export function toDashboardData(
         title: event.title,
         dateLabel: `${d}/${m}/${y}${event.location ? ` · ${event.location}` : ''}`,
         daysUntil: Math.max(0, daysBetween(todayKey, startKey)),
-        ...(EVENT_STYLE[event.category] ?? DEFAULT_EVENT_STYLE),
+        icon: EVENT_ICON[event.category] ?? 'heart',
       };
     }),
     annualGoal: {

@@ -52,7 +52,7 @@ function createGetHolidayCatalogTool(deps: HolidayEventToolDeps): AnyToolDefinit
   return defineTool({
     name: 'get_holiday_catalog',
     description:
-      'Tra danh mục ngày lễ Việt Nam CỦA MỘT NĂM (2000–2100) theo lịch cố định của hệ thống: ngày dương lịch, ngày âm lịch, có phải ngày nghỉ lễ không và đã có trong lịch của người dùng chưa. Dùng khi hỏi ngày lễ của một năm cụ thể ("Tết 2028 là ngày nào", "năm sau có những ngày lễ nào"); truyền focus để lọc một ngày lễ. KHÔNG tự tính ngày âm lịch.',
+      'Ngày lễ Việt Nam của MỘT NĂM cụ thể: ngày dương/âm lịch, có được nghỉ không. Dùng khi hỏi "Tết 2028 là ngày nào"; truyền focus để lọc một ngày lễ.',
     inputSchema: z.object({
       year: z
         .number()
@@ -60,14 +60,8 @@ function createGetHolidayCatalogTool(deps: HolidayEventToolDeps): AnyToolDefinit
         .min(HOLIDAY_CATALOG_MIN_YEAR)
         .max(HOLIDAY_CATALOG_MAX_YEAR)
         .optional()
-        .describe('Năm cần tra; bỏ trống = năm nay.'),
-      focus: z
-        .string()
-        .trim()
-        .min(1)
-        .max(60)
-        .optional()
-        .describe('Tên ngày lễ cần lọc, ví dụ "Tết", "Trung thu".'),
+        .describe('Mặc định năm nay.'),
+      focus: z.string().trim().min(1).max(60).optional().describe('Tên ngày lễ, ví dụ "Tết".'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang tra danh mục ngày lễ...',
@@ -110,9 +104,9 @@ function createProposeEventDraftTool(deps: HolidayEventToolDeps): AnyToolDefinit
   return defineTool({
     name: 'propose_event_draft',
     description:
-      'Tạo BẢN NHÁP sự kiện/lời nhắc mới (L2) từ yêu cầu của người dùng, ví dụ "nhắc sinh nhật mẹ 12/3 trước 1 tuần", "thêm Tết Nguyên Đán 2027 vào lịch". KHÔNG tạo sự kiện thật: người dùng tự xem lại và xác nhận ở chế độ "Sự kiện" của Trợ lý. Không dùng để sửa hay xoá sự kiện có sẵn.',
+      'Soạn BẢN NHÁP sự kiện/lời nhắc mới ("nhắc sinh nhật mẹ 12/3 trước 1 tuần") để người dùng tự xác nhận. Không sửa/xóa sự kiện có sẵn.',
     inputSchema: z.object({
-      text: z.string().trim().min(1).max(2000).describe('Nguyên văn yêu cầu của người dùng.'),
+      text: z.string().trim().min(1).max(2000).describe('Nguyên văn yêu cầu.'),
     }),
     level: 'L2',
     statusMessage: 'Milo đang soạn bản nháp sự kiện...',

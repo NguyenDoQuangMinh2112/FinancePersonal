@@ -83,7 +83,7 @@ describe('Dashboard preview', () => {
     expect(screen.getByText('Thứ Ba, 15 tháng 12, 2026')).toBeInTheDocument();
   });
 
-  it('renders the four pastel KPI cards with deltas and budget progress', () => {
+  it('renders the month summary with deltas and budget progress', () => {
     renderApp();
 
     const kpis = screen.getByRole('region', { name: 'Tóm tắt tài chính tháng này' });
@@ -134,7 +134,7 @@ describe('Dashboard preview', () => {
     await user.click(within(chartCard).getByRole('button', { name: 'Xem dạng bảng' }));
 
     const table = within(chartCard).getByRole('table', {
-      name: 'Thu nhập, chi tiêu và tiết kiệm theo tháng — năm 2027',
+      name: 'Thu nhập, chi tiêu và tiết kiệm theo tháng - năm 2027',
     });
     expect(within(table).getAllByRole('row')).toHaveLength(13);
 
@@ -188,7 +188,7 @@ describe('Dashboard preview', () => {
     expect(within(events).getByText('358 ngày')).toBeInTheDocument();
   });
 
-  it('renders the annual goal, category donut, shopping plan and spending alert', () => {
+  it('renders the annual goal, category breakdown, shopping plan and spending alert', () => {
     renderApp();
 
     const goal = sectionOfHeading('Mục tiêu năm 2027');
@@ -201,9 +201,6 @@ describe('Dashboard preview', () => {
     expect(
       within(goal).getByRole('progressbar', { name: 'Tiến độ mục tiêu năm 2027' }),
     ).toHaveAttribute('aria-valuenow', '25');
-    expect(
-      within(goal).getByRole('img', { name: 'Đã đạt 25% mục tiêu năm 2027' }),
-    ).toBeInTheDocument();
 
     const categories = sectionOfHeading('Chi tiêu theo danh mục');
     expect(
@@ -306,15 +303,16 @@ describe('Dashboard preview', () => {
 });
 
 describe('Sidebar', () => {
-  it('shows out-of-scope modules as disabled “Sắp ra mắt” entries', () => {
+  it('keeps out-of-scope modules disabled in a folded “Sắp ra mắt” group', async () => {
+    const user = userEvent.setup();
     renderApp();
 
+    expect(screen.queryByRole('button', { name: /Du lịch/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sắp ra mắt' }));
+
     for (const label of ['Du lịch', 'Công nợ & Quỹ', 'Khoản khác']) {
-      const entry = screen.getByRole('button', { name: new RegExp(label) });
-      expect(entry).toBeDisabled();
-      expect(entry).toHaveTextContent('Sắp ra mắt');
+      expect(screen.getByRole('button', { name: `${label}, sắp ra mắt` })).toBeDisabled();
     }
-    expect(screen.getAllByText('Sắp ra mắt')).toHaveLength(3);
   });
 
   it('links every built finance module and collapses nav groups', async () => {
@@ -335,6 +333,24 @@ describe('Sidebar', () => {
       '/transactions',
     );
     expect(screen.getByRole('link', { name: 'Tài khoản' })).toHaveAttribute('href', '/accounts');
+  });
+
+  it('renders the Trợ lý AI callout card and opens the assistant', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    const assistantLink = screen.getByRole('link', { name: 'Trợ lý AI' });
+    expect(assistantLink).toHaveAttribute('href', '/assistant');
+    expect(assistantLink).toHaveClass('assistant-sidebar-card');
+    expect(within(assistantLink).getByText('Người bạn đồng hành tài chính')).toBeInTheDocument();
+    expect(within(assistantLink).queryByText('Online')).not.toBeInTheDocument();
+    expect(assistantLink.querySelector('img')).toHaveAttribute('src', '/milo/WELCOME.webp');
+
+    await user.click(assistantLink);
+    expect(
+      await screen.findByRole('heading', { name: 'Trò chuyện với Milo về tài chính' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Trợ lý AI' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -414,7 +430,7 @@ describe('Dashboard card actions', () => {
     renderApp();
 
     const events = sectionOfHeading('Sự kiện sắp tới');
-    await user.click(within(events).getByRole('button', { name: 'Xem tất cả' }));
+    await user.click(within(events).getByRole('link', { name: 'Xem tất cả' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Lịch & Sự kiện' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lịch & Sự kiện' })).toHaveAttribute(
       'aria-current',
@@ -423,7 +439,7 @@ describe('Dashboard card actions', () => {
 
     await user.click(screen.getByRole('link', { name: 'Dashboard' }));
     const shopping = sectionOfHeading('Kế hoạch mua sắm');
-    await user.click(within(shopping).getByRole('button', { name: 'Xem tất cả' }));
+    await user.click(within(shopping).getByRole('link', { name: 'Xem tất cả' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Mua sắm' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mua sắm' })).toHaveAttribute('aria-current', 'page');
   });
@@ -433,7 +449,7 @@ describe('Dashboard card actions', () => {
     renderApp();
 
     const alert = screen.getByRole('region', { name: 'Cảnh báo chi tiêu' });
-    await user.click(within(alert).getByRole('button', { name: 'Xem chi tiết' }));
+    await user.click(within(alert).getByRole('link', { name: 'Xem chi tiết' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Ngân sách' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ngân sách' })).toHaveAttribute('aria-current', 'page');
   });
@@ -444,7 +460,7 @@ describe('Dashboard card actions', () => {
     vi.stubGlobal('fetch', vi.fn(createGoalsFakeApi().fetch));
 
     const goal = sectionOfHeading('Mục tiêu năm 2027');
-    await user.click(within(goal).getByRole('button', { name: 'Xem chi tiết' }));
+    await user.click(within(goal).getByRole('link', { name: 'Xem chi tiết' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Mục tiêu năm' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mục tiêu năm' })).toHaveAttribute(
       'aria-current',

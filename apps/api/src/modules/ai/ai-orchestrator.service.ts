@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { SseEvent } from '@finmate/contracts';
-import { todayInTimeZone } from '../../common/date';
+import { formatDateOnly, todayInTimeZone } from '../../common/date';
 import { routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { runAgentLoop } from './agent-loop';
-import type { AssistantOutcome } from './assistant-types';
+import type { AnswerVerification, AssistantOutcome, AssistantUsage } from './assistant-types';
+import { ConversationTitleService } from './conversation-title.service';
 import { LlmGatewayService } from './llm/llm-gateway.service';
+import type { LlmRouting } from './llm/types';
+import { MemoryService } from './memory/memory.service';
 import { ProposalService, type ProposalDto } from './proposal.service';
 import { RulesAssistantService } from './rules-assistant.service';
 import { ToolRegistryService } from './tool-registry.service';
@@ -32,7 +35,7 @@ export function stripNul<T>(value: T): T {
 
 /**
  * Per-message flow: conversation guard -> deterministic tool-calling agent
- * loop (Groq -> Gemini -> OpenRouter) -> zero-cost rules fallback -> persist
+ * loop (LLM_FALLBACK_ORDER) -> zero-cost rules fallback -> persist
  * messages (+ a PENDING proposal when L2 `propose_transaction` produced a
  * draft) -> yield the SSE events the controller writes out.
  *
@@ -41,6 +44,8 @@ export function stripNul<T>(value: T): T {
  */
 @Injectable()
 export class AiOrchestratorService {
+  private readonly logger = new Logger(AiOrchestratorService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: LlmGatewayService,
@@ -49,6 +54,8 @@ export class AiOrchestratorService {
     private readonly transactions: TransactionsService,
     private readonly registry: ToolRegistryService,
     private readonly rules: RulesAssistantService,
+    private readonly memories: MemoryService,
+    private readonly titles: ConversationTitleService,
   ) {}
 
   async *handleMessage(
@@ -72,14 +79,23 @@ export class AiOrchestratorService {
 
     yield { event: 'status', data: { message: 'Milo đang đọc tin nhắn của bạn...' } };
 
+    const startedAt = Date.now();
     const now = new Date();
-    const timezone = await this.transactions.requireUserTimezone(userId);
+    const [timezone, profile, memories] = await Promise.all([
+      this.transactions.requireUserTimezone(userId),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { birthDate: true } }),
+      this.memories.recall(userId, message),
+    ]);
     const todayLocal = todayInTimeZone(timezone, now);
-    const ctx: ToolContext = { userId, timezone, todayLocal, now };
+    const ctx: ToolContext = { userId, timezone, todayLocal, now, requestId };
 
     const { data: categories } = await this.categories.list(userId, { includeArchived: false });
 
     let outcome: AssistantOutcome | null = null;
+    // What the LLM used before the turn fell back to rules (the rules outcome has neither).
+    let fallbackUsage: AssistantUsage | undefined;
+    let fallbackRouting: LlmRouting | undefined;
+    let fallbackVerification: AnswerVerification | undefined;
 
     for await (const event of runAgentLoop(
       {
@@ -87,6 +103,8 @@ export class AiOrchestratorService {
         ctx,
         categoryNames: categories.map((category) => category.name),
         requestId,
+        birthDate: formatDateOnly(profile?.birthDate),
+        memories,
       },
       { gateway: this.gateway, registry: this.registry },
     )) {
@@ -95,8 +113,11 @@ export class AiOrchestratorService {
       } else if (event.type === 'answer') {
         outcome = event.outcome;
       } else {
-        // Every LLM provider failed (or was forced to rules): zero-cost
-        // deterministic fallback that still executes the same L0 tools.
+        // Every LLM provider failed (or was forced to rules), or its answer failed the check:
+        // zero-cost deterministic fallback that still executes the same L0 tools.
+        fallbackUsage = event.usage;
+        fallbackRouting = event.routing;
+        fallbackVerification = event.verification;
         for await (const fallbackEvent of this.rules.respond({ message, ctx })) {
           if (fallbackEvent.type === 'status') {
             yield { event: 'status', data: { message: fallbackEvent.message } };
@@ -118,6 +139,19 @@ export class AiOrchestratorService {
       },
     );
     const uiPayloads = finalOutcome.uiPayloads ?? [];
+    const usage = finalOutcome.usage ?? fallbackUsage;
+    const routing = finalOutcome.routing ?? fallbackRouting;
+    // Provider names and counts only: shared by the stored metadata and the log line.
+    const trace = {
+      fallbackChain: routing?.fallbackChain ?? [],
+      skippedProviders: routing?.skippedProviders ?? [],
+      fallbackReason: routing?.fallbackReason ?? null,
+      promptTokens: usage?.promptTokens ?? 0,
+      completionTokens: usage?.completionTokens ?? 0,
+      // Cloudflare only, an estimate from its price list (not billed usage).
+      estimatedNeurons: usage?.estimatedNeurons ?? null,
+    };
+    const verification = finalOutcome.verification ?? fallbackVerification;
 
     const drafts = finalOutcome.proposals ?? (finalOutcome.proposal ? [finalOutcome.proposal] : []);
     const { proposalDtos } = await this.prisma.$transaction(async (tx) => {
@@ -133,24 +167,7 @@ export class AiOrchestratorService {
       const createdProposals: ProposalDto[] = [];
       for (const draft of drafts) {
         createdProposals.push(
-          await this.proposals.create(
-            tx,
-            draft.actionType === 'create_event'
-              ? {
-                  userId,
-                  conversationId: conv.id,
-                  actionType: 'create_event',
-                  summaryVi: draft.summaryVi,
-                  payload: draft.payload,
-                }
-              : {
-                  userId,
-                  conversationId: conv.id,
-                  actionType: 'create_transaction',
-                  summaryVi: draft.summaryVi,
-                  payload: draft.payload,
-                },
-          ),
+          await this.proposals.create(tx, { ...draft, userId, conversationId: conv.id }),
         );
       }
 
@@ -161,6 +178,11 @@ export class AiOrchestratorService {
         iterations: finalOutcome.iterations,
         // Routed domain names only (never the raw message or amounts).
         domains: routeVnIntent(message).domains,
+        // Ties this message to its LLM/turn log lines.
+        requestId,
+        llmCalls: usage?.llmCalls ?? 0,
+        ...trace,
+        ...(verification ? { verification } : {}),
       };
       if (createdProposals[0]) metadata.proposalId = createdProposals[0].proposalId;
       if (createdProposals.length > 1) {
@@ -181,6 +203,27 @@ export class AiOrchestratorService {
       await tx.aiConversation.update({ where: { id: conv.id }, data: { updatedAt: new Date() } });
       return { proposalDtos: createdProposals };
     });
+
+    // One PII-free line per turn; the per-call gateway lines share its requestId.
+    this.logger.log(
+      JSON.stringify({
+        requestId,
+        event: 'milo_turn',
+        provider: finalOutcome.provider,
+        model: finalOutcome.model,
+        iterations: finalOutcome.iterations,
+        toolsUsed: finalOutcome.toolsUsed,
+        llmCalls: usage?.llmCalls ?? 0,
+        ...trace,
+        memories: memories.length,
+        verification: verification?.status ?? null,
+        issues: verification?.issues ?? [],
+        latencyMs: Date.now() - startedAt,
+      }),
+    );
+
+    // Unawaited: the answer does not wait for the title.
+    if (!conv.title) void this.titles.nameConversation(userId, conv.id, requestId);
 
     yield { event: 'milo_mood', data: { mood: finalOutcome.mood } };
     yield { event: 'text_delta', data: { delta: finalOutcome.text } };

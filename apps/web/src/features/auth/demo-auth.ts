@@ -55,6 +55,8 @@ export function readStoredSession(): AuthUser | null {
       displayName: parsed.displayName,
       timezone: typeof parsed.timezone === 'string' ? parsed.timezone : DEFAULT_TIMEZONE,
       locale: typeof parsed.locale === 'string' ? parsed.locale : 'vi',
+      birthDate: typeof parsed.birthDate === 'string' ? parsed.birthDate : null,
+      appearance: parsed.appearance,
       // Sessions saved before onboarding existed belong to signed-in preview users.
       onboarded: typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
     };
@@ -145,11 +147,7 @@ export async function demoUpdateProfile(
 ): Promise<AuthUser> {
   await wait(DEMO_LATENCY_MS);
 
-  return {
-    ...user,
-    displayName: input.displayName.trim(),
-    timezone: input.timezone,
-  };
+  return { ...user, ...input, displayName: input.displayName?.trim() ?? user.displayName };
 }
 
 export async function demoChangePassword(input: ChangePasswordInput): Promise<void> {

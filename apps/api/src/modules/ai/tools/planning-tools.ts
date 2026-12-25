@@ -69,13 +69,9 @@ function pad2(value: number): string {
 function createGetSavingsGoalsTool(deps: PlanningToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_savings_goals',
-    description:
-      'Lấy danh sách mục tiêu tiết kiệm (savings goals) cùng số tiền mục tiêu, số dư hiện tại, còn thiếu, % tiến độ, hạn chót và trạng thái. Dùng khi người dùng hỏi về tiết kiệm, quỹ dự phòng, mục tiêu tiết kiệm.',
+    description: 'Mục tiêu/quỹ tiết kiệm: số dư, số tiền mục tiêu, còn thiếu, % tiến độ, hạn chót.',
     inputSchema: z.object({
-      status: z
-        .enum(['ACTIVE', 'ACHIEVED', 'PAUSED', 'CANCELLED'])
-        .optional()
-        .describe('Lọc theo trạng thái mục tiêu (không bắt buộc).'),
+      status: z.enum(['ACTIVE', 'ACHIEVED', 'PAUSED', 'CANCELLED']).optional(),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem mục tiêu tiết kiệm...',
@@ -138,16 +134,9 @@ function createGetSavingsGoalsTool(deps: PlanningToolDeps): AnyToolDefinition {
 function createGetAnnualGoalsTool(deps: PlanningToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_annual_goals',
-    description:
-      'Lấy danh sách mục tiêu năm (annual goals) cùng tiến độ số tiền/số lần, hạn chót, mức tiết kiệm thực tế và tổng quan năm. Dùng khi người dùng hỏi về mục tiêu năm, kế hoạch năm.',
+    description: 'Mục tiêu năm: tiến độ, hạn chót và mức tiết kiệm thực tế của năm.',
     inputSchema: z.object({
-      year: z
-        .number()
-        .int()
-        .min(2000)
-        .max(2100)
-        .optional()
-        .describe('Năm kế hoạch (không bắt buộc, mặc định năm hiện tại).'),
+      year: z.number().int().min(2000).max(2100).optional().describe('Mặc định năm nay.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem mục tiêu năm...',
@@ -212,15 +201,9 @@ function createGetUpcomingEventsTool(deps: PlanningToolDeps): AnyToolDefinition 
   return defineTool({
     name: 'get_upcoming_events',
     description:
-      'Lấy các sự kiện/kỷ niệm/hóa đơn sắp tới trong N ngày tới (mặc định 30) kèm chi phí ước tính từ kế hoạch (KHÔNG phải giao dịch thật). Dùng khi người dùng hỏi sự kiện sắp tới, sinh nhật, lịch, hạn thanh toán.',
+      'Sự kiện, sinh nhật, kỷ niệm, hóa đơn trong N ngày tới, kèm chi phí dự kiến (không phải giao dịch thật).',
     inputSchema: z.object({
-      days: z
-        .number()
-        .int()
-        .min(1)
-        .max(365)
-        .optional()
-        .describe('Số ngày tới cần xem (mặc định 30, tối đa 365).'),
+      days: z.number().int().min(1).max(365).optional().describe('Số ngày tới, mặc định 30.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang kiểm tra sự kiện sắp tới...',
@@ -338,23 +321,15 @@ function createGetUpcomingHolidaysTool(deps: PlanningToolDeps): AnyToolDefinitio
   return defineTool({
     name: 'get_upcoming_holidays',
     description:
-      'Lấy danh sách ngày lễ/dịp kỷ niệm Việt Nam sắp tới trong N ngày tới (mặc định 90, tối đa 366) kèm ngày Dương lịch, ngày Âm lịch (nếu có), số ngày còn lại, trạng thái đã thêm vào lịch và gợi ý chuẩn bị ngắn gọn cho ngày lễ gần nhất hoặc ngày lễ được hỏi. Ngày lễ đã được hệ thống tính chính xác — KHÔNG tự đoán ngày. Dùng khi người dùng hỏi sắp tới có ngày lễ gì, Tết/Noel/Trung Thu/Valentine sắp tới cần chuẩn bị gì; truyền focus khi người dùng hỏi một ngày lễ cụ thể.',
+      'Ngày lễ Việt Nam trong N ngày tới: ngày dương/âm lịch, số ngày còn lại, gợi ý chuẩn bị. Hỏi một ngày lễ cụ thể thì truyền focus.',
     inputSchema: z.object({
-      days: z
-        .number()
-        .int()
-        .min(1)
-        .max(366)
-        .optional()
-        .describe('Số ngày tới cần xem (mặc định 90, tối đa 366).'),
+      days: z.number().int().min(1).max(366).optional().describe('Số ngày tới, mặc định 90.'),
       focus: z
         .string()
         .trim()
         .max(80)
         .optional()
-        .describe(
-          'Tên ngày lễ cụ thể người dùng đang hỏi (vd "Tết Nguyên Đán", "Noel", "Trung Thu") để lọc đúng ngày lễ đó; bỏ trống nếu hỏi chung các ngày lễ sắp tới.',
-        ),
+        .describe('Tên ngày lễ được hỏi, ví dụ "Tết Nguyên Đán"; bỏ trống nếu hỏi chung.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang tra các ngày lễ sắp tới...',
@@ -479,31 +454,22 @@ function createGetShoppingListTool(deps: PlanningToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_shopping_list',
     description:
-      'Lấy danh sách mua sắm theo bộ lọc: trạng thái (mặc định PLANNED = chưa mua), độ ưu tiên, sự kiện liên quan, món quá ngày dự định, món dự định mua trong N ngày tới; kèm giá ước tính/giá thực tế, ngày dự định và tổng ước tính. Chỉ đọc, KHÔNG đánh dấu đã mua. Dùng khi người dùng hỏi cần mua gì, món nào quá hạn, cần mua gì cho một sự kiện.',
+      'Danh sách mua sắm, lọc theo trạng thái, ưu tiên, sự kiện, quá hạn hoặc sắp đến ngày; kèm giá và tổng ước tính. Dùng khi hỏi cần mua gì.',
     inputSchema: z.object({
       status: z
         .enum(['PLANNED', 'PURCHASED', 'CANCELLED'])
         .optional()
-        .describe('PLANNED (mặc định): chưa mua; PURCHASED: đã mua; CANCELLED: đã hủy.'),
-      priority: z
-        .enum(['LOW', 'MEDIUM', 'HIGH'])
-        .optional()
-        .describe('Lọc theo độ ưu tiên (không bắt buộc).'),
-      eventName: z
-        .string()
-        .trim()
-        .min(1)
-        .max(120)
-        .optional()
-        .describe('Tên sự kiện gắn với các món cần mua (vd "Tết", "sinh nhật mẹ").'),
-      overdue: z.boolean().optional().describe('true: chỉ món chưa mua đã quá ngày dự định mua.'),
+        .describe('Mặc định PLANNED (chưa mua).'),
+      priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
+      eventName: z.string().trim().min(1).max(120).optional().describe('Tên sự kiện, ví dụ "Tết".'),
+      overdue: z.boolean().optional().describe('true: chỉ món quá ngày dự định mua.'),
       dueWithinDays: z
         .number()
         .int()
         .min(1)
         .max(90)
         .optional()
-        .describe('Chỉ món chưa mua dự định mua trong N ngày tới (tính cả hôm nay).'),
+        .describe('Chỉ món dự định mua trong N ngày tới.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem danh sách mua sắm...',
@@ -619,22 +585,16 @@ function createGetShoppingSummaryTool(deps: PlanningToolDeps): AnyToolDefinition
   return defineTool({
     name: 'get_shopping_summary',
     description:
-      'Tổng quan mua sắm (toàn bộ hoặc của một sự kiện): số món theo trạng thái và độ ưu tiên, tổng ước tính món chưa mua so với tổng thực tế đã mua, món quá hạn, món sắp đến ngày dự định mua, số món chưa có ngày (chưa được tính vào dự báo dòng tiền). Số liệu do hệ thống tính. Chỉ đọc, KHÔNG đánh dấu đã mua. Dùng khi người dùng hỏi tổng quan mua sắm, còn bao nhiêu món, cần bao nhiêu tiền mua sắm.',
+      'Tổng quan mua sắm (tất cả hoặc một sự kiện): số món, tổng ước tính chưa mua so với đã mua, món quá hạn hoặc sắp đến ngày. Dùng khi hỏi còn mấy món, cần bao nhiêu tiền.',
     inputSchema: z.object({
-      eventName: z
-        .string()
-        .trim()
-        .min(1)
-        .max(120)
-        .optional()
-        .describe('Chỉ tóm tắt các món của một sự kiện (vd "Tết", "sinh nhật mẹ").'),
+      eventName: z.string().trim().min(1).max(120).optional().describe('Tên sự kiện, ví dụ "Tết".'),
       dueSoonDays: z
         .number()
         .int()
         .min(1)
         .max(90)
         .optional()
-        .describe('Cửa sổ "sắp đến ngày dự định mua" tính bằng ngày (mặc định 7).'),
+        .describe('Số ngày coi là "sắp đến ngày", mặc định 7.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang tổng hợp danh sách mua sắm...',
@@ -744,20 +704,10 @@ function createEstimatePurchaseImpactTool(deps: PlanningToolDeps): AnyToolDefini
   return defineTool({
     name: 'estimate_purchase_impact',
     description:
-      'Ước tính tác động của một khoản chi dự kiến lên số dư khả dụng và ngân sách tháng hiện tại (đã dùng/còn lại/%/trạng thái sau khi chi). KHÔNG ghi giao dịch. Dùng khi người dùng hỏi "nếu mua ... thì sao", "có ảnh hưởng ngân sách không".',
+      'Ước tính một khoản chi dự kiến ảnh hưởng thế nào tới số dư và ngân sách tháng này. Dùng khi hỏi "nếu mua ... thì sao".',
     inputSchema: z.object({
-      amount: z
-        .number()
-        .positive()
-        .max(1_000_000_000_000)
-        .describe('Số tiền dự định chi (VND nguyên, ví dụ 5000000).'),
-      categoryName: z
-        .string()
-        .trim()
-        .min(1)
-        .max(60)
-        .optional()
-        .describe('Tên danh mục chi tiêu dự kiến (không bắt buộc).'),
+      amount: z.number().positive().max(1_000_000_000_000).describe('VND nguyên, ví dụ 5000000.'),
+      categoryName: z.string().trim().min(1).max(60).optional().describe('Tên danh mục chi.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang ước tính tác động khoản chi...',

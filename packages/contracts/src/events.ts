@@ -320,6 +320,8 @@ export interface HolidaySuggestionItemDto {
   defaultChecklist: string[];
   /** True when the user already has an equivalent event on that date. */
   isAdded: boolean;
+  /** That event's id when `isAdded` (a plan is applied to it instead of creating a duplicate). */
+  eventId: string | null;
 }
 
 export interface UpcomingHolidaysResponse {

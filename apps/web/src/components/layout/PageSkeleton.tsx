@@ -8,17 +8,14 @@ import { cn } from '@/lib/utils';
 
 function SkeletonSidebar() {
   return (
-    <div className="hidden w-[264px] shrink-0 flex-col bg-[linear-gradient(180deg,#172541_0%,#1d2f52_100%)] px-3.5 py-6 lg:flex">
-      <Skeleton className="mx-auto size-10 rounded-inner bg-white/15" />
-      <Skeleton className="mx-auto mt-2.5 h-5 w-24 rounded-pill bg-white/15" />
-      <Skeleton className="mx-auto mt-2 h-3 w-32 rounded-pill bg-white/10" />
-      <div className="mt-8 space-y-2">
+    <div className="hidden w-[264px] shrink-0 flex-col bg-[var(--sidebar-bg)] px-3 py-4 lg:flex">
+      <div className="flex items-center gap-2.5 px-2">
+        <Skeleton className="size-9 rounded-inner bg-sidebar-strong/15" />
+        <Skeleton className="h-5 w-24 rounded-control bg-sidebar-strong/15" />
+      </div>
+      <div className="mt-4 space-y-2">
         {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton
-            key={index}
-            className="h-9 rounded-inner bg-white/10"
-            style={{ animationDelay: `${index * 80}ms` }}
-          />
+          <Skeleton key={index} className="h-9 rounded-inner bg-sidebar-strong/10" />
         ))}
       </div>
     </div>
@@ -28,16 +25,11 @@ function SkeletonSidebar() {
 interface SkeletonFrameProps {
   children: ReactNode;
   variant: string;
-  compactHero?: boolean;
-  heroHeightClassName?: string;
+  /** Only the Dashboard has the greeting under the top bar. */
+  greeting?: boolean;
 }
 
-function SkeletonFrame({
-  children,
-  variant,
-  compactHero = false,
-  heroHeightClassName = 'h-[132px]',
-}: SkeletonFrameProps) {
+function SkeletonFrame({ children, variant, greeting = false }: SkeletonFrameProps) {
   return (
     <div
       className="app-canvas min-h-screen"
@@ -50,20 +42,29 @@ function SkeletonFrame({
       <div className="flex min-h-screen w-full" aria-hidden="true">
         <SkeletonSidebar />
         <div className="min-w-0 flex-1">
-          {compactHero ? (
-            <div className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-6 sm:pt-5 lg:px-7 lg:pt-6">
-              <Skeleton className="h-7 w-40 rounded-pill bg-white/70" />
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-10 w-24 rounded-pill bg-white/70" />
-                <Skeleton className="size-10 rounded-full bg-white/70" />
+          <div className="border-b border-border">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4">
+                <Skeleton
+                  className={cn(
+                    'h-11 w-11 rounded-control sm:w-24 lg:h-4 lg:w-44',
+                    greeting && 'lg:hidden',
+                  )}
+                />
+                {greeting ? (
+                  <div className="order-last w-full space-y-2.5 pb-1 lg:order-none lg:w-auto lg:py-1">
+                    <Skeleton className="h-4 w-44 rounded-control" />
+                    <Skeleton className="h-8 w-60 rounded-control" />
+                    <Skeleton className="h-4 w-72 max-w-full rounded-control" />
+                  </div>
+                ) : null}
+                <Skeleton className="h-10 w-48 rounded-control" />
               </div>
             </div>
-          ) : (
-            <div className="px-3 pt-3 sm:px-6 sm:pt-5 lg:px-7 lg:pt-6">
-              <Skeleton className={cn('rounded-card bg-[#e7ecf9]', heroHeightClassName)} />
-            </div>
-          )}
-          <div className="space-y-5 px-3 pb-24 pt-5 sm:px-6 lg:px-7">{children}</div>
+          </div>
+          <div className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pb-24 pt-5 sm:px-6 lg:px-8">
+            {children}
+          </div>
         </div>
       </div>
     </div>
@@ -72,10 +73,10 @@ function SkeletonFrame({
 
 function SkeletonTile() {
   return (
-    <div className="rounded-card border border-border bg-card p-4 shadow-card">
-      <Skeleton className="h-3 w-20 rounded-pill" />
+    <div className="rounded-card border border-border bg-card p-4">
+      <Skeleton className="h-3 w-20 rounded-control" />
       <Skeleton className="mt-2.5 h-6 w-28 rounded-control" />
-      <Skeleton className="mt-2.5 h-3 w-24 rounded-pill" />
+      <Skeleton className="mt-2.5 h-3 w-24 rounded-control" />
     </div>
   );
 }
@@ -92,9 +93,7 @@ function SkeletonTiles({ count = 4, className }: { count?: number; className?: s
 
 function SkeletonCard({ className, children }: { className?: string; children?: ReactNode }) {
   return (
-    <div
-      className={cn('rounded-card border border-border bg-card p-4 shadow-card sm:p-5', className)}
-    >
+    <div className={cn('rounded-card border border-border bg-card p-4 sm:p-5', className)}>
       {children}
     </div>
   );
@@ -105,8 +104,8 @@ function SkeletonCardHeader({ withIcon = true }: { withIcon?: boolean }) {
     <div className="flex items-center gap-2.5">
       {withIcon ? <Skeleton className="size-9 shrink-0 rounded-inner" /> : null}
       <div className="min-w-0 space-y-1.5">
-        <Skeleton className="h-4 w-36 rounded-pill" />
-        <Skeleton className="h-3 w-48 rounded-pill" />
+        <Skeleton className="h-4 w-36 rounded-control" />
+        <Skeleton className="h-3 w-48 rounded-control" />
       </div>
     </div>
   );
@@ -136,27 +135,30 @@ export function PageSkeleton() {
 
 export function DashboardPageSkeleton() {
   return (
-    <SkeletonFrame variant="dashboard">
-      <SkeletonTiles />
-      <div className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Skeleton className="size-9 rounded-inner" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-4 w-44 rounded-pill" />
-              <Skeleton className="h-3 w-56 rounded-pill" />
-            </div>
-          </div>
-          <Skeleton className="h-8 w-24 rounded-pill" />
+    <SkeletonFrame variant="dashboard" greeting>
+      <div className="grid rounded-card border border-border bg-card lg:grid-cols-2">
+        <div className="space-y-3 border-b border-border p-5 lg:border-b-0 lg:border-r">
+          <Skeleton className="h-4 w-32 rounded-control" />
+          <Skeleton className="h-11 w-56 rounded-control" />
+          <Skeleton className="h-2 w-full max-w-[420px] rounded-full" />
+          <Skeleton className="h-4 w-52 rounded-control" />
         </div>
-        <Skeleton className="mt-4 h-10 w-full rounded-inner" />
+        <div className="divide-y divide-border">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="flex h-[60px] items-center justify-between px-5">
+              <Skeleton className="h-4 w-24 rounded-control" />
+              <Skeleton className="h-5 w-32 rounded-control" />
+            </div>
+          ))}
+        </div>
       </div>
+      <SkeletonCard className="h-[88px]" />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
         <SkeletonCard>
-          <SkeletonCardHeader />
+          <SkeletonCardHeader withIcon={false} />
           <Skeleton className="mt-4 h-[250px] rounded-inner sm:h-[268px] xl:h-[282px]" />
           <div className="mt-3 flex justify-end">
-            <Skeleton className="h-6 w-28 rounded-pill" />
+            <Skeleton className="h-6 w-28 rounded-control" />
           </div>
         </SkeletonCard>
         <SkeletonCard>
@@ -166,24 +168,24 @@ export function DashboardPageSkeleton() {
               <div key={index} className="flex items-center gap-3">
                 <Skeleton className="size-10 shrink-0 rounded-inner" />
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <Skeleton className="h-3.5 w-3/4 rounded-pill" />
-                  <Skeleton className="h-3 w-1/2 rounded-pill" />
+                  <Skeleton className="h-3.5 w-3/4 rounded-control" />
+                  <Skeleton className="h-3 w-1/2 rounded-control" />
                 </div>
               </div>
             ))}
           </div>
         </SkeletonCard>
       </div>
-      <div className="grid gap-5 md:grid-cols-2 3xl:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <SkeletonCard className="h-[190px] xl:col-span-3" />
         {Array.from({ length: 3 }, (_, index) => (
           <SkeletonCard key={index}>
-            <SkeletonCardHeader />
-            <Skeleton className="mt-5 size-28 rounded-full" />
-            <Skeleton className="mt-4 h-3 w-2/3 rounded-pill" />
+            <SkeletonCardHeader withIcon={false} />
+            <Skeleton className="mt-5 h-3 w-full rounded-full" />
+            <Skeleton className="mt-4 h-28 w-full rounded-control" />
           </SkeletonCard>
         ))}
       </div>
-      <SkeletonCard className="h-[104px]" />
     </SkeletonFrame>
   );
 }
@@ -196,10 +198,10 @@ export function CalendarPageSkeleton() {
         <SkeletonCard>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Skeleton className="h-10 w-60 rounded-inner" />
-            <Skeleton className="h-8 w-28 rounded-pill" />
+            <Skeleton className="h-8 w-28 rounded-control" />
           </div>
           <div className="mt-4 flex items-center justify-between gap-2">
-            <Skeleton className="h-5 w-36 rounded-pill" />
+            <Skeleton className="h-5 w-36 rounded-control" />
             <div className="flex gap-2">
               <Skeleton className="h-9 w-32 rounded-control" />
               <Skeleton className="h-9 w-32 rounded-control" />
@@ -207,13 +209,13 @@ export function CalendarPageSkeleton() {
           </div>
           <div className="mt-4 grid grid-cols-7 gap-1.5">
             {Array.from({ length: 7 }, (_, index) => (
-              <Skeleton key={`head-${index}`} className="mx-auto h-3 w-6 rounded-pill" />
+              <Skeleton key={`head-${index}`} className="mx-auto h-3 w-6 rounded-control" />
             ))}
             {Array.from({ length: 35 }, (_, index) => (
               <Skeleton
                 key={`cell-${index}`}
                 className={cn(
-                  'h-[88px] rounded-[12px] bg-white/70',
+                  'h-14 rounded-card bg-skeleton lg:h-[76px]',
                   index % 7 >= 5 && 'bg-surface-subtle/70',
                 )}
               />
@@ -229,8 +231,8 @@ export function CalendarPageSkeleton() {
                   <div key={rowIndex} className="flex items-center gap-2.5">
                     <Skeleton className="size-9 shrink-0 rounded-inner" />
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <Skeleton className="h-3.5 w-4/5 rounded-pill" />
-                      <Skeleton className="h-3 w-3/5 rounded-pill" />
+                      <Skeleton className="h-3.5 w-4/5 rounded-control" />
+                      <Skeleton className="h-3 w-3/5 rounded-control" />
                     </div>
                   </div>
                 ))}
@@ -246,23 +248,23 @@ export function CalendarPageSkeleton() {
 export function EventDetailSkeleton() {
   return (
     <SkeletonFrame variant="event-detail">
-      <Skeleton className="h-4 w-44 rounded-pill" />
-      <div className="rounded-card border border-border bg-card p-4 shadow-card sm:p-6">
+      <Skeleton className="h-4 w-44 rounded-control" />
+      <div className="rounded-card border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex gap-1.5">
-              <Skeleton className="h-5 w-20 rounded-pill" />
-              <Skeleton className="h-5 w-24 rounded-pill" />
-              <Skeleton className="h-5 w-28 rounded-pill" />
+              <Skeleton className="h-5 w-20 rounded-control" />
+              <Skeleton className="h-5 w-24 rounded-control" />
+              <Skeleton className="h-5 w-28 rounded-control" />
             </div>
             <div className="flex items-center gap-2.5">
               <Skeleton className="size-10 shrink-0 rounded-inner" />
               <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-6 w-56 max-w-full rounded-pill" />
-                <Skeleton className="h-3.5 w-48 rounded-pill" />
+                <Skeleton className="h-6 w-56 max-w-full rounded-control" />
+                <Skeleton className="h-3.5 w-48 rounded-control" />
               </div>
             </div>
-            <Skeleton className="h-3.5 w-2/3 rounded-pill" />
+            <Skeleton className="h-3.5 w-2/3 rounded-control" />
           </div>
           <div className="flex gap-1.5">
             <Skeleton className="h-9 w-20 rounded-control" />
@@ -272,15 +274,7 @@ export function EventDetailSkeleton() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Skeleton className="h-9 w-40 rounded-control" />
           <Skeleton className="h-9 w-24 rounded-control" />
-          <Skeleton className="h-7 w-28 rounded-pill" />
-        </div>
-        <div className="mt-5 flex items-center gap-4 rounded-inner border border-border bg-white/60 p-3.5">
-          <Skeleton className="size-[88px] shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-3 w-32 rounded-pill" />
-            <Skeleton className="h-5 w-52 rounded-pill" />
-            <Skeleton className="h-3.5 w-44 rounded-pill" />
-          </div>
+          <Skeleton className="h-7 w-28 rounded-control" />
         </div>
       </div>
       <SkeletonTiles />
@@ -292,10 +286,10 @@ export function EventDetailSkeleton() {
               <div key={index} className="flex items-center gap-3">
                 <Skeleton className="size-9 shrink-0 rounded-inner" />
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <Skeleton className="h-3.5 w-1/3 rounded-pill" />
-                  <Skeleton className="h-3 w-1/5 rounded-pill" />
+                  <Skeleton className="h-3.5 w-1/3 rounded-control" />
+                  <Skeleton className="h-3 w-1/5 rounded-control" />
                 </div>
-                <Skeleton className="h-5 w-20 rounded-pill" />
+                <Skeleton className="h-5 w-20 rounded-control" />
               </div>
             ))}
           </div>
@@ -307,7 +301,7 @@ export function EventDetailSkeleton() {
             <div className="mt-4 space-y-2.5">
               <Skeleton className="h-12 rounded-inner" />
               <Skeleton className="h-12 rounded-inner" />
-              <Skeleton className="h-3.5 w-2/3 rounded-pill" />
+              <Skeleton className="h-3.5 w-2/3 rounded-control" />
             </div>
           </SkeletonCard>
         ))}
@@ -324,49 +318,25 @@ export function ShoppingPageSkeleton() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SkeletonCardHeader />
           <div className="flex items-center gap-2">
-            <Skeleton className="h-4 w-14 rounded-pill" />
+            <Skeleton className="h-4 w-14 rounded-control" />
             <Skeleton className="h-9 w-[186px] rounded-control" />
           </div>
         </div>
-        <div className="mt-3 rounded-inner border border-border bg-surface-subtle p-3">
-          <div className="flex items-center justify-between gap-2">
-            <Skeleton className="h-4 w-20 rounded-pill" />
-            <Skeleton className="h-5 w-20 rounded-pill" />
-          </div>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className="space-y-1.5">
-                <Skeleton className="h-3 w-16 rounded-pill" />
-                <Skeleton className="h-9 w-full rounded-control bg-white/70" />
-              </div>
-            ))}
-          </div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-10 w-full rounded-control" />
+          ))}
         </div>
-        <div className="mt-4 space-y-2.5">
-          {Array.from({ length: 3 }, (_, index) => (
-            <div key={index} className="rounded-inner border border-border bg-white p-3.5">
-              <div className="flex items-start gap-3">
-                <Skeleton className="size-11 shrink-0 rounded-inner" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <Skeleton className="h-4 w-2/5 rounded-pill" />
-                      <div className="flex gap-1.5">
-                        <Skeleton className="h-5 w-24 rounded-pill" />
-                        <Skeleton className="h-5 w-20 rounded-pill" />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Skeleton className="ml-auto h-4 w-24 rounded-pill" />
-                      <Skeleton className="ml-auto h-3 w-14 rounded-pill" />
-                    </div>
-                  </div>
-                  <Skeleton className="mt-3 h-3 w-1/2 rounded-pill" />
-                  <div className="mt-3 flex gap-2">
-                    <Skeleton className="h-8 w-20 rounded-control" />
-                    <Skeleton className="h-8 w-16 rounded-control" />
-                  </div>
-                </div>
+        <div className="mt-4 divide-y divide-border border-t border-border">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="space-y-3 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-2/5 rounded-control" />
+                <Skeleton className="h-4 w-24 rounded-control" />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-3 w-24 rounded-control" />
+                <Skeleton className="h-9 w-48 rounded-control" />
               </div>
             </div>
           ))}
@@ -382,8 +352,8 @@ export function ListPageSkeleton() {
     <SkeletonFrame variant="list">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
-          <Skeleton className="h-6 w-48 rounded-pill" />
-          <Skeleton className="h-3.5 w-64 rounded-pill" />
+          <Skeleton className="h-6 w-48 rounded-control" />
+          <Skeleton className="h-3.5 w-64 rounded-control" />
         </div>
         <Skeleton className="h-10 w-32 rounded-control" />
       </div>
@@ -392,16 +362,16 @@ export function ListPageSkeleton() {
         <SkeletonCardHeader />
         <div className="mt-4 space-y-3">
           {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className="rounded-inner border border-border bg-white p-3.5">
+            <div key={index} className="rounded-inner border border-border bg-card p-3.5">
               <div className="flex items-center gap-3">
                 <Skeleton className="size-10 shrink-0 rounded-inner" />
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-1/3 rounded-pill" />
-                  <Skeleton className="h-3 w-1/2 rounded-pill" />
+                  <Skeleton className="h-4 w-1/3 rounded-control" />
+                  <Skeleton className="h-3 w-1/2 rounded-control" />
                 </div>
-                <Skeleton className="h-4 w-24 rounded-pill" />
+                <Skeleton className="h-4 w-24 rounded-control" />
               </div>
-              <Skeleton className="mt-3 h-2 w-full rounded-pill" />
+              <Skeleton className="mt-3 h-2 w-full rounded-control" />
             </div>
           ))}
         </div>
@@ -421,40 +391,40 @@ export function AuthPageSkeleton() {
     >
       <span className="sr-only">Đang tải trang…</span>
       <div
-        className="sidebar-surface hidden flex-col justify-between p-10 text-white lg:flex"
+        className="sidebar-surface hidden flex-col justify-between p-10 text-sidebar-strong lg:flex"
         aria-hidden="true"
       >
         <div className="flex items-center gap-2.5">
-          <Skeleton className="size-10 rounded-inner bg-white/15" />
-          <Skeleton className="h-6 w-24 rounded-pill bg-white/15" />
+          <Skeleton className="size-10 rounded-inner bg-sidebar-strong/15" />
+          <Skeleton className="h-6 w-24 rounded-control bg-sidebar-strong/15" />
         </div>
         <div className="space-y-3">
-          <Skeleton className="h-8 w-3/4 rounded-pill bg-white/15" />
-          <Skeleton className="h-8 w-1/2 rounded-pill bg-white/15" />
-          <Skeleton className="h-4 w-2/3 rounded-pill bg-white/10" />
+          <Skeleton className="h-8 w-3/4 rounded-control bg-sidebar-strong/15" />
+          <Skeleton className="h-8 w-1/2 rounded-control bg-sidebar-strong/15" />
+          <Skeleton className="h-4 w-2/3 rounded-control bg-sidebar-strong/10" />
         </div>
-        <Skeleton className="h-36 w-full rounded-card bg-white/10" />
+        <Skeleton className="h-4 w-1/2 rounded-control bg-sidebar-strong/10" />
       </div>
       <div
         className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8"
         aria-hidden="true"
       >
-        <div className="w-full max-w-[460px] rounded-card border border-border bg-card p-6 shadow-card sm:p-8">
+        <div className="w-full max-w-[460px] rounded-card border border-border bg-card p-6 sm:p-8">
           <div className="flex items-center gap-2.5 lg:hidden">
             <Skeleton className="size-9 rounded-inner" />
-            <Skeleton className="h-5 w-20 rounded-pill" />
+            <Skeleton className="h-5 w-20 rounded-control" />
           </div>
-          <Skeleton className="mt-4 h-7 w-48 rounded-pill lg:mt-0" />
-          <Skeleton className="mt-2 h-4 w-64 max-w-full rounded-pill" />
+          <Skeleton className="mt-4 h-7 w-48 rounded-control lg:mt-0" />
+          <Skeleton className="mt-2 h-4 w-64 max-w-full rounded-control" />
           <div className="mt-6 space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
               <div key={index} className="space-y-1.5">
-                <Skeleton className="h-3.5 w-20 rounded-pill" />
-                <Skeleton className="h-12 w-full rounded-[14px]" />
+                <Skeleton className="h-3.5 w-20 rounded-control" />
+                <Skeleton className="h-12 w-full rounded-control" />
               </div>
             ))}
             <Skeleton className="h-12 w-full rounded-control" />
-            <Skeleton className="mx-auto h-3.5 w-40 rounded-pill" />
+            <Skeleton className="mx-auto h-3.5 w-40 rounded-control" />
           </div>
         </div>
       </div>
@@ -465,8 +435,8 @@ export function AuthPageSkeleton() {
 function AssistantWorkspaceVisual() {
   return (
     <div className="flex h-full min-h-[420px] gap-3" aria-hidden="true">
-      <div className="hidden w-56 shrink-0 flex-col gap-3 rounded-card border border-border bg-white p-3 shadow-card lg:flex">
-        <Skeleton className="h-4 w-28 rounded-pill" />
+      <div className="hidden w-56 shrink-0 flex-col gap-3 rounded-card border border-border bg-card p-3 lg:flex">
+        <Skeleton className="h-4 w-28 rounded-control" />
         <div className="space-y-2">
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="h-10 w-full rounded-inner" />
@@ -474,31 +444,31 @@ function AssistantWorkspaceVisual() {
         </div>
         <Skeleton className="mt-auto h-20 w-full rounded-inner" />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col rounded-card border border-border bg-white p-4 shadow-card">
+      <div className="flex min-w-0 flex-1 flex-col rounded-card border border-border bg-card p-4">
         <div className="flex items-center gap-2.5">
           <Skeleton className="size-8 rounded-full" />
           <div className="space-y-1.5">
-            <Skeleton className="h-4 w-36 rounded-pill" />
-            <Skeleton className="h-3 w-24 rounded-pill" />
+            <Skeleton className="h-4 w-36 rounded-control" />
+            <Skeleton className="h-3 w-24 rounded-control" />
           </div>
         </div>
         <div className="mt-4 flex-1 space-y-3">
           <div className="flex items-start gap-2.5">
             <Skeleton className="size-7 shrink-0 rounded-full" />
-            <Skeleton className="h-16 w-2/3 rounded-[16px]" />
+            <Skeleton className="h-16 w-2/3 rounded-inner" />
           </div>
           <div className="flex justify-end">
-            <Skeleton className="h-12 w-1/2 rounded-[16px]" />
+            <Skeleton className="h-12 w-1/2 rounded-inner" />
           </div>
           <div className="flex items-start gap-2.5">
             <Skeleton className="size-7 shrink-0 rounded-full" />
-            <Skeleton className="h-20 w-3/4 rounded-[16px]" />
+            <Skeleton className="h-20 w-3/4 rounded-inner" />
           </div>
         </div>
         <div className="mt-4 space-y-2">
           <div className="flex flex-wrap gap-1.5">
             {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-7 w-24 rounded-pill" />
+              <Skeleton key={index} className="h-7 w-24 rounded-control" />
             ))}
           </div>
           <Skeleton className="h-20 w-full rounded-inner" />
@@ -510,9 +480,9 @@ function AssistantWorkspaceVisual() {
 
 export function AssistantPageSkeleton() {
   return (
-    <SkeletonFrame variant="assistant" compactHero>
-      <div className="flex h-[calc(100dvh-150px)] min-h-[460px] flex-col gap-3">
-        <Skeleton className="h-[148px] shrink-0 rounded-card sm:h-[132px]" />
+    <SkeletonFrame variant="assistant">
+      <div className="flex h-[calc(100dvh-102px)] min-h-[460px] flex-col gap-3">
+        <Skeleton className="h-[116px] shrink-0 rounded-card sm:h-[84px]" />
         <div className="min-h-0 flex-1">
           <AssistantWorkspaceVisual />
         </div>
@@ -525,7 +495,7 @@ export function AssistantPageSkeleton() {
 export function AssistantPanelSkeleton() {
   return (
     <div
-      className="flex h-full flex-col bg-[#fafbff]"
+      className="flex h-full flex-col bg-card"
       role="status"
       aria-live="polite"
       aria-label="Đang tải trợ lý"
@@ -539,8 +509,8 @@ export function AssistantPanelSkeleton() {
         <div className="flex items-center gap-2.5">
           <Skeleton className="size-9 rounded-full" />
           <div className="space-y-1.5">
-            <Skeleton className="h-4 w-32 rounded-pill" />
-            <Skeleton className="h-3 w-24 rounded-pill" />
+            <Skeleton className="h-4 w-32 rounded-control" />
+            <Skeleton className="h-3 w-24 rounded-control" />
           </div>
         </div>
         <Skeleton className="size-9 rounded-control" />
@@ -548,20 +518,20 @@ export function AssistantPanelSkeleton() {
       <div className="flex-1 space-y-3 overflow-hidden px-4 py-4" aria-hidden="true">
         <div className="flex items-start gap-2.5">
           <Skeleton className="size-7 shrink-0 rounded-full" />
-          <Skeleton className="h-16 w-2/3 rounded-[16px]" />
+          <Skeleton className="h-16 w-2/3 rounded-inner" />
         </div>
         <div className="flex justify-end">
-          <Skeleton className="h-10 w-1/2 rounded-[16px]" />
+          <Skeleton className="h-10 w-1/2 rounded-inner" />
         </div>
         <div className="flex items-start gap-2.5">
           <Skeleton className="size-7 shrink-0 rounded-full" />
-          <Skeleton className="h-20 w-3/4 rounded-[16px]" />
+          <Skeleton className="h-20 w-3/4 rounded-inner" />
         </div>
       </div>
       <div className="space-y-2 border-t border-border px-4 py-3.5" aria-hidden="true">
         <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-7 w-24 rounded-pill" />
+            <Skeleton key={index} className="h-7 w-24 rounded-control" />
           ))}
         </div>
         <Skeleton className="h-24 w-full rounded-inner" />
@@ -577,7 +547,7 @@ export function AssistantPanelSkeleton() {
 export function DialogSkeleton({ label = 'Đang tải biểu mẫu' }: { label?: string }) {
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-navy-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
       role="status"
       aria-live="polite"
       aria-label={label}
@@ -590,26 +560,26 @@ export function DialogSkeleton({ label = 'Đang tải biểu mẫu' }: { label?:
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-2">
-            <Skeleton className="h-5 w-40 rounded-pill" />
-            <Skeleton className="h-3.5 w-64 max-w-full rounded-pill" />
+            <Skeleton className="h-5 w-40 rounded-control" />
+            <Skeleton className="h-3.5 w-64 max-w-full rounded-control" />
           </div>
           <Skeleton className="size-9 shrink-0 rounded-control" />
         </div>
         <div className="mt-5 space-y-4">
           <div className="space-y-1.5">
-            <Skeleton className="h-3.5 w-24 rounded-pill" />
+            <Skeleton className="h-3.5 w-24 rounded-control" />
             <Skeleton className="h-10 w-full rounded-control" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {Array.from({ length: 4 }, (_, index) => (
               <div key={index} className="space-y-1.5">
-                <Skeleton className="h-3.5 w-20 rounded-pill" />
+                <Skeleton className="h-3.5 w-20 rounded-control" />
                 <Skeleton className="h-10 w-full rounded-control" />
               </div>
             ))}
           </div>
           <div className="space-y-1.5">
-            <Skeleton className="h-3.5 w-24 rounded-pill" />
+            <Skeleton className="h-3.5 w-24 rounded-control" />
             <Skeleton className="h-16 w-full rounded-inner" />
           </div>
         </div>
@@ -645,7 +615,7 @@ export function FinanceChartSkeleton() {
       </div>
       <div className="flex justify-between px-2" aria-hidden="true">
         {Array.from({ length: 12 }, (_, index) => (
-          <Skeleton key={index} className="h-3 w-6 rounded-pill" />
+          <Skeleton key={index} className="h-3 w-6 rounded-control" />
         ))}
       </div>
     </div>

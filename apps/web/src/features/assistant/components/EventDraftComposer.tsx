@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Sparkles } from 'lucide-react';
+import { CalendarPlus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AGENT_MAX_INPUT_CHARS, type AgentEventDraftDto } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -71,13 +71,13 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
             type="button"
             disabled={submitting}
             onClick={() => setText(example)}
-            className="rounded-pill border border-border bg-surface-subtle px-2.5 py-1 text-[11.5px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+            className="min-h-11 rounded-control border border-border bg-card px-3 py-1.5 text-left text-[12.5px] text-navy-950 transition-colors hover:bg-surface-hover lg:min-h-10"
           >
             {example}
           </button>
         ))}
       </div>
-      <p className="text-[11.5px] leading-4 text-text-secondary">
+      <p className="text-[12px] leading-4 text-text-secondary">
         Ngày lễ Việt Nam được tra từ danh mục ngày lễ, không do AI tự tính.
       </p>
       {error ? (
@@ -86,7 +86,7 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
         </AlertBanner>
       ) : null}
       <Button type="submit" disabled={!trimmed || submitting}>
-        <Sparkles className="size-4" aria-hidden="true" />
+        <CalendarPlus className="size-4" aria-hidden="true" />
         {submitting ? 'Đang soạn…' : 'Soạn bản nháp'}
       </Button>
     </form>

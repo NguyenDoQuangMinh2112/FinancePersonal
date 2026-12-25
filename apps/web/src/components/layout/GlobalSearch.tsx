@@ -114,16 +114,18 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
   };
 
   const renderOption = (option: SearchOption, index: number, Icon: typeof Search) => (
-    <div
+    <button
+      type="button"
       key={option.id}
       id={optionId(index)}
       role="option"
       aria-selected={index === active}
+      tabIndex={-1}
       onMouseDown={(event) => event.preventDefault()}
       onMouseMove={() => setActiveIndex(index)}
       onClick={() => onGo(option.to)}
       className={cn(
-        'flex cursor-pointer items-center gap-2.5 rounded-inner px-2.5 py-2',
+        'flex w-full cursor-pointer items-center gap-2.5 rounded-inner px-2.5 py-2 text-left',
         index === active ? 'bg-info-bg' : 'hover:bg-surface-subtle',
       )}
     >
@@ -134,12 +136,12 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
           <span className="block truncate text-[11.5px] text-text-secondary">{option.detail}</span>
         ) : null}
       </span>
-    </div>
+    </button>
   );
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-navy-950/45 p-3 pt-[10vh] backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-[var(--scrim)] p-3 pt-[10vh]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -179,7 +181,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
             onKeyDown={handleInputKeyDown}
             className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-navy-950 outline-none placeholder:text-text-tertiary"
           />
-          <kbd className="rounded-checkbox border border-border px-1.5 py-0.5 text-[10.5px] font-semibold text-text-tertiary">
+          <kbd className="rounded-checkbox border border-border px-1.5 py-0.5 text-[11px] font-semibold text-text-tertiary">
             Esc
           </kbd>
         </div>
@@ -194,7 +196,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
             <div role="group" aria-label="Trang">
               <p
                 aria-hidden="true"
-                className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-semibold text-text-tertiary"
               >
                 Trang
               </p>
@@ -205,7 +207,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
             <div role="group" aria-label="Giao dịch">
               <p
                 aria-hidden="true"
-                className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-text-tertiary"
+                className="px-2.5 pb-1 pt-2 text-[11.5px] font-semibold text-text-tertiary"
               >
                 Giao dịch
               </p>
@@ -264,7 +266,7 @@ export function GlobalSearch() {
           openerRef.current = event.currentTarget;
           setOpen(true);
         }}
-        className="flex size-10 items-center justify-center rounded-full bg-white/85 text-navy-900 shadow-card backdrop-blur-sm transition-colors hover:bg-white"
+        className="flex size-11 items-center justify-center rounded-control border border-border bg-card text-navy-900 transition-colors hover:bg-surface-hover sm:size-10"
       >
         <Search className="size-[18px]" aria-hidden="true" />
       </button>

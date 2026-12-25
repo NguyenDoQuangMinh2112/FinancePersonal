@@ -74,7 +74,7 @@ export function InfoTooltip({ label, children, className }: InfoTooltipProps) {
             setOpen(false);
           }
         }}
-        className="inline-flex size-6 items-center justify-center rounded-full text-text-secondary transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]"
+        className="relative inline-flex size-6 items-center justify-center rounded-full text-text-secondary transition-colors after:absolute after:-inset-2.5 hover:text-primary"
       >
         <Info className="size-3.5" aria-hidden="true" />
       </button>
@@ -84,7 +84,7 @@ export function InfoTooltip({ label, children, className }: InfoTooltipProps) {
         id={tooltipId}
         hidden={!open}
         style={shift ? { transform: `translateX(${shift}px)` } : undefined}
-        className="absolute -left-2 top-full z-50 mt-1 w-max max-w-[min(16rem,calc(100vw-1rem))] rounded-inner bg-navy-950 px-3 py-2 text-left text-[12px] font-normal leading-[18px] text-white shadow-popover"
+        className="absolute -left-2 top-full z-50 mt-1 w-max max-w-[min(16rem,calc(100vw-1rem))] rounded-inner bg-inverse px-3 py-2 text-left text-[12px] font-normal leading-[18px] text-inverse-foreground shadow-popover"
       >
         {children}
       </span>

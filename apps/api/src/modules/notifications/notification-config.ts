@@ -4,7 +4,7 @@ import type {
   NotificationChannel,
   NotificationType,
 } from '@finmate/contracts';
-import { renderEmail, type EmailTone, type RenderedEmail } from '../../common/email-layout';
+import { renderEmail, type RenderedEmail } from '../../common/email-layout';
 import type { AppEnv } from '../../config/env';
 
 /** Server-side availability for the D21 external channels (API §16.1). */
@@ -103,22 +103,22 @@ export function externalCopyFor(externalType: ExternalNotificationType): Externa
   switch (externalType) {
     case 'EVENT_REMINDER':
       return {
-        title: 'FinMate — Sự kiện sắp tới',
+        title: 'FinMate: Sự kiện sắp tới',
         body: 'Bạn có một sự kiện sắp diễn ra trong FinMate. Mở ứng dụng để xem chi tiết.',
       };
     case 'BUDGET_THRESHOLD':
       return {
-        title: 'FinMate — Ngân sách',
+        title: 'FinMate: Ngân sách',
         body: 'Bạn có cập nhật mới về ngân sách trong FinMate. Mở ứng dụng để xem chi tiết.',
       };
     case 'SHOPPING_DUE':
       return {
-        title: 'FinMate — Mua sắm đến hạn',
+        title: 'FinMate: Mua sắm đến hạn',
         body: 'Bạn có mục mua sắm đến hạn trong FinMate. Mở ứng dụng để xem chi tiết.',
       };
     case 'GOAL_DEADLINE':
       return {
-        title: 'FinMate — Mục tiêu đến hạn',
+        title: 'FinMate: Mục tiêu đến hạn',
         body: 'Bạn có mục tiêu sắp đến hạn trong FinMate. Mở ứng dụng để xem chi tiết.',
       };
   }
@@ -128,7 +128,6 @@ export const NOTIFICATION_SETTINGS_PATH = '/settings?tab=notifications';
 
 interface EmailPresentation {
   eyebrow: string;
-  tone: EmailTone;
   heading: string;
   cta: string;
   reason?: string;
@@ -139,38 +138,32 @@ const EMAIL_PRESENTATION: Record<ExternalNotificationType | 'TEST' | 'GENERIC', 
   {
     EVENT_REMINDER: {
       eyebrow: 'Sự kiện',
-      tone: 'info',
       heading: 'Bạn có sự kiện sắp diễn ra',
       cta: 'Xem sự kiện',
     },
     BUDGET_THRESHOLD: {
       eyebrow: 'Ngân sách',
-      tone: 'warning',
       heading: 'Ngân sách của bạn có cập nhật mới',
       cta: 'Xem ngân sách',
     },
     SHOPPING_DUE: {
       eyebrow: 'Mua sắm',
-      tone: 'success',
       heading: 'Có mục mua sắm đến hạn',
       cta: 'Xem danh sách mua sắm',
     },
     GOAL_DEADLINE: {
       eyebrow: 'Mục tiêu',
-      tone: 'purple',
       heading: 'Mục tiêu của bạn sắp đến hạn',
       cta: 'Xem mục tiêu',
     },
     TEST: {
       eyebrow: 'Email thử',
-      tone: 'warning',
       heading: 'Thông báo qua Email đã hoạt động',
       cta: 'Mở cài đặt thông báo',
       reason: 'Bạn nhận email này vì đã bấm “Gửi thử” trong Cài đặt FinMate.',
     },
     GENERIC: {
       eyebrow: 'Thông báo',
-      tone: 'info',
       heading: 'Bạn có thông báo mới',
       cta: 'Mở FinMate',
     },
@@ -186,7 +179,7 @@ export function renderNotificationEmail(
   return renderEmail({
     subject: copy.title,
     preheader: copy.body,
-    eyebrow: { label: presentation.eyebrow, tone: presentation.tone },
+    eyebrow: presentation.eyebrow,
     heading: presentation.heading,
     paragraphs: ['Xin chào,', copy.body],
     cta: { label: presentation.cta, url: linkUrl },

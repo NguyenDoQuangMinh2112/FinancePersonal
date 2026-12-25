@@ -134,7 +134,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Settings — Thông báo', () => {
+describe('Settings: Thông báo', () => {
   it('shows the privacy note, the locked in-app channel and unavailable channels honestly', async () => {
     stubApi(() => undefined);
     renderAt();
@@ -227,7 +227,7 @@ describe('Settings — Thông báo', () => {
     );
     expect(
       within(email).getByText(
-        'Chưa chọn loại thông báo nào — sẽ không có thông báo bên ngoài được gửi.',
+        'Chưa chọn loại thông báo nào nên sẽ không có thông báo bên ngoài được gửi.',
       ),
     ).toBeInTheDocument();
 
@@ -330,7 +330,7 @@ describe('Settings — Thông báo', () => {
 
     await user.click(send);
     expect(
-      await within(email).findByText('Bạn thao tác quá nhanh — vui lòng thử lại sau ít phút.'),
+      await within(email).findByText('Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.'),
     ).toBeInTheDocument();
 
     await user.click(send);
@@ -558,7 +558,7 @@ describe('Settings — Thông báo', () => {
       ).toBeInTheDocument();
       await user.click(send);
       expect(
-        await within(digest).findByText('Bạn thao tác quá nhanh — vui lòng thử lại sau ít phút.'),
+        await within(digest).findByText('Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.'),
       ).toBeInTheDocument();
       await user.click(send);
       expect(await screen.findByText('Đã gửi email báo cáo thử.')).toBeInTheDocument();

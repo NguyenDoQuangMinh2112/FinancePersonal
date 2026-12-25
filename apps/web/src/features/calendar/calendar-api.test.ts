@@ -268,6 +268,7 @@ describe('calendar-api mapping', () => {
               miloMood: 'celebration',
               defaultChecklist: ['a', 'b', 'c', 'd'],
               isAdded: false,
+              eventId: null,
             },
           ],
           days: 366,

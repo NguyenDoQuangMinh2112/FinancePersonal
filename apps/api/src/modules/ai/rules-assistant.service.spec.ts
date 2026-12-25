@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import type { UiPayload } from '@finmate/contracts';
 import type { ToolContext, ToolResult } from './tools/types';
 import { ToolRegistryService } from './tool-registry.service';
@@ -13,8 +14,17 @@ const CTX: ToolContext = {
   now: new Date(2026, 11, 23, 10, 0, 0),
 };
 
+function stripDiacritics(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
 interface FakeOptions {
   failTools?: string[];
+  failWith?: unknown;
   uiPayloadsByTool?: Record<string, UiPayload>;
 }
 
@@ -25,7 +35,7 @@ function makeFakeRegistry(options: FakeOptions = {}) {
     execute: async (name: string, args: unknown): Promise<ToolResult> => {
       calls.push({ name, args });
       if (options.failTools?.includes(name)) {
-        throw new Error(`tool ${name} failed`);
+        throw options.failWith ?? new Error(`tool ${name} failed`);
       }
       if (name === 'propose_transactions') {
         const { items } = args as { items: Array<{ amount: number; transactionDate: string }> };
@@ -114,11 +124,11 @@ function makeFakeRegistry(options: FakeOptions = {}) {
   return { registry: registry as unknown as ToolRegistryService, calls };
 }
 
-async function runRules(message: string, options: FakeOptions = {}) {
+async function runRules(message: string, options: FakeOptions = {}, ctx: ToolContext = CTX) {
   const fake = makeFakeRegistry(options);
   const service = new RulesAssistantService(fake.registry);
   const events: AssistantLoopEvent[] = [];
-  for await (const event of service.respond({ message, ctx: CTX })) {
+  for await (const event of service.respond({ message, ctx })) {
     events.push(event);
   }
   const answerEvent = events.find((event) => event.type === 'answer');
@@ -554,5 +564,86 @@ describe('RulesAssistantService (zero-cost fallback without LLM)', () => {
     ]);
     expect(run.outcome.mood).toBe('love');
     expect(run.outcome.toolsUsed).toEqual(['propose_event']);
+  });
+
+  it.each([
+    ['Xóa giao dịch 45k hôm qua', 'Giao dịch'],
+    ['Sửa khoản phở hôm qua thành 50k', 'Giao dịch'],
+    ['Chuyển 2 triệu từ Vietcombank sang MoMo', 'Tài khoản / Giao dịch'],
+    ['Nạp 1 triệu vào quỹ du lịch', 'Mục tiêu'],
+    ['Hoàn tiền 200k từ Shopee', 'Giao dịch'],
+  ] as const)(
+    'answers unsupported write "%s" with Vietnamese guidance and no tool/proposal',
+    async (phrase, page) => {
+      for (const variant of [phrase, stripDiacritics(phrase)]) {
+        const run = await runRules(variant);
+        expect(run.calls, variant).toEqual([]);
+        expect(run.outcome, variant).toMatchObject({
+          provider: 'rules',
+          model: null,
+          iterations: 0,
+          toolsUsed: [],
+          mood: 'thinking',
+        });
+        expect(run.outcome.proposal, variant).toBeUndefined();
+        expect(run.outcome.proposals, variant).toBeUndefined();
+        expect(run.outcome.text, variant).toContain(page);
+        expect(
+          run.events.filter((event) => event.type === 'status'),
+          variant,
+        ).toEqual([]);
+      }
+    },
+  );
+
+  it('still proposes valid expense captures that resemble unsupported writes', async () => {
+    for (const phrase of [
+      'sửa xe máy 200k',
+      'phí chuyển phát nhanh 35k',
+      'nạp điện thoại 100k',
+      'mua đồ sửa nhà 500k',
+      'tiền chuyển phát nhanh 30k',
+      'nạp tiền điện thoại 100k',
+    ]) {
+      for (const variant of [phrase, stripDiacritics(phrase)]) {
+        const run = await runRules(variant);
+        expect(
+          run.calls.map((call) => call.name),
+          variant,
+        ).toEqual(['propose_transaction']);
+        expect(run.outcome.proposal, variant).toBeDefined();
+        expect(run.outcome.mood, variant).toBe('saving');
+      }
+    }
+  });
+
+  it('logs tool call failures as one PII-free structured line with requestId', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const failure = Object.assign(
+        new Error('Prisma lỗi trên giao dịch của Nguyễn Văn A số tiền 9000000'),
+        { name: 'PrismaClientKnownRequestError', code: 'P2025' },
+      );
+      const run = await runRules(
+        'Hôm nay tiêu bao nhiêu?',
+        { failTools: ['get_spending_summary'], failWith: failure },
+        { ...CTX, requestId: 'req_rules_err' },
+      );
+      expect(run.outcome.toolsUsed).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0]?.[0]);
+      expect(line).not.toContain('Nguyễn');
+      expect(line).not.toContain('9000000');
+      expect(line).not.toContain('Prisma lỗi');
+      expect(JSON.parse(line)).toEqual({
+        event: 'tool_execution_error',
+        toolName: 'get_spending_summary',
+        errorName: 'PrismaClientKnownRequestError',
+        errorCode: 'P2025',
+        requestId: 'req_rules_err',
+      });
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

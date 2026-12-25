@@ -154,12 +154,12 @@ function resolveImportRequest(input: HolidayImportInput): CatalogHoliday[] {
  * The caller's active event for each holiday, by key: one carrying its `holidayKey`, or —
  * for events added without a key (the planner's quick add, manual entry) — an equivalent
  * title covering its first day, the rule `/events/upcoming-holidays` uses, so neither
- * surface adds the same holiday twice.
+ * surface (nor the calendar auto-sync) adds the same holiday twice.
  */
-async function addedHolidayEvents(
+export async function addedHolidayEvents(
   client: EventReader,
   userId: string,
-  holidays: CatalogHoliday[],
+  holidays: ReadonlyArray<Pick<CatalogHoliday, 'key' | 'name' | 'startDate'>>,
   timezone: string,
 ): Promise<Map<string, string>> {
   const added = new Map<string, string>();

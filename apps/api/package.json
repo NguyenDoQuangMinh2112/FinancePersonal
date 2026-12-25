@@ -8,10 +8,11 @@
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "db:generate": "prisma generate",
-    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:deploy": "node --env-file-if-exists=../../.env node_modules/prisma/build/index.js migrate deploy",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run src",
-    "test:e2e": "vitest run test",
+    "test:e2e": "node --env-file-if-exists=../../.env node_modules/vitest/vitest.mjs run test",
+    "eval:llm": "tsc -p tsconfig.build.json --outDir node_modules/.cache/eval-llm && node node_modules/.cache/eval-llm/modules/ai/eval/main.js",
     "lint": "eslint src test"
   },
   "dependencies": {

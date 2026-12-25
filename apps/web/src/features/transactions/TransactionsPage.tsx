@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
-  ArrowLeftRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Plus,
   Search,
   ShoppingBag,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
@@ -62,7 +62,7 @@ interface ToastState {
   message: string;
 }
 
-const LABEL_CLASS = 'text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-tertiary';
+const LABEL_CLASS = 'text-[12px] font-medium text-text-secondary';
 
 function TransactionRow({ item }: { item: TransactionListItemDto }) {
   const date = formatDateDisplay(item.transactionDate);
@@ -70,7 +70,8 @@ function TransactionRow({ item }: { item: TransactionListItemDto }) {
     <li>
       <Link
         to={`/transactions/${item.id}`}
-        className="flex items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-hover md:grid md:grid-cols-[96px_minmax(0,1fr)_minmax(0,150px)_minmax(0,150px)_140px] md:items-center md:px-5"
+        // Inset focus outline: the list card clips anything drawn outside a row.
+        className="flex items-start justify-between gap-3 px-4 py-3 -outline-offset-3 transition-colors hover:bg-surface-hover md:grid md:grid-cols-[96px_minmax(0,1fr)_minmax(0,150px)_minmax(0,150px)_140px] md:items-center md:px-5"
       >
         <span className="hidden text-[12.5px] tabular-nums text-text-secondary md:block">
           {date}
@@ -84,24 +85,24 @@ function TransactionRow({ item }: { item: TransactionListItemDto }) {
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
             {item.type === 'REFUND' ? (
-              <span className="rounded-pill bg-info-bg px-1.5 py-0.5 text-[10.5px] font-semibold text-info-text">
+              <span className="rounded-control bg-info-bg px-1.5 py-0.5 text-[11px] font-semibold text-info-text">
                 Hoàn tiền
               </span>
             ) : null}
             {item.links.eventId ? (
-              <span className="inline-flex items-center gap-1 rounded-pill bg-surface-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-text-secondary">
+              <span className="inline-flex items-center gap-1 rounded-control bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
                 <CalendarDays className="size-3" aria-hidden="true" />
                 Sự kiện
               </span>
             ) : null}
             {item.links.shoppingItemId ? (
-              <span className="inline-flex items-center gap-1 rounded-pill bg-surface-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-text-secondary">
+              <span className="inline-flex items-center gap-1 rounded-control bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
                 <ShoppingBag className="size-3" aria-hidden="true" />
                 Mua sắm
               </span>
             ) : null}
             {item.type === 'EXPENSE' && isPositiveMoney(item.refundedAmount) ? (
-              <span className="text-[10.5px] font-medium text-info-text">
+              <span className="text-[11px] font-medium text-info-text">
                 Đã hoàn {formatVndMoney(item.refundedAmount)}
               </span>
             ) : null}
@@ -132,7 +133,7 @@ function TransactionRow({ item }: { item: TransactionListItemDto }) {
 }
 
 /**
- * `/transactions` — search, filter and page through the ledger (DESIGN_SYSTEM §9.3).
+ * `/transactions`: search, filter and page through the ledger (DESIGN_SYSTEM §9.3).
  * Every filter lives in the URL; rows open `/transactions/:id` for edit/delete/refund.
  */
 export function TransactionsPage() {
@@ -145,6 +146,7 @@ export function TransactionsPage() {
   const params = toListParams(filters, today);
   const lookups = useTransactionLookups();
   const [creating, setCreating] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchInput, setSearchInput] = useState(filters.q);
   const [syncedQ, setSyncedQ] = useState(filters.q);
   const flashToast = (location.state as { flashToast?: string } | null)?.flashToast;
@@ -281,6 +283,18 @@ export function TransactionsPage() {
     });
   }
 
+  // Phones: filters behind the "Bộ lọc" toggle; one in use keeps the block open.
+  const moreFiltersActive =
+    filters.sort !== 'date_desc' ||
+    Boolean(
+      filters.type ||
+      filters.categoryId ||
+      filters.accountId ||
+      filters.minAmount ||
+      filters.maxAmount,
+    );
+  const showMoreFilters = filtersOpen || moreFiltersActive;
+
   const clearFilters = () => {
     setSearchParams(filters.sort === 'date_desc' ? {} : { sort: filters.sort }, { replace: true });
   };
@@ -322,7 +336,7 @@ export function TransactionsPage() {
     );
   } else if (rows.length === 0) {
     body = (
-      <div className="rounded-card border border-border bg-card px-5 py-10 text-center shadow-card">
+      <div className="rounded-card border border-border bg-card px-5 py-10 text-center">
         <p className="text-sm font-semibold text-navy-950">Không có giao dịch phù hợp với bộ lọc</p>
         <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
           Thử đổi khoảng thời gian hoặc bỏ bớt điều kiện lọc.
@@ -337,11 +351,11 @@ export function TransactionsPage() {
       <section
         aria-label="Danh sách giao dịch"
         aria-busy={listQuery.isFetching ? true : undefined}
-        className="overflow-hidden rounded-card border border-border bg-card shadow-card"
+        className="overflow-hidden rounded-card border border-border bg-card"
       >
         <div
           aria-hidden="true"
-          className="hidden grid-cols-[96px_minmax(0,1fr)_minmax(0,150px)_minmax(0,150px)_140px] gap-3 border-b border-border bg-surface-subtle px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-text-tertiary md:grid"
+          className="hidden grid-cols-[96px_minmax(0,1fr)_minmax(0,150px)_minmax(0,150px)_140px] gap-3 border-b border-border bg-surface-subtle px-5 py-2.5 text-[11.5px] font-semibold text-text-secondary md:grid"
         >
           <span>Ngày</span>
           <span>Mô tả</span>
@@ -397,36 +411,21 @@ export function TransactionsPage() {
       notifications={shellData.notifications}
       notify={notify}
     >
-      <div className="mx-auto max-w-6xl space-y-5">
-        <section
-          aria-labelledby="transactions-page-heading"
-          className="relative overflow-hidden rounded-card border border-[#c9d4fb] p-5 shadow-card sm:p-6"
-          style={{
-            backgroundImage:
-              'radial-gradient(380px 200px at 92% 0%, rgba(79, 125, 243, 0.22), transparent 70%), linear-gradient(120deg, #eaf0ff 0%, #f5f7ff 55%, #eef9f6 100%)',
-          }}
-        >
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-inner bg-[linear-gradient(140deg,#7c8cf8_0%,#4f7df3_100%)] text-white shadow-[0_10px_22px_rgba(79,125,243,0.26)]"
+      <div className="space-y-5">
+        <section aria-labelledby="transactions-page-heading" className="ledger-rule">
+          <div className="flex items-end justify-between gap-4">
+            <div className="min-w-0">
+              <h1
+                id="transactions-page-heading"
+                className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                <ArrowLeftRight className="size-6" strokeWidth={2} />
-              </span>
-              <div>
-                <h1
-                  id="transactions-page-heading"
-                  className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
-                >
-                  Giao dịch
-                </h1>
-                <p className="mt-0.5 text-sm leading-5 text-text-secondary">
-                  {meta
-                    ? `${meta.total} giao dịch · ${DATE_PRESET_LABELS[filters.period]}`
-                    : 'Tìm, lọc và quản lý các khoản thu chi của bạn.'}
-                </p>
-              </div>
+                Giao dịch
+              </h1>
+              <p className="mt-1 text-sm leading-5 text-text-secondary">
+                {meta
+                  ? `${meta.total} giao dịch · ${DATE_PRESET_LABELS[filters.period]}`
+                  : 'Tìm, lọc và quản lý các khoản thu chi của bạn.'}
+              </p>
             </div>
             <Button type="button" onClick={() => setCreating(true)} className="shrink-0">
               <Plus className="size-4" aria-hidden="true" />
@@ -449,31 +448,32 @@ export function TransactionsPage() {
 
         <section
           aria-label="Bộ lọc giao dịch"
-          className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+          className="rounded-card border border-border bg-card p-4 sm:p-5"
         >
-          <div className="space-y-1">
-            <label htmlFor="transactions-search" className={LABEL_CLASS}>
-              Tìm kiếm
-            </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-tertiary"
-                aria-hidden="true"
-              />
-              <Input
-                id="transactions-search"
-                type="search"
-                value={searchInput}
-                maxLength={200}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Tìm theo mô tả hoặc ghi chú (ít nhất 2 ký tự)…"
-                className="pl-9"
-              />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-6 lg:grid-cols-5">
+            {/* From `sm` up, -order-1 keeps search, period and sort in the first row, before custom dates. */}
+            <div className="col-span-2 space-y-1 sm:-order-1 lg:col-span-3">
+              <label htmlFor="transactions-search" className={LABEL_CLASS}>
+                Tìm kiếm
+              </label>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-tertiary"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="transactions-search"
+                  type="search"
+                  value={searchInput}
+                  maxLength={200}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Tìm theo mô tả hoặc ghi chú (ít nhất 2 ký tự)…"
+                  className="pl-9"
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="space-y-1">
+            <div className="space-y-1 sm:-order-1 sm:col-span-2 lg:col-span-1">
               <label htmlFor="transactions-period" className={LABEL_CLASS}>
                 Thời gian
               </label>
@@ -497,100 +497,24 @@ export function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="transactions-type" className={LABEL_CLASS}>
-                Loại
-              </label>
-              <Select
-                id="transactions-type"
-                value={filters.type}
-                onChange={(event) => updateParams({ type: event.target.value || null })}
-              >
-                <option value="">Tất cả</option>
-                {TRANSACTION_TYPES.map((value) => (
-                  <option key={value} value={value}>
-                    {TRANSACTION_TYPE_LABELS[value]}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-end sm:hidden"
+              aria-expanded={showMoreFilters}
+              aria-controls="transactions-more-filters"
+              // Filters in use stay in view, so there is nothing to collapse.
+              disabled={moreFiltersActive}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Bộ lọc
+            </Button>
 
-            <div className="space-y-1">
-              <label htmlFor="transactions-category" className={LABEL_CLASS}>
-                Danh mục
-              </label>
-              <Select
-                id="transactions-category"
-                value={filters.categoryId}
-                onChange={(event) => updateParams({ categoryId: event.target.value || null })}
-              >
-                <option value="">Tất cả danh mục</option>
-                {(['EXPENSE', 'INCOME'] as const).map((kind) => (
-                  <optgroup key={kind} label={kind === 'EXPENSE' ? 'Chi tiêu' : 'Thu nhập'}>
-                    {lookups.categories
-                      .filter((category) => category.kind === kind)
-                      .map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="transactions-account" className={LABEL_CLASS}>
-                Tài khoản
-              </label>
-              <Select
-                id="transactions-account"
-                value={filters.accountId}
-                onChange={(event) => updateParams({ accountId: event.target.value || null })}
-              >
-                <option value="">Tất cả tài khoản</option>
-                {ACCOUNT_TYPES.map((accountType) => {
-                  const group = lookups.accounts.filter((account) => account.type === accountType);
-                  return group.length > 0 ? (
-                    <optgroup key={accountType} label={ACCOUNT_TYPE_LABELS[accountType]}>
-                      {group.map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.name}
-                          {account.isArchived ? ' (đã lưu trữ)' : ''}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null;
-                })}
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="transactions-sort" className={LABEL_CLASS}>
-                Sắp xếp
-              </label>
-              <Select
-                id="transactions-sort"
-                value={filters.sort}
-                onChange={(event) =>
-                  updateParams({
-                    sort: event.target.value === 'date_desc' ? null : event.target.value,
-                  })
-                }
-              >
-                {TRANSACTION_SORTS.map((sort) => (
-                  <option key={sort} value={sort}>
-                    {TRANSACTION_SORT_LABELS[sort]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {filters.period === 'custom' ? (
               <>
-                <div className="space-y-1">
+                <div className="space-y-1 sm:col-span-3 lg:col-span-1">
                   <label htmlFor="transactions-from" className={LABEL_CLASS}>
                     Từ ngày
                   </label>
@@ -601,7 +525,7 @@ export function TransactionsPage() {
                     onChange={(event) => updateParams({ from: event.target.value || null })}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 sm:col-span-3 lg:col-span-1">
                   <label htmlFor="transactions-to" className={LABEL_CLASS}>
                     Đến ngày
                   </label>
@@ -614,31 +538,129 @@ export function TransactionsPage() {
                 </div>
               </>
             ) : null}
-            <div className="space-y-1">
-              <label htmlFor="transactions-min-amount" className={LABEL_CLASS}>
-                Số tiền từ
-              </label>
-              <MoneyInput
-                id="transactions-min-amount"
-                value={filters.minAmount}
-                onValueChange={(digits) =>
-                  updateParams({ minAmount: digits === '0' ? null : digits })
-                }
-                placeholder="0"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="transactions-max-amount" className={LABEL_CLASS}>
-                Số tiền đến
-              </label>
-              <MoneyInput
-                id="transactions-max-amount"
-                value={filters.maxAmount}
-                onValueChange={(digits) =>
-                  updateParams({ maxAmount: digits === '0' ? null : digits })
-                }
-                placeholder="Không giới hạn"
-              />
+
+            {/* `contents`: the fields below share the grid with search and period. */}
+            <div
+              id="transactions-more-filters"
+              className={showMoreFilters ? 'contents' : 'hidden sm:contents'}
+            >
+              <div className="space-y-1 sm:-order-1 sm:col-span-2 lg:col-span-1">
+                <label htmlFor="transactions-sort" className={LABEL_CLASS}>
+                  Sắp xếp
+                </label>
+                <Select
+                  id="transactions-sort"
+                  value={filters.sort}
+                  onChange={(event) =>
+                    updateParams({
+                      sort: event.target.value === 'date_desc' ? null : event.target.value,
+                    })
+                  }
+                >
+                  {TRANSACTION_SORTS.map((sort) => (
+                    <option key={sort} value={sort}>
+                      {TRANSACTION_SORT_LABELS[sort]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2 lg:col-span-1">
+                <label htmlFor="transactions-type" className={LABEL_CLASS}>
+                  Loại
+                </label>
+                <Select
+                  id="transactions-type"
+                  value={filters.type}
+                  onChange={(event) => updateParams({ type: event.target.value || null })}
+                >
+                  <option value="">Tất cả</option>
+                  {TRANSACTION_TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {TRANSACTION_TYPE_LABELS[value]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2 lg:col-span-1">
+                <label htmlFor="transactions-category" className={LABEL_CLASS}>
+                  Danh mục
+                </label>
+                <Select
+                  id="transactions-category"
+                  value={filters.categoryId}
+                  onChange={(event) => updateParams({ categoryId: event.target.value || null })}
+                >
+                  <option value="">Tất cả danh mục</option>
+                  {(['EXPENSE', 'INCOME'] as const).map((kind) => (
+                    <optgroup key={kind} label={kind === 'EXPENSE' ? 'Chi tiêu' : 'Thu nhập'}>
+                      {lookups.categories
+                        .filter((category) => category.kind === kind)
+                        .map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2 lg:col-span-1">
+                <label htmlFor="transactions-account" className={LABEL_CLASS}>
+                  Tài khoản
+                </label>
+                <Select
+                  id="transactions-account"
+                  value={filters.accountId}
+                  onChange={(event) => updateParams({ accountId: event.target.value || null })}
+                >
+                  <option value="">Tất cả tài khoản</option>
+                  {ACCOUNT_TYPES.map((accountType) => {
+                    const group = lookups.accounts.filter(
+                      (account) => account.type === accountType,
+                    );
+                    return group.length > 0 ? (
+                      <optgroup key={accountType} label={ACCOUNT_TYPE_LABELS[accountType]}>
+                        {group.map((account) => (
+                          <option key={account.id} value={account.id}>
+                            {account.name}
+                            {account.isArchived ? ' (đã lưu trữ)' : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null;
+                  })}
+                </Select>
+              </div>
+
+              <div className="space-y-1 sm:col-span-3 lg:col-span-1">
+                <label htmlFor="transactions-min-amount" className={LABEL_CLASS}>
+                  Số tiền từ
+                </label>
+                <MoneyInput
+                  id="transactions-min-amount"
+                  value={filters.minAmount}
+                  onValueChange={(digits) =>
+                    updateParams({ minAmount: digits === '0' ? null : digits })
+                  }
+                  placeholder="0"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-3 lg:col-span-1">
+                <label htmlFor="transactions-max-amount" className={LABEL_CLASS}>
+                  Số tiền đến
+                </label>
+                <MoneyInput
+                  id="transactions-max-amount"
+                  value={filters.maxAmount}
+                  onValueChange={(digits) =>
+                    updateParams({ maxAmount: digits === '0' ? null : digits })
+                  }
+                  placeholder="Không giới hạn"
+                />
+              </div>
             </div>
           </div>
 
@@ -647,26 +669,23 @@ export function TransactionsPage() {
               {chips.map((chip) => (
                 <span
                   key={chip.key}
-                  className="inline-flex items-center gap-1 rounded-pill bg-info-bg py-1 pl-2.5 pr-1 text-[12px] font-medium text-info-text"
+                  className="inline-flex items-center gap-1 rounded-control bg-info-bg py-1 pl-2.5 pr-1 text-[12px] font-medium text-info-text"
                 >
                   {chip.label}
                   <button
                     type="button"
                     aria-label={`Bỏ lọc ${chip.label}`}
                     onClick={() => updateParams(chip.clear)}
-                    className="flex size-5 items-center justify-center rounded-full hover:bg-white/70"
+                    // The padded ::after keeps the chip compact with a 44px touch target.
+                    className="relative flex size-7 items-center justify-center rounded-control transition-colors after:absolute after:-inset-2 hover:bg-card"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
                 </span>
               ))}
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="rounded-control px-2 py-1 text-[12px] font-semibold text-primary hover:bg-surface-hover"
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
                 Xoá bộ lọc
-              </button>
+              </Button>
             </div>
           ) : null}
         </section>

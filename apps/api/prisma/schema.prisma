@@ -148,6 +148,11 @@ model User {
   displayName  String    @map("display_name") @db.VarChar(100)
   timezone     String    @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
   locale       String    @default("vi") @db.VarChar(10)
+  /// Optional; drives the auto-added "Sinh nhật của bạn" events (modules/calendar-sync).
+  birthDate    DateTime? @map("birth_date") @db.Date
+  /// Appearance settings; allowed values live in packages/contracts (APPEARANCE_MODES, ACCENT_COLORS).
+  themeMode    String    @default("system") @map("theme_mode") @db.VarChar(16)
+  accentColor  String    @default("blue") @map("accent_color") @db.VarChar(16)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -168,6 +173,7 @@ model User {
   recurringOccurrences RecurringOccurrence[]
   aiConversations      AiConversation[]
   aiActionProposals    AiActionProposal[]
+  aiMemories           AiMemory[]
   agentEventDrafts     AgentEventDraft[]
   notifications        Notification[]
   aiInsightCache       AiInsightCache[]
@@ -297,7 +303,9 @@ model Event {
   status                EventStatus   @default(PLANNED)
   reminderMinutesBefore Int?          @map("reminder_minutes_before")
   notes                 String?
-  /// D20 catalog key (`vn-<slug>-<year>`); unique among a user's active events via a partial index in SQL.
+  /// Key of a system-added event: D20 catalog `vn-<slug>-<year>`, or an auto-sync key such as
+  /// `noel-2026` / `birthday-2027` (modules/calendar-sync). Unique among a user's active events
+  /// via a partial index in SQL; a soft-deleted row keeps it so the sync never re-adds it.
   holidayKey            String?       @map("holiday_key") @db.VarChar(80)
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -734,6 +742,47 @@ model AiActionProposal {
 
   @@index([userId, status])
   @@map("ai_action_proposals")
+}
+
+enum AiMemoryCategory {
+  PREFERENCE
+  RULE
+  GOAL_CONTEXT
+  HABIT
+
+  @@map("ai_memory_category")
+}
+
+enum AiMemorySource {
+  USER_EXPLICIT
+  ASSISTANT_CONFIRMED
+
+  @@map("ai_memory_source")
+}
+
+/// Something the user agreed Milo may remember; never inferred silently from chat.
+model AiMemory {
+  id             String           @id @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  key            String           @db.VarChar(80)
+  value          String           @db.VarChar(300)
+  category       AiMemoryCategory
+  source         AiMemorySource
+  /// When the user saved the memory or approved Milo's proposal to save it.
+  consentAt      DateTime         @map("consent_at") @db.Timestamptz(6)
+  /// pgvector, read and written with raw SQL only. No fixed dimension, so the embedding model
+  /// can change; no ANN index, since a user has at most 200 rows to scan.
+  embedding      Unsupported("vector")?
+  /// Model the vector came from (vectors of two models are not comparable); null = the current
+  /// text is not embedded yet.
+  embeddingModel String?          @map("embedding_model") @db.VarChar(100)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("ai_memories")
 }
 
 enum AgentEventDraftStatus {

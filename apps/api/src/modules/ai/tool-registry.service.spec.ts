@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { DOMAIN_TOOL_PACKS, routeVnIntent } from '../../domain/assistant/vn-intent-router';
 import { ToolRegistryService } from './tool-registry.service';
@@ -39,6 +40,7 @@ const TOOL_NAMES = [
   'propose_transaction',
   'propose_transactions',
   'propose_event',
+  'propose_memory',
 ];
 
 function makeRegistry() {
@@ -129,6 +131,7 @@ function makeRegistry() {
     { list: vi.fn() } as never,
     { create: vi.fn() } as never,
     { list: vi.fn(async () => ({ data: [] })) } as never,
+    { has: vi.fn(async () => false) } as never,
   );
   return { registry, ledger, transactions, accounts, categories, budgets, eventsHoliday };
 }
@@ -138,7 +141,7 @@ function selectedNames(registry: ToolRegistryService, message: string): string[]
 }
 
 describe('ToolRegistryService', () => {
-  it('registers 23 L0 read-only tools, one L1 simulator and four L2 propose-only tools', () => {
+  it('registers 23 L0 read-only tools, one L1 simulator and five L2 propose-only tools', () => {
     const { registry } = makeRegistry();
     expect(registry.list().map((tool) => tool.name)).toEqual(TOOL_NAMES);
     const l2 = registry.list().filter((tool) => tool.level === 'L2');
@@ -147,6 +150,7 @@ describe('ToolRegistryService', () => {
       'propose_transaction',
       'propose_transactions',
       'propose_event',
+      'propose_memory',
     ]);
     const l1 = registry.list().filter((tool) => tool.level === 'L1');
     expect(l1.map((tool) => tool.name)).toEqual(['simulate_forecast']);
@@ -420,5 +424,39 @@ describe('ToolRegistryService', () => {
       'Công cụ get_account_balances không thể xử lý yêu cầu lúc này.',
     );
     await expect(rejection).rejects.not.toThrow(/secret prisma detail/);
+  });
+
+  it('logs one PII-free structured line for an unexpected tool error', async () => {
+    const { registry, accounts } = makeRegistry();
+    const secret = Object.assign(
+      new Error('Prisma lỗi trên giao dịch của Nguyễn Văn A số tiền 9000000'),
+      { name: 'PrismaClientKnownRequestError', code: 'P2025' },
+    );
+    vi.mocked(accounts.list).mockRejectedValueOnce(secret);
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(
+        registry.execute(
+          'get_account_balances',
+          { secretArg: 'mật khẩu ví 9000000' },
+          { ...CTX, requestId: 'req_reg_err' },
+        ),
+      ).rejects.toThrow('Công cụ get_account_balances không thể xử lý yêu cầu lúc này.');
+      expect(error).toHaveBeenCalledTimes(1);
+      const line = String(error.mock.calls[0]?.[0]);
+      expect(line).not.toContain('Nguyễn');
+      expect(line).not.toContain('9000000');
+      expect(line).not.toContain('mật khẩu');
+      expect(line).not.toContain('Prisma lỗi');
+      expect(JSON.parse(line)).toEqual({
+        event: 'tool_execution_error',
+        toolName: 'get_account_balances',
+        errorName: 'PrismaClientKnownRequestError',
+        errorCode: 'P2025',
+        requestId: 'req_reg_err',
+      });
+    } finally {
+      error.mockRestore();
+    }
   });
 });

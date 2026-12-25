@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractAmountAndDate } from './vn-expense-parser';
+import { detectUnsupportedWriteIntent } from './unsupported-write-intent';
 import {
   DOMAIN_TOOL_PACKS,
   MAX_TOOLS_PER_TURN,
@@ -30,6 +31,7 @@ const PROPOSE_TOOLS = [
   'propose_transactions',
   'propose_event_draft',
   'propose_event',
+  'propose_memory',
 ];
 /** L0 tools routed outside a domain pack (the whole-picture financial overview). */
 const EXTRA_READ_TOOLS = ['get_financial_overview'];
@@ -546,6 +548,63 @@ describe('Milo Vietnamese routing eval (deterministic, no LLM)', () => {
           domains: [domain],
           toolNames: [...DOMAIN_TOOL_PACKS[domain]],
         });
+      }
+    }
+  });
+
+  it('unsupported writes never advertise a propose tool (accented and stripped)', () => {
+    const unsupported = [
+      ['Xóa giao dịch 45k hôm qua', 'DELETE_TRANSACTION', 'Giao dịch'],
+      ['Sửa khoản phở hôm qua thành 50k', 'EDIT_TRANSACTION', 'Giao dịch'],
+      ['Chuyển 2 triệu từ Vietcombank sang MoMo', 'TRANSFER', 'Tài khoản / Giao dịch'],
+      ['Nạp 1 triệu vào quỹ du lịch', 'GOAL_CONTRIBUTION', 'Mục tiêu'],
+      ['Hoàn tiền 200k từ Shopee', 'REFUND', 'Giao dịch'],
+    ] as const;
+    for (const [phrase, kind, page] of unsupported) {
+      for (const variant of [phrase, stripDiacritics(phrase)]) {
+        expect
+          .soft(routeVnIntent(variant), variant)
+          .toEqual({ domains: ['general'], toolNames: [] });
+        expect.soft(detectUnsupportedWriteIntent(variant), variant).toMatchObject({ kind, page });
+        for (const tool of PROPOSE_TOOLS) {
+          expect.soft(routeVnIntent(variant).toolNames, variant).not.toContain(tool);
+        }
+      }
+    }
+  });
+
+  it('valid expense/income phrases still route to a transaction capture', () => {
+    for (const phrase of [
+      'sửa xe máy 200k',
+      'phí chuyển phát nhanh 35k',
+      'nạp điện thoại 100k',
+      'mua đồ sửa nhà 500k',
+      'tiền chuyển phát nhanh 30k',
+      'nạp tiền điện thoại 100k',
+    ]) {
+      for (const variant of [phrase, stripDiacritics(phrase)]) {
+        expect.soft(detectUnsupportedWriteIntent(variant), variant).toBeNull();
+        const route = routeVnIntent(variant);
+        expect.soft(route.toolNames, variant).toContain('propose_transaction');
+        expect.soft(route.toolNames, variant).not.toContain('propose_transactions');
+      }
+    }
+  });
+
+  it('keeps lookup queries asking about transfers/refunds/contributions read-only', () => {
+    for (const phrase of [
+      'Chuyển khoản tuần trước bao nhiêu?',
+      'Hoàn tiền tháng này được bao nhiêu?',
+      'Nạp tiền vào quỹ cưới tháng trước bao nhiêu?',
+      'Lịch sử rút quỹ du lịch',
+    ]) {
+      for (const variant of [phrase, stripDiacritics(phrase)]) {
+        expect.soft(detectUnsupportedWriteIntent(variant), variant).toBeNull();
+        const route = routeVnIntent(variant);
+        for (const tool of PROPOSE_TOOLS) {
+          expect.soft(route.toolNames, variant).not.toContain(tool);
+        }
+        expect.soft(route.toolNames.length, variant).toBeGreaterThan(0);
       }
     }
   });

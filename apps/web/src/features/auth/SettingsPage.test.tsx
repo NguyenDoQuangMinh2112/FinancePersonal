@@ -72,18 +72,25 @@ describe('Settings — Profile & Security', () => {
 
     await user.type(name, 'Minh Mới');
     await user.selectOptions(screen.getByLabelText('Múi giờ'), 'Asia/Tokyo');
+
+    const birthDate = screen.getByLabelText('Ngày sinh');
+    expect(birthDate).toHaveValue('');
+    await user.type(birthDate, '2999-01-01');
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByText('Ngày sinh không được ở tương lai.')).toBeInTheDocument();
+    await user.clear(birthDate);
+    await user.type(birthDate, '1995-03-15');
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Đang lưu/ })).toBeDisabled());
     expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ.');
-    expect(
-      screen.getByRole('heading', { level: 1, name: /Xin chào Minh Mới/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tài khoản của Minh Mới' })).toBeInTheDocument();
 
     const stored = JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? 'null');
     expect(stored).toMatchObject({
       displayName: 'Minh Mới',
       timezone: 'Asia/Tokyo',
+      birthDate: '1995-03-15',
       onboarded: true,
     });
   });
@@ -100,6 +107,8 @@ describe('Settings — Profile & Security', () => {
       screen.getByText('Bản xem trước giao diện: mật khẩu chưa được kiểm tra với máy chủ.'),
     ).toBeInTheDocument();
 
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('heading', { level: 2, name: 'Giao diện' })).toBeInTheDocument();
     await user.keyboard('{ArrowLeft}');
     expect(screen.getByRole('tab', { name: 'Hồ sơ' })).toHaveAttribute('aria-selected', 'true');
     expect(

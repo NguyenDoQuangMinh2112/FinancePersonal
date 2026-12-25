@@ -2,7 +2,9 @@ name: finmate
 
 services:
   db:
-    image: postgres:16-alpine
+    # postgres:16-alpine + pgvector; an existing pgdata volume keeps working.
+    build: ./docker/db
+    image: finmate-db:16-pgvector
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-finmate}

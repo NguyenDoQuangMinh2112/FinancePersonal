@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import type { AiBudgetSuggestResponse } from '@finmate/contracts';
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { MiloMascot } from '@/components/milo/MiloMascot';
@@ -29,7 +29,7 @@ interface Row {
 }
 
 /**
- * "✨ Milo gợi ý ngân sách" preview: deterministic suggested limits per
+ * "Milo gợi ý ngân sách" preview: deterministic suggested limits per
  * category, editable per row and deselectable. Nothing is saved until the user
  * presses "Áp dụng" (the caller then opens the normal budget form).
  */
@@ -120,20 +120,14 @@ export function BudgetAiSuggestModal({
 
         {rows && rows.length > 0 && !loading ? (
           <>
-            <div className="flex items-start gap-2 rounded-inner bg-[#FFF8EC] p-2.5">
+            <div className="flex items-start gap-2 rounded-inner bg-surface-subtle p-2.5">
               <MiloMascot mood={mood} size="sm" />
-              <p className="text-[12px] leading-5 text-[#172541]">{summary}</p>
+              <p className="text-[12.5px] leading-5 text-navy-950">{summary}</p>
             </div>
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border border-t border-border">
               {rows.map((row, index) => (
-                <li
-                  key={row.categoryId}
-                  className={cn(
-                    'rounded-inner border border-border p-2.5',
-                    !row.checked && 'opacity-60',
-                  )}
-                >
-                  <div className="flex items-center gap-2">
+                <li key={row.categoryId} className={cn('py-3', !row.checked && 'opacity-60')}>
+                  <label className="flex min-h-11 items-center gap-2 lg:min-h-8">
                     <input
                       type="checkbox"
                       aria-label={`Chọn ${row.categoryName}`}
@@ -155,25 +149,22 @@ export function BudgetAiSuggestModal({
                     <span className="shrink-0 text-[11px] text-text-secondary">
                       TB {formatMoneyDisplay(row.averageSpend)}
                     </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <MoneyInput
-                      aria-label={`Hạn mức ${row.categoryName}`}
-                      value={row.amountDigits}
-                      onValueChange={(digits) =>
-                        setRows((current) =>
-                          current
-                            ? current.map((item, i) =>
-                                i === index ? { ...item, amountDigits: digits } : item,
-                              )
-                            : current,
-                        )
-                      }
-                      disabled={!row.checked}
-                      className="h-9"
-                    />
-                  </div>
-                  <p className="mt-1 text-[11px] leading-4 text-text-secondary">{row.reason}</p>
+                  </label>
+                  <MoneyInput
+                    aria-label={`Hạn mức ${row.categoryName}`}
+                    value={row.amountDigits}
+                    onValueChange={(digits) =>
+                      setRows((current) =>
+                        current
+                          ? current.map((item, i) =>
+                              i === index ? { ...item, amountDigits: digits } : item,
+                            )
+                          : current,
+                      )
+                    }
+                    disabled={!row.checked}
+                  />
+                  <p className="mt-1 text-[11.5px] leading-4 text-text-secondary">{row.reason}</p>
                 </li>
               ))}
             </ul>
@@ -194,7 +185,7 @@ export function BudgetAiSuggestModal({
             </Button>
           ) : (
             <Button type="button" onClick={() => void run()} disabled={loading}>
-              <Sparkles className="size-4" aria-hidden="true" />
+              <MessageCircle className="size-4" aria-hidden="true" />
               {loading ? 'Đang tính...' : 'Milo gợi ý ngân sách'}
             </Button>
           )}

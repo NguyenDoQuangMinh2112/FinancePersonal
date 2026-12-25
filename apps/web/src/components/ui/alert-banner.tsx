@@ -17,7 +17,7 @@ interface AlertBannerProps extends Omit<React.ComponentProps<'div'>, 'title'> {
 }
 
 /**
- * AlertBanner — docs/DESIGN_SYSTEM.md §6: tinted banner with icon, title and
+ * AlertBanner (docs/DESIGN_SYSTEM.md §6): tinted banner with icon, title and
  * body, used for inline server errors, notices and warnings.
  */
 export function AlertBanner({
@@ -42,9 +42,7 @@ export function AlertBanner({
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {title ? <p className="font-semibold">{title}</p> : null}
-        <div className={cn(title && 'mt-0.5', 'text-[12px] leading-[18px] opacity-90')}>
-          {children}
-        </div>
+        <div className={cn(title && 'mt-0.5', 'text-[12px] leading-[18px]')}>{children}</div>
       </div>
     </div>
   );

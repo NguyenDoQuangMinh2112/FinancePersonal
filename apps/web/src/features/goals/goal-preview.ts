@@ -87,7 +87,7 @@ export interface AnnualGoalPreview {
 
 /**
  * Annual AMOUNT goal form, mirroring AnnualGoalsService.toDto
- * (apps/api/src/modules/annual-goals/annual-goals.service.ts) — both figures round HALF_UP on
+ * (apps/api/src/modules/annual-goals/annual-goals.service.ts): both figures round HALF_UP on
  * cents there, so they do here too. `current` is what the linked funds already count (the saved
  * goal's `currentAmount`; nothing for a new goal). null while the inputs are incomplete.
  */

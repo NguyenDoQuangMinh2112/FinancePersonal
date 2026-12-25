@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  birthDateBounds,
+  birthDateSchema,
+  birthdayInYear,
   dateOnlySchema,
   daysInMonth,
   isLeapYear,
@@ -54,6 +57,44 @@ describe('dateOnlySchema', () => {
 
   it('rejects non-strings', () => {
     expect(dateOnlySchema.safeParse(20261218).success).toBe(false);
+  });
+});
+
+describe('birth dates', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('bounds an age of 13 to 120 years, clamping Feb 29 to Feb 28', () => {
+    expect(birthDateBounds('2026-12-24')).toEqual({ min: '1906-12-24', max: '2013-12-24' });
+    expect(birthDateBounds('2028-02-29')).toEqual({ min: '1908-02-29', max: '2015-02-28' });
+  });
+
+  it('places a birthday in any year, Feb 29 falling on Feb 28 in common years', () => {
+    expect(birthdayInYear('1995-03-15', 2027)).toBe('2027-03-15');
+    expect(birthdayInYear('2000-02-29', 2027)).toBe('2027-02-28');
+    expect(birthdayInYear('2000-02-29', 2028)).toBe('2028-02-29');
+  });
+
+  it('accepts real past dates within the age range and rejects everything else', () => {
+    // 2026-12-24 10:00 UTC; the schema reads "today" as the UTC+14 date, i.e. 2026-12-25.
+    vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00.000Z') });
+    for (const value of ['1995-03-15', '2000-02-29', '2013-12-25', '1906-12-25']) {
+      expect(birthDateSchema.safeParse(value).success, value).toBe(true);
+    }
+    for (const value of [
+      '2013-12-26', // younger than 13
+      '2026-12-24', // today
+      '2030-01-01', // future
+      '1906-12-24', // older than 120
+      '1800-01-01',
+      '2001-02-29', // not a leap year
+      '1995-13-01',
+      '15/03/1995',
+      '',
+    ]) {
+      expect(birthDateSchema.safeParse(value).success, value).toBe(false);
+    }
   });
 });
 

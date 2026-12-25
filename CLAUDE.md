@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-FinMate (repo historically called CoupleOS in the README) — a private financial-and-life planning
+FinMate (called CoupleOS in some older docs) — a private financial-and-life planning
 workspace: transactions, budgets, accounts, savings/annual goals, calendar events, a shopping
 planner, recurring transactions, reports/forecast, and an AI expense-capture assistant (planned).
 
@@ -48,6 +48,10 @@ pnpm --filter @finmate/contracts test
 API e2e tests require PostgreSQL reachable at `DATABASE_URL` with migrations applied, plus
 `JWT_ACCESS_SECRET` (≥32 chars) and `WEB_ORIGIN` in the environment — the root `.env` is read via
 `envFilePath: ['.env', '../../.env']`.
+
+`pnpm --filter @finmate/api eval:llm [provider…]` compares the configured LLM providers on fixed
+Vietnamese questions with made-up figures. It calls the real providers and spends their quota: run it
+only when the user asks, never in CI.
 
 Full stack via Docker: `pnpm stack:up` / `pnpm stack:down` (web on `http://localhost:8080`, API
 internal-only on 3000, Postgres on `${POSTGRES_PORT:-5432}`).
@@ -105,6 +109,33 @@ Modules currently wired in `app.module.ts`: `auth`, `categories`, `accounts`, `t
 `savings-goals`, `recurring-transactions`, `notifications` (D14 in-app + D21 Web Push/Email/Zalo
 fan-out, 5-min scheduler), `email-digest` (Milo Email Digest, generic copy + deep link only —
 BR-39), `attachments`, `activity`, `reporting`, `ai` (Milo chat/tools/proposals), `health`.
+`calendar-sync` is imported by `auth`, not `app.module.ts` (events already imports auth): at boot
+and every 24 h it adds each user's Vietnamese holidays (D20 catalog + planner extras) and
+"Sinh nhật của bạn" (from `users.birth_date`) for the next 365 days, keyed by `events.holiday_key`.
+A user-deleted event keeps its key, so it is never re-added. Registration and birth-date changes
+also trigger it; under `NODE_ENV=test` only the explicit calls run.
+Milo's final LLM answer goes through `domain/assistant/answer-verifier.ts` before it is sent: every
+VND amount must appear in that turn's tool results or the user's own message, the answer must not
+claim Milo saved or changed anything (only proposals do), and it must not leak tool names or JSON.
+A failing answer gets one correction round, then the tool's deterministic text or the `rules`
+fallback replaces it. Percentages are checked too (as returned, or rounded to one decimal), and the
+exact sum or difference of two tool amounts is allowed. A new tool whose figures users should see must
+return them in its `content`/`fallbackText`/`uiPayload` (percentages under a `…Percent` key), or
+correct answers get replaced. The correction round is skipped when Groq reports too few tokens left.
+Each turn stores `llmCalls`, `promptTokens`, `completionTokens`, `estimatedNeurons`, `fallbackChain`,
+`skippedProviders`, `fallbackReason`, `verification` and `requestId` in `ai_messages.metadata` and logs
+one PII-free `milo_turn` line.
+`LlmGatewayService` tries providers in `LLM_FALLBACK_ORDER`; `ProviderCircuitBreaker` (in memory) skips
+one that is cooling down (429, daily quota, rejected key, repeated 5xx/timeout). Tool schemas go out
+through `compactToolSchema`: limits the server re-checks are not sent to the model.
+`ConversationTitleService` names a conversation after its first saved turn, unawaited: Requesty first,
+then the cascade. Requesty retains requests for 30 days, so it gets only the user's messages with
+amounts hidden, and it stays out of the default chat cascade. Until a title exists (or in `rules`
+mode) the API returns the user's first message as the title and leaves `ai_conversations.title` null.
+Milo's memory (`ai_memories`, `/ai/memories`, "Ghi nhớ" on `/assistant`) is written only by the user's
+own form or an approved `create_memory` proposal, never inferred from chat. At most 8 memories enter the
+prompt, inside `<user_memory>`; above 8 they are ranked by Cloudflare embeddings + pgvector, or by
+keywords when embeddings are unavailable. `embedding` is a `vector` column: raw SQL only.
 **`docs/BACKEND.md` lists several of these as "deferred" — that doc is stale; trust
 `apps/api/src/modules/*` and `apps/api/prisma/schema.prisma` over the prose docs for what is
 actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout status.**
@@ -125,6 +156,10 @@ actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout 
   a running backend. Dev/build/preview always talk to the NestJS API.
 - Design tokens are centralized in `styles/index.css` (Tailwind v4 `@theme`) per
   `docs/DESIGN_SYSTEM.md` — no ad hoc colors/radii/shadows/font sizes in components.
+- Appearance (light/dark/system + accent preset) belongs to the account (`user.appearance`, saved with
+  `PATCH /users/me`). `lib/appearance.ts` paints it through `data-theme`/`data-accent` on `<html>`;
+  its localStorage copy only lets the inline script in `index.html` avoid a flash. Money, state and
+  chart colors never follow the accent (palette rules: `DESIGN.md`).
 - The UI language is Vietnamese.
 
 ### Shared contracts (`packages/contracts/src`)
@@ -147,7 +182,8 @@ local dev database, commit the generated migration folder, apply elsewhere with
 schema — composite `(id, user_id)` ownership FKs and partial indexes (e.g.
 `events_user_holiday_key_active_uq`) — so `prisma migrate diff` always lists them as drift and a
 generated migration will try to drop them: review every generated migration and delete those
-DROP statements.
+DROP statements. The database needs the `vector` extension (pgvector): `docker/db` builds it for
+`pnpm db:up`, CI uses `pgvector/pgvector:pg16`, Neon has it.
 
 ## Documentation map
 
@@ -170,12 +206,18 @@ status_ (see the stale-docs note above):
 
 See `.env.example`. Required at API boot (fails fast if missing/invalid): `DATABASE_URL`,
 `JWT_ACCESS_SECRET` (≥32 chars), `WEB_ORIGIN`. `COOKIE_SECURE=true` is required in production
-(HTTPS). `GROQ_CLOUD_API_KEY`/`GEMINI_API_KEY`/`OPENROUTER_API_KEY` are optional and consumed by
+(HTTPS). `GROQ_CLOUD_API_KEY`/`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`/`MISTRAL_API_KEY`/
+`GEMINI_API_KEY`/`OPENROUTER_API_KEY`/`REQUESTY_API_KEY` (+ `REQUESTY_MODEL`) are optional and consumed by
 the Milo AI agent's `LlmGatewayService` (`apps/api/src/modules/ai/llm/`) — absent, it falls
-straight to the deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-oss-120b`) and
+straight to the deterministic `rules` parser. `GROQ_MODEL` (default `openai/gpt-oss-120b`),
+`GEMINI_MODEL` (default `gemini-3.5-flash-lite`; `gemini-2.5-flash` is closed to new keys) and
 `OPENROUTER_MODEL` (default `openai/gpt-oss-120b:free`) pin model names, since free-tier lineups
-change over time. `MILO_LLM_PROVIDER` (`auto|groq|gemini|openrouter|rules`, default `auto`) forces a
-single step instead of the normal Groq → Gemini → OpenRouter → rules cascade (e2e tests force
+change over time; so do `CLOUDFLARE_CHAT_MODEL`, `CLOUDFLARE_EMBEDDING_MODEL`, `MISTRAL_MODEL` and
+`CLOUDFLARE_REASONING_MODEL` (eval only). Cloudflare is called directly, never through an AI Gateway
+with logging or caching; `MISTRAL_API_KEY` is for chat only, never Mistral OCR. `LLM_FALLBACK_ORDER`
+(default `groq,cloudflare,mistral,gemini,openrouter,rules`) orders the cascade.
+`MILO_LLM_PROVIDER` (`auto`, a provider name or `rules`, default `auto`) forces a single step instead
+of that cascade (e2e tests force
 `rules`: deleting the API keys from `process.env` is not enough, `ConfigModule` reloads them from
 `.env`); `MILO_LLM_TIMEOUT_MS` (default `12000`) bounds each provider call. Notification channels
 are off unless enabled server-side: `NOTIFY_WEB_PUSH_ENABLED` + `VAPID_*`, `NOTIFY_EMAIL_ENABLED` +

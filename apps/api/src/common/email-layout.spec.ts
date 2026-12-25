@@ -8,9 +8,9 @@ import {
 } from './email-layout';
 
 const CONTENT: EmailContent = {
-  subject: 'FinMate — <Ngân sách>',
+  subject: 'FinMate: <Ngân sách>',
   preheader: 'Bạn có cập nhật mới.',
-  eyebrow: { label: 'Ngân sách', tone: 'warning' },
+  eyebrow: 'Ngân sách',
   heading: 'Ngân sách của bạn có cập nhật mới',
   paragraphs: ['Xin chào,', 'Cập nhật "mới" & quan trọng.'],
   callout: 'Email này không chứa số liệu tài chính.',
@@ -26,7 +26,7 @@ describe('renderEmail', () => {
   const email = renderEmail(CONTENT);
 
   it('escapes all content and link attributes', () => {
-    expect(email.html).toContain('<title>FinMate — &lt;Ngân sách&gt;</title>');
+    expect(email.html).toContain('<title>FinMate: &lt;Ngân sách&gt;</title>');
     expect(email.html).toContain('Cập nhật &quot;mới&quot; &amp; quan trọng.');
     expect(email.html).toContain('href="https://app.finmate.test/budgets?year=2026&amp;month=12"');
     expect(email.html).not.toContain('&month=');

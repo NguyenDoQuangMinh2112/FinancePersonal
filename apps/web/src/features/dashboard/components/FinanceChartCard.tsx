@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { ChartColumnIncreasing } from 'lucide-react';
 import { FinanceChartSkeleton } from '@/components/layout/PageSkeleton';
 import { LazyErrorFallback } from '@/lib/lazy-error-boundary';
 import { createLazyComponent } from '@/lib/lazy-component';
@@ -8,6 +7,7 @@ import { formatMillions } from '../format';
 import type { MonthlyFinancePoint } from '../types';
 import type { FinanceChartViewProps } from './FinanceChartView';
 import { CardLink } from './CardLink';
+import { DashboardCard } from './DashboardCard';
 import { financeChartLoader } from './finance-chart-loader';
 
 type RangeValue = 12 | 6 | 3;
@@ -46,24 +46,13 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
   const highlightIndex = visible.findIndex((point) => point.month === highlightMonth);
 
   return (
-    <section className="flex flex-col rounded-card bg-card p-4 shadow-card sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-            aria-hidden="true"
-          >
-            <ChartColumnIncreasing className="size-[18px]" strokeWidth={2} />
-          </span>
-          <h2 className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950 sm:text-[17px]">
-            Tình hình tài chính năm {year}
-          </h2>
-        </div>
-
+    <DashboardCard
+      title={`Tình hình tài chính năm ${year}`}
+      action={
         <div
           role="group"
           aria-label="Khoảng thời gian hiển thị"
-          className="inline-flex rounded-pill bg-surface-track p-1"
+          className="inline-flex rounded-control border border-border bg-surface-subtle p-0.5"
         >
           {RANGE_OPTIONS.map((option) => (
             <button
@@ -72,19 +61,19 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
               aria-pressed={range === option.value}
               onClick={() => setRange(option.value)}
               className={cn(
-                'h-7 rounded-pill px-3 text-[11.5px] font-semibold transition-colors',
+                'h-11 min-w-11 rounded-control px-3 text-[12px] font-semibold transition-colors lg:h-8 lg:min-w-0',
                 range === option.value
-                  ? 'bg-navy-950 text-white shadow-sm'
-                  : 'text-text-secondary hover:text-navy-900',
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-text-secondary hover:text-text-primary',
               )}
             >
               {option.label}
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11.5px] font-medium text-text-secondary">
+      }
+    >
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-medium text-text-secondary">
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full bg-chart-income" aria-hidden="true" />
           Thu nhập
@@ -103,10 +92,10 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
         <div className="mt-3 min-h-[260px] overflow-x-auto">
           <table className="w-full min-w-[420px] border-collapse text-left text-[12px]">
             <caption className="sr-only">
-              Thu nhập, chi tiêu và tiết kiệm theo tháng — năm {year}
+              Thu nhập, chi tiêu và tiết kiệm theo tháng - năm {year}
             </caption>
             <thead>
-              <tr className="border-b border-border text-[10.5px] uppercase tracking-[0.05em] text-text-tertiary">
+              <tr className="border-b border-border text-[11px] text-text-secondary">
                 <th scope="col" className="py-2 pr-3 font-semibold">
                   Tháng
                 </th>
@@ -155,17 +144,17 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
         />
       )}
 
-      <div className="mt-2 flex items-center justify-end gap-1">
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
         <CardLink to={`/reports?tab=annual&year=${year}`}>Xem báo cáo</CardLink>
         <button
           type="button"
           aria-pressed={showTable}
           onClick={() => setShowTable((value) => !value)}
-          className="rounded-control px-2 py-1 text-[11.5px] font-semibold text-link-teal transition-colors hover:bg-success-bg"
+          className="inline-flex min-h-11 items-center rounded-control px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-info-bg lg:min-h-8"
         >
           {showTable ? 'Xem biểu đồ' : 'Xem dạng bảng'}
         </button>
       </div>
-    </section>
+    </DashboardCard>
   );
 }

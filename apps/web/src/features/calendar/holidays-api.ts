@@ -7,7 +7,7 @@ import type {
 import { apiRequest } from '@/lib/api-client';
 import { EVENT_REMINDER_LABELS } from './types';
 
-/** D20 holiday catalog (`GET /calendar/holidays`) — deterministic, never AI-computed. */
+/** D20 holiday catalog (`GET /calendar/holidays`): deterministic, never AI-computed. */
 export const holidayCatalogKey = (year: number) => ['calendar-holidays', year] as const;
 
 export function fetchHolidayCatalog(year: number): Promise<HolidayCatalogResponse> {

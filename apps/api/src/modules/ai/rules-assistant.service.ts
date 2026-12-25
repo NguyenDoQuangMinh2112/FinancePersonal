@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { MiloMood, UiPayload } from '@finmate/contracts';
 import { extractAmountAndDate, parseVnExpense } from '../../domain/assistant/vn-expense-parser';
+import { detectUnsupportedWriteIntent } from '../../domain/assistant/unsupported-write-intent';
 import {
   normalizeVnText,
   resolveVnComparison,
@@ -13,10 +14,12 @@ import {
   hasVnFinancialOverviewIntent,
   routeVnIntent,
 } from '../../domain/assistant/vn-intent-router';
+import { parseVnMemoryRequest } from '../../domain/assistant/vn-memory-request';
 import { parseVnEventRequest } from '../../domain/assistant/vn-event-date';
 import { hasVnAmountLookupIntent, hasVnLookupIntent } from '../../domain/assistant/vn-query-intent';
 import { resolveMessageHints, resolvePreItems } from './agent-loop';
 import type { AssistantLoopEvent, AssistantOutcome } from './assistant-types';
+import { toolExecutionErrorLog } from './tool-error-log';
 import { ToolRegistryService } from './tool-registry.service';
 import type { ToolContext, ToolProposalDraft, ToolResult } from './tools/types';
 
@@ -241,32 +244,12 @@ const DETAIL_LIST_REGEX =
  */
 @Injectable()
 export class RulesAssistantService {
+  private readonly logger = new Logger(RulesAssistantService.name);
+
   constructor(private readonly registry: ToolRegistryService) {}
 
   async *respond(input: { message: string; ctx: ToolContext }): AsyncGenerator<AssistantLoopEvent> {
     const { message, ctx } = input;
-    const normalized = normalizeVnText(message);
-    // "mỗi tháng tôi…" normalizes like "tháng tới": read upcoming windows without that subject.
-    const windowText = normalized.replace(
-      /\b((?:moi|hang) (?:tuan|thang|nam)) toi(?![a-z0-9]| han)/g,
-      '$1',
-    );
-    const dateRange = resolveVnDateRange(message, ctx.todayLocal);
-    const extracted = extractAmountAndDate(message, { now: ctx.now });
-    const parsed = parseVnExpense(message, { now: ctx.now });
-    const isEstimate = hasAnyPhrase(normalized, ESTIMATE_PHRASES) && extracted !== null;
-    const isLookupIntent = hasVnLookupIntent(normalized);
-    const isCapture =
-      parsed.isTransaction &&
-      parsed.amount !== undefined &&
-      parsed.transactionDate !== undefined &&
-      parsed.type !== undefined &&
-      !isEstimate &&
-      !isLookupIntent;
-    // "ăn trưa 30k, uống nước 35k, mua rau 23k": one proposal per item, never a lookup.
-    const preItems =
-      extracted || isEstimate || isLookupIntent ? null : resolvePreItems(message, ctx.todayLocal);
-    const lookupAllowed = !isCapture && !isEstimate && !preItems;
 
     const makeAnswer = (partial: {
       text: string;
@@ -292,6 +275,41 @@ export class RulesAssistantService {
       } satisfies AssistantOutcome,
     });
 
+    // Unsupported write intents (delete/edit/transfer/goal contribution/refund) are
+    // answered deterministically before any parser or tool call: never a new proposal.
+    const unsupported = detectUnsupportedWriteIntent(message);
+    if (unsupported) {
+      yield makeAnswer({
+        text: unsupported.message,
+        mood: 'thinking',
+        toolsUsed: [],
+      });
+      return;
+    }
+
+    const normalized = normalizeVnText(message);
+    // "mỗi tháng tôi…" normalizes like "tháng tới": read upcoming windows without that subject.
+    const windowText = normalized.replace(
+      /\b((?:moi|hang) (?:tuan|thang|nam)) toi(?![a-z0-9]| han)/g,
+      '$1',
+    );
+    const dateRange = resolveVnDateRange(message, ctx.todayLocal);
+    const extracted = extractAmountAndDate(message, { now: ctx.now });
+    const parsed = parseVnExpense(message, { now: ctx.now });
+    const isEstimate = hasAnyPhrase(normalized, ESTIMATE_PHRASES) && extracted !== null;
+    const isLookupIntent = hasVnLookupIntent(normalized);
+    const isCapture =
+      parsed.isTransaction &&
+      parsed.amount !== undefined &&
+      parsed.transactionDate !== undefined &&
+      parsed.type !== undefined &&
+      !isEstimate &&
+      !isLookupIntent;
+    // "ăn trưa 30k, uống nước 35k, mua rau 23k": one proposal per item, never a lookup.
+    const preItems =
+      extracted || isEstimate || isLookupIntent ? null : resolvePreItems(message, ctx.todayLocal);
+    const lookupAllowed = !isCapture && !isEstimate && !preItems;
+
     const statusOf = (name: string): string =>
       this.registry.get(name)?.statusMessage ?? 'Milo đang tra cứu dữ liệu...';
 
@@ -301,7 +319,9 @@ export class RulesAssistantService {
     ): Promise<ToolResult | null> => {
       try {
         return await this.registry.execute(name, args, ctx);
-      } catch {
+      } catch (error) {
+        // Same PII-free structured line as ToolRegistryService: no args or message.
+        this.logger.warn(JSON.stringify(toolExecutionErrorLog(name, error, ctx.requestId)));
         return null;
       }
     };
@@ -358,7 +378,23 @@ export class RulesAssistantService {
       }
     }
 
-    // 0b) Whole-picture financial report ("báo cáo tài chính", "tình hình tài chính
+    // 0b) "Nhớ giúp mình…": a memory to propose, before an amount in it reads as spending.
+    const memory = parseVnMemoryRequest(message);
+    if (memory) {
+      yield { type: 'status', message: statusOf('propose_memory') };
+      const result = await call('propose_memory', memory);
+      yield makeAnswer({
+        text:
+          result?.fallbackText ??
+          'Milo chưa soạn được mục ghi nhớ này. Bạn có thể tự thêm ở nút “Ghi nhớ” nhé!',
+        mood: result?.suggestedMood ?? 'thinking',
+        toolsUsed: result ? ['propose_memory'] : [],
+        ...(result?.proposal ? { proposal: result.proposal } : {}),
+      });
+      return;
+    }
+
+    // 0c) Whole-picture financial report ("báo cáo tài chính", "tình hình tài chính
     // tháng này", "tổng quan thu chi"): one L0 tool, never a capture.
     if (hasVnFinancialOverviewIntent(message)) {
       const month = resolveVnMonth(message, ctx.todayLocal);

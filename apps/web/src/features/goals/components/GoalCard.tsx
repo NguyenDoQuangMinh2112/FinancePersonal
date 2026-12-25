@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Check, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import type { AnnualGoalDto } from '@finmate/contracts';
 import { Button } from '@/components/ui/button';
 import { formatDateDisplay, formatVndMoney } from '@/features/transactions/format';
@@ -45,22 +45,20 @@ export function GoalCard({
     <article
       aria-labelledby={headingId}
       className={cn(
-        'flex flex-col rounded-card border border-border bg-card p-4 shadow-card sm:p-5',
-        muted && 'opacity-75',
+        'flex flex-col rounded-card border border-border p-4',
+        muted ? 'bg-surface-subtle' : 'bg-card',
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-pill border border-border bg-surface-subtle px-2 py-0.5 text-[10.5px] font-semibold text-text-secondary">
-            {isCount ? 'Theo số lần' : 'Theo số tiền'}
-          </span>
-          <span className="rounded-pill bg-info-bg px-2 py-0.5 text-[10.5px] font-semibold text-info-text">
-            {ANNUAL_GOAL_CATEGORY_LABELS[goal.category]}
-          </span>
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <h2
+          id={headingId}
+          className="min-w-0 break-words font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+        >
+          {goal.title}
+        </h2>
         <span
           className={cn(
-            'rounded-pill border px-2 py-0.5 text-[10.5px] font-semibold',
+            'mt-0.5 shrink-0 rounded-control border px-2 py-0.5 text-[11px] font-semibold',
             statusBadgeClass(goal.status),
           )}
         >
@@ -68,23 +66,21 @@ export function GoalCard({
         </span>
       </div>
 
-      <h3
-        id={headingId}
-        className="mt-2.5 font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-      >
-        {goal.title}
-      </h3>
-
-      <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
-        Hạn {formatDateDisplay(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
+      <p className="mt-1 flex flex-wrap gap-x-2 text-[12px] leading-4 text-text-secondary">
+        <span>
+          {ANNUAL_GOAL_CATEGORY_LABELS[goal.category]} · {isCount ? 'Theo số lần' : 'Theo số tiền'}
+        </span>
+        <span>
+          Hạn {formatDateDisplay(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
+        </span>
       </p>
 
-      <div className="mt-3">
+      <div className="mt-2.5">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="font-display text-[18px] font-extrabold leading-6 tracking-[-0.015em] text-navy-950 tabular-nums">
+          <span className="font-display text-[20px] font-bold leading-7 tracking-[-0.015em] text-navy-950 tabular-nums">
             {isCount ? `${goal.currentCount} lần` : formatVndMoney(goal.currentAmount ?? '0.00')}
           </span>
-          <span className="text-[11.5px] font-medium text-text-secondary tabular-nums">
+          <span className="text-[12px] font-medium text-text-secondary tabular-nums">
             / {isCount ? `${goal.targetCount ?? 0} lần` : formatVndMoney(goal.targetAmount)}
           </span>
         </p>
@@ -95,68 +91,62 @@ export function GoalCard({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={barPct}
-          className="mt-2 h-2.5 w-full overflow-hidden rounded-pill bg-surface-track"
+          className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-track"
         >
-          <div
-            className="h-full rounded-pill bg-[linear-gradient(90deg,var(--mint-400)_0%,var(--success)_100%)]"
-            style={{ width: `${barPct}%` }}
-          />
+          <div className="h-full rounded-full bg-success" style={{ width: `${barPct}%` }} />
         </div>
 
-        <p className="mt-1.5 text-[11.5px] font-semibold leading-4 text-navy-950">
-          {formatPercent(goal.progressPercent)}
-        </p>
-      </div>
-
-      <div className="mt-3 space-y-1 rounded-inner border border-border bg-surface-subtle px-3 py-2 text-[11.5px] leading-4 text-text-secondary">
-        {isCount ? (
-          <p>
-            Cập nhật số lần đã hoàn thành bằng nút <span className="font-semibold">+1</span>.
-          </p>
-        ) : (
-          <>
-            <p>
+        <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-[12px] leading-4 text-text-secondary tabular-nums">
+          <span className="font-semibold text-navy-950">{formatPercent(goal.progressPercent)}</span>
+          {isCount ? null : (
+            <span>
               Phân bổ hằng tháng{' '}
               <span className="font-semibold text-navy-950">
                 {formatVndMoney(goal.effectiveMonthlyAllocation)}
               </span>
-            </p>
-            <p>
-              {goal.requiredMonthlyAmount === null
-                ? 'Cần mỗi tháng: Đã qua hạn'
-                : goal.requiredMonthlyAmount === '0.00'
-                  ? 'Bạn đã tích lũy đủ cho mục tiêu này.'
-                  : `Cần mỗi tháng ${formatVndMoney(goal.requiredMonthlyAmount)} để kịp hạn.`}
-            </p>
-          </>
-        )}
+            </span>
+          )}
+        </p>
       </div>
 
-      {goal.linkedSavingsGoals.length > 0 ? (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {goal.linkedSavingsGoals.map((savingsGoal) => (
-            <span
-              key={savingsGoal.id}
-              title={`${formatVndMoney(savingsGoal.currentBalance)} / ${formatVndMoney(savingsGoal.targetAmount)}`}
-              className="rounded-pill border border-success/25 bg-success-bg/60 px-2 py-0.5 text-[10.5px] font-medium text-success-text"
-            >
-              {savingsGoal.name}
-            </span>
-          ))}
-        </div>
-      ) : null}
+      <p className="mt-2.5 border-t border-border pt-2.5 text-[12px] leading-4 text-text-secondary">
+        {isCount ? (
+          <>
+            Cập nhật số lần đã hoàn thành bằng nút <span className="font-semibold">+1</span>.
+          </>
+        ) : goal.requiredMonthlyAmount === null ? (
+          'Cần mỗi tháng: Đã qua hạn'
+        ) : goal.requiredMonthlyAmount === '0.00' ? (
+          'Bạn đã tích lũy đủ cho mục tiêu này.'
+        ) : (
+          `Cần mỗi tháng ${formatVndMoney(goal.requiredMonthlyAmount)} để kịp hạn.`
+        )}
+      </p>
 
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3.5">
+      <div className="mt-auto flex items-center gap-1.5 pt-1.5">
+        {goal.linkedSavingsGoals.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap gap-1.5">
+            {goal.linkedSavingsGoals.map((savingsGoal) => (
+              <span
+                key={savingsGoal.id}
+                title={`${formatVndMoney(savingsGoal.currentBalance)} / ${formatVndMoney(savingsGoal.targetAmount)}`}
+                className="max-w-full truncate rounded-control border border-border px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+              >
+                {savingsGoal.name}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {isCount ? (
           <Button
             type="button"
             size="sm"
             variant="secondary"
+            className="min-w-11"
             onClick={onIncrement}
             disabled={busy || !canIncrement}
             title={canIncrement ? 'Ghi nhận thêm một lần hoàn thành' : 'Mục tiêu đã đạt'}
           >
-            <Plus className="size-4" aria-hidden="true" />
             +1
           </Button>
         ) : null}
@@ -185,12 +175,12 @@ export function GoalCard({
           </Button>
         ) : null}
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onEdit}
             aria-label={`Sửa mục tiêu ${goal.title}`}
-            className="flex size-8 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+            className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-surface-hover hover:text-navy-950"
           >
             <Pencil className="size-4" aria-hidden="true" />
           </button>
@@ -198,7 +188,7 @@ export function GoalCard({
             type="button"
             onClick={onDelete}
             aria-label={`Xoá mục tiêu ${goal.title}`}
-            className="flex size-8 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text"
+            className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-danger-bg hover:text-danger-text"
           >
             <Trash2 className="size-4" aria-hidden="true" />
           </button>

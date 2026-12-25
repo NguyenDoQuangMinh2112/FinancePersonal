@@ -37,6 +37,7 @@ const ACTION_LABELS: Record<string, string> = {
   'event.expense.created': 'Thêm chi phí sự kiện',
   'event.expense.deleted': 'Xoá chi phí sự kiện',
   'calendar.holidays_imported': 'Thêm ngày lễ vào lịch',
+  'calendar.auto_events_added': 'Milo tự thêm sự kiện vào lịch',
   'attachment.uploaded': 'Đính kèm tệp',
   'attachment.deleted': 'Xoá tệp đính kèm',
   'shopping.created': 'Thêm món cần mua',
@@ -50,6 +51,8 @@ const ACTION_LABELS: Record<string, string> = {
   'recurring_rule.paused': 'Tạm dừng giao dịch định kỳ',
   'recurring_rule.resumed': 'Tiếp tục giao dịch định kỳ',
   'ai_proposal.approve': 'Lưu giao dịch Milo đề xuất',
+  'ai_memory.saved': 'Lưu một mục ghi nhớ cho Milo',
+  'ai_memory.deleted': 'Xoá một mục ghi nhớ của Milo',
   'assistant.event_draft.confirmed': 'Xác nhận sự kiện từ trợ lý',
   'assistant.event_draft.discarded': 'Huỷ bản nháp sự kiện',
   'notification.preferences_updated': 'Cập nhật cài đặt thông báo',
@@ -81,6 +84,7 @@ export const ACTIVITY_FILTERS: ReadonlyArray<{ value: ActivityEntityType; label:
 const ENTITY_LABELS: Record<string, string> = {
   ...Object.fromEntries(ACTIVITY_FILTERS.map((filter) => [filter.value, filter.label])),
   ai_action_proposal: 'Trợ lý Milo',
+  ai_memory: 'Trợ lý Milo',
   notification_preference: 'Thông báo',
   web_push_subscription: 'Thông báo',
   zalo_link: 'Thông báo',
@@ -134,6 +138,7 @@ export function activityHref(item: ActivityItemDto): string | null {
     case 'shopping_item':
       return '/shopping';
     case 'ai_action_proposal':
+    case 'ai_memory':
       return '/assistant';
     case 'assistant_event_draft':
       return '/assistant?mode=event';

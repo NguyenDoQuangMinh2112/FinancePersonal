@@ -103,5 +103,9 @@ describe('vn-holidays', () => {
     expect(isEquivalentHolidayTitle('Tết Nguyên Đán', 'Tết Nguyên Đán 2027')).toBe(true);
     expect(isEquivalentHolidayTitle('Noel 2026', 'Đêm Giáng sinh (Noel) 2026')).toBe(true);
     expect(isEquivalentHolidayTitle('Đi Đà Lạt', 'Tết Trung Thu 2027')).toBe(false);
+    // Years are ignored, so catalog names (no year) match planner titles (with the year).
+    expect(isEquivalentHolidayTitle('Lễ Giáng sinh', 'Giáng sinh 2026')).toBe(true);
+    expect(isEquivalentHolidayTitle('Lễ Tình nhân (Valentine)', 'Valentine 2027')).toBe(true);
+    expect(isEquivalentHolidayTitle('2026', 'Giáng sinh 2026')).toBe(false);
   });
 });

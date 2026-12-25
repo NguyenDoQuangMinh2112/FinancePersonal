@@ -2,7 +2,7 @@ import type { TransactionSort, TransactionType } from '@finmate/contracts';
 
 /**
  * Pure display/parsing helpers for the transactions feature. Money strings stay
- * decimal strings/BigInt cents — never JS floats — so formatting and refund
+ * decimal strings/BigInt cents (never JS floats) so formatting and refund
  * comparisons cannot drift on large VND amounts.
  */
 
@@ -12,11 +12,11 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   REFUND: 'Hoàn tiền',
 };
 
-/** Amount text colour per type: income success, expense navy, refund info (DESIGN_SYSTEM §9.3). */
+/** Amount text colour by money direction; a refund is money coming back in (DESIGN.md). */
 export const AMOUNT_TONE: Record<TransactionType, string> = {
-  INCOME: 'text-success-text',
-  EXPENSE: 'text-navy-950',
-  REFUND: 'text-info-text',
+  INCOME: 'text-income',
+  EXPENSE: 'text-expense',
+  REFUND: 'text-income',
 };
 
 export const TRANSACTION_SORT_LABELS: Record<TransactionSort, string> = {
@@ -39,9 +39,10 @@ const MONEY_STRING_PATTERN = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
 /**
  * Formats a decimal money string (e.g. "5000000.00", "-250000") as Vietnamese
  * VND ("5.000.000đ", "-250.000đ") using only string + BigInt operations.
+ * A missing value reads "Chưa có".
  */
 export function formatVndMoney(value: string | null | undefined): string {
-  if (value === null || value === undefined || value.trim() === '') return '—';
+  if (value === null || value === undefined || value.trim() === '') return 'Chưa có';
   const match = MONEY_STRING_PATTERN.exec(value.trim());
   if (!match) return value;
   const [, sign = '', whole = '0', fraction = ''] = match;

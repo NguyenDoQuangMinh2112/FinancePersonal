@@ -285,7 +285,11 @@ export function TransactionFormDialog({
 
         {lookups.isError ? (
           <AlertBanner tone="danger" role="alert" title="Không thể tải danh mục hoặc tài khoản">
-            <button type="button" onClick={lookups.retry} className="font-semibold underline">
+            <button
+              type="button"
+              onClick={lookups.retry}
+              className="min-h-11 font-semibold underline lg:min-h-10"
+            >
               Thử lại
             </button>
           </AlertBanner>
@@ -309,10 +313,7 @@ export function TransactionFormDialog({
             role="group"
             aria-labelledby="transaction-type-label"
             aria-describedby={TYPE_HINT_ID}
-            className={cn(
-              'grid gap-1 rounded-control border border-border bg-surface-subtle p-1',
-              typeOptions.length > 1 && 'grid-cols-2',
-            )}
+            className={cn('grid gap-2', typeOptions.length > 1 && 'grid-cols-2')}
           >
             {typeOptions.map((option) => (
               <button
@@ -327,10 +328,10 @@ export function TransactionFormDialog({
                   edited('categoryId');
                 }}
                 className={cn(
-                  'h-9 rounded-[8px] text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-70',
+                  'h-11 rounded-control border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-70 lg:h-10',
                   currentType === option
-                    ? 'bg-card text-navy-950 shadow-card'
-                    : 'text-text-secondary hover:text-navy-950',
+                    ? 'border-primary bg-info-bg text-info-text'
+                    : 'border-border bg-card text-text-secondary enabled:hover:bg-surface-hover',
                 )}
               >
                 {TRANSACTION_TYPE_LABELS[option]}
@@ -510,7 +511,7 @@ export function TransactionFormDialog({
               maxLength={2000}
               placeholder="Ví dụ: Chia đôi với bạn cùng phòng"
               disabled={submitting}
-              className="flex min-h-[80px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)] aria-invalid:border-danger"
+              className="flex min-h-[80px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary aria-invalid:border-danger"
             />
           )}
         </FormField>

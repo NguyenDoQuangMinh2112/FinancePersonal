@@ -110,6 +110,6 @@ describe('toDashboardData', () => {
     expect(data.financeYear.months[11]).toMatchObject({ income: 30_000_000, savings: 18_000_000 });
     expect(data.categories.items.map((i) => i.label)).toEqual(['A', 'B', 'C', 'D', 'Khác']);
     expect(data.categories.items[4]).toMatchObject({ amount: 3_000_000, sharePct: 20 });
-    expect(data.upcomingEvents[0]).toMatchObject({ daysUntil: 11, icon: 'tree', tone: 'green' });
+    expect(data.upcomingEvents[0]).toMatchObject({ daysUntil: 11, icon: 'tree' });
   });
 });

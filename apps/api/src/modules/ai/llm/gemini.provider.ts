@@ -1,12 +1,17 @@
 import { sanitizeSchemaForGemini } from '../tool-schema';
-import { TransientLlmError } from './llm-errors';
-import type { LlmChatRequest, LlmToolCall, LlmTurnResult } from './types';
+import { httpErrorFrom, type LlmHttpError } from './llm-errors';
+import { usageField, type LlmChatRequest, type LlmToolCall, type LlmTurnResult } from './types';
 
-export const GEMINI_MODEL = 'gemini-2.5-flash';
+/** Google's suggested replacement once gemini-2.5-flash was closed to new keys; GEMINI_MODEL overrides. */
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+
+/** Google's documented stand-in for a tool call another provider made, which has no signature. */
+const FOREIGN_CALL_SIGNATURE = 'skip_thought_signature_validator';
 
 interface GeminiPart {
   text?: string;
   thought?: boolean;
+  thoughtSignature?: string;
   functionCall?: { id?: string; name?: string; args?: Record<string, unknown> };
   functionResponse?: { name: string; response: Record<string, unknown> };
 }
@@ -36,11 +41,17 @@ function toGeminiContents(request: LlmChatRequest): GeminiContent[] {
     } else if (message.role === 'assistant') {
       const parts: GeminiPart[] = [];
       if (message.content.trim().length > 0) parts.push({ text: message.content });
-      for (const call of message.toolCalls ?? []) {
+      const calls = message.toolCalls ?? [];
+      // Gemini signs only the first of parallel calls, so a step with no signature at all is foreign.
+      const foreign = !calls.some((call) => call.thoughtSignature);
+      calls.forEach((call, index) => {
+        const signature =
+          call.thoughtSignature ?? (foreign && index === 0 ? FOREIGN_CALL_SIGNATURE : undefined);
         parts.push({
           functionCall: { name: call.name, args: parseArgumentsObject(call.argumentsRaw) },
+          ...(signature ? { thoughtSignature: signature } : {}),
         });
-      }
+      });
       if (parts.length > 0) contents.push({ role: 'model', parts });
     } else {
       const part: GeminiPart = {
@@ -67,15 +78,29 @@ interface GeminiResponseBody {
       parts?: GeminiPart[];
     };
   }>;
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    thoughtsTokenCount?: number;
+  };
+}
+
+const GEMINI_INVALID_KEY_PATTERN = /API_KEY_INVALID|API key not valid/i;
+
+/** Gemini answers an invalid key with HTTP 400; only the body says so (never logged). */
+export async function geminiError(label: string, response: Response): Promise<LlmHttpError> {
+  const body = response.status === 400 ? await response.text().catch(() => '') : '';
+  return httpErrorFrom(label, response, false, GEMINI_INVALID_KEY_PATTERN.test(body));
 }
 
 /** Calls Google's Gemini generateContent endpoint with function declarations. */
 export async function callGemini(
   apiKey: string,
+  model: string,
   request: LlmChatRequest,
   signal: AbortSignal,
 ): Promise<LlmTurnResult> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: request.system }] },
     contents: toGeminiContents(request),
@@ -97,14 +122,12 @@ export async function callGemini(
   const response = await fetch(url, {
     method: 'POST',
     signal,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body),
   });
 
   if (!response.ok) {
-    const message = `Gemini request failed with status ${response.status}`;
-    if (response.status === 429 || response.status >= 500) throw new TransientLlmError(message);
-    throw new Error(message);
+    throw await geminiError('Gemini', response);
   }
 
   const parsed = (await response.json()) as GeminiResponseBody;
@@ -113,7 +136,7 @@ export async function callGemini(
   const toolCalls: LlmToolCall[] = [];
   let callIndex = 0;
   for (const part of parts) {
-    // Gemini 2.5 thinking parts are internal reasoning — never shown or logged.
+    // Gemini thinking parts are internal reasoning — never shown or logged.
     if (part.thought === true) continue;
     if (typeof part.text === 'string' && part.text.length > 0) {
       textParts.push(part.text);
@@ -124,6 +147,7 @@ export async function callGemini(
         id: functionCall.id?.trim() || `gemini_call_${callIndex}`,
         name: functionCall.name,
         argumentsRaw: JSON.stringify(functionCall.args ?? {}),
+        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
       });
       callIndex += 1;
     }
@@ -132,5 +156,11 @@ export async function callGemini(
   if (toolCalls.length === 0 && !text.trim()) {
     throw new Error('Gemini response had no content parts');
   }
-  return { text, toolCalls };
+  const counts = parsed.usageMetadata;
+  // Gemini bills its thinking tokens as output.
+  const completionTokens =
+    counts?.candidatesTokenCount === undefined && counts?.thoughtsTokenCount === undefined
+      ? undefined
+      : (counts?.candidatesTokenCount ?? 0) + (counts?.thoughtsTokenCount ?? 0);
+  return { text, toolCalls, ...usageField(counts?.promptTokenCount, completionTokens) };
 }

@@ -40,7 +40,7 @@ interface FormErrors {
 }
 
 const TEXTAREA_CLASS =
-  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(23,37,65,0.03)] transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.22)]';
+  'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary';
 
 const MAX_MONEY = 1_000_000_000_000;
 
@@ -133,7 +133,7 @@ export function ItemFormDialog({
   return (
     <Modal
       title={item ? 'Sửa món đồ' : 'Thêm món đồ'}
-      description="Món đang lên kế hoạch chỉ là dự tính — chưa trừ vào số dư cho tới khi bạn đánh dấu đã mua."
+      description="Món đang lên kế hoạch chỉ là dự tính, chưa trừ vào số dư cho tới khi bạn đánh dấu đã mua."
       onClose={onClose}
       size="lg"
     >
@@ -228,7 +228,7 @@ export function ItemFormDialog({
               label="Trạng thái"
               hint="Dùng “Hoàn tác mua” trong danh sách để đổi trạng thái."
             >
-              {(field) => <Input {...field} value="Đã mua — hoàn tác để đổi" disabled readOnly />}
+              {(field) => <Input {...field} value="Đã mua (hoàn tác để đổi)" disabled readOnly />}
             </FormField>
           ) : (
             <FormField

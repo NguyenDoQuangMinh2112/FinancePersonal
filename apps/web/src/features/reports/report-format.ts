@@ -16,6 +16,12 @@ export function signedMoneyTone(value: string): string {
   return isNegativeMoney(value) ? 'text-danger-text' : 'text-success-text';
 }
 
+/** Progress-bar fill per server budget status. */
+export function budgetBarClass(status: string): string {
+  if (status === 'OVER') return 'bg-danger';
+  return status === 'WARNING' ? 'bg-warning' : 'bg-success';
+}
+
 export function formatSignedMoney(value: string): string {
   return isNegativeMoney(value) || isZeroMoney(value)
     ? formatVndMoney(value)

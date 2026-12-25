@@ -15,7 +15,7 @@ export interface MiloEmptyStateProps {
 
 /**
  * "Nothing here yet" state with Milo: for first-run moments only. A filter that matches nothing
- * is not a first run — show a plain message with "Xoá bộ lọc" there instead.
+ * is not a first run: show a plain message with "Xoá bộ lọc" there instead.
  */
 export function MiloEmptyState({
   title,

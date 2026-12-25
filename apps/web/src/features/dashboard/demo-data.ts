@@ -1,7 +1,7 @@
 import type { DashboardData, MonthlyFinancePoint } from './types';
 
 /**
- * PREVIEW DATA ONLY — mirrors the D16 Dashboard reference mockup.
+ * PREVIEW DATA ONLY: mirrors the D16 Dashboard reference mockup.
  *
  * This dataset is deliberately isolated in one file behind `DashboardData`.
  * Every card reads from the `DashboardData` view model so it can be swapped to
@@ -45,7 +45,6 @@ export const dashboardDemoData: DashboardData = {
       dateLabel: '06/02/2027 · Sum họp gia đình',
       daysUntil: 53,
       icon: 'tree',
-      tone: 'green',
     },
     {
       id: 'da-lat',
@@ -53,7 +52,6 @@ export const dashboardDemoData: DashboardData = {
       dateLabel: '20/03 – 22/03/2027',
       daysUntil: 95,
       icon: 'plane',
-      tone: 'blue',
     },
     {
       id: 'sinh-nhat-minh',
@@ -61,7 +59,6 @@ export const dashboardDemoData: DashboardData = {
       dateLabel: '08/08/2027',
       daysUntil: 236,
       icon: 'gift',
-      tone: 'purple',
     },
     {
       id: 'giang-sinh',
@@ -69,7 +66,6 @@ export const dashboardDemoData: DashboardData = {
       dateLabel: '25/12/2027',
       daysUntil: 358,
       icon: 'heart',
-      tone: 'pink',
     },
   ],
   annualGoal: {
@@ -136,7 +132,7 @@ export const dashboardDemoData: DashboardData = {
     {
       id: 'n2',
       title: 'Sự kiện “Du lịch Đà Lạt” sắp tới',
-      body: 'Còn 95 ngày — xem lại kế hoạch chi phí cho chuyến đi nhé.',
+      body: 'Còn 95 ngày, xem lại kế hoạch chi phí cho chuyến đi nhé.',
       timeLabel: 'Hôm qua',
       tone: 'info',
       linkPath: '/calendar',

@@ -130,7 +130,7 @@ describe('MiloChatWorkspace', () => {
 
     expect(await screen.findByText('hôm qua ăn lẩu hết 450k')).toBeInTheDocument();
     expect(await screen.findByText(/Mình đã ghi nhận khoản chi/)).toBeInTheDocument();
-    expect(await screen.findByText(/Chi 450.000đ — Ăn lẩu/)).toBeInTheDocument();
+    expect(await screen.findByText('Chi 450.000đ: Ăn lẩu')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
@@ -171,7 +171,7 @@ describe('MiloChatWorkspace', () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
-    await screen.findByText(/Chi 450.000đ — Ăn lẩu/);
+    await screen.findByText('Chi 450.000đ: Ăn lẩu');
     expect(screen.queryByRole('region', { name: 'Bạn có thể nhắn Milo' })).not.toBeInTheDocument();
 
     const expiresAt = new Intl.DateTimeFormat('vi-VN', {
@@ -219,9 +219,12 @@ describe('MiloChatWorkspace', () => {
     expect(
       await screen.findByText('Mình tách thành 2 khoản cho ngày 23/12/2026.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Chi 20.000đ — Ăn sáng')).toBeInTheDocument();
-    expect(screen.getByText('Chi 35.000đ — Ăn trưa')).toBeInTheDocument();
-    expect(await screen.findAllByText('Ăn uống · Ví tiền mặt · 23/12/2026')).toHaveLength(2);
+    expect(screen.getByText('Chi 20.000đ: Ăn sáng')).toBeInTheDocument();
+    expect(screen.getByText('Chi 35.000đ: Ăn trưa')).toBeInTheDocument();
+    // Each open slip lists its category, account and date.
+    expect(await screen.findAllByText('Ăn uống')).toHaveLength(2);
+    expect(await screen.findAllByText('Ví tiền mặt')).toHaveLength(2);
+    expect(screen.getAllByText('23/12/2026')).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Lưu' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Lưu tất cả (2 khoản · 55.000đ)' })).toBeEnabled();
     expect(document.body).not.toHaveTextContent('2026-12-23');
@@ -231,7 +234,7 @@ describe('MiloChatWorkspace', () => {
     expect(await screen.findByText('Đã lưu vào sổ giao dịch!')).toBeInTheDocument();
     // The saved item stays listed with its status; one open item needs no batch button.
     expect(screen.getByText('Đã lưu')).toBeInTheDocument();
-    expect(screen.getByText('Chi 20.000đ — Ăn sáng')).toBeInTheDocument();
+    expect(screen.getByText('Chi 20.000đ: Ăn sáng')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Lưu' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Lưu tất cả/ })).not.toBeInTheDocument();
 
@@ -239,7 +242,7 @@ describe('MiloChatWorkspace', () => {
     await user.type(screen.getByLabelText('Nhắn với Milo'), 'chào Milo');
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
     expect(await screen.findByText('Chào bạn!')).toBeInTheDocument();
-    expect(screen.getByText('Chi 35.000đ — Ăn trưa')).toBeInTheDocument();
+    expect(screen.getByText('Chi 35.000đ: Ăn trưa')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Lưu' })).toHaveLength(1);
   });
 
@@ -351,7 +354,7 @@ describe('MiloChatWorkspace', () => {
     const summary = await screen.findByText(/Đã lưu 1\/2 khoản\. Chưa lưu được:/);
     const bubble = summary.closest('[data-slot="milo-speech-bubble"]');
     expect(bubble?.querySelectorAll('[data-slot="milo-speech-bullet"]')).toHaveLength(1);
-    expect(bubble).toHaveTextContent('Chi 20.000đ — Ăn sáng: Đề xuất này đã hết hạn.');
+    expect(bubble).toHaveTextContent('Chi 20.000đ: Ăn sáng. Đề xuất này đã hết hạn.');
     expect(screen.getByText('Hết hạn')).toBeInTheDocument();
     expect(screen.getByText('Đã lưu')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
@@ -376,11 +379,11 @@ describe('MiloChatWorkspace', () => {
 
     await user.type(screen.getByLabelText('Nhắn với Milo'), 'hôm qua ăn lẩu hết 450k');
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
-    await screen.findByText(/Chi 450.000đ — Ăn lẩu/);
+    await screen.findByText('Chi 450.000đ: Ăn lẩu');
 
     const saveButton = screen.getByRole('button', { name: 'Lưu' });
     // Two synchronous events in the same tick, before React commits the
-    // disabled re-render — exactly what a real double-click races against.
+    // disabled re-render: exactly what a real double-click races against.
     fireEvent.click(saveButton);
     fireEvent.click(saveButton);
 
@@ -409,7 +412,7 @@ describe('MiloChatWorkspace', () => {
 
     await user.type(screen.getByLabelText('Nhắn với Milo'), 'hôm qua ăn lẩu hết 450k');
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
-    await screen.findByText(/Chi 450.000đ — Ăn lẩu/);
+    await screen.findByText('Chi 450.000đ: Ăn lẩu');
 
     await user.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
     const amountInput = await screen.findByLabelText('Số tiền');
@@ -477,7 +480,7 @@ describe('MiloChatWorkspace', () => {
 
     expect(await screen.findByText('Mình đã ghi nhận khoản chi 30.000đ.')).toBeInTheDocument();
     // m2 predates proposal ids on messages: the open card still lands under the latest reply.
-    expect(await screen.findByText(/Chi 30.000đ — Cà phê/)).toBeInTheDocument();
+    expect(await screen.findByText(/Chi 30.000đ: Cà phê/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Bạn có thể nhắn Milo' })).not.toBeInTheDocument();
   });
@@ -531,12 +534,14 @@ describe('MiloChatWorkspace', () => {
       await screen.findByText('Mình tách thành 3 khoản cho ngày 23/12/2026.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Đã lưu')).toBeInTheDocument();
-    expect(screen.getByText('Chi 20.000đ — Ăn sáng')).toBeInTheDocument();
+    expect(screen.getByText('Chi 20.000đ: Ăn sáng')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Lưu' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Lưu tất cả (2 khoản · 65.000đ)' })).toBeEnabled();
-    expect(await screen.findAllByText('Ăn uống · Ví tiền mặt · 23/12/2026')).toHaveLength(2);
+    expect(await screen.findAllByText('Ăn uống')).toHaveLength(2);
+    expect(await screen.findAllByText('Ví tiền mặt')).toHaveLength(2);
+    expect(screen.getAllByText('23/12/2026')).toHaveLength(2);
     // The open cards sit with the reply that proposed them, above the later "Đã lưu" message.
-    const lunchCard = screen.getByText('Chi 35.000đ — Ăn trưa');
+    const lunchCard = screen.getByText('Chi 35.000đ: Ăn trưa');
     const laterReply = screen.getByText('Đã lưu vào sổ giao dịch!');
     expect(
       lunchCard.compareDocumentPosition(laterReply) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -812,7 +817,7 @@ describe('MiloChatWorkspace', () => {
     expect(screen.getAllByText('Đi lại').length).toBeGreaterThan(0);
   });
 
-  it('shows Đã lưu after approving and Đã huỷ after rejecting a live proposal', async () => {
+  it('shows Đã lưu after approving and Đã bỏ qua after rejecting a live proposal', async () => {
     const secondProposalId = '33333333-3333-4333-8333-333333333333';
     let streamCount = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -838,22 +843,22 @@ describe('MiloChatWorkspace', () => {
 
     await user.type(screen.getByLabelText('Nhắn với Milo'), 'hôm qua ăn lẩu hết 450k');
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
-    await screen.findByText(/Chi 450.000đ — Ăn lẩu/);
+    await screen.findByText('Chi 450.000đ: Ăn lẩu');
 
-    await user.click(screen.getByRole('button', { name: 'Hủy' }));
-    expect(await screen.findByText('Đã huỷ')).toBeInTheDocument();
-    expect(screen.getByText('Đã hủy đề xuất này.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bỏ qua' }));
+    expect(await screen.findByText('Đã bỏ qua')).toBeInTheDocument();
+    expect(screen.getByText('Đã bỏ qua đề xuất này.')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Nhắn với Milo'), 'hôm qua ăn lẩu hết 450k');
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
-    await screen.findAllByText(/Chi 450.000đ — Ăn lẩu/);
+    await screen.findAllByText('Chi 450.000đ: Ăn lẩu');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Đã lưu')).toBeInTheDocument();
     expect(screen.getByText('Đã lưu vào sổ giao dịch!')).toBeInTheDocument();
   });
 
-  it('restores Đã lưu / Đã huỷ / Hết hạn / Không lưu được badges from conversation history', async () => {
+  it('restores Đã lưu / Đã bỏ qua / Hết hạn / Không lưu được badges from conversation history', async () => {
     sessionStorage.setItem('finmate.milo-chat.conversationId', CONVERSATION_ID);
     const future = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const past = new Date(Date.now() - 60 * 1000).toISOString();
@@ -944,11 +949,11 @@ describe('MiloChatWorkspace', () => {
     renderWorkspace();
 
     expect(await screen.findByText('Đã lưu')).toBeInTheDocument();
-    expect(screen.getByText('Đã huỷ')).toBeInTheDocument();
+    expect(screen.getByText('Đã bỏ qua')).toBeInTheDocument();
     expect(screen.getByText('Hết hạn')).toBeInTheDocument();
     expect(screen.getByText('Không lưu được')).toBeInTheDocument();
     // Only p4 is still open; the card title comes from the payload, without a repeated date.
-    expect(screen.getAllByText('Chi 30.000đ — Cà phê')).toHaveLength(5);
+    expect(screen.getAllByText('Chi 30.000đ: Cà phê')).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
   });
 
@@ -1001,7 +1006,8 @@ describe('MiloChatWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Gửi' }));
 
     expect(await screen.findByText('Sinh nhật người yêu')).toBeInTheDocument();
-    expect(screen.getByText(/Sinh nhật · 18\/06\/2027/)).toBeInTheDocument();
+    expect(screen.getByText('Sinh nhật')).toBeInTheDocument();
+    expect(screen.getByText('18/06/2027')).toBeInTheDocument();
     expect(screen.getByText(/Chưa thêm vào lịch · Hết hạn/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -1013,6 +1019,43 @@ describe('MiloChatWorkspace', () => {
       ).toBe(true);
     });
     expect(await screen.findByText('Đã thêm sự kiện vào Lịch & Sự kiện!')).toBeInTheDocument();
+  });
+
+  it('asks before remembering something, then points to the “Ghi nhớ” button', async () => {
+    const proposal = {
+      proposalId: PROPOSAL_ID,
+      actionType: 'create_memory',
+      summaryVi: 'Ghi nhớ “Ví ăn uống”: MoMo',
+      payload: { key: 'Ví ăn uống', value: 'MoMo', category: 'RULE' },
+      expiresAt: FUTURE,
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/ai/chat/stream')) {
+        return sseResponseFromChunks([
+          'event: text_delta\ndata: {"delta":"Bạn muốn mình nhớ điều này chứ?"}\n\n',
+          `event: proposal\ndata: ${JSON.stringify(proposal)}\n\n`,
+          `event: done\ndata: {"conversationId":"${CONVERSATION_ID}"}\n\n`,
+        ]);
+      }
+      if (url.includes('/approve')) return Response.json({ memory: {} }, { status: 201 });
+      return lookupResponse(url) ?? Response.json({ data: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('jwt-1');
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    await user.type(screen.getByLabelText('Nhắn với Milo'), 'Nhớ giúp mình ăn uống trừ MoMo');
+    await user.click(screen.getByRole('button', { name: 'Gửi' }));
+    expect(await screen.findByText('Ghi nhớ “Ví ăn uống”: MoMo')).toBeInTheDocument();
+    expect(screen.getByText(/Chưa ghi nhớ · Hết hạn/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText(/Mình đã ghi nhớ!/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ghi nhớ' }));
+    expect(await screen.findByRole('dialog', { name: 'Milo ghi nhớ' })).toBeInTheDocument();
   });
 
   it('lists saved conversations in the history panel and starts a new conversation', async () => {

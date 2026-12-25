@@ -1,101 +1,181 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
 
 /* ---------------------------------------------------------------------------
- * FinMate design tokens — docs/DESIGN_SYSTEM.md §2-§4
- * Single source of truth for color, typography, radius and elevation.
+ * FinMate design tokens: DESIGN.md
+ * Navy ink + cool neutral surfaces + one user-chosen accent + fixed money and state colours.
+ * Light is the default; [data-theme='dark'] overrides the same semantic tokens.
+ * [data-accent] only changes --accent-ink / --accent-glow; everything else derives from them.
  * ------------------------------------------------------------------------- */
 :root {
-  /* Brand & surfaces */
+  color-scheme: light;
+
+  /* Ink scale: headings and strong text. It flips to light ink in dark mode. */
   --navy-950: #172541;
-  --navy-900: #1d2f52;
-  --navy-800: #243a63;
-  --blue-500: #4f7df3;
-  --blue-600: #3e6be0;
-  --blue-100: #dce6ff;
-  --purple-400: #a78bfa;
-  --mint-400: #35b997;
+  --navy-900: #1e3559;
+  --navy-800: #2a4166;
 
-  /* Semantic */
-  --success: #16a779;
-  --warning: #f59e0b;
-  --danger: #f16b78;
-  --info: #4f7df3;
+  /* Accent: ink is the step for light surfaces, glow the step for dark ones. */
+  --accent-ink: #2f5fd0;
+  --accent-glow: #8fb0ff;
 
-  --bg: #f5f6fc;
+  --primary: var(--accent-ink);
+  --primary-hover: color-mix(in oklab, var(--accent-ink) 88%, #000000);
+  --primary-foreground: #ffffff;
+  --focus-ring: var(--accent-ink);
+
+  /* Surfaces */
+  --bg: #f4f6f9;
   --card: #ffffff;
+  --surface-subtle: #f8f9fb;
+  --surface-hover: #edf0f5;
+  --surface-track: #e4e8ef;
+  --skeleton: #e6e9ef;
+  --border: #dfe3ea;
+  --border-strong: #7f8a9d;
+  --scrim: rgba(23, 37, 65, 0.55);
+  --ink-rule: #172541;
+  --inverse: #172541;
+  --inverse-foreground: #ffffff;
 
   /* Text */
   --text-primary: #172541;
-  --text-secondary: #5f6b8a;
-  --text-tertiary: #8a94ae;
-  --text-disabled: #a8b0c5;
+  --text-secondary: #4f5b6e;
+  --text-tertiary: #5b6678;
+  --text-disabled: #798496;
 
-  /* Lines & surfaces */
-  --border: #e6e9f4;
-  --border-strong: #d5daeb;
-  --surface-subtle: #f8f9fe;
-  --surface-hover: #f1f4fc;
-  --focus-ring: rgba(79, 125, 243, 0.35);
-  --skeleton: #eef1f8;
+  /* States. Info follows the accent; success, warning and danger never do. */
+  --success: #0b7d57;
+  --success-bg: #e6f5ef;
+  --success-text: #0b7350;
+  --warning: #a87000;
+  --warning-bg: #fdf3d7;
+  --warning-text: #8a5a00;
+  --danger: #c8324a;
+  --danger-foreground: #ffffff;
+  --danger-bg: #fdecef;
+  --danger-text: #b4233f;
+  --info: var(--accent-ink);
+  --info-bg: color-mix(in oklab, var(--accent-ink) 10%, var(--card));
+  --info-text: color-mix(in oklab, var(--accent-ink) 88%, #000000);
 
-  /* Semantic tints */
-  --success-bg: #e8f8f2;
-  --success-text: #0e7a5a;
-  --warning-bg: #fff5e6;
-  --warning-text: #b45309;
-  --danger-bg: #fef0f2;
-  --danger-text: #c2394b;
-  --info-bg: #edf2ff;
-  --info-text: #3559c7;
+  /* Money direction: text of incoming and outgoing amounts */
+  --income: #0b7350;
+  --expense: #a4451b;
 
-  /* Sidebar */
-  --sidebar-bg: linear-gradient(180deg, #172541 0%, #1d2f52 100%);
-  --sidebar-text: rgba(255, 255, 255, 0.74);
-  --sidebar-muted: rgba(255, 255, 255, 0.46);
+  /* Sidebar and auth panel: navy in both modes, for every accent */
+  --sidebar-bg: #172541;
+  --sidebar-strong: #ffffff;
+  --sidebar-text: #d9dfea;
+  --sidebar-muted: #9aa5b8;
   --sidebar-hover: rgba(255, 255, 255, 0.07);
-  --sidebar-active: rgba(79, 125, 243, 0.24);
-  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-active: rgba(255, 255, 255, 0.12);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+  --sidebar-marker: var(--accent-glow);
 
-  /* Assistant draft & confidence accents (reuse semantic tokens) */
-  --draft-pending: #a78bfa;
-  --draft-review: #f59e0b;
-  --draft-confirmed: #16a779;
+  /* Data colours, separable with colour-blind vision; they never follow the accent */
+  --chart-income: #12936b;
+  --chart-expense: #c25a22;
+  --chart-savings: #4468d6;
+  --category-food: #c25a22;
+  --category-fun: #4468d6;
+  --category-shopping: #a2418f;
+  --category-transport: #0f8a5f;
+  --category-other: #7c8799;
+  --link-teal: #0b6a61;
+}
 
-  /* FinMate Dashboard reference accents (updated 2026-12-18) */
-  --chart-income: #4f7df3;
-  --chart-expense: #f6a54b;
-  --chart-savings: #16a779;
-  --category-food: #f59e0b;
-  --category-fun: #4f7df3;
-  --category-shopping: #a78bfa;
-  --category-transport: #35b997;
-  --category-other: #c3c8d8;
-  --link-teal: #0e9384;
-  --surface-track: #edf0f8;
-  --accent-purple: #7c5cf0;
-  --accent-purple-soft: #efe8ff;
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
-  /* KPI pastel gradient cards */
-  --kpi-income-from: #d5e3ff;
-  --kpi-income-to: #eef4ff;
-  --kpi-expense-from: #ffdbe4;
-  --kpi-expense-to: #fff0f3;
-  --kpi-savings-from: #d3f3e8;
-  --kpi-savings-to: #ecfbf5;
-  --kpi-budget-from: #e2dcff;
-  --kpi-budget-to: #f3f0ff;
-  --kpi-income-icon: #3b82f6;
-  --kpi-expense-icon: #f16b78;
-  --kpi-savings-icon: #16a779;
-  --kpi-budget-icon: #7c6cf6;
-  --kpi-budget-bar-end: #7a5af5;
+  --navy-950: #eef2f8;
+  --navy-900: #dbe4f4;
+  --navy-800: #c4d0e5;
 
-  /* Hero and canvas washes */
-  --hero-base: #eef1fa;
-  --canvas-glow-blue: rgba(79, 125, 243, 0.1);
-  --canvas-glow-purple: rgba(167, 139, 250, 0.12);
-  --canvas-glow-peach: rgba(246, 165, 75, 0.08);
+  --primary: var(--accent-glow);
+  --primary-hover: color-mix(in oklab, var(--accent-glow) 88%, #ffffff);
+  --primary-foreground: #0b1526;
+  --focus-ring: var(--accent-glow);
+
+  --bg: #10151f;
+  --card: #18202e;
+  --surface-subtle: #1e2738;
+  --surface-hover: #263247;
+  --surface-track: #2a3549;
+  --skeleton: #263044;
+  --border: #2d394d;
+  --border-strong: #73839c;
+  --scrim: rgba(5, 9, 16, 0.7);
+  --ink-rule: var(--accent-glow);
+  --inverse: #eef2f8;
+  --inverse-foreground: #10151f;
+
+  --text-primary: #eef2f8;
+  --text-secondary: #bcc6d6;
+  --text-tertiary: #9eabbe;
+  --text-disabled: #748297;
+
+  --success: #3fbf92;
+  --success-bg: #12332a;
+  --success-text: #7fe0bd;
+  --warning: #f0b94a;
+  --warning-bg: #382d10;
+  --warning-text: #ffd37a;
+  --danger: #ff8a9c;
+  --danger-foreground: #2b0b12;
+  --danger-bg: #3d1c26;
+  --danger-text: #ffb3c0;
+  --info: var(--accent-glow);
+  --info-bg: color-mix(in oklab, var(--accent-glow) 20%, var(--card));
+  --info-text: color-mix(in oklab, var(--accent-glow) 70%, #ffffff);
+
+  --income: #7fe0bd;
+  --expense: #ffb08c;
+
+  --sidebar-bg: #0c111a;
+  --sidebar-text: #d5deec;
+  --sidebar-muted: #9ba8ba;
+
+  --chart-income: #35ad7c;
+  --chart-expense: #cf6a35;
+  --chart-savings: #6f95ee;
+  --category-food: #cf6a35;
+  --category-fun: #6f95ee;
+  --category-shopping: #c273b8;
+  --category-transport: #2fa878;
+  --category-other: #8a97ab;
+  --link-teal: #7ad9c8;
+}
+
+/* Accent presets (ACCENT_COLORS in @finmate/contracts). Red, orange and green stay reserved for
+ * danger, expense and income. Settings swatches reuse these selectors through [data-accent]. */
+[data-accent='blue'] {
+  --accent-ink: #2f5fd0;
+  --accent-glow: #8fb0ff;
+}
+
+[data-accent='indigo'] {
+  --accent-ink: #5048b8;
+  --accent-glow: #b3adff;
+}
+
+[data-accent='teal'] {
+  --accent-ink: #0b6b78;
+  --accent-glow: #6ccad6;
+}
+
+[data-accent='plum'] {
+  --accent-ink: #83378f;
+  --accent-glow: #dda3e6;
+}
+
+[data-accent='pink'] {
+  --accent-ink: #a82c68;
+  --accent-glow: #f59dc2;
+}
+
+[data-accent='graphite'] {
+  --accent-ink: #46536b;
+  --accent-glow: #b9c5d8;
 }
 
 @theme {
@@ -111,33 +191,33 @@
   --color-card-foreground: var(--text-primary);
   --color-popover: var(--card);
   --color-popover-foreground: var(--text-primary);
-  --color-primary: var(--blue-500);
-  --color-primary-foreground: #ffffff;
-  --color-primary-hover: var(--blue-600);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--surface-subtle);
   --color-secondary-foreground: var(--text-primary);
   --color-muted: var(--surface-subtle);
   --color-muted-foreground: var(--text-secondary);
   --color-accent: var(--info-bg);
   --color-accent-foreground: var(--text-primary);
+  --color-danger-foreground: var(--danger-foreground);
   --color-destructive: var(--danger);
-  --color-destructive-foreground: #ffffff;
+  --color-destructive-foreground: var(--danger-foreground);
   --color-border: var(--border);
   --color-input: var(--border-strong);
-  --color-ring: var(--blue-500);
+  --color-ring: var(--focus-ring);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
 
   --color-navy-950: var(--navy-950);
   --color-navy-900: var(--navy-900);
   --color-navy-800: var(--navy-800);
-  --color-blue-500: var(--blue-500);
-  --color-blue-600: var(--blue-600);
-  --color-blue-100: var(--blue-100);
-  --color-purple-400: var(--purple-400);
-  --color-mint-400: var(--mint-400);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
 
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
@@ -146,6 +226,7 @@
 
   --color-surface-subtle: var(--surface-subtle);
   --color-surface-hover: var(--surface-hover);
+  --color-surface-track: var(--surface-track);
   --color-skeleton: var(--skeleton);
 
   --color-success-bg: var(--success-bg);
@@ -166,13 +247,8 @@
   --color-category-transport: var(--category-transport);
   --color-category-other: var(--category-other);
   --color-link-teal: var(--link-teal);
-  --color-surface-track: var(--surface-track);
-  --color-accent-purple: var(--accent-purple);
-  --color-accent-purple-soft: var(--accent-purple-soft);
-  --color-kpi-income: var(--kpi-income-icon);
-  --color-kpi-expense: var(--kpi-expense-icon);
-  --color-kpi-savings: var(--kpi-savings-icon);
-  --color-kpi-budget: var(--kpi-budget-icon);
+
+  --color-sidebar-strong: var(--sidebar-strong);
   --color-sidebar-text: var(--sidebar-text);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-hover: var(--sidebar-hover);
@@ -184,152 +260,75 @@
     'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', ui-sans-serif, system-ui,
     sans-serif;
 
-  --radius-checkbox: 6px;
-  --radius-control: 10px;
-  --radius-inner: 12px;
-  --radius-card: 16px;
-  --radius-modal: 20px;
+  --radius-checkbox: 5px;
+  --radius-control: 8px;
+  --radius-inner: 10px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
   --radius-pill: 999px;
 
-  --shadow-card: 0 1px 2px rgba(23, 37, 65, 0.04), 0 8px 24px rgba(23, 37, 65, 0.05);
-  --shadow-card-hover: 0 2px 4px rgba(23, 37, 65, 0.05), 0 12px 32px rgba(23, 37, 65, 0.08);
-  --shadow-popover: 0 8px 16px rgba(23, 37, 65, 0.08), 0 20px 48px rgba(23, 37, 65, 0.15);
+  /* Cards sit flat: hairline outline instead of floating shadow. Overlays keep shadow-popover. */
+  --shadow-card: 0 0 0 1px var(--border);
+  --shadow-popover: 0 16px 40px rgba(23, 37, 65, 0.16), 0 0 0 1px var(--border);
 }
 
 @layer components {
   .app-canvas {
     background-color: var(--bg);
-    background-image:
-      radial-gradient(900px 480px at 6% -4%, var(--canvas-glow-blue), transparent 65%),
-      radial-gradient(760px 420px at 96% 4%, var(--canvas-glow-purple), transparent 65%),
-      radial-gradient(680px 360px at 55% 102%, var(--canvas-glow-peach), transparent 65%);
   }
 
   .sidebar-surface {
-    background-color: var(--navy-950);
-    background-image:
-      radial-gradient(150px 140px at 14% 1%, rgba(192, 132, 252, 0.3), transparent 72%),
-      linear-gradient(180deg, var(--navy-950) 0%, var(--navy-900) 52%, var(--navy-800) 100%);
+    background-color: var(--sidebar-bg);
   }
 
   .nav-active {
-    background-image: linear-gradient(100deg, #5677f5 0%, #6a5cf0 55%, #7b5ae6 100%);
-    box-shadow:
-      0 8px 18px rgba(86, 119, 245, 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background-color: var(--sidebar-active);
+    box-shadow: inset 3px 0 0 var(--sidebar-marker);
+    color: var(--sidebar-strong);
   }
 
   .nav-active-icon {
-    background-color: rgba(255, 255, 255, 0.2);
+    background-color: transparent;
+    color: var(--sidebar-marker);
   }
 
-  .hero-surface {
-    background-color: var(--hero-base);
-    background-image: linear-gradient(115deg, #f1f1fc 0%, #e7ebfb 45%, #fbe5e1 100%);
+  /* Sidebar "Trợ lý AI" destination: a quiet, flat row that only changes surface on interaction. */
+  .assistant-sidebar-card {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--sidebar-border);
+    transition: background-color 150ms ease;
   }
 
-  .hero-scrim {
-    background-image:
-      linear-gradient(
-        90deg,
-        var(--hero-base) 0%,
-        rgba(238, 241, 250, 0.94) 24%,
-        rgba(238, 241, 250, 0.62) 42%,
-        rgba(238, 241, 250, 0) 66%
-      ),
-      linear-gradient(0deg, rgba(238, 241, 250, 0.55) 0%, rgba(238, 241, 250, 0) 32%);
+  .assistant-sidebar-card:hover,
+  .assistant-sidebar-card--active {
+    background-color: var(--sidebar-active);
   }
 
-  .kpi-income {
-    background-image: linear-gradient(135deg, var(--kpi-income-from) 0%, var(--kpi-income-to) 100%);
-  }
-
-  .kpi-expense {
-    background-image: linear-gradient(
-      135deg,
-      var(--kpi-expense-from) 0%,
-      var(--kpi-expense-to) 100%
-    );
-  }
-
-  .kpi-savings {
-    background-image: linear-gradient(
-      135deg,
-      var(--kpi-savings-from) 0%,
-      var(--kpi-savings-to) 100%
-    );
-  }
-
-  .kpi-budget {
-    background-image: linear-gradient(135deg, var(--kpi-budget-from) 0%, var(--kpi-budget-to) 100%);
-  }
-
-  .kpi-icon-income,
-  .kpi-icon-expense,
-  .kpi-icon-savings,
-  .kpi-icon-budget {
-    background-image: linear-gradient(
-      140deg,
-      color-mix(in srgb, var(--kpi-tone) 76%, white) 0%,
-      var(--kpi-tone) 100%
-    );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--kpi-tone) 32%, transparent);
-  }
-
-  .kpi-icon-income {
-    --kpi-tone: var(--kpi-income-icon);
-  }
-
-  .kpi-icon-expense {
-    --kpi-tone: var(--kpi-expense-icon);
-  }
-
-  .kpi-icon-savings {
-    --kpi-tone: var(--kpi-savings-icon);
-  }
-
-  .kpi-icon-budget {
-    --kpi-tone: var(--kpi-budget-icon);
-  }
-
-  .budget-progress {
-    background-image: linear-gradient(
-      90deg,
-      var(--kpi-budget-icon) 0%,
-      var(--kpi-budget-bar-end) 100%
-    );
-  }
-
-  .goal-ring {
-    background-image: linear-gradient(90deg, var(--mint-400) 0%, var(--success) 100%);
-  }
-
-  .goal-callout {
-    background-image: linear-gradient(110deg, #e1f7ee 0%, #eefbf6 58%, #f8fefb 100%);
-  }
-
-  .spending-alert {
-    background-image: linear-gradient(100deg, #ffe5d4 0%, #ffe0e2 55%, #ffd8e0 100%);
-  }
-
-  .shop-thumb-phone {
-    background-image: linear-gradient(140deg, #e2ecff 0%, #c9d8fb 100%);
-  }
-
-  .shop-thumb-washer {
-    background-image: linear-gradient(140deg, #eef1f9 0%, #d3daea 100%);
-  }
-
-  .shop-thumb-gift {
-    background-image: linear-gradient(140deg, #ffe6ee 0%, #ffc9d9 100%);
+  .assistant-sidebar-card:focus-visible {
+    outline: 3px solid var(--sidebar-marker);
+    outline-offset: 2px;
   }
 
   .avatar-tone-a {
-    background-image: linear-gradient(135deg, var(--accent-purple) 0%, #5b7cf7 100%);
+    background-color: var(--primary);
+    background-image: none;
+    color: var(--primary-foreground);
   }
 
-  .avatar-tone-b {
-    background-image: linear-gradient(135deg, var(--mint-400) 0%, var(--blue-500) 100%);
+  /* Settings preset swatch: shows the step its own [data-accent] uses in the current mode. */
+  .accent-swatch {
+    background-color: var(--accent-ink);
+    color: var(--primary-foreground);
+  }
+
+  [data-theme='dark'] .accent-swatch {
+    background-color: var(--accent-glow);
+  }
+
+  /* Icon tile in a colour the user stored (--tint): mixed with card and ink to stay legible in both modes. */
+  .data-tint {
+    background-color: color-mix(in oklab, var(--tint) 14%, var(--card));
+    color: color-mix(in oklab, var(--tint) 60%, var(--text-primary));
   }
 
   .scrollbar-none {
@@ -338,6 +337,21 @@
 
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Ledger rule used under page and section headings. */
+  .ledger-rule {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+  }
+
+  .ledger-rule::after {
+    content: '';
+    display: block;
+    width: 2.5rem;
+    height: 2px;
+    margin-top: 0.75rem;
+    background-color: var(--ink-rule);
   }
 }
 
@@ -348,6 +362,8 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: auto;
+    background-color: var(--bg);
   }
 
   body {
@@ -362,26 +378,59 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Tailwind v4 leaves buttons with the default arrow; show a hand on anything clickable. */
-  button:not(:disabled),
+  img,
+  svg,
+  video {
+    max-width: 100%;
+  }
+
+  table,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Pointer affordance set once in the base layer (R-39). */
+  a[href],
+  button,
   summary,
-  select:not(:disabled),
+  select,
   label[for],
-  [role='button']:not([aria-disabled='true']),
-  [role='tab']:not([aria-disabled='true']),
-  [role='menuitem']:not([aria-disabled='true']),
-  [role='switch']:not([aria-disabled='true']),
-  [role='option']:not([aria-disabled='true']),
-  input:is([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='submit']):not(
-      :disabled
-    ) {
+  label:has(> input[type='checkbox'], > input[type='radio']),
+  [role='button'],
+  [role='link'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='option'],
+  [role='switch'],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  input[type='submit'],
+  input[type='button'],
+  input[type='reset'],
+  input[type='range'],
+  input[type='color'] {
     cursor: pointer;
   }
 
-  button:disabled,
-  select:disabled,
+  :disabled,
   [aria-disabled='true'] {
     cursor: not-allowed;
+  }
+
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='search'],
+  input[type='number'],
+  input[type='tel'],
+  input[type='url'],
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  textarea {
+    cursor: text;
   }
 
   h1,
@@ -396,11 +445,21 @@
     outline-offset: 2px;
   }
 
+  aside :focus-visible,
+  .on-navy :focus-visible {
+    outline-color: var(--sidebar-marker);
+  }
+
   button,
   input,
   select,
   textarea {
     font: inherit;
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -415,263 +474,9 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
- * Milo mascot motion system
- * Each mood owns one subtle loop; timing matches the CoupleOS mascot spec.
- * ------------------------------------------------------------------------- */
-@keyframes milo-happy {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes milo-celebration {
-  0% {
-    transform: translateY(0) rotate(-3deg);
-  }
-  22% {
-    transform: translateY(-10px) rotate(0deg);
-  }
-  45% {
-    transform: translateY(0) rotate(3deg);
-  }
-  62% {
-    transform: translateY(-4px) rotate(2deg);
-  }
-  78% {
-    transform: translateY(0) rotate(-1deg);
-  }
-  100% {
-    transform: translateY(0) rotate(-3deg);
-  }
-}
-
-@keyframes milo-saving {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.03);
-  }
-}
-
-/* Tilt for 1.6s, settle, then rest for 2s (total 4s loop). */
-@keyframes milo-reminder {
-  0% {
-    transform: rotate(-4deg);
-  }
-  15% {
-    transform: rotate(4deg);
-  }
-  30% {
-    transform: rotate(-4deg);
-  }
-  40% {
-    transform: rotate(0deg);
-  }
-  50%,
-  100% {
-    transform: rotate(0deg);
-  }
-}
-
-/* Shake in 0.4s, then rest for 3s (total 3.4s loop). */
-@keyframes milo-warning {
-  0% {
-    transform: translateX(0);
-  }
-  3% {
-    transform: translateX(-3px);
-  }
-  6% {
-    transform: translateX(3px);
-  }
-  9% {
-    transform: translateX(-3px);
-  }
-  11.765% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-
-@keyframes milo-thinking {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(2deg);
-  }
-}
-
-@keyframes milo-sleeping {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes milo-love {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  15% {
-    transform: scale(1.05);
-  }
-  30% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.03);
-  }
-  60% {
-    transform: scale(1);
-  }
-}
-
-@keyframes milo-travel {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  25% {
-    transform: translateY(-5px) rotate(-3deg);
-  }
-  50% {
-    transform: translateY(0) rotate(0deg);
-  }
-  75% {
-    transform: translateY(-4px) rotate(3deg);
-  }
-}
-
-@keyframes milo-encouragement {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  16% {
-    transform: translateY(-10px);
-  }
-  28% {
-    transform: translateY(0);
-  }
-  38% {
-    transform: translateY(-3px);
-  }
-  50%,
-  100% {
-    transform: translateY(0);
-  }
-}
-
-@keyframes milo-sad {
-  0%,
-  100% {
-    transform: translateY(0) scaleY(1);
-  }
-  50% {
-    transform: translateY(3px) scaleY(0.98);
-  }
-}
-
-@keyframes milo-welcome {
-  0%,
-  100% {
-    transform: rotate(-5deg);
-  }
-  50% {
-    transform: rotate(5deg);
-  }
-}
-
+/* Milo is static except for functional loading indicators. */
 .milo-mascot__image {
   transform-origin: 50% 100%;
-}
-
-.milo-mood-happy {
-  animation: milo-happy 1.8s ease-in-out infinite;
-}
-
-.milo-mood-celebration {
-  animation: milo-celebration 1.6s ease-in-out infinite;
-}
-
-.milo-mood-saving {
-  animation: milo-saving 2.5s ease-in-out infinite;
-}
-
-.milo-mood-reminder {
-  animation: milo-reminder 4s ease-in-out infinite;
-}
-
-.milo-mood-warning {
-  animation: milo-warning 3.4s linear infinite;
-}
-
-.milo-mood-thinking {
-  animation: milo-thinking 3.5s ease-in-out infinite;
-}
-
-.milo-mood-sleeping {
-  animation: milo-sleeping 4s ease-in-out infinite;
-}
-
-.milo-mood-love {
-  animation: milo-love 2s ease-in-out infinite;
-}
-
-.milo-mood-travel {
-  animation: milo-travel 2s ease-in-out infinite;
-}
-
-.milo-mood-encouragement {
-  animation: milo-encouragement 2.4s ease-in-out infinite;
-}
-
-.milo-mood-sad {
-  animation: milo-sad 3.5s ease-in-out infinite;
-}
-
-.milo-mood-welcome {
-  animation: milo-welcome 3.2s ease-in-out infinite;
-}
-
-/* ---------------------------------------------------------------------------
- * Milo loader (MiloLoader component) — running mascot + indeterminate bar.
- * ------------------------------------------------------------------------- */
-@keyframes milo-run {
-  0%,
-  100% {
-    transform: translateY(0) rotate(2deg);
-  }
-  50% {
-    transform: translateY(-7px) rotate(6deg);
-  }
-}
-
-@keyframes milo-run-shadow {
-  0%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0.28;
-  }
-  50% {
-    transform: scaleX(0.75);
-    opacity: 0.14;
-  }
 }
 
 @keyframes milo-loader-bar {
@@ -683,22 +488,11 @@
   }
 }
 
-.milo-run {
-  animation: milo-run 0.45s ease-in-out infinite;
-}
-
-.milo-run-shadow {
-  animation: milo-run-shadow 0.45s ease-in-out infinite;
-}
-
 .milo-loader-bar {
   animation: milo-loader-bar 1.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .milo-mascot__image,
-  .milo-run,
-  .milo-run-shadow,
   .milo-loader-bar {
     animation: none !important;
   }

@@ -8,14 +8,17 @@ export const ACCOUNT_TYPE_ICONS: Record<AccountType, LucideIcon> = {
   SAVINGS: PiggyBank,
 };
 
-/** Colours stored on the account itself (API data, `#RRGGBB`), offered as swatches. */
+/**
+ * Colours stored on the account itself (API data, `#RRGGBB`), offered as swatches. The edit form
+ * also offers the account's saved colour when it is not one of these.
+ */
 export const ACCOUNT_COLOR_SWATCHES: ReadonlyArray<{ value: string; label: string }> = [
-  { value: '#4F7DF3', label: 'Xanh dương' },
-  { value: '#7C5CF0', label: 'Tím' },
-  { value: '#35B997', label: 'Xanh bạc hà' },
-  { value: '#F59E0B', label: 'Vàng cam' },
-  { value: '#F16B78', label: 'Hồng san hô' },
-  { value: '#0E9384', label: 'Xanh ngọc' },
+  { value: '#172541', label: 'Xanh navy' },
+  { value: '#3E6BE0', label: 'Xanh dương' },
+  { value: '#7C93C3', label: 'Xanh nhạt' },
+  { value: '#0E7A5A', label: 'Xanh lục' },
+  { value: '#B45309', label: 'Vàng cam' },
+  { value: '#64748B', label: 'Xám xanh' },
 ];
 
 export const TRANSFER_PURPOSE_LABELS: Record<string, string> = {

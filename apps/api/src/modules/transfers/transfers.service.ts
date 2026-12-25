@@ -135,7 +135,7 @@ export class TransfersService {
         action: 'transfer.created',
         entityType: 'transfer',
         entityId: id,
-        summary: `Transferred ${centsToMoney(toCents(created.amount))}`,
+        summary: `Transferred ${centsToMoney(toCents(transfer.amount))}`,
       });
       return transfer;
     });

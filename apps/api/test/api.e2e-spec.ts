@@ -256,6 +256,31 @@ describe('FinMate API vertical slice (e2e)', () => {
       .expect(200);
     expect(profile.body.user.displayName).toBe('Minh Anh 2');
     expect(profile.body.user.locale).toBe('en');
+    expect(profile.body.user.appearance).toEqual({ mode: 'system', accent: 'blue' });
+
+    const appearance = { mode: 'dark', accent: 'teal' };
+    await request(server())
+      .patch(`${API}/users/me`)
+      .set(auth(login.body.accessToken))
+      .send({ appearance })
+      .expect(200);
+    await request(server())
+      .patch(`${API}/users/me`)
+      .set(auth(login.body.accessToken))
+      .send({ appearance: { mode: 'dark', accent: '#ff0000' } })
+      .expect(422);
+    const signedInAgain = await request(server())
+      .post(`${API}/auth/login`)
+      .send({ email: user.email, password: 'Password123!' })
+      .expect(200);
+    expect(signedInAgain.body.user.appearance).toEqual(appearance);
+    expect(signedInAgain.body.user.displayName).toBe('Minh Anh 2');
+    const neighbour = await registerUser('auth-neighbour');
+    const neighbourProfile = await request(server())
+      .get(`${API}/auth/me`)
+      .set(auth(neighbour.token))
+      .expect(200);
+    expect(neighbourProfile.body.user.appearance).toEqual({ mode: 'system', accent: 'blue' });
 
     const logout = await request(server())
       .post(`${API}/auth/logout`)
@@ -415,6 +440,54 @@ describe('FinMate API vertical slice (e2e)', () => {
       .delete(`${API}/accounts/${unused.id}`)
       .set(auth(user.token))
       .expect(204);
+  });
+
+  it('moves money between accounts with a transfer, then edits and deletes it', async () => {
+    const user = await registerUser('transfer');
+    const other = await registerUser('transfer-other');
+    const bank = await createAccount(user, { openingBalance: '1000000' });
+    const wallet = await createAccount(user, {
+      name: 'MoMo',
+      type: 'E_WALLET',
+      openingBalance: '0',
+    });
+    const foreign = await createAccount(other);
+    const balances = async () => {
+      const res = await request(server()).get(`${API}/accounts`).set(auth(user.token)).expect(200);
+      const byId = new Map(
+        (res.body.data as Array<{ id: string; balance: string }>).map((account) => [
+          account.id,
+          account.balance,
+        ]),
+      );
+      return [byId.get(bank.id), byId.get(wallet.id)];
+    };
+    const send = (toAccountId: string) =>
+      request(server()).post(`${API}/transfers`).set(auth(user.token)).send({
+        fromAccountId: bank.id,
+        toAccountId,
+        amount: '300000',
+        transferDate: '2026-12-10',
+      });
+
+    const created = await send(wallet.id).expect(201);
+    expect(created.body).toMatchObject({
+      amount: '300000.00',
+      fromAccount: { id: bank.id },
+      toAccount: { id: wallet.id },
+    });
+    expect(await balances()).toEqual(['700000.00', '300000.00']);
+
+    await send(bank.id).expect(422);
+    await send(foreign.id).expect(422);
+    const url = `${API}/transfers/${created.body.id}`;
+    await request(server()).delete(url).set(auth(other.token)).expect(404);
+
+    await request(server()).patch(url).set(auth(user.token)).send({ amount: '100000' }).expect(200);
+    expect(await balances()).toEqual(['900000.00', '100000.00']);
+
+    await request(server()).delete(url).set(auth(user.token)).expect(204);
+    expect(await balances()).toEqual(['1000000.00', '0.00']);
   });
 
   // ---------------------------------------------------------------------------

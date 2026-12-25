@@ -1,148 +1,200 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppEnv } from '../../../config/env';
-import { callGemini, GEMINI_MODEL } from './gemini.provider';
+import { ProviderCircuitBreaker } from './circuit-breaker';
+import {
+  callCloudflare,
+  CLOUDFLARE_DEFAULT_CHAT_MODEL,
+  estimateNeurons,
+} from './cloudflare.provider';
+import { callGemini, GEMINI_DEFAULT_MODEL } from './gemini.provider';
 import { callGroq } from './groq.provider';
-import { TransientLlmError } from './llm-errors';
+import type { LlmFailureReason } from './llm-errors';
+import { callMistral, MISTRAL_DEFAULT_MODEL } from './mistral.provider';
 import { callOpenRouter, OPENROUTER_DEFAULT_MODEL } from './openrouter.provider';
-import type {
-  LlmChatProviderName,
-  LlmChatRequest,
-  LlmGenerateOutcome,
-  LlmProviderName,
-  LlmTurnResult,
+import { callRequesty, REQUESTY_DEFAULT_MODEL } from './requesty.provider';
+import {
+  LLM_PROVIDER_NAMES,
+  type LlmChatProviderName,
+  type LlmChatRequest,
+  type LlmGenerateOutcome,
+  type LlmProviderName,
+  type LlmTurnResult,
 } from './types';
 
 const RETRY_DELAY_MS = 300;
+/** Requesty keeps requests for 30 days, so chat (balances, spending) uses it only when configured. */
+const DEFAULT_ORDER: readonly LlmProviderName[] = LLM_PROVIDER_NAMES.filter(
+  (name) => name !== 'requesty',
+);
+
+interface ConfiguredProvider {
+  model: string;
+  call: (request: LlmChatRequest, signal: AbortSignal) => Promise<LlmTurnResult>;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isTransient(error: unknown): boolean {
-  return error instanceof TransientLlmError || (error as Error)?.name === 'AbortError';
-}
-
 /**
- * Free-First LLM chain per turn: Groq (gpt-oss-120b) -> Gemini (2.5 Flash) ->
- * OpenRouter (free-tier model, configurable) -> caller runs the deterministic
- * rules fallback. `MILO_LLM_PROVIDER` can force a single provider for
- * demos/tests. A transient failure (429/5xx/timeout) gets one retry before the
- * provider is skipped; non-transient failures (bad shape, 404 model removed)
- * are skipped immediately. Never logs user text, tool args/results, PII, or API keys.
+ * Free-first LLM chain per call, in LLM_FALLBACK_ORDER (default Groq -> Cloudflare Workers AI ->
+ * Mistral -> Gemini -> OpenRouter) -> caller runs the deterministic rules fallback. Providers
+ * without a key are left out; `MILO_LLM_PROVIDER` can force a single one. A 5xx or timeout gets
+ * one retry; a 429 never does. Failing providers cool down (`ProviderCircuitBreaker`) and are
+ * skipped until then. Never logs user text, tool args/results, PII, or API keys.
  */
 @Injectable()
 export class LlmGatewayService {
   private readonly logger = new Logger(LlmGatewayService.name);
-  private readonly groqApiKey?: string;
-  private readonly geminiApiKey?: string;
-  private readonly openRouterApiKey?: string;
-  private readonly groqModel: string;
-  private readonly openRouterModel: string;
-  private readonly provider: AppEnv['MILO_LLM_PROVIDER'];
+  private readonly breaker = new ProviderCircuitBreaker();
+  private readonly providers: Partial<Record<LlmChatProviderName, ConfiguredProvider>> = {};
+  private readonly order: readonly LlmProviderName[];
   private readonly timeoutMs: number;
 
   constructor(config: ConfigService<AppEnv, true>) {
-    this.groqApiKey = config.get('GROQ_CLOUD_API_KEY', { infer: true });
-    this.geminiApiKey = config.get('GEMINI_API_KEY', { infer: true });
-    this.openRouterApiKey =
+    const groqKey = config.get('GROQ_CLOUD_API_KEY', { infer: true });
+    if (groqKey) {
+      const model = config.get('GROQ_MODEL', { infer: true });
+      this.providers.groq = {
+        model,
+        call: (request, signal) => callGroq(groqKey, model, request, signal),
+      };
+    }
+    const apiToken = config.get('CLOUDFLARE_API_TOKEN', { infer: true });
+    const accountId = config.get('CLOUDFLARE_ACCOUNT_ID', { infer: true });
+    if (apiToken && accountId) {
+      const model =
+        config.get('CLOUDFLARE_CHAT_MODEL', { infer: true }) ?? CLOUDFLARE_DEFAULT_CHAT_MODEL;
+      this.providers.cloudflare = {
+        model,
+        call: (request, signal) => callCloudflare({ apiToken, accountId }, model, request, signal),
+      };
+    }
+    const mistralKey = config.get('MISTRAL_API_KEY', { infer: true });
+    if (mistralKey) {
+      const model = config.get('MISTRAL_MODEL', { infer: true }) ?? MISTRAL_DEFAULT_MODEL;
+      this.providers.mistral = {
+        model,
+        call: (request, signal) => callMistral(mistralKey, model, request, signal),
+      };
+    }
+    const geminiKey = config.get('GEMINI_API_KEY', { infer: true });
+    if (geminiKey) {
+      const model = config.get('GEMINI_MODEL', { infer: true }) ?? GEMINI_DEFAULT_MODEL;
+      this.providers.gemini = {
+        model,
+        call: (request, signal) => callGemini(geminiKey, model, request, signal),
+      };
+    }
+    const openRouterKey =
       config.get('OPENROUTER_API_KEY', { infer: true }) ??
       config.get('OPEN_ROUTER', { infer: true });
-    this.groqModel = config.get('GROQ_MODEL', { infer: true });
-    this.openRouterModel =
-      config.get('OPENROUTER_MODEL', { infer: true }) ?? OPENROUTER_DEFAULT_MODEL;
-    this.provider = config.get('MILO_LLM_PROVIDER', { infer: true });
+    if (openRouterKey) {
+      const model = config.get('OPENROUTER_MODEL', { infer: true }) ?? OPENROUTER_DEFAULT_MODEL;
+      this.providers.openrouter = {
+        model,
+        call: (request, signal) => callOpenRouter(openRouterKey, model, request, signal),
+      };
+    }
+    const requestyKey = config.get('REQUESTY_API_KEY', { infer: true });
+    if (requestyKey) {
+      const model = config.get('REQUESTY_MODEL', { infer: true }) ?? REQUESTY_DEFAULT_MODEL;
+      this.providers.requesty = {
+        model,
+        call: (request, signal) => callRequesty(requestyKey, model, request, signal),
+      };
+    }
+    const forced = config.get('MILO_LLM_PROVIDER', { infer: true });
+    this.order =
+      forced === 'auto'
+        ? (config.get('LLM_FALLBACK_ORDER', { infer: true }) ?? DEFAULT_ORDER)
+        : [forced];
     this.timeoutMs = config.get('MILO_LLM_TIMEOUT_MS', { infer: true });
   }
 
-  async generate(request: LlmChatRequest, requestId: string): Promise<LlmGenerateOutcome> {
-    const startedAt = Date.now();
-    const fallbackReasons: string[] = [];
-    const allow = (name: LlmChatProviderName) => this.provider === 'auto' || this.provider === name;
-
-    if (this.groqApiKey && allow('groq')) {
-      const turn = await this.tryProvider('groq', this.groqModel, fallbackReasons, (signal) =>
-        callGroq(this.groqApiKey as string, this.groqModel, request, signal),
-      );
-      if (turn) {
-        return this.resolved('groq', this.groqModel, turn, requestId, startedAt, fallbackReasons);
-      }
-    }
-
-    if (this.geminiApiKey && allow('gemini')) {
-      const turn = await this.tryProvider('gemini', GEMINI_MODEL, fallbackReasons, (signal) =>
-        callGemini(this.geminiApiKey as string, request, signal),
-      );
-      if (turn) {
-        return this.resolved('gemini', GEMINI_MODEL, turn, requestId, startedAt, fallbackReasons);
-      }
-    }
-
-    if (this.openRouterApiKey && allow('openrouter')) {
-      const turn = await this.tryProvider(
-        'openrouter',
-        this.openRouterModel,
-        fallbackReasons,
-        (signal) =>
-          callOpenRouter(this.openRouterApiKey as string, this.openRouterModel, request, signal),
-      );
-      if (turn) {
-        return this.resolved(
-          'openrouter',
-          this.openRouterModel,
-          turn,
-          requestId,
-          startedAt,
-          fallbackReasons,
-        );
-      }
-    }
-
-    return this.resolved('rules', null, null, requestId, startedAt, fallbackReasons);
-  }
-
-  private resolved(
-    provider: LlmProviderName,
-    model: string | null,
-    turn: LlmTurnResult | null,
+  /**
+   * `preferred` is tried before the cascade. It is ignored when the configuration names a single
+   * step (a forced provider, or `rules` for no AI calls at all).
+   */
+  async generate(
+    request: LlmChatRequest,
     requestId: string,
-    startedAt: number,
-    fallbackReasons: string[],
-  ): LlmGenerateOutcome {
+    preferred?: LlmChatProviderName,
+  ): Promise<LlmGenerateOutcome> {
+    const order =
+      preferred && this.order.length > 1 ? [...new Set([preferred, ...this.order])] : this.order;
+    const startedAt = Date.now();
+    const fallbackChain: LlmProviderName[] = [];
+    const skippedProviders: LlmChatProviderName[] = [];
+    const reasons: string[] = [];
+    let outcome: LlmGenerateOutcome = { provider: 'rules', model: null, turn: null };
+
+    for (const name of order) {
+      if (name === 'rules') break;
+      const provider = this.providers[name];
+      if (!provider) continue;
+      if (this.breaker.isOpen(name, provider.model)) {
+        skippedProviders.push(name);
+        reasons.push('cooldown');
+        continue;
+      }
+      fallbackChain.push(name);
+      const result = await this.tryProvider(name, provider, request);
+      if (typeof result === 'string') {
+        reasons.push(result);
+        continue;
+      }
+      outcome = { provider: name, model: provider.model, turn: result };
+      if (name === 'cloudflare') {
+        const estimatedNeurons = estimateNeurons(provider.model, result.usage);
+        if (estimatedNeurons !== undefined) outcome.estimatedNeurons = estimatedNeurons;
+      }
+      break;
+    }
+    if (!outcome.turn) fallbackChain.push('rules');
+    outcome.routing = {
+      fallbackChain,
+      skippedProviders,
+      fallbackReason: reasons.length > 0 ? [...new Set(reasons)].join(',') : null,
+    };
+
     // Structured, PII-free: never log the API key, the user's message, tool args, or tool data.
     this.logger.log(
       JSON.stringify({
         requestId,
-        provider,
-        model,
-        toolCalls: turn ? turn.toolCalls.map((call) => call.name) : [],
-        hasFinalText: Boolean(turn?.text.trim()),
+        provider: outcome.provider,
+        model: outcome.model,
+        toolCalls: outcome.turn?.toolCalls.map((call) => call.name) ?? [],
+        hasFinalText: Boolean(outcome.turn?.text.trim()),
+        promptTokens: outcome.turn?.usage?.promptTokens ?? null,
+        completionTokens: outcome.turn?.usage?.completionTokens ?? null,
+        estimatedNeurons: outcome.estimatedNeurons ?? null,
         latencyMs: Date.now() - startedAt,
-        fallbackReason: fallbackReasons.length ? fallbackReasons.join('; ') : null,
+        ...outcome.routing,
       }),
     );
-    return { provider, model, turn };
+    return outcome;
   }
 
+  /** The provider's turn, or the reason it gave none. */
   private async tryProvider(
     name: LlmChatProviderName,
-    model: string,
-    fallbackReasons: string[],
-    call: (signal: AbortSignal) => Promise<LlmTurnResult>,
-  ): Promise<LlmTurnResult | null> {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    provider: ConfiguredProvider,
+    request: LlmChatRequest,
+  ): Promise<LlmTurnResult | LlmFailureReason> {
+    for (let attempt = 0; ; attempt += 1) {
       try {
-        return await this.withTimeout(call);
+        const turn = await this.withTimeout((signal) => provider.call(request, signal));
+        this.breaker.recordSuccess(name, provider.model);
+        return turn;
       } catch (error) {
-        if (attempt === 0 && isTransient(error)) {
-          await sleep(RETRY_DELAY_MS);
-          continue;
-        }
-        fallbackReasons.push(`${name}(${model}): ${(error as Error).message}`);
-        return null;
+        const reason = this.breaker.recordFailure(name, provider.model, error);
+        const retryable = reason === 'server_error' || reason === 'timeout';
+        if (attempt > 0 || !retryable || this.breaker.isOpen(name, provider.model)) return reason;
+        await sleep(RETRY_DELAY_MS);
       }
     }
-    return null;
   }
 
   private async withTimeout(

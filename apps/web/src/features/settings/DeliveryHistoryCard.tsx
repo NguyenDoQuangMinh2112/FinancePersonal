@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { History, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { NotificationChannel } from '@finmate/contracts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,7 +22,7 @@ const FILTERS: ReadonlyArray<{ value: NotificationChannel | null; label: string 
   { value: 'ZALO_ZNS', label: CHANNEL_LABELS.ZALO_ZNS },
 ];
 
-/** "Lịch sử gửi gần đây": external delivery statuses only — never notification content. */
+/** "Lịch sử gửi gần đây": external delivery statuses only, never notification content. */
 export function DeliveryHistoryCard() {
   const { user } = useAuth();
   const timeZone = user?.timezone ?? 'Asia/Ho_Chi_Minh';
@@ -46,28 +46,18 @@ export function DeliveryHistoryCard() {
   return (
     <section
       aria-labelledby="delivery-history-heading"
-      className="rounded-card border border-border bg-card shadow-card"
+      className="rounded-card border border-border bg-card"
     >
       <div className="p-4 sm:px-6 sm:pt-6">
-        <div className="flex items-start gap-2.5">
-          <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-            aria-hidden="true"
-          >
-            <History className="size-[18px]" strokeWidth={2} />
-          </span>
-          <div className="min-w-0">
-            <h2
-              id="delivery-history-heading"
-              className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-            >
-              Lịch sử gửi gần đây
-            </h2>
-            <p className="text-[12px] leading-4 text-text-secondary">
-              Chỉ hiển thị trạng thái gửi bên ngoài — nội dung thông báo không được lưu ở đây.
-            </p>
-          </div>
-        </div>
+        <h2
+          id="delivery-history-heading"
+          className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+        >
+          Lịch sử gửi gần đây
+        </h2>
+        <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
+          Chỉ hiển thị trạng thái gửi bên ngoài; nội dung thông báo không được lưu ở đây.
+        </p>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Lọc theo kênh">
           {FILTERS.map((filter) => (
             <button
@@ -76,9 +66,9 @@ export function DeliveryHistoryCard() {
               aria-pressed={channel === filter.value}
               onClick={() => setChannel(filter.value)}
               className={cn(
-                'rounded-pill border px-3 py-1.5 text-[12px] font-semibold transition-colors',
+                'h-11 rounded-control border px-3 text-[12.5px] font-semibold transition-colors lg:h-10',
                 channel === filter.value
-                  ? 'border-primary bg-info-bg text-primary'
+                  ? 'border-primary bg-info-bg text-info-text'
                   : 'border-border text-text-secondary hover:bg-surface-hover',
               )}
             >
@@ -131,7 +121,7 @@ export function DeliveryHistoryCard() {
                       </span>
                       <span
                         className={cn(
-                          'rounded-pill px-2 py-0.5 text-[10.5px] font-semibold',
+                          'rounded-control px-2 py-0.5 text-[11px] font-semibold',
                           DELIVERY_STATUS_TONES[row.status],
                         )}
                       >

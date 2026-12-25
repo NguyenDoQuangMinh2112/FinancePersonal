@@ -110,17 +110,17 @@ function createGetSpendingSummaryTool(deps: FinanceToolDeps): AnyToolDefinition 
   return defineTool({
     name: 'get_spending_summary',
     description:
-      'Tổng hợp chi tiêu/thu nhập thật của người dùng trong một khoảng ngày bao gồm hai đầu (YYYY-MM-DD, múi giờ người dùng). Trả về totalExpense, totalIncome, net, transactionCount, topCategories. Có thể lọc theo tên danh mục chi tiêu (categoryName). Dùng cho câu hỏi tổng chi/tổng thu/tổng quan theo khoảng ngày; KHÔNG dùng thay cho get_transactions khi người dùng hỏi một số tiền/khoản cụ thể đã dùng làm gì (ví dụ "1 triệu dùng cho việc gì") — khi đó hãy gọi get_transactions với minAmount/maxAmount.',
+      'Tổng chi, tổng thu, chênh lệch và danh mục chi nhiều nhất trong một khoảng ngày (tính cả hai đầu). Dùng cho câu hỏi tổng chi/tổng thu. Hỏi một số tiền cụ thể đã dùng làm gì thì dùng get_transactions.',
     inputSchema: z.object({
-      fromDate: dateOnlySchema.describe('Ngày bắt đầu, YYYY-MM-DD, tính cả ngày này.'),
-      toDate: dateOnlySchema.describe('Ngày kết thúc, YYYY-MM-DD, tính cả ngày này.'),
+      fromDate: dateOnlySchema.describe('YYYY-MM-DD'),
+      toDate: dateOnlySchema.describe('YYYY-MM-DD'),
       categoryName: z
         .string()
         .trim()
         .min(1)
         .max(60)
         .optional()
-        .describe('Tên danh mục chi tiêu cần lọc (không bắt buộc).'),
+        .describe('Tên danh mục chi cần lọc.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang xem chi tiêu của bạn...',
@@ -231,40 +231,34 @@ function createGetTransactionsTool(deps: FinanceToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_transactions',
     description:
-      'Tra cứu danh sách giao dịch thật của người dùng (mới nhất trước), lọc theo khoảng ngày, loại giao dịch (INCOME/EXPENSE/REFUND), tên danh mục, từ khóa mô tả hoặc số tiền (minAmount/maxAmount, VND nguyên). Dùng khi người dùng hỏi "tiêu gì", "chi gì", "giao dịch gì", hỏi một số tiền cụ thể đã dùng làm gì (ví dụ "1 triệu dùng cho việc gì" → minAmount=1000000, maxAmount=1000000) hoặc muốn xem chi tiết.',
+      'Danh sách giao dịch, mới nhất trước, lọc theo ngày, loại, danh mục, từ khóa hoặc số tiền. Dùng khi hỏi "tiêu gì", "giao dịch gì", hoặc một số tiền đã dùng làm gì ("1 triệu dùng cho việc gì" → minAmount=maxAmount=1000000).',
     inputSchema: z.object({
-      fromDate: dateOnlySchema.optional().describe('Từ ngày YYYY-MM-DD (tính cả ngày này).'),
-      toDate: dateOnlySchema.optional().describe('Đến ngày YYYY-MM-DD (tính cả ngày này).'),
-      type: z.enum(['INCOME', 'EXPENSE', 'REFUND']).optional().describe('Loại giao dịch cần lọc.'),
-      categoryName: z.string().trim().min(1).max(60).optional().describe('Tên danh mục cần lọc.'),
+      fromDate: dateOnlySchema.optional().describe('YYYY-MM-DD'),
+      toDate: dateOnlySchema.optional().describe('YYYY-MM-DD'),
+      type: z.enum(['INCOME', 'EXPENSE', 'REFUND']).optional(),
+      categoryName: z.string().trim().min(1).max(60).optional().describe('Tên danh mục.'),
       keyword: z
         .string()
         .trim()
         .min(2)
         .max(100)
         .optional()
-        .describe('Từ khóa trong mô tả/ghi chú giao dịch.'),
+        .describe('Từ khóa trong mô tả/ghi chú.'),
       minAmount: z
         .number()
         .int()
         .min(0)
         .max(Number.MAX_SAFE_INTEGER)
         .optional()
-        .describe('Số tiền tối thiểu (VND, số nguyên). Ví dụ 1000000.'),
+        .describe('VND nguyên.'),
       maxAmount: z
         .number()
         .int()
         .min(0)
         .max(Number.MAX_SAFE_INTEGER)
         .optional()
-        .describe('Số tiền tối đa (VND, số nguyên). Đặt bằng minAmount để lọc đúng một số tiền.'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(20)
-        .optional()
-        .describe('Số giao dịch tối đa trả về (mặc định 5, tối đa 20).'),
+        .describe('VND nguyên; bằng minAmount để lọc đúng một số tiền.'),
+      limit: z.number().int().min(1).max(20).optional().describe('Mặc định 5.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang tra cứu giao dịch...',
@@ -391,7 +385,7 @@ function createGetAccountBalancesTool(deps: FinanceToolDeps): AnyToolDefinition 
   return defineTool({
     name: 'get_account_balances',
     description:
-      'Lấy số dư hiện tại của tất cả tài khoản đang hoạt động cùng tổng số dư và số dư khả dụng (không gồm tài khoản tiết kiệm). Dùng khi người dùng hỏi số dư, tài khoản, còn bao nhiêu tiền.',
+      'Số dư hiện tại của mọi tài khoản, tổng số dư và số dư khả dụng (không gồm tiết kiệm). Dùng khi hỏi số dư, còn bao nhiêu tiền.',
     inputSchema: z.object({}),
     level: 'L0',
     statusMessage: 'Milo đang kiểm tra số dư tài khoản...',
@@ -468,9 +462,9 @@ function createGetBudgetStatusTool(deps: FinanceToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'get_budget_status',
     description:
-      'Xem ngân sách tháng (mặc định tháng hiện tại) cùng mức đã dùng/còn lại/tỷ lệ sử dụng và trạng thái OK/WARNING/OVER. Dùng khi người dùng hỏi ngân sách, hạn mức chi tiêu.',
+      'Ngân sách tháng theo danh mục: đã dùng, còn lại, % và trạng thái OK/WARNING/OVER.',
     inputSchema: z.object({
-      month: monthSchema.optional().describe('Tháng dạng YYYY-MM; bỏ trống để lấy tháng hiện tại.'),
+      month: monthSchema.optional().describe('YYYY-MM; mặc định tháng này.'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang kiểm tra ngân sách...',
@@ -582,12 +576,12 @@ function createComparePeriodsTool(deps: FinanceToolDeps): AnyToolDefinition {
   return defineTool({
     name: 'compare_periods',
     description:
-      'So sánh chi tiêu, thu nhập và thay đổi theo danh mục giữa hai khoảng ngày bao gồm hai đầu. periodA là kỳ hiện tại/gần đây, periodB là kỳ gốc để so sánh (ví dụ tháng này so với tháng trước). Tỷ lệ phần trăm do hệ thống tính chính xác.',
+      'So sánh thu, chi và từng danh mục giữa hai khoảng ngày, có sẵn % thay đổi. A là kỳ này, B là kỳ gốc (ví dụ tháng trước).',
     inputSchema: z.object({
-      periodAFrom: dateOnlySchema.describe('Kỳ A (kỳ này) từ ngày YYYY-MM-DD.'),
-      periodATo: dateOnlySchema.describe('Kỳ A (kỳ này) đến ngày YYYY-MM-DD.'),
-      periodBFrom: dateOnlySchema.describe('Kỳ B (kỳ gốc) từ ngày YYYY-MM-DD.'),
-      periodBTo: dateOnlySchema.describe('Kỳ B (kỳ gốc) đến ngày YYYY-MM-DD.'),
+      periodAFrom: dateOnlySchema.describe('YYYY-MM-DD'),
+      periodATo: dateOnlySchema.describe('YYYY-MM-DD'),
+      periodBFrom: dateOnlySchema.describe('YYYY-MM-DD'),
+      periodBTo: dateOnlySchema.describe('YYYY-MM-DD'),
     }),
     level: 'L0',
     statusMessage: 'Milo đang so sánh hai giai đoạn...',

@@ -185,7 +185,7 @@ export async function fetchCalendarEvents(timeZone: string): Promise<CalendarDat
 }
 
 /**
- * Deterministic holiday suggestions (`GET /events/upcoming-holidays`) — pure
+ * Deterministic holiday suggestions (`GET /events/upcoming-holidays`): pure
  * solar/lunar computation on the server, zero LLM calls.
  */
 export async function fetchUpcomingHolidays(days: number): Promise<UpcomingHolidaysResponse> {

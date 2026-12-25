@@ -89,6 +89,7 @@ const costLineInclude = {
 type EventSummaryRow = Prisma.EventGetPayload<{ include: typeof summaryInclude }>;
 type EventDetailRow = Prisma.EventGetPayload<{ include: typeof detailInclude }>;
 type EventExpenseRow = Prisma.EventExpenseGetPayload<{ include: typeof costLineInclude }>;
+type DbClient = Prisma.TransactionClient;
 
 @Injectable()
 export class EventsService {
@@ -132,7 +133,11 @@ export class EventsService {
     return { data: rows.map((row) => this.summarize(row)) };
   }
 
-  async create(userId: string, input: CreateEventInput): Promise<EventDetailDto> {
+  async create(
+    userId: string,
+    input: CreateEventInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<EventDetailDto> {
     const startMs = Date.parse(input.startAt);
     const endMs = Date.parse(input.endAt);
     if (endMs <= startMs) {
@@ -170,11 +175,11 @@ export class EventsService {
     }
 
     const eventId = randomUUID();
-    await this.prisma.$transaction(async (tx) => {
+    const execute = async (db: DbClient): Promise<EventDetailDto> => {
       for (const [index, line] of lines.entries()) {
         if (line.categoryId) {
           await this.transactions.requireActiveCategory(
-            tx,
+            db,
             userId,
             line.categoryId,
             'EXPENSE',
@@ -182,7 +187,7 @@ export class EventsService {
           );
         }
       }
-      await tx.event.create({
+      await db.event.create({
         data: {
           id: eventId,
           userId,
@@ -199,7 +204,7 @@ export class EventsService {
         },
       });
       if (lines.length > 0) {
-        await tx.eventExpense.createMany({
+        await db.eventExpense.createMany({
           data: lines.map((line) => ({
             id: line.id,
             userId,
@@ -212,16 +217,18 @@ export class EventsService {
           })),
         });
       }
-      await this.activity.log(tx, {
+      await this.activity.log(db, {
         userId,
         action: 'event.created',
         entityType: 'event',
         entityId: eventId,
         summary: `Created event ${input.title}`,
       });
-    });
+      return this.get(userId, eventId, db);
+    };
 
-    return this.get(userId, eventId);
+    if (tx) return execute(tx);
+    return this.prisma.$transaction(execute);
   }
 
   /** Summaries for freshly created events (holiday import), in calendar order. */
@@ -235,8 +242,12 @@ export class EventsService {
     return rows.map((row) => this.summarize(row));
   }
 
-  async get(userId: string, id: string): Promise<EventDetailDto> {
-    const row = await this.prisma.event.findFirst({
+  async get(
+    userId: string,
+    id: string,
+    db: DbClient | PrismaService = this.prisma,
+  ): Promise<EventDetailDto> {
+    const row = await db.event.findFirst({
       where: { id, userId, deletedAt: null },
       include: detailInclude,
     });

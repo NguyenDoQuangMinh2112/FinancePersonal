@@ -49,22 +49,22 @@ export function eventDraftWarningText(
   switch (warning) {
     case 'YEAR_INFERRED':
       return year
-        ? `Chưa ghi rõ năm — đã dùng năm gần nhất: ${year}.`
-        : 'Chưa ghi rõ năm — đã dùng năm gần nhất.';
+        ? `Chưa ghi rõ năm, đã dùng năm gần nhất: ${year}.`
+        : 'Chưa ghi rõ năm, đã dùng năm gần nhất.';
     case 'DATE_UNRESOLVED':
-      return 'Chưa xác định được ngày — hãy chọn ngày.';
+      return 'Chưa xác định được ngày. Hãy chọn ngày.';
     case 'HOLIDAY_DATE_UNRESOLVED':
-      return 'Ngày lễ này chưa có ngày trong danh mục — hãy chọn ngày thủ công.';
+      return 'Ngày lễ này chưa có ngày trong danh mục. Hãy chọn ngày thủ công.';
     case 'DURATION_ASSUMED':
       // Timed drafts get a one-hour slot on the server, all-day drafts one day.
       return allDay
-        ? 'Chưa có giờ kết thúc — tạm tính 1 ngày.'
-        : 'Chưa có giờ kết thúc — tạm tính 1 giờ.';
+        ? 'Chưa có giờ kết thúc, tạm tính 1 ngày.'
+        : 'Chưa có giờ kết thúc, tạm tính 1 giờ.';
     case 'REMINDER_DEFAULTED':
-      return 'Chưa có nhắc nhở — đã đặt mặc định trước 1 ngày.';
+      return 'Chưa có nhắc nhở, đã đặt mặc định trước 1 ngày.';
     case 'LOW_CONFIDENCE':
-      return 'Nội dung chưa rõ — hãy kiểm tra lại.';
+      return 'Nội dung chưa rõ. Hãy kiểm tra lại.';
     case 'TRUNCATED':
-      return 'Nội dung quá dài — đã rút gọn.';
+      return 'Nội dung quá dài, đã rút gọn.';
   }
 }

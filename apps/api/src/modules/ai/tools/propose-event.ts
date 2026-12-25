@@ -39,29 +39,16 @@ export function createProposeEventTool(deps: ProposeEventToolDeps): AnyToolDefin
   return defineTool({
     name: 'propose_event',
     description:
-      'Đề xuất thêm một sự kiện mới vào Lịch & Sự kiện (L2) khi người dùng khai báo sự kiện có ngày cụ thể, ví dụ "sinh nhật người yêu vào ngày 18 tháng 6 2027", "kỷ niệm 14/2", "thêm chuyến đi Đà Lạt 30/4/2027". KHÔNG tự tạo sự kiện: chỉ tạo đề xuất chờ người dùng bấm duyệt. Trước khi đề xuất, hệ thống kiểm tra toàn bộ lịch xem đã có sự kiện trùng ngày + tên tương tự chưa; nếu có sẽ báo lại sự kiện đang có và không tạo trùng. KHÔNG dùng cho câu hỏi liệt kê sự kiện sắp tới (dùng get_upcoming_events).',
+      'Đề xuất MỘT sự kiện mới có ngày cụ thể ("sinh nhật người yêu 18/6/2027", "kỷ niệm 14/2") để người dùng duyệt; tự báo nếu lịch đã có sự kiện trùng. Hỏi sự kiện sắp tới thì dùng get_upcoming_events.',
     inputSchema: z.object({
-      title: z
-        .string()
-        .trim()
-        .min(1)
-        .max(120)
-        .describe('Tên sự kiện, ví dụ "Sinh nhật người yêu".'),
+      title: z.string().trim().min(1).max(120).describe('Ví dụ "Sinh nhật người yêu".'),
       date: z
         .string()
         .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng YYYY-MM-DD')
-        .describe('Ngày diễn ra sự kiện, YYYY-MM-DD (múi giờ người dùng).'),
-      category: eventCategorySchema
-        .optional()
-        .describe(
-          'Loại sự kiện: BIRTHDAY, ANNIVERSARY, TRAVEL, APPOINTMENT, DEADLINE, HOLIDAY, PERSONAL, OTHER.',
-        ),
-      estimatedCost: z
-        .string()
-        .trim()
-        .optional()
-        .describe('Chi phí dự kiến (VND, chuỗi số); bỏ trống = 0.'),
-      notes: z.string().trim().max(2000).optional().describe('Ghi chú thêm (không bắt buộc).'),
+        .describe('YYYY-MM-DD'),
+      category: eventCategorySchema.optional(),
+      estimatedCost: z.string().trim().optional().describe('Chi phí dự kiến, VND, chuỗi số.'),
+      notes: z.string().trim().max(2000).optional(),
     }),
     level: 'L2',
     statusMessage: 'Milo đang kiểm tra lịch và soạn đề xuất sự kiện...',

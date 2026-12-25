@@ -325,7 +325,10 @@ describe('Milo AI agent (e2e)', () => {
       .get(`${API}/ai/conversations`)
       .set(auth(user.token))
       .expect(200);
-    expect((listRes.body as Array<{ id: string }>).map((c) => c.id)).toContain(firstId);
+    // Rules mode has no model to name it, so the first message stands in for the title.
+    expect(listRes.body).toEqual([
+      { id: firstId, title: 'Xin chào', updatedAt: expect.any(String) },
+    ]);
 
     await request(server())
       .delete(`${API}/ai/conversations/${firstId}`)
@@ -897,7 +900,7 @@ describe('Milo AI agent (e2e)', () => {
     expect(limited!.headers['retry-after']).toBeTruthy();
   });
 
-  it('POST /reports/ai-insights caches by dataHash and serves the second call with 0 LLM calls', async () => {
+  it('POST /reports/ai-insights returns deterministic rules output without caching it', async () => {
     const user = await registerUser();
     const account = await createAccountWithId(user.token, '5000000');
     await createExpense(user.token, {
@@ -922,12 +925,15 @@ describe('Milo AI agent (e2e)', () => {
     expect(first.body.highlights.length).toBeGreaterThanOrEqual(3);
     expect(first.body.actionableTips.length).toBeGreaterThanOrEqual(2);
 
+    // E2E forces MILO_LLM_PROVIDER=rules: the deterministic fallback is returned to
+    // the user but never written to ai_insight_cache, so a later call can get real
+    // AI commentary once a provider is available.
     const second = await request(server())
       .post(`${API}/reports/ai-insights`)
       .set(auth(user.token))
       .send({ month })
       .expect(200);
-    expect(second.body.cached).toBe(true);
+    expect(second.body.cached).toBe(false);
     expect(second.body.dataHash).toBe(first.body.dataHash);
     expect(second.body.headline).toBe(first.body.headline);
 
@@ -942,7 +948,7 @@ describe('Milo AI agent (e2e)', () => {
     expect(strangerRes.body.dataHash).not.toBe(first.body.dataHash);
   });
 
-  it('POST /budgets/ai-suggest suggests tidy limits from real spend, never writes a budget', async () => {
+  it('POST /budgets/ai-suggest suggests tidy limits from real spend, never writes a budget or caches rules output', async () => {
     const user = await registerUser();
     const account = await createAccountWithId(user.token, '5000000');
     const categoryId = await firstExpenseCategoryId(user.token);
@@ -980,7 +986,8 @@ describe('Milo AI agent (e2e)', () => {
       .set(auth(user.token))
       .send({ month })
       .expect(200);
-    expect(second.body.cached).toBe(true);
+    expect(second.body.cached).toBe(false);
+    expect(second.body.items[0].suggestedAmount).toBe('3000000.00');
   });
 
   it('POST /shopping-items/:id/ai-evaluate returns a deterministic verdict and isolates users', async () => {

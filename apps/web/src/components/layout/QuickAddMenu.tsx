@@ -1,4 +1,11 @@
-import { CalendarPlus, Plus, Receipt, ShoppingCart, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  CalendarPlus,
+  MessageCircle,
+  Plus,
+  Receipt,
+  ShoppingCart,
+  type LucideIcon,
+} from 'lucide-react';
 import { useNavigate } from 'react-router';
 
 /** Each target page opens its create dialog for `?new=1`. */
@@ -6,7 +13,7 @@ const QUICK_ADD_ITEMS: ReadonlyArray<{ label: string; to: string; Icon: LucideIc
   { label: 'Giao dịch', to: '/transactions?new=1', Icon: Receipt },
   { label: 'Sự kiện', to: '/calendar?new=1', Icon: CalendarPlus },
   { label: 'Mua sắm', to: '/shopping?new=1', Icon: ShoppingCart },
-  { label: 'Hỏi Milo', to: '/assistant', Icon: Sparkles },
+  { label: 'Hỏi Milo', to: '/assistant', Icon: MessageCircle },
 ];
 
 interface QuickAddMenuProps {
@@ -26,7 +33,7 @@ export function QuickAddMenu({ open, onToggle, onClose }: QuickAddMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex size-10 items-center justify-center rounded-full bg-white/85 text-navy-900 shadow-card backdrop-blur-sm transition-colors hover:bg-white"
+        className="flex size-11 items-center justify-center rounded-control border border-border bg-card text-navy-900 transition-colors hover:bg-surface-hover sm:size-10"
       >
         <Plus className="size-[18px]" aria-hidden="true" />
       </button>

@@ -108,7 +108,7 @@ describe('MarkPurchasedDialog (API mode)', () => {
     );
     expect(preview).toHaveTextContent('Số dư “Vietcombank”: 12.000.000đ → 10.000.000đ.');
     expect(
-      await screen.findByText(/đã chi 5\.000\.000đ \/ 6\.000\.000đ \(83,3%\) — còn 1\.000\.000đ\./),
+      await screen.findByText(/đã chi 5\.000\.000đ \/ 6\.000\.000đ \(83,3%\), còn 1\.000\.000đ\./),
     ).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Danh mục chi'), 'cat-2');

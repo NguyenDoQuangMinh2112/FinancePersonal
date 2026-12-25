@@ -74,7 +74,7 @@ describe('component skeleton variants', () => {
     );
   });
 
-  it('keeps skeleton primitives decorative and motion-safe', () => {
+  it('keeps skeleton primitives decorative and static', () => {
     render(
       <>
         <Skeleton className="h-4 w-10" />
@@ -86,7 +86,7 @@ describe('component skeleton variants', () => {
     expect(primitives).toHaveLength(3);
     for (const primitive of primitives) {
       expect(primitive).toHaveAttribute('aria-hidden', 'true');
-      expect(primitive).toHaveClass('bg-skeleton', 'motion-safe:animate-pulse');
+      expect(primitive).toHaveClass('bg-skeleton');
     }
   });
 });

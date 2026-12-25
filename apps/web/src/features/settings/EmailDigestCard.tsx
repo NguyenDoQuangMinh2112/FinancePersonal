@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
-import { Eye, FileChartColumn, RefreshCw, Send } from 'lucide-react';
+import { Eye, RefreshCw, Send } from 'lucide-react';
 import type { EmailDigestFrequency, UpdateEmailDigestPreferencesInput } from '@finmate/contracts';
 import { AlertBanner } from '@/components/ui/alert-banner';
 import { Button } from '@/components/ui/button';
@@ -52,8 +52,7 @@ function testErrorMessage(error: unknown): string {
   if (isCode(error, 'NOTIFICATION_PROVIDER_UNAVAILABLE'))
     return 'Không thể gửi email thử. Vui lòng thử lại sau.';
   if (isCode(error, 'NOTIFICATION_CHANNEL_UNAVAILABLE')) return 'Kênh email hiện chưa khả dụng.';
-  if (isCode(error, 'RATE_LIMITED'))
-    return 'Bạn thao tác quá nhanh — vui lòng thử lại sau ít phút.';
+  if (isCode(error, 'RATE_LIMITED')) return 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.';
   return getApiErrorMessage(error, 'Không thể gửi email thử. Vui lòng thử lại sau.');
 }
 
@@ -73,7 +72,7 @@ function DigestPreviewDialog({
   return (
     <Modal
       title="Xem trước email báo cáo"
-      description="Email chỉ gồm kỳ báo cáo và liên kết mở FinMate — không có số liệu tài chính."
+      description="Email chỉ gồm kỳ báo cáo và liên kết mở FinMate, không có số liệu tài chính."
       size="lg"
       onClose={onClose}
     >
@@ -94,10 +93,10 @@ function DigestPreviewDialog({
             sandbox=""
             referrerPolicy="no-referrer"
             srcDoc={preview.data.html}
-            className="h-[420px] w-full rounded-inner border border-border bg-white"
+            className="h-[420px] w-full rounded-inner border border-border bg-card"
           />
           <details>
-            <summary className="cursor-pointer text-[12.5px] font-semibold text-primary">
+            <summary className="cursor-pointer py-3 text-[12.5px] font-semibold text-primary">
               Bản văn bản thuần
             </summary>
             <pre className="mt-2 whitespace-pre-wrap break-words rounded-inner bg-surface-subtle p-3 font-sans text-[12px] leading-5 text-navy-900">
@@ -136,7 +135,7 @@ function DigestHistory({ timeZone }: { timeZone: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      'rounded-pill px-2 py-0.5 text-[10.5px] font-semibold',
+                      'rounded-control px-2 py-0.5 text-[11px] font-semibold',
                       DELIVERY_STATUS_TONES[row.status],
                     )}
                   >
@@ -177,7 +176,7 @@ interface EmailDigestCardProps {
 
 /**
  * “Báo cáo qua email” (Milo Email Digest, API §16.5): an opt-in monthly/weekly email saying the
- * report is ready — period + link only, never figures. Saved per change, never optimistically.
+ * report is ready (period + link only, never figures). Saved per change, never optimistically.
  */
 export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
   const digest = useEmailDigestPreferences();
@@ -231,35 +230,30 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
 
   const header = (action?: ReactNode, badge?: ReactNode, helper?: string) => (
     <div className="flex items-start justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-info-bg text-primary"
-          aria-hidden="true"
-        >
-          <FileChartColumn className="size-[18px]" strokeWidth={2} />
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id="email-digest-heading"
-              className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
-            >
-              Báo cáo qua email
-            </h2>
-            {/* The digest needs only this switch, not the Email channel switch (email-digest.service). */}
-            <InfoTooltip label="Giải thích: Báo cáo qua email" className="-ml-1">
-              Bật riêng với kênh Email ở trên: kênh Email gửi nhắc nhở, còn mục này gửi email báo
-              cáo định kỳ. Nếu đến giờ gửi mà đang trong giờ yên tĩnh, email sẽ được gửi sau khi hết
-              giờ yên tĩnh.
-            </InfoTooltip>
-            {badge}
-          </div>
-          {helper ? (
-            <p id="email-digest-helper" className="text-[12px] leading-4 text-text-secondary">
-              {helper}
-            </p>
-          ) : null}
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2
+            id="email-digest-heading"
+            className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
+          >
+            Báo cáo qua email
+          </h2>
+          {/* The digest needs only this switch, not the Email channel switch (email-digest.service). */}
+          <InfoTooltip label="Giải thích: Báo cáo qua email" className="-ml-1">
+            Bật riêng với kênh Email ở trên: kênh Email gửi nhắc nhở, còn mục này gửi email báo cáo
+            định kỳ. Nếu đến giờ gửi mà đang trong giờ yên tĩnh, email sẽ được gửi sau khi hết giờ
+            yên tĩnh.
+          </InfoTooltip>
+          {badge}
         </div>
+        {helper ? (
+          <p
+            id="email-digest-helper"
+            className="mt-0.5 text-[12.5px] leading-5 text-text-secondary"
+          >
+            {helper}
+          </p>
+        ) : null}
       </div>
       {action}
     </div>
@@ -269,7 +263,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
     id: EMAIL_DIGEST_ANCHOR,
     ref: sectionRef,
     'aria-labelledby': 'email-digest-heading',
-    className: 'scroll-mt-24 rounded-card border border-border bg-card p-4 shadow-card sm:p-6',
+    className: 'scroll-mt-24 rounded-card border border-border bg-card p-4 sm:p-6',
   };
 
   if (digest.isPending) {
@@ -330,14 +324,14 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
         />,
         <span
           className={cn(
-            'rounded-pill px-2 py-0.5 text-[10.5px] font-semibold',
+            'rounded-control px-2 py-0.5 text-[11px] font-semibold',
             available ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text',
           )}
         >
           {available ? 'Khả dụng' : 'Chưa khả dụng'}
         </span>,
         available
-          ? 'Email báo bạn biết báo cáo mới đã sẵn sàng, kèm liên kết mở FinMate — không chứa số tiền hay chi tiết giao dịch.'
+          ? 'Email báo bạn biết báo cáo mới đã sẵn sàng, kèm liên kết mở FinMate, không chứa số tiền hay chi tiết giao dịch.'
           : 'Kênh email chưa được máy chủ bật.',
       )}
 
@@ -351,7 +345,10 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
         <legend className="text-[12.5px] font-semibold text-navy-950">Tần suất</legend>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
           {FREQUENCIES.map((option) => (
-            <label key={option.value} className="flex min-h-9 items-center gap-2 text-[13px]">
+            <label
+              key={option.value}
+              className="flex min-h-11 items-center gap-2 text-[13px] lg:min-h-9"
+            >
               <input
                 type="radio"
                 name="email-digest-frequency"
@@ -363,7 +360,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
                     `Đã chuyển sang báo cáo ${option.label.toLowerCase()}.`,
                   )
                 }
-                className="size-4 shrink-0 accent-[var(--blue-500)]"
+                className="size-4 shrink-0 accent-primary"
               />
               {option.label}
             </label>
@@ -397,9 +394,11 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
         {timeValid ? `Theo múi giờ ${timezone}.` : 'Vui lòng nhập giờ theo định dạng HH:mm.'}
       </p>
 
-      <div className="mt-4 rounded-inner border border-border p-3">
-        <p className="text-[12px] text-text-secondary">Gửi tới</p>
-        <p className="mt-0.5 truncate text-[13px] font-semibold text-navy-950">{recipientEmail}</p>
+      <div className="mt-4 border-t border-border pt-4">
+        <div className="flex items-baseline gap-1.5">
+          <p className="shrink-0 text-[12px] text-text-secondary">Gửi tới</p>
+          <p className="truncate text-[13px] font-semibold text-navy-950">{recipientEmail}</p>
+        </div>
         <p className="mt-1 text-[12px] text-text-secondary">
           Luôn là email tài khoản của bạn.{' '}
           {enabled
@@ -410,7 +409,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
         </p>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
           <Eye className="size-4" aria-hidden="true" />
           Xem trước

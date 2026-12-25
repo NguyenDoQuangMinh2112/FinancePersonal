@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { ApiError, getApiErrorMessage } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 import { formatDayMonthVi, weekdayShortVi } from '../date-utils';
 import {
   fetchHolidayCatalog,
@@ -57,7 +58,7 @@ function writeDismissed(dismissed: boolean) {
   }
 }
 
-/** Label for the catalog's own lunar/solar date — never computed here. */
+/** Label for the catalog's own lunar/solar date, never computed here. */
 function holidayNote(holiday: HolidayDto): string {
   const lunar = holiday.lunarDate;
   if (!lunar) {
@@ -194,22 +195,15 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
       <p className="mt-3 text-[12px] text-text-secondary">Không có danh mục ngày lễ cho năm này.</p>
     );
   } else if (notAdded.length === 0) {
-    content = (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-success/25 bg-success-bg px-3 py-2.5">
-        <p className="text-[12px] font-medium text-success-text">
-          Bạn đã thêm tất cả ngày lễ năm {year}.
-        </p>
-        <Button type="button" size="sm" variant="secondary" onClick={() => setCardDismissed(true)}>
-          Đóng
-        </Button>
-      </div>
-    );
+    // Complete year: the header line below says it all.
+    content = null;
   } else {
     content = (
       <>
         <p className="mt-2 text-[12px] leading-5 text-text-secondary">
-          Đánh dấu ngày lễ muốn thêm rồi bấm “Thêm ngày lễ đã chọn”: mỗi ngày lễ thành một sự kiện
-          cả ngày trong lịch, không bị thêm trùng.
+          Milo tự thêm ngày lễ trong một năm tới vào lịch. Ở đây bạn thêm lại ngày lễ đã xoá, đã qua
+          hoặc xa hơn: đánh dấu rồi bấm “Thêm ngày lễ đã chọn”, mỗi ngày lễ thành một sự kiện cả
+          ngày, không bị thêm trùng.
         </p>
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           {GROUPS.map((group) => {
@@ -218,20 +212,17 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
             const headingId = `${idPrefix}-${group.kind}`;
             return (
               <section key={group.kind} aria-labelledby={headingId}>
-                <h3
-                  id={headingId}
-                  className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-tertiary"
-                >
+                <h3 id={headingId} className="text-[13px] font-semibold text-navy-950">
                   {group.label}
                 </h3>
                 {group.helper ? (
-                  <p className="text-[11px] leading-4 text-text-secondary">{group.helper}</p>
+                  <p className="text-[12px] leading-4 text-text-secondary">{group.helper}</p>
                 ) : null}
-                <ul className="mt-2 divide-y divide-border rounded-inner border border-border">
+                <ul className="mt-2 divide-y divide-border border-y border-border">
                   {rows.map((holiday) => {
                     const inputId = `${idPrefix}-${holiday.key}`;
                     return (
-                      <li key={holiday.key} className="flex items-start gap-3 px-3 py-2.5">
+                      <li key={holiday.key} className="flex items-start gap-3 px-1 py-2.5">
                         <input
                           id={inputId}
                           type="checkbox"
@@ -257,12 +248,12 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           {holiday.isOfficialDayOff ? (
-                            <span className="rounded-pill border border-[#f4d5bd] bg-[#fff6ea] px-2 py-0.5 text-[10.5px] font-semibold text-[#a55a08]">
+                            <span className="rounded-control bg-info-bg px-2 py-0.5 text-[11px] font-semibold text-info-text">
                               Nghỉ lễ
                             </span>
                           ) : null}
                           {holiday.alreadyAdded ? (
-                            <span className="rounded-pill border border-success/25 bg-success-bg px-2 py-0.5 text-[10.5px] font-semibold text-success-text">
+                            <span className="rounded-control bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success-text">
                               Đã thêm
                             </span>
                           ) : null}
@@ -270,7 +261,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
                             <Link
                               to={`/events/${holiday.eventId}`}
                               aria-label={`Xem sự kiện ${holiday.name}`}
-                              className="text-[11.5px] font-semibold text-primary hover:underline"
+                              className="inline-flex min-h-11 items-center text-[12px] font-semibold text-primary hover:underline lg:min-h-0"
                             >
                               Xem sự kiện
                             </Link>
@@ -336,25 +327,34 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
   return (
     <section
       aria-labelledby={`${idPrefix}-heading`}
-      className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5"
+      className={cn(
+        'rounded-card border border-border bg-card px-4 sm:px-5',
+        content ? 'py-4 sm:py-5' : 'py-2',
+      )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className={cn('flex justify-between gap-3', content ? 'items-start' : 'items-center')}>
+        <div className={cn(!content && 'sm:flex sm:items-baseline sm:gap-3')}>
           <h2
             id={`${idPrefix}-heading`}
             className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
             Ngày lễ Việt Nam
           </h2>
-          <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
-            Danh mục ngày lễ Việt Nam · Năm {year}
-          </p>
+          {content ? (
+            <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
+              Danh mục ngày lễ Việt Nam · Năm {year}
+            </p>
+          ) : (
+            <p className="text-[12px] font-medium text-success-text">
+              Lịch của bạn đã có đủ ngày lễ năm {year}.
+            </p>
+          )}
         </div>
         <button
           type="button"
           aria-label="Ẩn thẻ Ngày lễ Việt Nam"
           onClick={() => setCardDismissed(true)}
-          className="flex size-9 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950"
+          className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
         >
           <X className="size-[18px]" aria-hidden="true" />
         </button>

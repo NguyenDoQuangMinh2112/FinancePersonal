@@ -54,6 +54,7 @@ function makeRegistry() {
     unused,
     unused,
     recurring,
+    unused,
   );
   return { registry, prisma, transactions, events };
 }

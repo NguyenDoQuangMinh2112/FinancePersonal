@@ -13,15 +13,12 @@ import { getAuthErrorDisplay, type AuthErrorDisplay } from './errors';
 import { loginSchema, type LoginFormValues } from './login-schema';
 import { resolveReturnTo } from './return-to';
 
-const FIELD_CLASS =
-  'h-12 rounded-[14px] border-[#dfe4f3] bg-[#f8f9ff] pl-11 pr-4 text-sm text-navy-950 shadow-none placeholder:text-[#8a94ae] focus-visible:border-primary focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-[rgba(79,125,243,0.18)] lg:h-12';
+const FIELD_CLASS = 'h-12 pl-11 pr-4 lg:h-12';
 const FIELD_ICON_CLASS =
-  'pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-[#7d88aa]';
+  'pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-text-tertiary';
 
 /**
- * Login screen — docs/DESIGN_SYSTEM.md §9.16 with the supplied visual
- * reference: sunrise valley backdrop, brand/feature overlay and floating auth
- * card. Personal auth only (no invite or join entry); success goes to
+ * Login screen - personal auth only (no invite or join entry); success goes to
  * `returnTo` or `/dashboard`.
  */
 export function LoginPage() {
@@ -128,7 +125,7 @@ export function LoginPage() {
                 aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-pressed={showPassword}
                 aria-controls="login-password"
-                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-[#7d88aa] transition-colors hover:text-navy-900"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-control text-text-tertiary transition-colors hover:text-navy-900"
               >
                 {showPassword ? (
                   <EyeOff className="size-[18px]" aria-hidden="true" />
@@ -143,7 +140,7 @@ export function LoginPage() {
         <div className="flex items-center justify-between gap-3 pt-0.5">
           <label
             htmlFor="login-remember"
-            className="flex cursor-pointer items-center gap-2 text-[13px] font-medium leading-5 text-text-secondary select-none"
+            className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] font-medium leading-5 text-text-secondary select-none"
           >
             <input
               id="login-remember"
@@ -151,14 +148,14 @@ export function LoginPage() {
               checked={remember}
               onChange={(event) => setRemember(event.target.checked)}
               disabled={isSubmitting}
-              className="size-4 shrink-0 cursor-pointer rounded-[5px] border border-[#cbd3e8] accent-primary"
+              className="size-4 shrink-0 cursor-pointer rounded-checkbox border border-input accent-primary"
             />
             Ghi nhớ đăng nhập
           </label>
           <button
             type="button"
             onClick={() => setRecoveryHint(true)}
-            className="text-[13px] font-semibold leading-5 text-primary underline-offset-4 transition-colors hover:text-blue-600 hover:underline"
+            className="inline-flex min-h-11 items-center text-[13px] font-semibold leading-5 text-primary underline-offset-4 transition-colors hover:text-primary-hover hover:underline lg:min-h-8"
           >
             Quên mật khẩu?
           </button>
@@ -170,13 +167,7 @@ export function LoginPage() {
           </AlertBanner>
         ) : null}
 
-        <Button
-          type="submit"
-          variant="brand"
-          size="lg"
-          className="h-12 w-full rounded-[14px] text-[15px] font-bold"
-          disabled={isSubmitting}
-        >
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? (
             <>
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />

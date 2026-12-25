@@ -211,7 +211,7 @@ describe('Accounts page', () => {
     await user.type(within(dialog).getByLabelText(/Tên tài khoản/), 'MoMo');
     await user.selectOptions(within(dialog).getByLabelText('Loại tài khoản'), 'E_WALLET');
     await user.type(within(dialog).getByLabelText('Số dư ban đầu'), '200000');
-    await user.click(within(dialog).getByRole('radio', { name: 'Tím' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Xanh dương' }));
     await user.click(within(dialog).getByRole('button', { name: 'Lưu tài khoản' }));
 
     expect(await screen.findByText('Đã thêm tài khoản.')).toBeInTheDocument();
@@ -219,7 +219,7 @@ describe('Accounts page', () => {
       name: 'MoMo',
       type: 'E_WALLET',
       openingBalance: '200000.00',
-      color: '#7C5CF0',
+      color: '#3E6BE0',
       notes: null,
     });
   });
@@ -310,6 +310,19 @@ describe('Accounts page', () => {
     expect(within(dialog).getByText('Sau khi lưu').parentElement).toHaveTextContent(
       'Số dư hiện tại của Vietcombank sẽ là 16.000.000đ (hiện có 15.000.000đ)',
     );
+  });
+
+  it('keeps a saved colour that is no longer in the palette selectable', async () => {
+    stubApi((method, url, body) =>
+      method === 'GET' && url.pathname === '/api/v1/accounts'
+        ? json({ ...LIST, data: [{ ...BANK, color: '#7C5CF0' }] })
+        : listOnly(method, url, body),
+    );
+    const user = userEvent.setup();
+    renderApp('/accounts');
+
+    await user.click(await screen.findByRole('button', { name: 'Sửa tài khoản Vietcombank' }));
+    expect(screen.getByRole('radio', { name: 'Màu đang dùng' })).toBeChecked();
   });
 
   it('suggests archiving when the API refuses to delete a used account', async () => {

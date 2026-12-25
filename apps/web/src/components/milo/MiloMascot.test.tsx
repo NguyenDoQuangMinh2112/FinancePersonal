@@ -26,28 +26,20 @@ describe('MILO_IMAGES', () => {
 });
 
 describe('MiloMascot', () => {
-  it.each(MILO_MOODS)('renders the %s mood image with its animation class', (mood) => {
+  it.each(MILO_MOODS)('renders the %s mood image', (mood) => {
     const { container } = render(<MiloMascot mood={mood} />);
     const image = screen.getByRole('img', { name: MILO_ALT_TEXT[mood] });
 
     expect(image).toHaveAttribute('src', MILO_IMAGES[mood]);
-    expect(image).toHaveClass(`milo-mood-${mood}`);
     expect(container.querySelector('[data-milo-mood]')).toHaveAttribute('data-milo-mood', mood);
   });
 
-  it('omits the animation class when animate is false', () => {
-    render(<MiloMascot mood="thinking" animate={false} />);
-
-    const image = screen.getByRole('img', { name: 'Milo đang suy nghĩ' });
-    expect(image).not.toHaveClass('milo-mood-thinking');
-    expect(image).toHaveClass('milo-mascot__image');
-  });
-
-  it('applies size and smooth hover zoom classes to the outer figure', () => {
+  it('sizes the figure and keeps it still on hover', () => {
     const { container } = render(<MiloMascot mood="happy" size="xl" />);
     const figure = container.querySelector('[data-slot="milo-figure"]');
 
-    expect(figure).toHaveClass('size-44', 'hover:scale-105', 'transition-transform');
+    expect(figure).toHaveClass('size-44');
+    expect(figure).not.toHaveClass('hover:scale-105');
   });
 
   it('renders a CoupleOS speech bubble only when copy is provided', () => {
@@ -59,7 +51,7 @@ describe('MiloMascot', () => {
     const bubble = container.querySelector('[data-slot="milo-speech-bubble"]');
 
     expect(bubble).toHaveTextContent('Cẩn thận nhé!');
-    expect(bubble).toHaveClass('bg-[#FFF8EC]', 'text-[#172541]', 'border-[#72CDB1]');
+    expect(bubble).toHaveClass('bg-surface-subtle', 'text-navy-950');
   });
 
   it('formats multi-line markdown-style copy into readable bullets and bold text', () => {
