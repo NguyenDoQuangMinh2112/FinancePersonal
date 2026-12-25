@@ -141,6 +141,8 @@ password_hash    TEXT NN                     -- Argon2id
 display_name     VARCHAR(100) NN
 timezone         VARCHAR(64) NN DEFAULT 'Asia/Ho_Chi_Minh'
 locale           VARCHAR(10) NN DEFAULT 'vi' -- Vietnamese UI in v1
+theme_mode       VARCHAR(16) NN DEFAULT 'system' -- light | dark | system
+accent_color     VARCHAR(16) NN DEFAULT 'blue'   -- ACCENT_COLORS in packages/contracts
 created_at       TIMESTAMPTZ NN DEFAULT now()
 updated_at       TIMESTAMPTZ NN
 deleted_at       TIMESTAMPTZ NULL            -- reserved; not used in v1

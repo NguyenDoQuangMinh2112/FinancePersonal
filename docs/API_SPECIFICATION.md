@@ -171,6 +171,7 @@ and sets a new `finmate_rt` cookie. Reuse of a revoked/rotated token → `401 RE
     "displayName": "Alex",
     "timezone": "Asia/Ho_Chi_Minh",
     "locale": "vi",
+    "appearance": { "mode": "system", "accent": "blue" },
     "createdAt": "2026-12-18T08:00:00.000Z",
     "updatedAt": "2026-12-18T08:00:00.000Z"
   }
@@ -181,9 +182,10 @@ No membership, group or permission object is returned. This endpoint is the app 
 
 ### `PATCH /users/me` (auth)
 
-Body: any of `{ "displayName"?, "timezone"? (IANA), "locale"? }` → `200` user (same shape as `/auth/me`).
+Body: any of `{ "displayName"?, "timezone"? (IANA), "locale"?, "appearance"? }` → `200` user (same shape as `/auth/me`).
 
 - `displayName` 1–50 chars; `timezone` must be a valid IANA name; `locale` ∈ `vi | en` (default `vi`).
+- `appearance` is `{ mode, accent }`, both required: `mode` ∈ `light | dark | system`, `accent` ∈ `blue | indigo | teal | plum | pink | graphite`.
 - Email change and account deletion are out of v1. Changing `timezone` affects future date bucketing only; stored dates are never rewritten.
 
 ### `POST /auth/change-password` (auth)

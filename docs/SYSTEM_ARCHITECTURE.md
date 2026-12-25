@@ -1020,7 +1020,7 @@ Compose project name: **`finmate`**; services: **`db`**, **`api`**, **`web`**. D
 
 | Service | Image / build                                            | Ports                                          | Notes                                                                                                                                     |
 | ------- | -------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `db`    | `postgres:16-alpine`                                     | internal 5432 (optional host bind 5432 in dev) | Volume `finmate_pgdata`; healthcheck `pg_isready`; UTF-8; timezone UTC                                                                     |
+| `db`    | `docker/db` (`postgres:16-alpine` + pgvector)            | internal 5432 (optional host bind 5432 in dev) | Volume `finmate_pgdata`; healthcheck `pg_isready`; UTF-8; timezone UTC                                                                     |
 | `api`   | `apps/api/Dockerfile` (multi-stage Node 22 → runtime)    | internal 3000                                  | Depends on `db` healthy; entrypoint runs `prisma migrate deploy` then `node dist/main.js`; volume `uploads:/app/uploads`; runs schedulers |
 | `web`   | `apps/web/Dockerfile` (Node build → `nginx:1.27-alpine`) | `${WEB_PORT:-8080}:80`                         | Serves built SPA with fallback to `index.html`; proxies `/api/` to `api:3000`; security headers; gzip/brotli static assets                |
 

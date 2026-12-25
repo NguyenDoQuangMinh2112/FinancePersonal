@@ -297,6 +297,11 @@ chúng vào bản build của web.
 | `SCHEDULER_INTERVAL_MINUTES` | `20`                                                                          | Phải là ước của 60: 15, 20 hoặc 30 (mục 2.4)                                  |
 | `LOG_LEVEL`                  | `info`                                                                        |                                                             |
 | `GROQ_CLOUD_API_KEY`         | Key Groq                                                                      | Tuỳ chọn. Để trống thì Milo chỉ dùng `rules`.               |
+| `CLOUDFLARE_API_TOKEN`       | Token chỉ có quyền **Workers AI**                                             | Tuỳ chọn, phải đi cùng `CLOUDFLARE_ACCOUNT_ID`. Xem mục 4.2. |
+| `CLOUDFLARE_ACCOUNT_ID`      | Account ID trên Cloudflare                                                    | Tuỳ chọn.                                                   |
+| `MISTRAL_API_KEY`            | Key Mistral                                                                   | Tuỳ chọn. Đọc mục 4.2 **trước khi** đặt.                    |
+| `REQUESTY_API_KEY`           | Key Requesty                                                                  | Tuỳ chọn. Đặt tiêu đề cho cuộc trò chuyện với Milo. Requesty lưu nội dung gửi đi 30 ngày; Milo chỉ gửi tin nhắn của bạn, đã ẩn số tiền. |
+| `LLM_FALLBACK_ORDER`         | Để trống                                                                      | Mặc định `groq,cloudflare,mistral,gemini,openrouter,rules`. |
 | `MILO_LLM_PROVIDER`          | `auto`                                                                        |                                                             |
 | Web Push, Email              | Xem bước 5                                                                    |                                                             |
 
@@ -311,14 +316,44 @@ Những biến **không** đặt:
 - `NODE_ENV`: Dockerfile đã đặt `production`.
 - `UPLOAD_DIR`: mặc định là `/app/uploads`.
 - `GEMINI_API_KEY`, `OPENROUTER_API_KEY`: gói miễn phí của hai bên này có thể dùng nội dung prompt để
-  cải thiện mô hình, mà prompt thì chứa dữ liệu chi tiêu của bạn. Để trống thì Milo chạy theo thứ tự
-  Groq rồi đến `rules`.
+  cải thiện mô hình, mà prompt thì chứa dữ liệu chi tiêu của bạn. Provider không có key sẽ được bỏ qua.
 - `ZALO_*`: tính năng này chưa hoạt động.
 - `AGENT_*`, `TRANSCRIPTION_PROVIDER`: Milo không dùng các biến này.
 - `SEED_DEMO_DATA`.
 
 Nếu sau này code cần thêm biến mới, hãy thêm biến đó trên Render **trước** khi push. API kiểm tra env
 lúc khởi động và sẽ dừng nếu thiếu biến hoặc biến sai.
+
+### 4.2 Cloudflare Workers AI, Mistral và pgvector
+
+**Cloudflare Workers AI** (LLM dự phòng và embeddings cho phần "Ghi nhớ" của Milo):
+
+- Tạo token ở **My Profile → API Tokens**, chỉ cấp quyền **Workers AI**. Đừng dùng lại token deploy
+  của Pages. Cần đủ cả token và Account ID, thiếu một trong hai thì Milo bỏ qua Cloudflare.
+- Gói Free có 10.000 neuron/ngày, tính lại lúc 00:00 UTC (7:00 sáng giờ Việt Nam). Hết hạn mức thì
+  Milo tự bỏ qua Cloudflare đến giờ đó.
+- Milo gọi thẳng REST API. **Không** đặt nó sau AI Gateway có bật logging hoặc caching, vì khi đó prompt
+  sẽ được lưu lại và không còn Zero Data Retention.
+
+**Mistral**, làm theo đúng thứ tự:
+
+1. Vào [admin.mistral.ai](https://admin.mistral.ai) → **Privacy** → **Anonymous improvement data** và
+   **tắt** công tắc. Công tắc của Vibe là mục khác, tắt nó không có tác dụng với API.
+2. Sau đó mới đặt `MISTRAL_API_KEY` trên Render.
+
+Theo trang hạn mức của Mistral (đọc ngày 24/12/2026), Free mode không gồm lượt gọi API: key chưa có gói
+trả phí hoặc credit sẽ nhận lỗi HTTP 402. Khi đó Milo bỏ qua Mistral và thử lại sau 5 phút, không ảnh
+hưởng người dùng. `MISTRAL_API_KEY` chỉ dùng cho chat, không nối vào Mistral OCR.
+
+**pgvector**: migration `20261224010000_add_ai_memories` chạy `CREATE EXTENSION vector`. Neon có sẵn
+extension này nên không phải làm gì thêm. Nếu dùng Postgres ở nơi khác, server phải cài pgvector, không
+thì migration lỗi và API không khởi động. Ở máy dev, `pnpm db:up` tự build image `docker/db`; volume dữ
+liệu cũ vẫn dùng được.
+
+Tạo extension cần quyền superuser (Neon cho phép role mặc định của project). Nếu migration báo
+`permission denied to create extension "vector"`, hãy chạy một lần bằng role superuser
+`CREATE EXTENSION vector;` trong đúng database đó, rồi
+`prisma migrate resolve --rolled-back 20261224010000_add_ai_memories` và chạy lại migration.
 
 ---
 
@@ -506,7 +541,8 @@ jobs:
   - `BACKUP_PASSPHRASE`: một mật khẩu dài. Lưu nó ở một nơi khác ngoài GitHub, vì mất mật khẩu này là
     không giải mã được backup.
 - Bắt buộc phải mã hoá: với repo public, bất kỳ ai đăng nhập GitHub cũng tải được artifact.
-- Nếu Neon không chạy Postgres 16, đổi `postgres:16-alpine` cho khớp version.
+- Nếu Neon không chạy Postgres 16, đổi `postgres:16-alpine` cho khớp version. Image này không cần có
+  pgvector: `pg_dump`/`pg_restore` chỉ là phía client. Database **đích** thì phải có extension `vector`.
 - Mỗi lần backup đánh thức Neon khoảng 5 phút, tức khoảng 0,02 CU-giờ, không đáng kể.
 - Lịch `schedule` có thể chạy trễ, và với repo public sẽ tự tắt sau 60 ngày repo không có hoạt động.
   Thỉnh thoảng hãy xem tab Actions.
@@ -566,7 +602,7 @@ Nếu Neon tốn hơn 3,2 CU-giờ/ngày, kiểm tra lần lượt:
 | Render restart bất kỳ lúc nào                      | Mất khoảng 1 phút, mất file đính kèm, một nhịp scheduler bị trễ                            | Mục 2.5                                                                                        |
 | Nhắc lịch và Email Digest trễ tới một chu kỳ        | Với chu kỳ 20 phút, lời nhắc "15 phút trước" có thể tới sau giờ bắt đầu                     | Chọn chu kỳ 15 phút nếu cần đúng giờ hơn                                                       |
 | Ai có URL cũng đăng ký được tài khoản              | Người lạ dùng hết hạn mức LLM, CU-giờ và email                                             | Đăng ký chỉ được 5 lần/giờ. Sau khi tạo xong tài khoản của bạn, có thể thêm cờ tắt đăng ký (code chưa có). |
-| Dữ liệu chi tiêu đi qua LLM miễn phí               | Prompt chứa dữ liệu cá nhân                                                                | Chỉ dùng Groq. Để trống Gemini và OpenRouter.                                                  |
+| Dữ liệu chi tiêu đi qua LLM miễn phí               | Prompt chứa dữ liệu cá nhân                                                                | Chỉ dùng Groq và Cloudflare Workers AI. Để trống Gemini và OpenRouter; Mistral xem mục 4.2.    |
 | Điều khoản gói Free thay đổi                       | Có thể phải chuyển nhà cung cấp                                                            | Kiểm tra định kỳ và giữ backup (mục 11)                                                        |
 
 ---
