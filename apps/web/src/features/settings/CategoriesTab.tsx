@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -111,7 +112,7 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
         : updateCategory(payload.id, payload.input),
     onSuccess: (_data, variables) => {
       invalidateCategoryConsumers(queryClient);
-      onNotify(variables.mode === 'create' ? 'Đã thêm danh mục.' : 'Đã cập nhật danh mục.');
+      onNotify(variables.mode === 'create' ? tr('Đã thêm danh mục.') : tr('Đã cập nhật danh mục.'));
       onClose();
     },
   });
@@ -124,15 +125,15 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
     const nextErrors: CategoryFormErrors = {};
 
     if (!trimmedName) {
-      nextErrors.name = 'Vui lòng nhập tên danh mục.';
+      nextErrors.name = tr('Vui lòng nhập tên danh mục.');
     } else if (trimmedName.length > 40) {
-      nextErrors.name = 'Tên danh mục không được vượt quá 40 ký tự.';
+      nextErrors.name = tr('Tên danh mục không được vượt quá 40 ký tự.');
     }
     if (trimmedIcon.length > 40) {
-      nextErrors.icon = 'Biểu tượng không được vượt quá 40 ký tự.';
+      nextErrors.icon = tr('Biểu tượng không được vượt quá 40 ký tự.');
     }
     if (trimmedColor && !COLOR_PATTERN.test(trimmedColor)) {
-      nextErrors.color = 'Màu phải có dạng #RRGGBB (ví dụ #4F7DF3).';
+      nextErrors.color = tr('Màu phải có dạng #RRGGBB (ví dụ #4F7DF3).');
     }
 
     setErrors(nextErrors);
@@ -162,7 +163,7 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
         });
       }
     } catch (error) {
-      setServerError(getApiErrorMessage(error, 'Không thể lưu danh mục. Vui lòng thử lại.'));
+      setServerError(getApiErrorMessage(error, tr('Không thể lưu danh mục. Vui lòng thử lại.')));
     }
   };
 
@@ -170,8 +171,8 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
 
   return (
     <Modal
-      title={isEdit ? 'Sửa danh mục' : 'Thêm danh mục'}
-      description="Danh mục giúp phân loại giao dịch thu và chi."
+      title={isEdit ? tr('Sửa danh mục') : tr('Thêm danh mục')}
+      description={tr('Danh mục giúp phân loại giao dịch thu và chi.')}
       onClose={onClose}
     >
       <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-4">
@@ -183,12 +184,14 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
 
         <FormField
           id="category-kind"
-          label="Loại danh mục"
+          label={tr('Loại danh mục')}
           required
           hint={
             isEdit
-              ? 'Không thể đổi loại danh mục sau khi tạo.'
-              : 'Chi tiêu cho khoản tiền ra (dùng được khi lập ngân sách), Thu nhập cho khoản tiền vào.'
+              ? tr('Không thể đổi loại danh mục sau khi tạo.')
+              : tr(
+                  'Chi tiêu cho khoản tiền ra (dùng được khi lập ngân sách), Thu nhập cho khoản tiền vào.',
+                )
           }
         >
           {(field) => (
@@ -200,17 +203,19 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
                 setKind(event.target.value as CategoryKind);
               }}
             >
-              <option value="EXPENSE">Chi tiêu</option>
-              <option value="INCOME">Thu nhập</option>
+              <option value="EXPENSE">{tr('Chi tiêu')}</option>
+              <option value="INCOME">{tr('Thu nhập')}</option>
             </Select>
           )}
         </FormField>
 
         <FormField
           id="category-name"
-          label="Tên danh mục"
+          label={tr('Tên danh mục')}
           required
-          hint="Hiện khi bạn chọn danh mục cho giao dịch và trong báo cáo; không trùng tên danh mục cùng loại."
+          hint={tr(
+            'Hiện khi bạn chọn danh mục cho giao dịch và trong báo cáo; không trùng tên danh mục cùng loại.',
+          )}
           error={errors.name}
         >
           {(field) => (
@@ -220,7 +225,7 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
               onChange={(event) => {
                 setName(event.target.value);
               }}
-              placeholder="Ví dụ: Ăn uống"
+              placeholder={tr('Ví dụ: Ăn uống')}
               autoFocus
             />
           )}
@@ -229,8 +234,10 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="category-icon"
-            label="Biểu tượng (tuỳ chọn)"
-            hint="Một emoji hiện cạnh tên danh mục; ô bên trái là bản xem trước. Danh mục mặc định dùng biểu tượng có sẵn như “utensils”."
+            label={tr('Biểu tượng (tuỳ chọn)')}
+            hint={tr(
+              'Một emoji hiện cạnh tên danh mục; ô bên trái là bản xem trước. Danh mục mặc định dùng biểu tượng có sẵn như “utensils”.',
+            )}
             error={errors.icon}
           >
             {(field) => (
@@ -242,7 +249,7 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
                   onChange={(event) => {
                     setIcon(event.target.value);
                   }}
-                  placeholder="Ví dụ: 🍔"
+                  placeholder={tr('Ví dụ: 🍔')}
                 />
               </div>
             )}
@@ -250,8 +257,8 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
 
           <FormField
             id="category-color"
-            label="Màu (tuỳ chọn)"
-            hint="Mã màu dạng #RRGGBB, tô chấm màu của danh mục trong Ngân sách và Báo cáo."
+            label={tr('Màu (tuỳ chọn)')}
+            hint={tr('Mã màu dạng #RRGGBB, tô chấm màu của danh mục trong Ngân sách và Báo cáo.')}
             error={errors.color}
           >
             {(field) => (
@@ -285,18 +292,18 @@ function CategoryFormModal({ category, onClose, onNotify }: CategoryFormModalPro
             onClick={onClose}
             disabled={saveMutation.isPending}
           >
-            Hủy
+            {tr('Hủy')}
           </Button>
           <Button type="submit" disabled={saveMutation.isPending} className="sm:min-w-[140px]">
             {saveMutation.isPending ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                Đang lưu…
+                {tr('Đang lưu…')}
               </>
             ) : (
               <>
                 <Save className="size-4" aria-hidden="true" />
-                Lưu danh mục
+                {tr('Lưu danh mục')}
               </>
             )}
           </Button>
@@ -325,10 +332,10 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
       updateCategory(id, { isArchived }),
     onSuccess: (_data, variables) => {
       invalidateCategoryConsumers(queryClient);
-      onNotify(variables.isArchived ? 'Đã lưu trữ danh mục.' : 'Đã khôi phục danh mục.');
+      onNotify(variables.isArchived ? tr('Đã lưu trữ danh mục.') : tr('Đã khôi phục danh mục.'));
     },
     onError: (error) => {
-      onNotify(getApiErrorMessage(error, 'Không thể cập nhật danh mục. Vui lòng thử lại.'));
+      onNotify(getApiErrorMessage(error, tr('Không thể cập nhật danh mục. Vui lòng thử lại.')));
     },
   });
 
@@ -338,10 +345,10 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
       invalidateCategoryConsumers(queryClient);
       setDeleteTarget(null);
       setDeleteError(null);
-      onNotify('Đã xoá danh mục.');
+      onNotify(tr('Đã xoá danh mục.'));
     },
     onError: (error) => {
-      setDeleteError(getApiErrorMessage(error, 'Không thể xoá danh mục. Vui lòng thử lại.'));
+      setDeleteError(getApiErrorMessage(error, tr('Không thể xoá danh mục. Vui lòng thử lại.')));
     },
   });
 
@@ -363,7 +370,7 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
 
   const loading = categoriesQuery.isLoading;
   const loadError = categoriesQuery.isError
-    ? getApiErrorMessage(categoriesQuery.error, 'Không thể tải danh mục. Vui lòng thử lại.')
+    ? getApiErrorMessage(categoriesQuery.error, tr('Không thể tải danh mục. Vui lòng thử lại.'))
     : null;
 
   return (
@@ -377,28 +384,28 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                 id="settings-categories-heading"
                 className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
               >
-                Danh mục
+                {tr('Danh mục')}
               </h2>
-              <InfoTooltip label="Giải thích: Mặc định, lưu trữ và xoá danh mục">
-                Danh mục “Mặc định” có sẵn từ đầu: đổi được tên, biểu tượng, màu nhưng không lưu trữ
-                hay xoá được. “Lưu trữ” để ngừng dùng danh mục cho giao dịch mới mà vẫn giữ lịch sử.
-                Chỉ xoá được danh mục chưa được dùng ở đâu.
+              <InfoTooltip label={tr('Giải thích: Mặc định, lưu trữ và xoá danh mục')}>
+                {tr(
+                  'Danh mục “Mặc định” có sẵn từ đầu: đổi được tên, biểu tượng, màu nhưng không lưu trữ hay xoá được. “Lưu trữ” để ngừng dùng danh mục cho giao dịch mới mà vẫn giữ lịch sử. Chỉ xoá được danh mục chưa được dùng ở đâu.',
+                )}
               </InfoTooltip>
             </div>
             <p className="text-[12.5px] leading-5 text-text-secondary">
-              Quản lý danh mục thu nhập và chi tiêu dùng để phân loại giao dịch.
+              {tr('Quản lý danh mục thu nhập và chi tiêu dùng để phân loại giao dịch.')}
             </p>
           </div>
           <Button type="button" onClick={() => setFormCategory(null)} className="w-full sm:w-auto">
             <Plus className="size-4" aria-hidden="true" />
-            Thêm danh mục
+            {tr('Thêm danh mục')}
           </Button>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
           <div className="flex items-center gap-2">
             <Label htmlFor="categories-kind-filter" className="shrink-0">
-              Loại danh mục
+              {tr('Loại danh mục')}
             </Label>
             <Select
               id="categories-kind-filter"
@@ -408,9 +415,9 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                 setKindFilter(event.target.value as KindFilter);
               }}
             >
-              <option value="ALL">Tất cả</option>
-              <option value="INCOME">Thu nhập</option>
-              <option value="EXPENSE">Chi tiêu</option>
+              <option value="ALL">{tr('Tất cả')}</option>
+              <option value="INCOME">{tr('Thu nhập')}</option>
+              <option value="EXPENSE">{tr('Chi tiêu')}</option>
             </Select>
           </div>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-secondary lg:min-h-10">
@@ -422,7 +429,7 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
               }}
               className="size-4 shrink-0 accent-primary"
             />
-            Hiện danh mục đã lưu trữ
+            {tr('Hiện danh mục đã lưu trữ')}
           </label>
         </div>
       </section>
@@ -430,14 +437,17 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
       {loadError ? (
         <DataLoadState error={loadError} onRetry={() => void categoriesQuery.refetch()} />
       ) : loading ? (
-        <DataLoadState loading label="Đang tải danh mục…" />
+        <DataLoadState loading label={tr('Đang tải danh mục…')} />
       ) : (
-        <section aria-label="Danh sách danh mục" className="grid items-start gap-5 xl:grid-cols-2">
+        <section
+          aria-label={tr('Danh sách danh mục')}
+          className="grid items-start gap-5 xl:grid-cols-2"
+        >
           {visibleCategories.length === 0 ? (
             <div className="rounded-card border border-border bg-card px-5 py-10 text-center xl:col-span-2">
-              <p className="text-sm font-semibold text-navy-950">Không có danh mục nào</p>
+              <p className="text-sm font-semibold text-navy-950">{tr('Không có danh mục nào')}</p>
               <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-                Thử đổi bộ lọc hoặc thêm danh mục mới để bắt đầu phân loại giao dịch.
+                {tr('Thử đổi bộ lọc hoặc thêm danh mục mới để bắt đầu phân loại giao dịch.')}
               </p>
             </div>
           ) : (
@@ -467,15 +477,15 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                             </span>
                             {category.isSystem ? (
                               <span
-                                title="Danh mục hệ thống"
+                                title={tr('Danh mục hệ thống')}
                                 className="rounded-control border border-border px-2 py-0.5 text-[11px] font-medium text-text-secondary"
                               >
-                                Mặc định
+                                {tr('Mặc định')}
                               </span>
                             ) : null}
                             {category.isArchived ? (
                               <span className="rounded-control bg-warning-bg px-2 py-0.5 text-[11px] font-medium text-warning-text">
-                                Đã lưu trữ
+                                {tr('Đã lưu trữ')}
                               </span>
                             ) : null}
                           </div>
@@ -486,12 +496,12 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            aria-label={`Sửa danh mục ${category.name}`}
-                            title="Sửa"
+                            aria-label={tr('Sửa danh mục {0}', category.name)}
+                            title={tr('Sửa')}
                             onClick={() => setFormCategory(category)}
                           >
                             <Pencil className="size-4" aria-hidden="true" />
-                            <span className="hidden sm:inline">Sửa</span>
+                            <span className="hidden sm:inline">{tr('Sửa')}</span>
                           </Button>
                           <Button
                             type="button"
@@ -499,15 +509,15 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                             size="sm"
                             aria-label={
                               category.isArchived
-                                ? `Khôi phục danh mục ${category.name}`
-                                : `Lưu trữ danh mục ${category.name}`
+                                ? tr('Khôi phục danh mục {0}', category.name)
+                                : tr('Lưu trữ danh mục {0}', category.name)
                             }
                             title={
                               category.isSystem
-                                ? 'Không thể lưu trữ danh mục mặc định của hệ thống.'
+                                ? tr('Không thể lưu trữ danh mục mặc định của hệ thống.')
                                 : category.isArchived
-                                  ? 'Khôi phục'
-                                  : 'Lưu trữ'
+                                  ? tr('Khôi phục')
+                                  : tr('Lưu trữ')
                             }
                             disabled={category.isSystem || archivePending}
                             onClick={() => {
@@ -525,7 +535,7 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                               <Archive className="size-4" aria-hidden="true" />
                             )}
                             <span className={SECONDARY_LABEL}>
-                              {category.isArchived ? 'Khôi phục' : 'Lưu trữ'}
+                              {category.isArchived ? tr('Khôi phục') : tr('Lưu trữ')}
                             </span>
                           </Button>
                           <Button
@@ -533,11 +543,11 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                             variant="ghost"
                             size="sm"
                             className="text-danger-text hover:bg-danger-bg"
-                            aria-label={`Xoá danh mục ${category.name}`}
+                            aria-label={tr('Xoá danh mục {0}', category.name)}
                             title={
                               category.isSystem
-                                ? 'Không thể xoá danh mục mặc định của hệ thống.'
-                                : 'Xoá'
+                                ? tr('Không thể xoá danh mục mặc định của hệ thống.')
+                                : tr('Xoá')
                             }
                             disabled={category.isSystem || deleteMutation.isPending}
                             onClick={() => {
@@ -546,7 +556,7 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
                             }}
                           >
                             <Trash2 className="size-4" aria-hidden="true" />
-                            <span className={SECONDARY_LABEL}>Xoá</span>
+                            <span className={SECONDARY_LABEL}>{tr('Xoá')}</span>
                           </Button>
                         </div>
                       </li>
@@ -568,11 +578,13 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
       ) : null}
 
       {deleteTarget ? (
-        <Modal title="Xoá danh mục?" onClose={closeDeleteModal}>
+        <Modal title={tr('Xoá danh mục?')} onClose={closeDeleteModal}>
           <p className="text-sm leading-6 text-text-secondary">
-            Bạn có chắc muốn xoá{' '}
-            <span className="font-semibold text-navy-950">“{deleteTarget.name}”</span>? Thao tác này
-            không thể hoàn tác. Nếu danh mục đã được dùng, bạn có thể lưu trữ thay vì xoá.
+            {tr('Bạn có chắc muốn xoá ')}
+            <span className="font-semibold text-navy-950">“{deleteTarget.name}”</span>
+            {tr(
+              '? Thao tác này không thể hoàn tác. Nếu danh mục đã được dùng, bạn có thể lưu trữ thay vì xoá.',
+            )}
           </p>
           {deleteError ? (
             <div className="mt-3">
@@ -588,7 +600,7 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
               onClick={closeDeleteModal}
               disabled={deleteMutation.isPending}
             >
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button
               type="button"
@@ -604,7 +616,7 @@ export function CategoriesTab({ onNotify }: CategoriesTabProps) {
               ) : (
                 <Trash2 className="size-4" aria-hidden="true" />
               )}
-              Xoá danh mục
+              {tr('Xoá danh mục')}
             </Button>
           </div>
         </Modal>

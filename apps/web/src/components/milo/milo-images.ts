@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { MILO_MOODS, type MiloMood } from '@finmate/contracts';
 
 export { MILO_MOODS, type MiloMood };
@@ -22,16 +23,16 @@ export const MILO_IMAGES: Record<MiloMood, string> = {
 };
 
 export const MILO_ALT_TEXT: Record<MiloMood, string> = {
-  happy: 'Milo vui vẻ',
-  celebration: 'Milo đang ăn mừng',
-  saving: 'Milo tiết kiệm',
-  reminder: 'Milo nhắc nhở',
-  warning: 'Milo cảnh báo',
-  thinking: 'Milo đang suy nghĩ',
-  sleeping: 'Milo đang ngủ',
-  love: 'Milo yêu thương',
-  travel: 'Milo du lịch',
-  encouragement: 'Milo cổ vũ',
-  sad: 'Milo buồn',
-  welcome: 'Milo chào mừng',
+  happy: tr('Milo vui vẻ'),
+  celebration: tr('Milo đang ăn mừng'),
+  saving: tr('Milo tiết kiệm'),
+  reminder: tr('Milo nhắc nhở'),
+  warning: tr('Milo cảnh báo'),
+  thinking: tr('Milo đang suy nghĩ'),
+  sleeping: tr('Milo đang ngủ'),
+  love: tr('Milo yêu thương'),
+  travel: tr('Milo du lịch'),
+  encouragement: tr('Milo cổ vũ'),
+  sad: tr('Milo buồn'),
+  welcome: tr('Milo chào mừng'),
 };

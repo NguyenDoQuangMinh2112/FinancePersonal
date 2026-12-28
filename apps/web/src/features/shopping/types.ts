@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /**
  * Preview data model for the Shopping Planner (docs/PRD.md §6.9).
  *
@@ -42,9 +43,9 @@ export interface ShoppingData {
 }
 
 export const SHOPPING_PRIORITY_LABELS: Record<ShoppingPriority, string> = {
-  LOW: 'Thấp',
-  MEDIUM: 'Trung bình',
-  HIGH: 'Cao',
+  LOW: tr('Thấp'),
+  MEDIUM: tr('Trung bình'),
+  HIGH: tr('Cao'),
 };
 
 export const SHOPPING_PRIORITY_OPTIONS: ReadonlyArray<{
@@ -56,9 +57,9 @@ export const SHOPPING_PRIORITY_OPTIONS: ReadonlyArray<{
 }));
 
 export const SHOPPING_STATUS_LABELS: Record<ShoppingStatus, string> = {
-  PLANNED: 'Đang lên kế hoạch',
-  PURCHASED: 'Đã mua',
-  CANCELLED: 'Đã huỷ',
+  PLANNED: tr('Đang lên kế hoạch'),
+  PURCHASED: tr('Đã mua'),
+  CANCELLED: tr('Đã huỷ'),
 };
 
 export const SHOPPING_STATUS_OPTIONS: ReadonlyArray<{ value: ShoppingStatus; label: string }> = (
@@ -66,7 +67,7 @@ export const SHOPPING_STATUS_OPTIONS: ReadonlyArray<{ value: ShoppingStatus; lab
 ).map((value) => ({ value, label: SHOPPING_STATUS_LABELS[value] }));
 
 export const SHOPPING_SORT_OPTIONS: ReadonlyArray<{ value: ShoppingSort; label: string }> = [
-  { value: 'DATE_ASC', label: 'Ngày dự kiến gần nhất' },
-  { value: 'PRIORITY', label: 'Ưu tiên cao trước' },
-  { value: 'PRICE_DESC', label: 'Giá cao trước' },
+  { value: 'DATE_ASC', label: tr('Ngày dự kiến gần nhất') },
+  { value: 'PRIORITY', label: tr('Ưu tiên cao trước') },
+  { value: 'PRICE_DESC', label: tr('Giá cao trước') },
 ];

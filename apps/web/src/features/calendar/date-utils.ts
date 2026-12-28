@@ -1,3 +1,4 @@
+import { DATE_LOCALE, tr } from '@/lib/i18n';
 import type { CalendarEvent, EventScheduleItem } from './types';
 
 export interface DateParts {
@@ -6,7 +7,7 @@ export interface DateParts {
   day: number;
 }
 
-const WEEKDAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+const WEEKDAY_SHORT = [tr('T2'), tr('T3'), tr('T4'), tr('T5'), tr('T6'), tr('T7'), tr('CN')];
 
 /** Strict `YYYY-MM-DD` parser; returns null for impossible dates. */
 export function parseDateKey(key: string): DateParts | null {
@@ -161,7 +162,7 @@ export function formatDateRangeVi(startKey: string, endKey: string): string {
 }
 
 export function formatMonthTitle(year: number, month: number): string {
-  return `Tháng ${month} năm ${year}`;
+  return tr('Tháng {0} năm {1}', month, year);
 }
 
 export function formatWeekTitle(days: string[]): string {
@@ -172,18 +173,18 @@ export function formatWeekTitle(days: string[]): string {
 }
 
 export function weekdayShortVi(key: string): string {
-  return WEEKDAY_SHORT[weekdayIndex(key)] ?? 'T2';
+  return WEEKDAY_SHORT[weekdayIndex(key)] ?? tr('T2');
 }
 
 export function formatLongDayVi(key: string): string {
   const parts = parseDateKey(key);
   if (!parts) return key;
   const date = toUtcDate(key);
-  const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'UTC' }).format(
+  const weekday = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'long', timeZone: 'UTC' }).format(
     date as Date,
   );
   const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  return `${capitalized}, ${parts.day} tháng ${parts.month} năm ${parts.year}`;
+  return tr('{0}, {1} tháng {2} năm {3}', capitalized, parts.day, parts.month, parts.year);
 }
 
 /** True when `dateKey` falls inside the inclusive event range. */
@@ -202,13 +203,13 @@ export function eventsOnDate(events: CalendarEvent[], dateKey: string): Calendar
 }
 
 export function formatEventTime(event: CalendarEvent): string {
-  if (event.allDay) return 'Cả ngày';
+  if (event.allDay) return tr('Cả ngày');
   return `${event.startTime} – ${event.endTime}`;
 }
 
 export function formatEventWhen(event: CalendarEvent): string {
   if (event.allDay) {
-    return `${formatDateRangeVi(event.startDate, event.endDate)} · Cả ngày`;
+    return tr('{0} · Cả ngày', formatDateRangeVi(event.startDate, event.endDate));
   }
   if (event.startDate === event.endDate) {
     return `${formatDateVi(event.startDate)} · ${event.startTime} – ${event.endTime}`;
@@ -223,10 +224,10 @@ export function eventDayCount(event: CalendarEvent): number {
 export function formatDaysUntil(event: CalendarEvent, today: string): string {
   const days = daysBetween(today, event.startDate);
   if (days < 0) {
-    return event.endDate < today ? `Đã kết thúc` : `Đang diễn ra`;
+    return event.endDate < today ? tr('Đã kết thúc') : tr('Đang diễn ra');
   }
-  if (days === 0) return 'Bắt đầu hôm nay';
-  return `Còn ${days} ngày`;
+  if (days === 0) return tr('Bắt đầu hôm nay');
+  return tr('Còn {0} ngày', days);
 }
 
 export function isValidTime(value: string): boolean {

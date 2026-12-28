@@ -3,7 +3,10 @@ import { normalizeVnText } from './vn-date-range';
 import { extractAmountAndDate, parseVnExpenseItems } from './vn-expense-parser';
 import { parseVnMemoryRequest } from './vn-memory-request';
 import { hasVnAmountLookupIntent, hasVnLookupIntent } from './vn-query-intent';
-import { detectUnsupportedWriteIntent } from './unsupported-write-intent';
+import {
+  detectUnsupportedWriteIntent,
+  type UnsupportedWriteIntentKind,
+} from './unsupported-write-intent';
 
 /**
  * Deterministic Milo "supervisor": routes a Vietnamese message to finance
@@ -67,6 +70,19 @@ export const DOMAIN_TOOL_PACKS: Record<AssistantDomain, readonly string[]> = {
     'get_savings_goals',
     'get_upcoming_events',
   ],
+};
+
+/**
+ * Money moves Milo can propose. Each route offers only its own proposal tool, never
+ * propose_transaction(s): "chuyển 2 triệu sang MoMo" must not become an expense.
+ */
+const MONEY_MOVE_ROUTES: Partial<Record<UnsupportedWriteIntentKind, VnIntentRoute>> = {
+  TRANSFER: { domains: ['ledger'], toolNames: ['propose_transfer', 'get_account_balances'] },
+  GOAL_CONTRIBUTION: {
+    domains: ['goals_savings'],
+    toolNames: ['propose_goal_contribution', 'get_savings_goals', 'get_account_balances'],
+  },
+  REFUND: { domains: ['ledger'], toolNames: ['propose_refund', 'get_transactions'] },
 };
 
 type PhraseDomain = Exclude<AssistantDomain, 'memory' | 'meta' | 'general'>;
@@ -428,8 +444,12 @@ export function routeVnIntent(
 ): VnIntentRoute {
   // Unsupported writes (delete/edit/transfer/goal contribution/refund) must never be
   // advertised a propose_transaction(s) tool; answer deterministically before parsing.
-  if (detectUnsupportedWriteIntent(message)) {
-    return { domains: ['general'], toolNames: [] };
+  const writeIntent = detectUnsupportedWriteIntent(message);
+  if (writeIntent) {
+    const route = MONEY_MOVE_ROUTES[writeIntent.kind];
+    return route
+      ? { domains: [...route.domains], toolNames: [...route.toolNames] }
+      : { domains: ['general'], toolNames: [] };
   }
   const normalized = normalizeVnText(message);
   const hasAmount = extractAmountAndDate(message) !== null;

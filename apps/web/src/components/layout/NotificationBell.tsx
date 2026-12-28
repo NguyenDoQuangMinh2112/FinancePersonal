@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -88,7 +89,7 @@ export function NotificationBell({
   };
 
   const readAll = () => {
-    const done = 'Đã đánh dấu tất cả thông báo là đã đọc.';
+    const done = tr('Đã đánh dấu tất cả thông báo là đã đọc.');
     if (USE_PREVIEW_STORES) {
       setPreviewReadIds(new Set(items.map((item) => item.id)));
       notify(done);
@@ -108,7 +109,7 @@ export function NotificationBell({
     <div className="sm:relative">
       <button
         type="button"
-        aria-label={`Thông báo, ${unreadCount} chưa đọc`}
+        aria-label={tr('Thông báo, {0} chưa đọc', unreadCount)}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onToggle}
@@ -128,31 +129,35 @@ export function NotificationBell({
       {open && (
         <div
           role="dialog"
-          aria-label="Thông báo"
+          aria-label={tr('Thông báo')}
           className="enter-popover absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-border bg-card p-2 shadow-popover"
         >
           <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
-            <p className="font-display text-sm font-bold text-navy-950">Thông báo</p>
+            <p className="font-display text-sm font-bold text-navy-950">{tr('Thông báo')}</p>
             <span className="text-[12px] font-medium text-text-secondary tabular-nums">
-              {unreadCount} mới
+              {tr('{0} mới', unreadCount)}
             </span>
           </div>
 
           {loading ? (
-            <p className="px-2 py-3 text-[12.5px] text-text-secondary">Đang tải thông báo…</p>
+            <p className="px-2 py-3 text-[12.5px] text-text-secondary">
+              {tr('Đang tải thông báo…')}
+            </p>
           ) : loadFailed ? (
             <div className="px-2 py-3">
-              <p className="text-[12.5px] text-danger-text">Không thể tải thông báo.</p>
+              <p className="text-[12.5px] text-danger-text">{tr('Không thể tải thông báo.')}</p>
               <button
                 type="button"
                 onClick={() => void bell.refetch()}
                 className="mt-1 text-[12px] font-semibold text-primary hover:underline"
               >
-                Thử lại
+                {tr('Thử lại')}
               </button>
             </div>
           ) : items.length === 0 ? (
-            <p className="px-2 py-3 text-[12.5px] text-text-secondary">Chưa có thông báo nào.</p>
+            <p className="px-2 py-3 text-[12.5px] text-text-secondary">
+              {tr('Chưa có thông báo nào.')}
+            </p>
           ) : (
             <ul className="max-h-[min(24rem,60vh)] space-y-0.5 overflow-y-auto">
               {items.map((item) => (
@@ -174,7 +179,7 @@ export function NotificationBell({
                     <span className="min-w-0 flex-1">
                       {item.unread ? (
                         <>
-                          <span className="sr-only">Chưa đọc.</span>{' '}
+                          <span className="sr-only">{tr('Chưa đọc.')}</span>{' '}
                         </>
                       ) : null}
                       <span
@@ -205,7 +210,7 @@ export function NotificationBell({
               disabled={unreadCount === 0 || markAll.isPending}
               className="w-full rounded-inner px-2 py-2 text-left text-[12px] font-semibold text-primary transition-colors hover:bg-info-bg disabled:bg-transparent disabled:text-text-disabled"
             >
-              Đánh dấu tất cả đã đọc
+              {tr('Đánh dấu tất cả đã đọc')}
             </button>
             <div className="flex gap-1">
               <button
@@ -213,14 +218,14 @@ export function NotificationBell({
                 onClick={() => go('/activity')}
                 className="flex-1 rounded-inner px-2 py-2 text-left text-[12px] font-semibold text-navy-900 transition-colors hover:bg-surface-subtle"
               >
-                Xem tất cả hoạt động
+                {tr('Xem tất cả hoạt động')}
               </button>
               <button
                 type="button"
                 onClick={() => go('/settings?tab=notifications')}
                 className="flex-1 rounded-inner px-2 py-2 text-right text-[12px] font-semibold text-navy-900 transition-colors hover:bg-surface-subtle"
               >
-                Cài đặt thông báo
+                {tr('Cài đặt thông báo')}
               </button>
             </div>
           </div>

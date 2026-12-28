@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import brandLogoUrl from '@/assets/brand/finmate-logo.webp';
 import brandMarkUrl from '@/assets/brand/finmate-mark.webp';
 import { cn } from '@/lib/utils';
@@ -34,7 +35,7 @@ export function BrandLogo({ className }: BrandAssetProps) {
   return (
     <img
       src={brandLogoUrl}
-      alt="FinMate - Tài chính cá nhân"
+      alt={tr('FinMate - Tài chính cá nhân')}
       width={768}
       height={241}
       draggable={false}

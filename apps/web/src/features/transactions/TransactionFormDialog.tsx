@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -52,12 +53,12 @@ const FIELD_IDS: Record<FieldName, string> = {
 
 /** Vietnamese copy for server-side field issues (raw server messages are English). */
 const ISSUE_MESSAGES: Record<FieldName, string> = {
-  amount: 'Số tiền không hợp lệ. Nhập số lớn hơn 0đ.',
-  categoryId: 'Danh mục không còn dùng được (có thể đã bị lưu trữ). Hãy chọn danh mục khác.',
-  accountId: 'Tài khoản không còn tồn tại. Hãy chọn tài khoản khác.',
-  transactionDate: 'Ngày giao dịch không được quá 1 năm sau hôm nay.',
-  description: 'Mô tả cần từ 1 đến 200 ký tự.',
-  notes: 'Ghi chú tối đa 2.000 ký tự.',
+  amount: tr('Số tiền không hợp lệ. Nhập số lớn hơn 0đ.'),
+  categoryId: tr('Danh mục không còn dùng được (có thể đã bị lưu trữ). Hãy chọn danh mục khác.'),
+  accountId: tr('Tài khoản không còn tồn tại. Hãy chọn tài khoản khác.'),
+  transactionDate: tr('Ngày giao dịch không được quá 1 năm sau hôm nay.'),
+  description: tr('Mô tả cần từ 1 đến 200 ký tự.'),
+  notes: tr('Ghi chú tối đa 2.000 ký tự.'),
 };
 
 const TYPE_OPTIONS: ReadonlyArray<TransactionCreateType> = ['INCOME', 'EXPENSE'];
@@ -118,17 +119,20 @@ export function TransactionFormDialog({
   }
   const activeAccounts = lookups.accounts.filter((account) => !account.isArchived);
   const selectedAccount = lookups.accounts.find((account) => account.id === accountId);
-  const selectedAccountName = selectedAccount?.name ?? 'tài khoản';
+  const selectedAccountName = selectedAccount?.name ?? tr('tài khoản');
   const noActiveAccount = !transaction && !lookups.isLoading && activeAccounts.length === 0;
 
   let categoryHint =
     kind === 'INCOME'
-      ? 'Nguồn tiền vào (lương, thưởng…); giúp bạn lọc và xem lại các khoản thu.'
-      : 'Nhóm chi tiêu (ăn uống, đi lại…); dùng để so với ngân sách và thống kê chi tiêu.';
+      ? tr('Nguồn tiền vào (lương, thưởng…); giúp bạn lọc và xem lại các khoản thu.')
+      : tr('Nhóm chi tiêu (ăn uống, đi lại…); dùng để so với ngân sách và thống kê chi tiêu.');
   if (transaction?.type === 'REFUND') {
-    categoryHint = 'Hoàn tiền dùng danh mục của khoản chi gốc.';
+    categoryHint = tr('Hoàn tiền dùng danh mục của khoản chi gốc.');
   } else if (transaction && hasRefunds) {
-    categoryHint = `Đã hoàn ${formatVndMoney(transaction.refundedAmount)} nên không thể đổi danh mục.`;
+    categoryHint = tr(
+      'Đã hoàn {0} nên không thể đổi danh mục.',
+      formatVndMoney(transaction.refundedAmount),
+    );
   }
 
   // "Sau khi lưu": the account balance once saved, and where the entry is counted.
@@ -145,12 +149,23 @@ export function TransactionFormDialog({
     : null;
   const month = `${transactionDate.slice(5, 7)}/${transactionDate.slice(0, 4)}`;
   const categoryName = categoryOptions.find((option) => option.id === categoryId)?.name;
-  const inCategory = categoryName ? ` của danh mục ${categoryName}` : '';
-  let impactNote = `Khoản chi được tính vào chi tiêu tháng ${month}${inCategory}; Ngân sách, Báo cáo và Dashboard cập nhật theo.`;
+  const inCategory = categoryName ? tr(' của danh mục {0}', categoryName) : '';
+  let impactNote = tr(
+    'Khoản chi được tính vào chi tiêu tháng {0}{1}; Ngân sách, Báo cáo và Dashboard cập nhật theo.',
+    month,
+    inCategory,
+  );
   if (currentType === 'INCOME') {
-    impactNote = `Khoản thu được cộng vào thu nhập tháng ${month} trong Báo cáo và Dashboard.`;
+    impactNote = tr(
+      'Khoản thu được cộng vào thu nhập tháng {0} trong Báo cáo và Dashboard.',
+      month,
+    );
   } else if (currentType === 'REFUND') {
-    impactNote = `Khoản hoàn tiền làm giảm chi tiêu tháng ${month}${inCategory} và không tính là thu nhập.`;
+    impactNote = tr(
+      'Khoản hoàn tiền làm giảm chi tiêu tháng {0}{1} và không tính là thu nhập.',
+      month,
+      inCategory,
+    );
   }
 
   /** Any edit invalidates a pending overdraft confirmation and stale server errors. */
@@ -163,20 +178,23 @@ export function TransactionFormDialog({
   const validate = (): FormErrors => {
     const next: FormErrors = {};
     if (/^0*$/.test(amountDigits)) {
-      next.amount = 'Nhập số tiền lớn hơn 0đ.';
+      next.amount = tr('Nhập số tiền lớn hơn 0đ.');
     } else if (hasRefunds && transaction?.refundedAmount) {
       const refunded = parseMoneyToCents(transaction.refundedAmount) ?? 0n;
       const amount = parseMoneyToCents(digitsToMoneyInput(amountDigits)) ?? 0n;
       if (amount < refunded) {
-        next.amount = `Số tiền không được thấp hơn số đã hoàn ${formatVndMoney(transaction.refundedAmount)}.`;
+        next.amount = tr(
+          'Số tiền không được thấp hơn số đã hoàn {0}.',
+          formatVndMoney(transaction.refundedAmount),
+        );
       }
     }
-    if (!categoryId) next.categoryId = 'Chọn danh mục.';
-    if (!transaction && !accountId) next.accountId = 'Chọn tài khoản.';
-    if (!isValidDateKey(transactionDate)) next.transactionDate = 'Chọn ngày giao dịch.';
+    if (!categoryId) next.categoryId = tr('Chọn danh mục.');
+    if (!transaction && !accountId) next.accountId = tr('Chọn tài khoản.');
+    if (!isValidDateKey(transactionDate)) next.transactionDate = tr('Chọn ngày giao dịch.');
     const trimmed = description.trim();
-    if (!trimmed) next.description = 'Nhập mô tả giao dịch.';
-    else if (trimmed.length > 200) next.description = 'Mô tả tối đa 200 ký tự.';
+    if (!trimmed) next.description = tr('Nhập mô tả giao dịch.');
+    else if (trimmed.length > 200) next.description = tr('Mô tả tối đa 200 ký tự.');
     return next;
   };
 
@@ -208,8 +226,12 @@ export function TransactionFormDialog({
         const negative = updated.warnings?.find((warning) => warning.code === 'ACCOUNT_NEGATIVE');
         onSaved(
           negative
-            ? `Đã lưu thay đổi. Lưu ý: số dư ${transaction.account.name} hiện là ${formatVndMoney(negative.projectedBalance)}.`
-            : 'Đã lưu thay đổi.',
+            ? tr(
+                'Đã lưu thay đổi. Lưu ý: số dư {0} hiện là {1}.',
+                transaction.account.name,
+                formatVndMoney(negative.projectedBalance),
+              )
+            : tr('Đã lưu thay đổi.'),
         );
         return;
       }
@@ -237,7 +259,7 @@ export function TransactionFormDialog({
       }
       await apiRequest<TransactionDetailDto>('/transactions', { method: 'POST', body: payload });
       void invalidateTransactionQueries(queryClient);
-      onSaved('Đã thêm giao dịch.');
+      onSaved(tr('Đã thêm giao dịch.'));
     } catch (error) {
       if (error instanceof ApiError && error.issues.length > 0) {
         const fieldErrors: FormErrors = {};
@@ -247,7 +269,7 @@ export function TransactionFormDialog({
         }
         setErrors(fieldErrors);
       }
-      setServerError(getApiErrorMessage(error, 'Không thể lưu giao dịch. Vui lòng thử lại.'));
+      setServerError(getApiErrorMessage(error, tr('Không thể lưu giao dịch. Vui lòng thử lại.')));
     } finally {
       setSubmitting(false);
     }
@@ -268,11 +290,11 @@ export function TransactionFormDialog({
 
   return (
     <Modal
-      title={transaction ? 'Sửa giao dịch' : 'Thêm giao dịch'}
+      title={transaction ? tr('Sửa giao dịch') : tr('Thêm giao dịch')}
       description={
         transaction
-          ? 'Cập nhật số tiền, danh mục, ngày, mô tả hoặc ghi chú.'
-          : 'Ghi một khoản thu hoặc chi vào sổ giao dịch.'
+          ? tr('Cập nhật số tiền, danh mục, ngày, mô tả hoặc ghi chú.')
+          : tr('Ghi một khoản thu hoặc chi vào sổ giao dịch.')
       }
       onClose={onClose}
     >
@@ -284,30 +306,34 @@ export function TransactionFormDialog({
         ) : null}
 
         {lookups.isError ? (
-          <AlertBanner tone="danger" role="alert" title="Không thể tải danh mục hoặc tài khoản">
+          <AlertBanner
+            tone="danger"
+            role="alert"
+            title={tr('Không thể tải danh mục hoặc tài khoản')}
+          >
             <button
               type="button"
               onClick={lookups.retry}
               className="min-h-11 font-semibold underline lg:min-h-10"
             >
-              Thử lại
+              {tr('Thử lại')}
             </button>
           </AlertBanner>
         ) : null}
 
         {noActiveAccount ? (
-          <AlertBanner tone="warning" title="Chưa có tài khoản đang hoạt động">
-            Hãy{' '}
+          <AlertBanner tone="warning" title={tr('Chưa có tài khoản đang hoạt động')}>
+            {tr('Hãy ')}
             <Link to="/accounts" className="font-semibold underline">
-              thêm tài khoản
-            </Link>{' '}
-            trước khi ghi giao dịch.
+              {tr('thêm tài khoản')}
+            </Link>
+            {tr(' trước khi ghi giao dịch.')}
           </AlertBanner>
         ) : null}
 
         <div className="space-y-1.5">
           <p id="transaction-type-label" className="text-sm font-medium leading-5 text-navy-950">
-            Loại giao dịch
+            {tr('Loại giao dịch')}
           </p>
           <div
             role="group"
@@ -340,20 +366,25 @@ export function TransactionFormDialog({
           </div>
           <p id={TYPE_HINT_ID} className="text-xs leading-[18px] text-text-secondary">
             {transaction
-              ? 'Tạo lại để đổi tài khoản hoặc loại giao dịch.'
-              : 'Thu nhập là tiền vào (lương, thưởng…); chi tiêu là tiền ra (ăn uống, hoá đơn…).'}
+              ? tr('Tạo lại để đổi tài khoản hoặc loại giao dịch.')
+              : tr(
+                  'Thu nhập là tiền vào (lương, thưởng…); chi tiêu là tiền ra (ăn uống, hoá đơn…).',
+                )}
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id={FIELD_IDS.amount}
-            label="Số tiền"
+            label={tr('Số tiền')}
             required
             hint={
               transaction && hasRefunds
-                ? `Đã hoàn ${formatVndMoney(transaction.refundedAmount)}; số tiền không được thấp hơn số này.`
-                : 'Luôn nhập số dương; loại giao dịch quyết định tiền vào hay ra.'
+                ? tr(
+                    'Đã hoàn {0}; số tiền không được thấp hơn số này.',
+                    formatVndMoney(transaction.refundedAmount),
+                  )
+                : tr('Luôn nhập số dương; loại giao dịch quyết định tiền vào hay ra.')
             }
             error={errors.amount}
           >
@@ -373,9 +404,9 @@ export function TransactionFormDialog({
 
           <FormField
             id={FIELD_IDS.transactionDate}
-            label="Ngày giao dịch"
+            label={tr('Ngày giao dịch')}
             required
-            hint="Ngân sách và báo cáo tính giao dịch vào tháng của ngày này."
+            hint={tr('Ngân sách và báo cáo tính giao dịch vào tháng của ngày này.')}
             error={errors.transactionDate}
           >
             {(field) => (
@@ -396,10 +427,13 @@ export function TransactionFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id={FIELD_IDS.categoryId}
-            label="Danh mục"
+            label={tr('Danh mục')}
             required
             hint={categoryHint}
-            info={`Danh sách chỉ gồm danh mục ${kind === 'INCOME' ? 'Thu nhập' : 'Chi tiêu'}, theo loại giao dịch. Thêm hoặc sửa danh mục trong Cài đặt › Danh mục.`}
+            info={tr(
+              'Danh sách chỉ gồm danh mục {0}, theo loại giao dịch. Thêm hoặc sửa danh mục trong Cài đặt › Danh mục.',
+              kind === 'INCOME' ? tr('Thu nhập') : tr('Chi tiêu'),
+            )}
             error={errors.categoryId}
           >
             {(field) => (
@@ -412,7 +446,7 @@ export function TransactionFormDialog({
                 }}
                 disabled={submitting || categoryLocked}
               >
-                <option value="">Chọn danh mục</option>
+                <option value="">{tr('Chọn danh mục')}</option>
                 {categoryOptions.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.name}
@@ -424,12 +458,12 @@ export function TransactionFormDialog({
 
           <FormField
             id={FIELD_IDS.accountId}
-            label="Tài khoản"
+            label={tr('Tài khoản')}
             required
             hint={
               transaction
                 ? undefined
-                : 'Tiền được lấy ra hoặc cộng vào tài khoản này, nên số dư của nó thay đổi.'
+                : tr('Tiền được lấy ra hoặc cộng vào tài khoản này, nên số dư của nó thay đổi.')
             }
             error={errors.accountId}
           >
@@ -449,7 +483,7 @@ export function TransactionFormDialog({
                   <option value={transaction.account.id}>{transaction.account.name}</option>
                 ) : (
                   <>
-                    <option value="">Chọn tài khoản</option>
+                    <option value="">{tr('Chọn tài khoản')}</option>
                     {ACCOUNT_TYPES.map((accountType) => {
                       const group = activeAccounts.filter(
                         (account) => account.type === accountType,
@@ -473,9 +507,9 @@ export function TransactionFormDialog({
 
         <FormField
           id={FIELD_IDS.description}
-          label="Mô tả"
+          label={tr('Mô tả')}
           required
-          hint="Tên ngắn giúp bạn nhận ra giao dịch trong danh sách và khi tìm kiếm."
+          hint={tr('Tên ngắn giúp bạn nhận ra giao dịch trong danh sách và khi tìm kiếm.')}
           error={errors.description}
         >
           {(field) => (
@@ -487,7 +521,7 @@ export function TransactionFormDialog({
                 edited('description');
               }}
               maxLength={200}
-              placeholder="Ví dụ: Ăn trưa với đồng nghiệp"
+              placeholder={tr('Ví dụ: Ăn trưa với đồng nghiệp')}
               disabled={submitting}
             />
           )}
@@ -495,8 +529,8 @@ export function TransactionFormDialog({
 
         <FormField
           id={FIELD_IDS.notes}
-          label="Ghi chú (tuỳ chọn)"
-          hint="Chi tiết thêm nếu cần; ô tìm kiếm ở trang Giao dịch cũng tìm trong ghi chú."
+          label={tr('Ghi chú (tuỳ chọn)')}
+          hint={tr('Chi tiết thêm nếu cần; ô tìm kiếm ở trang Giao dịch cũng tìm trong ghi chú.')}
           error={errors.notes}
         >
           {(field) => (
@@ -509,7 +543,7 @@ export function TransactionFormDialog({
               }}
               rows={3}
               maxLength={2000}
-              placeholder="Ví dụ: Chia đôi với bạn cùng phòng"
+              placeholder={tr('Ví dụ: Chia đôi với bạn cùng phòng')}
               disabled={submitting}
               className="flex min-h-[80px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus-visible:border-primary aria-invalid:border-danger"
             />
@@ -517,12 +551,12 @@ export function TransactionFormDialog({
         </FormField>
 
         {showPreview ? (
-          <AlertBanner tone="info" title="Sau khi lưu">
+          <AlertBanner tone="info" title={tr('Sau khi lưu')}>
             {previewBalance && selectedAccount ? (
               <p>
-                Số dư {selectedAccount.name} sẽ là{' '}
-                <span className="font-semibold">{formatVndMoney(previewBalance)}</span> (hiện có{' '}
-                {formatVndMoney(selectedAccount.balance)}).
+                {tr('Số dư {0} sẽ là ', selectedAccount.name)}
+                <span className="font-semibold">{formatVndMoney(previewBalance)}</span>
+                {tr(' (hiện có {0}).', formatVndMoney(selectedAccount.balance))}
               </p>
             ) : null}
             <p>{impactNote}</p>
@@ -530,11 +564,11 @@ export function TransactionFormDialog({
         ) : null}
 
         {projectedBalance ? (
-          <AlertBanner tone="warning" role="alert" title="Số dư tài khoản sẽ bị âm">
+          <AlertBanner tone="warning" role="alert" title={tr('Số dư tài khoản sẽ bị âm')}>
             <p>
-              Sau giao dịch này, số dư {selectedAccountName} sẽ là{' '}
-              <span className="font-semibold">{formatVndMoney(projectedBalance)}</span>. Bạn vẫn
-              muốn lưu?
+              {tr('Sau giao dịch này, số dư {0} sẽ là ', selectedAccountName)}
+              <span className="font-semibold">{formatVndMoney(projectedBalance)}</span>
+              {tr('. Bạn vẫn muốn lưu?')}
             </p>
             <Button
               type="button"
@@ -545,14 +579,14 @@ export function TransactionFormDialog({
                 void save(true);
               }}
             >
-              Vẫn lưu
+              {tr('Vẫn lưu')}
             </Button>
           </AlertBanner>
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
-            Hủy
+            {tr('Hủy')}
           </Button>
           <Button
             type="submit"
@@ -562,12 +596,12 @@ export function TransactionFormDialog({
             {submitting ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                Đang lưu…
+                {tr('Đang lưu…')}
               </>
             ) : (
               <>
                 <Save className="size-4" aria-hidden="true" />
-                {transaction ? 'Lưu thay đổi' : 'Lưu giao dịch'}
+                {transaction ? tr('Lưu thay đổi') : tr('Lưu giao dịch')}
               </>
             )}
           </Button>

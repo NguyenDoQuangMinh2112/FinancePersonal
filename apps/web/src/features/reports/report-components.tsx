@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { MonthlyReportDto } from '@finmate/contracts';
@@ -52,7 +53,7 @@ export function ReportCard({
           >
             {title}
           </h2>
-          {info ? <InfoTooltip label={`Giải thích: ${title}`}>{info}</InfoTooltip> : null}
+          {info ? <InfoTooltip label={tr('Giải thích: {0}', title)}>{info}</InfoTooltip> : null}
         </div>
         {action}
       </div>
@@ -76,7 +77,7 @@ function FigureLabel({ label, info }: Pick<SummaryFigure, 'label' | 'info'>) {
   return (
     <dt className="flex items-center gap-1 text-[12.5px] font-medium leading-5 text-text-secondary">
       {label}
-      {info ? <InfoTooltip label={`Giải thích: ${label}`}>{info}</InfoTooltip> : null}
+      {info ? <InfoTooltip label={tr('Giải thích: {0}', label)}>{info}</InfoTooltip> : null}
     </dt>
   );
 }
@@ -196,7 +197,7 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
         type="button"
         variant="outline"
         size="icon"
-        aria-label={monthly ? 'Tháng trước' : 'Năm trước'}
+        aria-label={monthly ? tr('Tháng trước') : tr('Năm trước')}
         disabled={!previous}
         onClick={() => previous && onChange(previous.year, previous.month)}
       >
@@ -206,7 +207,7 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
         <div>
           {/* The options already read "Tháng 12" and "2026", so the labels stay out of the toolbar row. */}
           <Label htmlFor={`${idPrefix}-month`} className="sr-only">
-            Tháng
+            {tr('Tháng')}
           </Label>
           <Select
             id={`${idPrefix}-month`}
@@ -216,7 +217,7 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
           >
             {MONTHS.map((value) => (
               <option key={value} value={value}>
-                Tháng {value}
+                {tr('Tháng {0}', value)}
               </option>
             ))}
           </Select>
@@ -224,7 +225,7 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
       ) : null}
       <div>
         <Label htmlFor={`${idPrefix}-year`} className="sr-only">
-          Năm
+          {tr('Năm')}
         </Label>
         <Select
           id={`${idPrefix}-year`}
@@ -243,7 +244,7 @@ export function PeriodControls({ mode, year, month, onChange, idPrefix }: Period
         type="button"
         variant="outline"
         size="icon"
-        aria-label={monthly ? 'Tháng sau' : 'Năm sau'}
+        aria-label={monthly ? tr('Tháng sau') : tr('Năm sau')}
         disabled={!next}
         onClick={() => next && onChange(next.year, next.month)}
       >
@@ -268,7 +269,7 @@ export function CategoryTable({
   if (categories.length === 0) {
     return (
       <p className="py-4 text-center text-[12.5px] text-text-secondary">
-        Chưa có chi tiêu trong kỳ này.
+        {tr('Chưa có chi tiêu trong kỳ này.')}
       </p>
     );
   }
@@ -279,19 +280,19 @@ export function CategoryTable({
         <thead>
           <tr className="border-b border-border text-[11.5px] font-semibold text-text-secondary">
             <th scope="col" className="py-2 pr-3">
-              Danh mục
+              {tr('Danh mục')}
             </th>
             <th scope="col" className="hidden py-2 pr-3 text-right sm:table-cell">
-              Chi tiêu
+              {tr('Chi tiêu')}
             </th>
             <th scope="col" className="hidden py-2 pr-3 text-right sm:table-cell">
-              Hoàn tiền
+              {tr('Hoàn tiền')}
             </th>
             <th scope="col" className="py-2 pr-3 text-right">
-              Chi tiêu ròng
+              {tr('Chi tiêu ròng')}
             </th>
             <th scope="col" className="py-2 text-right sm:w-[140px] sm:text-left">
-              Tỷ trọng
+              {tr('Tỷ trọng')}
             </th>
           </tr>
         </thead>
@@ -310,13 +311,17 @@ export function CategoryTable({
                   </span>
                   {isNegativeMoney(row.netExpenses) ? (
                     <span className="shrink-0 rounded-control bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success-text">
-                      Hoàn tiền ròng
+                      {tr('Hoàn tiền ròng')}
                     </span>
                   ) : null}
                 </span>
                 {isZeroMoney(row.refunds) ? null : (
                   <span className="mt-0.5 block text-[11.5px] font-normal tabular-nums text-text-secondary sm:hidden">
-                    Chi {formatVndMoney(row.grossExpenses)} · Hoàn {formatVndMoney(row.refunds)}
+                    {tr(
+                      'Chi {0} · Hoàn {1}',
+                      formatVndMoney(row.grossExpenses),
+                      formatVndMoney(row.refunds),
+                    )}
                   </span>
                 )}
               </th>
@@ -387,7 +392,12 @@ export function NetCashFlowBars({
             <button
               key={point.month}
               type="button"
-              aria-label={`Tháng ${point.month}/${year}: dòng tiền ròng ${formatSignedMoney(point.netCashFlow)}`}
+              aria-label={tr(
+                'Tháng {0}/{1}: dòng tiền ròng {2}',
+                point.month,
+                year,
+                formatSignedMoney(point.netCashFlow),
+              )}
               aria-pressed={selectedMonth === undefined ? undefined : selected}
               onClick={() => onSelect(point.month)}
               className={cn(
@@ -430,11 +440,11 @@ export function NetCashFlowBars({
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-text-secondary">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-full bg-chart-income" />
-          Tháng dư tiền
+          {tr('Tháng dư tiền')}
         </li>
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-full bg-chart-expense" />
-          Tháng chi nhiều hơn thu
+          {tr('Tháng chi nhiều hơn thu')}
         </li>
       </ul>
     </>

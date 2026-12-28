@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { DialogSkeleton } from '@/components/layout/PageSkeleton';
 import { LazyDialogError } from '@/lib/lazy-error-boundary';
 import {
@@ -19,11 +20,13 @@ export const LazyMarkPurchasedDialog = createLazyComponent<MarkPurchasedDialogPr
   markPurchasedDialogLoader,
   {
     displayName: 'LazyMarkPurchasedDialog',
-    fallback: <DialogSkeleton label="Đang tải biểu mẫu mua hàng" />,
+    fallback: <DialogSkeleton label={tr('Đang tải biểu mẫu mua hàng')} />,
     errorFallback: (retry, props) => (
       <LazyDialogError
-        title="Không thể tải biểu mẫu mua hàng"
-        description="Biểu mẫu đánh dấu đã mua chưa tải được. Vui lòng kiểm tra kết nối và thử lại."
+        title={tr('Không thể tải biểu mẫu mua hàng')}
+        description={tr(
+          'Biểu mẫu đánh dấu đã mua chưa tải được. Vui lòng kiểm tra kết nối và thử lại.',
+        )}
         onRetry={retry}
         onClose={props.onClose}
       />

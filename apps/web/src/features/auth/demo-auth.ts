@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { SESSION_STORAGE_KEY } from './return-to';
 import { DEFAULT_TIMEZONE } from './timezones';
 import type {
@@ -27,7 +28,7 @@ export function deriveDisplayName(email: string): string {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
 
   const name = words.join(' ').trim();
-  return name ? name.slice(0, 50) : 'Bạn';
+  return name ? name.slice(0, 50) : tr('Bạn');
 }
 
 function wait(ms: number): Promise<void> {

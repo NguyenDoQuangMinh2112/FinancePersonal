@@ -41,6 +41,9 @@ const TOOL_NAMES = [
   'propose_transactions',
   'propose_event',
   'propose_memory',
+  'propose_transfer',
+  'propose_goal_contribution',
+  'propose_refund',
 ];
 
 function makeRegistry() {
@@ -141,7 +144,7 @@ function selectedNames(registry: ToolRegistryService, message: string): string[]
 }
 
 describe('ToolRegistryService', () => {
-  it('registers 23 L0 read-only tools, one L1 simulator and five L2 propose-only tools', () => {
+  it('registers 23 L0 read-only tools, one L1 simulator and eight L2 propose-only tools', () => {
     const { registry } = makeRegistry();
     expect(registry.list().map((tool) => tool.name)).toEqual(TOOL_NAMES);
     const l2 = registry.list().filter((tool) => tool.level === 'L2');
@@ -151,6 +154,9 @@ describe('ToolRegistryService', () => {
       'propose_transactions',
       'propose_event',
       'propose_memory',
+      'propose_transfer',
+      'propose_goal_contribution',
+      'propose_refund',
     ]);
     const l1 = registry.list().filter((tool) => tool.level === 'L1');
     expect(l1.map((tool) => tool.name)).toEqual(['simulate_forecast']);

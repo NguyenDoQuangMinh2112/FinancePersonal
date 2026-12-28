@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import { FinanceChartSkeleton } from '@/components/layout/PageSkeleton';
 import { LazyErrorFallback } from '@/lib/lazy-error-boundary';
@@ -13,9 +14,9 @@ import { financeChartLoader } from './finance-chart-loader';
 type RangeValue = 12 | 6 | 3;
 
 const RANGE_OPTIONS: ReadonlyArray<{ value: RangeValue; label: string }> = [
-  { value: 12, label: '12 tháng' },
-  { value: 6, label: '6 tháng' },
-  { value: 3, label: '3 tháng' },
+  { value: 12, label: tr('12 tháng') },
+  { value: 6, label: tr('6 tháng') },
+  { value: 3, label: tr('3 tháng') },
 ];
 
 const LazyFinanceChartView = createLazyComponent<FinanceChartViewProps>(financeChartLoader, {
@@ -24,8 +25,10 @@ const LazyFinanceChartView = createLazyComponent<FinanceChartViewProps>(financeC
     <LazyErrorFallback
       compact
       className="mt-1 h-[250px] sm:h-[268px] xl:h-[282px]"
-      title="Không thể tải biểu đồ"
-      description="Biểu đồ tài chính chưa tải được. Bạn vẫn có thể xem dạng bảng hoặc thử lại."
+      title={tr('Không thể tải biểu đồ')}
+      description={tr(
+        'Biểu đồ tài chính chưa tải được. Bạn vẫn có thể xem dạng bảng hoặc thử lại.',
+      )}
       onRetry={retry}
     />
   ),
@@ -47,11 +50,11 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
 
   return (
     <DashboardCard
-      title={`Tình hình tài chính năm ${year}`}
+      title={tr('Tình hình tài chính năm {0}', year)}
       action={
         <div
           role="group"
-          aria-label="Khoảng thời gian hiển thị"
+          aria-label={tr('Khoảng thời gian hiển thị')}
           className="inline-flex rounded-control border border-border bg-surface-subtle p-0.5"
         >
           {RANGE_OPTIONS.map((option) => (
@@ -76,15 +79,15 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-medium text-text-secondary">
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full bg-chart-income" aria-hidden="true" />
-          Thu nhập
+          {tr('Thu nhập')}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full bg-chart-expense" aria-hidden="true" />
-          Chi tiêu
+          {tr('Chi tiêu')}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full bg-chart-savings" aria-hidden="true" />
-          Tiết kiệm
+          {tr('Tiết kiệm')}
         </span>
       </div>
 
@@ -92,21 +95,21 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
         <div className="mt-3 min-h-[260px] overflow-x-auto">
           <table className="w-full min-w-[420px] border-collapse text-left text-[12px]">
             <caption className="sr-only">
-              Thu nhập, chi tiêu và tiết kiệm theo tháng - năm {year}
+              {tr('Thu nhập, chi tiêu và tiết kiệm theo tháng - năm {0}', year)}
             </caption>
             <thead>
               <tr className="border-b border-border text-[11px] text-text-secondary">
                 <th scope="col" className="py-2 pr-3 font-semibold">
-                  Tháng
+                  {tr('Tháng')}
                 </th>
                 <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Thu nhập
+                  {tr('Thu nhập')}
                 </th>
                 <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Chi tiêu
+                  {tr('Chi tiêu')}
                 </th>
                 <th scope="col" className="py-2 text-right font-semibold">
-                  Tiết kiệm
+                  {tr('Tiết kiệm')}
                 </th>
               </tr>
             </thead>
@@ -145,14 +148,14 @@ export function FinanceChartCard({ year, months, highlightMonth }: FinanceChartC
       )}
 
       <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
-        <CardLink to={`/reports?tab=annual&year=${year}`}>Xem báo cáo</CardLink>
+        <CardLink to={`/reports?tab=annual&year=${year}`}>{tr('Xem báo cáo')}</CardLink>
         <button
           type="button"
           aria-pressed={showTable}
           onClick={() => setShowTable((value) => !value)}
           className="inline-flex min-h-11 items-center rounded-control px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-info-bg lg:min-h-8"
         >
-          {showTable ? 'Xem biểu đồ' : 'Xem dạng bảng'}
+          {showTable ? tr('Xem biểu đồ') : tr('Xem dạng bảng')}
         </button>
       </div>
     </DashboardCard>

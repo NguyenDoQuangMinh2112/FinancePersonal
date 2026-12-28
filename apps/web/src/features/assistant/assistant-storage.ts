@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   ActiveDraft,
   AssistantState,
@@ -32,7 +33,10 @@ export function createWelcomeMessage(displayName: string): ChatMessage {
   return {
     id: makeId('msg'),
     role: 'assistant',
-    text: `Chào ${displayName}! Mình là Trợ lý FinMate. Hãy nhắn hoặc nói khoản chi/thu, ví dụ “cà phê 30 nghìn”. Mình sẽ tạo bản nháp để bạn xem lại trước khi ghi sổ.`,
+    text: tr(
+      'Chào {0}! Mình là Trợ lý FinMate. Hãy nhắn hoặc nói khoản chi/thu, ví dụ “cà phê 30 nghìn”. Mình sẽ tạo bản nháp để bạn xem lại trước khi ghi sổ.',
+      displayName,
+    ),
     createdAt: new Date().toISOString(),
   };
 }

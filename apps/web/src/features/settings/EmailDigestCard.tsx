@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
@@ -36,13 +37,13 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FREQUENCIES: ReadonlyArray<{ value: EmailDigestFrequency; label: string; helper: string }> = [
   {
     value: 'MONTHLY',
-    label: 'Hàng tháng',
-    helper: 'Gửi ngày 1 hằng tháng cho báo cáo của tháng trước.',
+    label: tr('Hàng tháng'),
+    helper: tr('Gửi ngày 1 hằng tháng cho báo cáo của tháng trước.'),
   },
   {
     value: 'WEEKLY',
-    label: 'Hàng tuần',
-    helper: 'Gửi thứ Hai hằng tuần cho tuần trước (thứ Hai – Chủ nhật).',
+    label: tr('Hàng tuần'),
+    helper: tr('Gửi thứ Hai hằng tuần cho tuần trước (thứ Hai – Chủ nhật).'),
   },
 ];
 
@@ -50,10 +51,12 @@ const isCode = (error: unknown, code: string) => error instanceof ApiError && er
 
 function testErrorMessage(error: unknown): string {
   if (isCode(error, 'NOTIFICATION_PROVIDER_UNAVAILABLE'))
-    return 'Không thể gửi email thử. Vui lòng thử lại sau.';
-  if (isCode(error, 'NOTIFICATION_CHANNEL_UNAVAILABLE')) return 'Kênh email hiện chưa khả dụng.';
-  if (isCode(error, 'RATE_LIMITED')) return 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.';
-  return getApiErrorMessage(error, 'Không thể gửi email thử. Vui lòng thử lại sau.');
+    return tr('Không thể gửi email thử. Vui lòng thử lại sau.');
+  if (isCode(error, 'NOTIFICATION_CHANNEL_UNAVAILABLE'))
+    return tr('Kênh email hiện chưa khả dụng.');
+  if (isCode(error, 'RATE_LIMITED'))
+    return tr('Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.');
+  return getApiErrorMessage(error, tr('Không thể gửi email thử. Vui lòng thử lại sau.'));
 }
 
 /** The email exactly as sent: HTML in a sandboxed iframe (no scripts, no same-origin) + text part. */
@@ -71,8 +74,10 @@ function DigestPreviewDialog({
 
   return (
     <Modal
-      title="Xem trước email báo cáo"
-      description="Email chỉ gồm kỳ báo cáo và liên kết mở FinMate, không có số liệu tài chính."
+      title={tr('Xem trước email báo cáo')}
+      description={tr(
+        'Email chỉ gồm kỳ báo cáo và liên kết mở FinMate, không có số liệu tài chính.',
+      )}
       size="lg"
       onClose={onClose}
     >
@@ -80,16 +85,16 @@ function DigestPreviewDialog({
         <Skeleton className="h-64 rounded-inner" />
       ) : preview.isError ? (
         <AlertBanner tone="danger" role="alert">
-          {getApiErrorMessage(preview.error, 'Không thể tải bản xem trước. Vui lòng thử lại.')}
+          {getApiErrorMessage(preview.error, tr('Không thể tải bản xem trước. Vui lòng thử lại.'))}
         </AlertBanner>
       ) : (
         <div className="space-y-3">
           <div>
-            <p className="text-[12px] text-text-secondary">Tiêu đề</p>
+            <p className="text-[12px] text-text-secondary">{tr('Tiêu đề')}</p>
             <p className="text-[13.5px] font-semibold text-navy-950">{preview.data.subject}</p>
           </div>
           <iframe
-            title="Nội dung email"
+            title={tr('Nội dung email')}
             sandbox=""
             referrerPolicy="no-referrer"
             srcDoc={preview.data.html}
@@ -97,7 +102,7 @@ function DigestPreviewDialog({
           />
           <details>
             <summary className="cursor-pointer py-3 text-[12.5px] font-semibold text-primary">
-              Bản văn bản thuần
+              {tr('Bản văn bản thuần')}
             </summary>
             <pre className="mt-2 whitespace-pre-wrap break-words rounded-inner bg-surface-subtle p-3 font-sans text-[12px] leading-5 text-navy-900">
               {preview.data.text}
@@ -116,17 +121,19 @@ function DigestHistory({ timeZone }: { timeZone: string }) {
 
   return (
     <div className="mt-4 border-t border-border pt-4">
-      <h3 className="text-[12.5px] font-semibold text-navy-950">Lịch sử gửi báo cáo</h3>
+      <h3 className="text-[12.5px] font-semibold text-navy-950">{tr('Lịch sử gửi báo cáo')}</h3>
       {deliveries.isPending ? (
         <Skeleton className="mt-2 h-10 rounded-inner" />
       ) : deliveries.isError && rows.length === 0 ? (
         <p className="mt-2 text-[12px] text-danger-text">
-          {getApiErrorMessage(deliveries.error, 'Không thể tải lịch sử gửi.')}
+          {getApiErrorMessage(deliveries.error, tr('Không thể tải lịch sử gửi.'))}
         </p>
       ) : rows.length === 0 ? (
-        <p className="mt-2 text-[12px] text-text-secondary">Chưa có email báo cáo nào được gửi.</p>
+        <p className="mt-2 text-[12px] text-text-secondary">
+          {tr('Chưa có email báo cáo nào được gửi.')}
+        </p>
       ) : (
-        <ul className="mt-1 divide-y divide-border" aria-label="Lịch sử gửi báo cáo">
+        <ul className="mt-1 divide-y divide-border" aria-label={tr('Lịch sử gửi báo cáo')}>
           {rows.map((row) => {
             const at = row.sentAt ?? row.lastAttemptAt ?? row.createdAt;
             const reason = row.status === 'SENT' ? null : deliveryErrorLabel(row.lastErrorCode);
@@ -163,7 +170,7 @@ function DigestHistory({ timeZone }: { timeZone: string }) {
           disabled={deliveries.isFetchingNextPage}
           onClick={() => void deliveries.fetchNextPage()}
         >
-          {deliveries.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm'}
+          {deliveries.isFetchingNextPage ? tr('Đang tải…') : tr('Xem thêm')}
         </Button>
       ) : null}
     </div>
@@ -205,11 +212,14 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
       },
       onError: (error) => {
         if (isCode(error, 'NOTIFICATION_CHANNEL_UNAVAILABLE')) {
-          setSaveError('Kênh email hiện chưa khả dụng. Vui lòng thử lại sau.');
+          setSaveError(tr('Kênh email hiện chưa khả dụng. Vui lòng thử lại sau.'));
           void digest.refetch();
         } else {
           setSaveError(
-            getApiErrorMessage(error, 'Không thể lưu cài đặt báo cáo qua email. Vui lòng thử lại.'),
+            getApiErrorMessage(
+              error,
+              tr('Không thể lưu cài đặt báo cáo qua email. Vui lòng thử lại.'),
+            ),
           );
         }
       },
@@ -219,7 +229,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
   const sendTest = () => {
     setTestError(null);
     test.mutate(undefined, {
-      onSuccess: () => onNotify('Đã gửi email báo cáo thử.'),
+      onSuccess: () => onNotify(tr('Đã gửi email báo cáo thử.')),
       onError: (error) =>
         setTestError({
           banner: isCode(error, 'NOTIFICATION_PROVIDER_UNAVAILABLE'),
@@ -236,13 +246,13 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
             id="email-digest-heading"
             className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            Báo cáo qua email
+            {tr('Báo cáo qua email')}
           </h2>
           {/* The digest needs only this switch, not the Email channel switch (email-digest.service). */}
-          <InfoTooltip label="Giải thích: Báo cáo qua email" className="-ml-1">
-            Bật riêng với kênh Email ở trên: kênh Email gửi nhắc nhở, còn mục này gửi email báo cáo
-            định kỳ. Nếu đến giờ gửi mà đang trong giờ yên tĩnh, email sẽ được gửi sau khi hết giờ
-            yên tĩnh.
+          <InfoTooltip label={tr('Giải thích: Báo cáo qua email')} className="-ml-1">
+            {tr(
+              'Bật riêng với kênh Email ở trên: kênh Email gửi nhắc nhở, còn mục này gửi email báo cáo định kỳ. Nếu đến giờ gửi mà đang trong giờ yên tĩnh, email sẽ được gửi sau khi hết giờ yên tĩnh.',
+            )}
           </InfoTooltip>
           {badge}
         </div>
@@ -279,7 +289,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
       <section {...sectionProps}>
         {header()}
         <p className="mt-3 text-[12.5px] text-danger-text">
-          {getApiErrorMessage(digest.error, 'Không thể tải cài đặt báo cáo qua email.')}
+          {getApiErrorMessage(digest.error, tr('Không thể tải cài đặt báo cáo qua email.'))}
         </p>
         <Button
           type="button"
@@ -289,7 +299,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
           onClick={() => void digest.refetch()}
         >
           <RefreshCw className="size-4" aria-hidden="true" />
-          Thử lại
+          {tr('Thử lại')}
         </Button>
       </section>
     );
@@ -303,7 +313,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
 
   const submitTime = (event: FormEvent) => {
     event.preventDefault();
-    if (timeValid && timeDirty) save({ sendTime }, 'Đã lưu giờ gửi báo cáo.');
+    if (timeValid && timeDirty) save({ sendTime }, tr('Đã lưu giờ gửi báo cáo.'));
   };
 
   return (
@@ -313,12 +323,12 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
           checked={enabled}
           // Turning off stays possible even if the server channel went away.
           disabled={pending || (!available && !enabled)}
-          aria-label="Nhận báo cáo qua email"
+          aria-label={tr('Nhận báo cáo qua email')}
           aria-describedby="email-digest-helper"
           onCheckedChange={(next) =>
             save(
               { enabled: next },
-              next ? 'Đã bật báo cáo qua email.' : 'Đã tắt báo cáo qua email.',
+              next ? tr('Đã bật báo cáo qua email.') : tr('Đã tắt báo cáo qua email.'),
             )
           }
         />,
@@ -328,11 +338,13 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
             available ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text',
           )}
         >
-          {available ? 'Khả dụng' : 'Chưa khả dụng'}
+          {available ? tr('Khả dụng') : tr('Chưa khả dụng')}
         </span>,
         available
-          ? 'Email báo bạn biết báo cáo mới đã sẵn sàng, kèm liên kết mở FinMate, không chứa số tiền hay chi tiết giao dịch.'
-          : 'Kênh email chưa được máy chủ bật.',
+          ? tr(
+              'Email báo bạn biết báo cáo mới đã sẵn sàng, kèm liên kết mở FinMate, không chứa số tiền hay chi tiết giao dịch.',
+            )
+          : tr('Kênh email chưa được máy chủ bật.'),
       )}
 
       {saveError ? (
@@ -342,7 +354,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
       ) : null}
 
       <fieldset disabled={pending} className="mt-4 min-w-0">
-        <legend className="text-[12.5px] font-semibold text-navy-950">Tần suất</legend>
+        <legend className="text-[12.5px] font-semibold text-navy-950">{tr('Tần suất')}</legend>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
           {FREQUENCIES.map((option) => (
             <label
@@ -357,7 +369,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
                 onChange={() =>
                   save(
                     { frequency: option.value },
-                    `Đã chuyển sang báo cáo ${option.label.toLowerCase()}.`,
+                    tr('Đã chuyển sang báo cáo {0}.', option.label.toLowerCase()),
                   )
                 }
                 className="size-4 shrink-0 accent-primary"
@@ -373,7 +385,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
 
       <form noValidate onSubmit={submitTime} className="mt-4 flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="email-digest-send-time">Giờ gửi</Label>
+          <Label htmlFor="email-digest-send-time">{tr('Giờ gửi')}</Label>
           <Input
             id="email-digest-send-time"
             type="time"
@@ -387,32 +399,36 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
           />
         </div>
         <Button type="submit" variant="secondary" disabled={!timeDirty || !timeValid || pending}>
-          Lưu giờ gửi
+          {tr('Lưu giờ gửi')}
         </Button>
       </form>
       <p id="email-digest-timezone" className="mt-1.5 text-[12px] text-text-secondary">
-        {timeValid ? `Theo múi giờ ${timezone}.` : 'Vui lòng nhập giờ theo định dạng HH:mm.'}
+        {timeValid
+          ? tr('Theo múi giờ {0}.', timezone)
+          : tr('Vui lòng nhập giờ theo định dạng HH:mm.')}
       </p>
 
       <div className="mt-4 border-t border-border pt-4">
         <div className="flex items-baseline gap-1.5">
-          <p className="shrink-0 text-[12px] text-text-secondary">Gửi tới</p>
+          <p className="shrink-0 text-[12px] text-text-secondary">{tr('Gửi tới')}</p>
           <p className="truncate text-[13px] font-semibold text-navy-950">{recipientEmail}</p>
         </div>
         <p className="mt-1 text-[12px] text-text-secondary">
-          Luôn là email tài khoản của bạn.{' '}
-          {enabled
-            ? nextSendAt
-              ? `Lần gửi tiếp theo: ${formatActivityTimestamp(nextSendAt, timezone)}.`
-              : 'Tạm dừng vì kênh email chưa khả dụng.'
-            : 'Bật để nhận email báo cáo định kỳ.'}
+          {tr(
+            'Luôn là email tài khoản của bạn. {0}',
+            enabled
+              ? nextSendAt
+                ? tr('Lần gửi tiếp theo: {0}.', formatActivityTimestamp(nextSendAt, timezone))
+                : tr('Tạm dừng vì kênh email chưa khả dụng.')
+              : tr('Bật để nhận email báo cáo định kỳ.'),
+          )}
         </p>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
           <Eye className="size-4" aria-hidden="true" />
-          Xem trước
+          {tr('Xem trước')}
         </Button>
         {available ? (
           <Button
@@ -423,7 +439,7 @@ export function EmailDigestCard({ onNotify }: EmailDigestCardProps) {
             onClick={sendTest}
           >
             <Send className="size-4" aria-hidden="true" />
-            {test.isPending ? 'Đang gửi…' : 'Gửi thử tới email của tôi'}
+            {test.isPending ? tr('Đang gửi…') : tr('Gửi thử tới email của tôi')}
           </Button>
         ) : null}
       </div>

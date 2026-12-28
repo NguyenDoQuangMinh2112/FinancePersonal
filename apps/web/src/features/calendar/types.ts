@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { EventCostLineDto } from '@finmate/contracts';
 
 /**
@@ -97,14 +98,14 @@ export interface EventFormPrefill {
 }
 
 export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
-  HOLIDAY: 'Lễ / Tết',
-  BIRTHDAY: 'Sinh nhật',
-  ANNIVERSARY: 'Kỷ niệm',
-  TRAVEL: 'Du lịch',
-  APPOINTMENT: 'Hẹn / Họp',
-  DEADLINE: 'Hạn chót',
-  PERSONAL: 'Cá nhân',
-  OTHER: 'Khác',
+  HOLIDAY: tr('Lễ / Tết'),
+  BIRTHDAY: tr('Sinh nhật'),
+  ANNIVERSARY: tr('Kỷ niệm'),
+  TRAVEL: tr('Du lịch'),
+  APPOINTMENT: tr('Hẹn / Họp'),
+  DEADLINE: tr('Hạn chót'),
+  PERSONAL: tr('Cá nhân'),
+  OTHER: tr('Khác'),
 };
 
 export const EVENT_CATEGORY_OPTIONS: ReadonlyArray<{ value: EventCategory; label: string }> = (
@@ -112,10 +113,10 @@ export const EVENT_CATEGORY_OPTIONS: ReadonlyArray<{ value: EventCategory; label
 ).map((value) => ({ value, label: EVENT_CATEGORY_LABELS[value] }));
 
 export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
-  PLANNED: 'Đã lên kế hoạch',
-  COMPLETED: 'Đã hoàn thành',
-  CANCELLED: 'Đã huỷ',
-  POSTPONED: 'Hoãn lại',
+  PLANNED: tr('Đã lên kế hoạch'),
+  COMPLETED: tr('Đã hoàn thành'),
+  CANCELLED: tr('Đã huỷ'),
+  POSTPONED: tr('Hoãn lại'),
 };
 
 export const EVENT_STATUS_OPTIONS: ReadonlyArray<{ value: EventStatus; label: string }> = (
@@ -123,12 +124,12 @@ export const EVENT_STATUS_OPTIONS: ReadonlyArray<{ value: EventStatus; label: st
 ).map((value) => ({ value, label: EVENT_STATUS_LABELS[value] }));
 
 export const EVENT_REMINDER_LABELS: Record<EventReminder, string> = {
-  NONE: 'Không nhắc',
-  AT_START: 'Khi bắt đầu',
-  MIN_15: 'Trước 15 phút',
-  HOUR_1: 'Trước 1 giờ',
-  DAY_1: 'Trước 1 ngày',
-  WEEK_1: 'Trước 1 tuần',
+  NONE: tr('Không nhắc'),
+  AT_START: tr('Khi bắt đầu'),
+  MIN_15: tr('Trước 15 phút'),
+  HOUR_1: tr('Trước 1 giờ'),
+  DAY_1: tr('Trước 1 ngày'),
+  WEEK_1: tr('Trước 1 tuần'),
 };
 
 export const EVENT_REMINDER_OPTIONS: ReadonlyArray<{ value: EventReminder; label: string }> = (
@@ -136,8 +137,8 @@ export const EVENT_REMINDER_OPTIONS: ReadonlyArray<{ value: EventReminder; label
 ).map((value) => ({ value, label: EVENT_REMINDER_LABELS[value] }));
 
 export const CALENDAR_VIEW_OPTIONS: ReadonlyArray<{ value: CalendarView; label: string }> = [
-  { value: 'month', label: 'Tháng' },
-  { value: 'week', label: 'Tuần' },
-  { value: 'day', label: 'Ngày' },
+  { value: 'month', label: tr('Tháng') },
+  { value: 'week', label: tr('Tuần') },
+  { value: 'day', label: tr('Ngày') },
   { value: 'agenda', label: 'Agenda' },
 ];

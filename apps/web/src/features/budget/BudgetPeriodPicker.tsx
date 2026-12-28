@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -28,12 +29,12 @@ export function BudgetPeriodPicker({ year, month, onChange }: BudgetPeriodPicker
   const next = nextBudgetPeriod({ year, month });
 
   return (
-    <section aria-label="Kỳ ngân sách" className="flex items-center gap-2">
+    <section aria-label={tr('Kỳ ngân sách')} className="flex items-center gap-2">
       <Button
         type="button"
         variant="outline"
         size="icon"
-        aria-label="Tháng trước"
+        aria-label={tr('Tháng trước')}
         disabled={!previous}
         onClick={() => {
           if (previous) onChange(previous.year, previous.month);
@@ -43,7 +44,7 @@ export function BudgetPeriodPicker({ year, month, onChange }: BudgetPeriodPicker
       </Button>
 
       <Label htmlFor="budget-period-month" className="sr-only">
-        Tháng
+        {tr('Tháng')}
       </Label>
       <Select
         id="budget-period-month"
@@ -57,13 +58,13 @@ export function BudgetPeriodPicker({ year, month, onChange }: BudgetPeriodPicker
       >
         {MONTHS.map((value) => (
           <option key={value} value={value}>
-            Tháng {value}
+            {tr('Tháng {0}', value)}
           </option>
         ))}
       </Select>
 
       <Label htmlFor="budget-period-year" className="sr-only">
-        Năm
+        {tr('Năm')}
       </Label>
       <Select
         id="budget-period-year"
@@ -86,7 +87,7 @@ export function BudgetPeriodPicker({ year, month, onChange }: BudgetPeriodPicker
         type="button"
         variant="outline"
         size="icon"
-        aria-label="Tháng sau"
+        aria-label={tr('Tháng sau')}
         disabled={!next}
         onClick={() => {
           if (next) onChange(next.year, next.month);

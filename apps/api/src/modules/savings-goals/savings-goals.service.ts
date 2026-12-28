@@ -637,8 +637,11 @@ export class SavingsGoalsService {
     userId: string,
     goalId: string,
     input: CreateContributionInput,
+    outer?: Prisma.TransactionClient,
   ): Promise<ContributionMutationResponse & { warnings?: TransactionWarningDto[] }> {
-    return this.prisma.$transaction(async (tx) => {
+    const execute = async (
+      tx: Prisma.TransactionClient,
+    ): Promise<ContributionMutationResponse & { warnings?: TransactionWarningDto[] }> => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM savings_goals
         WHERE id = ${goalId}::uuid AND user_id = ${userId}::uuid AND deleted_at IS NULL
@@ -750,7 +753,8 @@ export class SavingsGoalsService {
         goal: this.goalSummary(goal, finalBalance),
         ...(warnings.length > 0 ? { warnings } : {}),
       };
-    });
+    };
+    return outer ? execute(outer) : this.prisma.$transaction(execute);
   }
 
   async listContributions(

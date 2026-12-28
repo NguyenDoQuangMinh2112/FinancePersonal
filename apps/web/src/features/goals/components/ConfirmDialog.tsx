@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Modal } from './Modal';
 
@@ -16,7 +17,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = 'Hủy',
+  cancelLabel = tr('Hủy'),
   pending = false,
   onConfirm,
   onCancel,

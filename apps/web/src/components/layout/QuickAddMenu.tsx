@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import {
   CalendarPlus,
   MessageCircle,
@@ -10,10 +11,10 @@ import { useNavigate } from 'react-router';
 
 /** Each target page opens its create dialog for `?new=1`. */
 const QUICK_ADD_ITEMS: ReadonlyArray<{ label: string; to: string; Icon: LucideIcon }> = [
-  { label: 'Giao dịch', to: '/transactions?new=1', Icon: Receipt },
-  { label: 'Sự kiện', to: '/calendar?new=1', Icon: CalendarPlus },
-  { label: 'Mua sắm', to: '/shopping?new=1', Icon: ShoppingCart },
-  { label: 'Hỏi Milo', to: '/assistant', Icon: MessageCircle },
+  { label: tr('Giao dịch'), to: '/transactions?new=1', Icon: Receipt },
+  { label: tr('Sự kiện'), to: '/calendar?new=1', Icon: CalendarPlus },
+  { label: tr('Mua sắm'), to: '/shopping?new=1', Icon: ShoppingCart },
+  { label: tr('Hỏi Milo'), to: '/assistant', Icon: MessageCircle },
 ];
 
 interface QuickAddMenuProps {
@@ -29,7 +30,7 @@ export function QuickAddMenu({ open, onToggle, onClose }: QuickAddMenuProps) {
     <div className="sm:relative">
       <button
         type="button"
-        aria-label="Thêm nhanh"
+        aria-label={tr('Thêm nhanh')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={onToggle}
@@ -41,7 +42,7 @@ export function QuickAddMenu({ open, onToggle, onClose }: QuickAddMenuProps) {
       {open && (
         <div
           role="menu"
-          aria-label="Thêm nhanh"
+          aria-label={tr('Thêm nhanh')}
           className="enter-popover absolute right-0 top-12 z-50 w-52 rounded-card border border-border bg-card p-1.5 shadow-popover"
         >
           {QUICK_ADD_ITEMS.map(({ label, to, Icon }) => (

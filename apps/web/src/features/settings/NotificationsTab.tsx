@@ -1,3 +1,4 @@
+import { DATE_LOCALE, tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
@@ -48,20 +49,22 @@ import { QuietHoursCard } from './QuietHoursCard';
 // planned purchase date, 3 days before a goal deadline).
 const NOTIFICATION_TYPE_HELP = (
   <>
-    <span className="block">Sự kiện sắp tới: vào giờ nhắc bạn đặt cho từng sự kiện.</span>
+    <span className="block">{tr('Sự kiện sắp tới: vào giờ nhắc bạn đặt cho từng sự kiện.')}</span>
     <span className="block">
-      Ngân sách: khi một danh mục đã dùng 80% hạn mức tháng và khi vượt hạn mức.
+      {tr('Ngân sách: khi một danh mục đã dùng 80% hạn mức tháng và khi vượt hạn mức.')}
     </span>
-    <span className="block">Mua sắm đến hạn: vào ngày mua dự kiến của món đồ.</span>
+    <span className="block">{tr('Mua sắm đến hạn: vào ngày mua dự kiến của món đồ.')}</span>
     <span className="block">
-      Mục tiêu đến hạn: khi hạn chót của mục tiêu năm hoặc quỹ tiết kiệm còn 3 ngày trở xuống.
+      {tr(
+        'Mục tiêu đến hạn: khi hạn chót của mục tiêu năm hoặc quỹ tiết kiệm còn 3 ngày trở xuống.',
+      )}
     </span>
   </>
 );
 
-const CHANNEL_UNAVAILABLE = 'Kênh này hiện chưa khả dụng. Vui lòng thử lại sau.';
-const SAVE_FAILED = 'Không thể lưu cài đặt thông báo. Vui lòng thử lại.';
-const ZALO_LINK_FAILED = 'Không thể liên kết Zalo. Vui lòng thử lại.';
+const CHANNEL_UNAVAILABLE = tr('Kênh này hiện chưa khả dụng. Vui lòng thử lại sau.');
+const SAVE_FAILED = tr('Không thể lưu cài đặt thông báo. Vui lòng thử lại.');
+const ZALO_LINK_FAILED = tr('Không thể liên kết Zalo. Vui lòng thử lại.');
 
 const CHANNEL_CARDS: ReadonlyArray<{
   pref: NotificationPreferenceChannel;
@@ -138,26 +141,26 @@ function TestSendButton({
   const send = () => {
     setFeedback(null);
     test.mutate(PREFERENCE_CHANNEL[pref], {
-      onSuccess: () => onNotify('Đã gửi thông báo thử'),
+      onSuccess: () => onNotify(tr('Đã gửi thông báo thử')),
       onError: (error) => {
         if (isCode(error, 'NOTIFICATION_PROVIDER_UNAVAILABLE'))
           setFeedback({
             banner: true,
-            message: 'Không thể gửi thông báo thử. Vui lòng thử lại sau.',
+            message: tr('Không thể gửi thông báo thử. Vui lòng thử lại sau.'),
           });
         else if (isCode(error, 'NOTIFICATION_CHANNEL_UNAVAILABLE'))
-          setFeedback({ banner: false, message: 'Kênh này hiện chưa khả dụng.' });
+          setFeedback({ banner: false, message: tr('Kênh này hiện chưa khả dụng.') });
         else if (isCode(error, 'RATE_LIMITED'))
           setFeedback({
             banner: false,
-            message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.',
+            message: tr('Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.'),
           });
         else
           setFeedback({
             banner: false,
             message: getApiErrorMessage(
               error,
-              'Không thể gửi thông báo thử. Vui lòng thử lại sau.',
+              tr('Không thể gửi thông báo thử. Vui lòng thử lại sau.'),
             ),
           });
       },
@@ -168,7 +171,7 @@ function TestSendButton({
     <div className="mt-4 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] text-text-secondary">
-          {disabledReason ?? 'Gửi một thông báo thử để kiểm tra kênh này.'}
+          {disabledReason ?? tr('Gửi một thông báo thử để kiểm tra kênh này.')}
         </p>
         <Button
           type="button"
@@ -179,7 +182,7 @@ function TestSendButton({
           onClick={send}
         >
           <Send className="size-4" aria-hidden="true" />
-          {test.isPending ? 'Đang gửi…' : 'Gửi thử'}
+          {test.isPending ? tr('Đang gửi…') : tr('Gửi thử')}
         </Button>
       </div>
       {feedback?.banner ? (
@@ -227,7 +230,7 @@ function WebPushSection({ available }: { available: boolean }) {
       if (permission !== 'granted') {
         setMessage({
           tone: 'warning',
-          text: 'Quyền thông báo bị từ chối. Hãy bật lại trong cài đặt trình duyệt.',
+          text: tr('Quyền thông báo bị từ chối. Hãy bật lại trong cài đặt trình duyệt.'),
         });
         return;
       }
@@ -245,7 +248,7 @@ function WebPushSection({ available }: { available: boolean }) {
           ? CHANNEL_UNAVAILABLE
           : getApiErrorMessage(
               error,
-              'Không thể bật thông báo đẩy trên trình duyệt này. Vui lòng thử lại.',
+              tr('Không thể bật thông báo đẩy trên trình duyệt này. Vui lòng thử lại.'),
             ),
       });
     } finally {
@@ -269,7 +272,7 @@ function WebPushSection({ available }: { available: boolean }) {
         tone: 'danger',
         text: getApiErrorMessage(
           error,
-          'Không thể tắt thông báo đẩy trên trình duyệt này. Vui lòng thử lại.',
+          tr('Không thể tắt thông báo đẩy trên trình duyệt này. Vui lòng thử lại.'),
         ),
       });
     } finally {
@@ -280,9 +283,9 @@ function WebPushSection({ available }: { available: boolean }) {
 
   const helper =
     support === 'insecure'
-      ? 'Thông báo đẩy cần kết nối HTTPS.'
+      ? tr('Thông báo đẩy cần kết nối HTTPS.')
       : support === 'unsupported'
-        ? 'Trình duyệt chưa hỗ trợ thông báo đẩy.'
+        ? tr('Trình duyệt chưa hỗ trợ thông báo đẩy.')
         : null;
 
   return (
@@ -296,10 +299,10 @@ function WebPushSection({ available }: { available: boolean }) {
         >
           {subscribedHere ? <CircleCheck className="size-4" aria-hidden="true" /> : null}
           {busy === 'requesting'
-            ? 'Đang xin quyền thông báo…'
+            ? tr('Đang xin quyền thông báo…')
             : subscribedHere
-              ? 'Đã bật trên trình duyệt này'
-              : 'Chưa bật trên trình duyệt này'}
+              ? tr('Đã bật trên trình duyệt này')
+              : tr('Chưa bật trên trình duyệt này')}
         </p>
         {subscribedHere ? (
           <Button
@@ -309,7 +312,7 @@ function WebPushSection({ available }: { available: boolean }) {
             disabled={busy !== null}
             onClick={() => void disableHere()}
           >
-            Tắt trên trình duyệt này
+            {tr('Tắt trên trình duyệt này')}
           </Button>
         ) : (
           <Button
@@ -319,7 +322,7 @@ function WebPushSection({ available }: { available: boolean }) {
             disabled={!available || !publicKey || support !== 'supported' || busy !== null}
             onClick={() => void enableHere()}
           >
-            Bật trên trình duyệt này
+            {tr('Bật trên trình duyệt này')}
           </Button>
         )}
       </div>
@@ -341,7 +344,7 @@ function WebPushSection({ available }: { available: boolean }) {
 
 function zaloErrorMessage(error: unknown): string {
   if (isCode(error, 'NOTIFICATION_PROVIDER_UNAVAILABLE'))
-    return 'Dịch vụ Zalo tạm thời không khả dụng. Vui lòng thử lại sau.';
+    return tr('Dịch vụ Zalo tạm thời không khả dụng. Vui lòng thử lại sau.');
   if (isCode(error, 'NOTIFICATION_CHANNEL_UNAVAILABLE')) return CHANNEL_UNAVAILABLE;
   if (isCode(error, 'RATE_LIMITED')) return getApiErrorMessage(error);
   return ZALO_LINK_FAILED;
@@ -394,7 +397,7 @@ function ZaloSection({
     mutationFn: ({ state, code }: { state: string; code: string | null }) =>
       code ? completeZaloLink({ state, code }) : Promise.reject(new Error('Zalo link cancelled')),
     onSuccess: () => {
-      onNotify('Đã liên kết Zalo.');
+      onNotify(tr('Đã liên kết Zalo.'));
       refreshZalo();
     },
     onError: (cause) => setError(zaloErrorMessage(cause)),
@@ -405,12 +408,12 @@ function ZaloSection({
     mutationFn: unlinkZalo,
     onSuccess: () => {
       setConfirmUnlink(false);
-      onNotify('Đã hủy liên kết Zalo.');
+      onNotify(tr('Đã hủy liên kết Zalo.'));
       refreshZalo();
     },
     onError: (cause) => {
       setConfirmUnlink(false);
-      setError(getApiErrorMessage(cause, 'Không thể hủy liên kết Zalo. Vui lòng thử lại.'));
+      setError(getApiErrorMessage(cause, tr('Không thể hủy liên kết Zalo. Vui lòng thử lại.')));
     },
   });
 
@@ -436,7 +439,10 @@ function ZaloSection({
   const linkedDetail = [
     status.data?.zaloDisplayName,
     linkedAt
-      ? `Liên kết ngày ${new Date(linkedAt).toLocaleDateString('vi-VN', { timeZone: user?.timezone })}`
+      ? tr(
+          'Liên kết ngày {0}',
+          new Date(linkedAt).toLocaleDateString(DATE_LOCALE, { timeZone: user?.timezone }),
+        )
       : null,
   ]
     .filter(Boolean)
@@ -459,10 +465,10 @@ function ZaloSection({
           >
             {linked ? <CircleCheck className="size-4" aria-hidden="true" /> : null}
             {complete.isPending
-              ? 'Đang liên kết Zalo…'
+              ? tr('Đang liên kết Zalo…')
               : linked
-                ? 'Đã liên kết Zalo'
-                : 'Chưa liên kết Zalo'}
+                ? tr('Đã liên kết Zalo')
+                : tr('Chưa liên kết Zalo')}
           </p>
           {linked && linkedDetail ? (
             <p className="mt-0.5 text-[12px] text-text-secondary">{linkedDetail}</p>
@@ -479,7 +485,7 @@ function ZaloSection({
               setConfirmUnlink(true);
             }}
           >
-            Hủy liên kết
+            {tr('Hủy liên kết')}
           </Button>
         ) : (
           <Button
@@ -492,21 +498,21 @@ function ZaloSection({
               start.mutate();
             }}
           >
-            {start.isPending || redirecting ? 'Đang chuyển tới Zalo…' : 'Liên kết Zalo'}
+            {start.isPending || redirecting ? tr('Đang chuyển tới Zalo…') : tr('Liên kết Zalo')}
           </Button>
         )}
       </div>
       {available && enabled && !linked ? (
         <p className="mt-1.5 text-[12px] text-warning-text">
-          Bạn cần liên kết Zalo để nhận thông báo qua Zalo.
+          {tr('Bạn cần liên kết Zalo để nhận thông báo qua Zalo.')}
         </p>
       ) : null}
       {confirmUnlink ? (
         <ConfirmDialog
-          title="Hủy liên kết Zalo?"
-          description="FinMate sẽ ngừng gửi thông báo qua Zalo cho tới khi bạn liên kết lại."
-          confirmLabel="Hủy liên kết"
-          cancelLabel="Giữ liên kết"
+          title={tr('Hủy liên kết Zalo?')}
+          description={tr('FinMate sẽ ngừng gửi thông báo qua Zalo cho tới khi bạn liên kết lại.')}
+          confirmLabel={tr('Hủy liên kết')}
+          cancelLabel={tr('Giữ liên kết')}
           pending={unlink.isPending}
           onConfirm={() => unlink.mutate()}
           onCancel={() => setConfirmUnlink(false)}
@@ -562,7 +568,7 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
   if (preferences.isError || !preferences.data) {
     return (
       <DataLoadState
-        error={getApiErrorMessage(preferences.error, 'Không thể tải cài đặt thông báo.')}
+        error={getApiErrorMessage(preferences.error, tr('Không thể tải cài đặt thông báo.'))}
         onRetry={() => void preferences.refetch()}
       />
     );
@@ -573,14 +579,16 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
 
   return (
     <div className="space-y-5">
-      <AlertBanner tone="info" title="Thông báo trong FinMate">
+      <AlertBanner tone="info" title={tr('Thông báo trong FinMate')}>
         <p>
-          Thông báo bên ngoài chỉ chứa nội dung chung và liên kết FinMate, không chứa số tiền hay
-          chi tiết giao dịch.
+          {tr(
+            'Thông báo bên ngoài chỉ chứa nội dung chung và liên kết FinMate, không chứa số tiền hay chi tiết giao dịch.',
+          )}
         </p>
         <p className="mt-1">
-          Thông báo trong ứng dụng luôn được lưu trước và không thể tắt. Các kênh bên ngoài mặc định
-          tắt và chỉ gửi khi bạn bật.
+          {tr(
+            'Thông báo trong ứng dụng luôn được lưu trước và không thể tắt. Các kênh bên ngoài mặc định tắt và chỉ gửi khi bạn bật.',
+          )}
         </p>
       </AlertBanner>
 
@@ -596,14 +604,14 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
           <section aria-labelledby="notifications-in-app-heading" className={cardClass}>
             <CardHeader
               id="notifications-in-app-heading"
-              title="Trong ứng dụng"
-              helper="Luôn bật: nguồn thông báo chính thức của FinMate."
+              title={tr('Trong ứng dụng')}
+              helper={tr('Luôn bật: nguồn thông báo chính thức của FinMate.')}
               helperId="notifications-in-app-helper"
               action={
                 <Switch
                   checked
                   disabled
-                  aria-label="Thông báo trong ứng dụng"
+                  aria-label={tr('Thông báo trong ứng dụng')}
                   aria-describedby="notifications-in-app-helper"
                 />
               }
@@ -623,9 +631,9 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
               save(pref, { types: { [pref]: next } });
             };
             const testBlocked = !enabled
-              ? 'Bật kênh để gửi thử.'
+              ? tr('Bật kênh để gửi thử.')
               : pref === 'zalo' && !zaloLinked
-                ? 'Liên kết Zalo để gửi thử.'
+                ? tr('Liên kết Zalo để gửi thử.')
                 : null;
 
             return (
@@ -642,16 +650,16 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
                           : 'bg-warning-bg text-warning-text',
                       )}
                     >
-                      {available ? 'Khả dụng' : 'Chưa khả dụng'}
+                      {available ? tr('Khả dụng') : tr('Chưa khả dụng')}
                     </span>
                   }
-                  helper={available ? null : 'Kênh này chưa được máy chủ bật.'}
+                  helper={available ? null : tr('Kênh này chưa được máy chủ bật.')}
                   helperId={helperId}
                   action={
                     <Switch
                       checked={enabled}
                       disabled={!available || pending}
-                      aria-label={`Gửi thông báo qua ${label}`}
+                      aria-label={tr('Gửi thông báo qua {0}', label)}
                       aria-describedby={available ? undefined : helperId}
                       onCheckedChange={(next) => save(pref, { channels: { [pref]: next } })}
                     />
@@ -670,8 +678,8 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
                 >
                   {/* A disabled fieldset leaves its first legend's controls enabled: the (i) still works. */}
                   <legend className="text-[12.5px] font-semibold text-navy-950">
-                    <span id={`notifications-${pref}-types`}>Loại thông báo</span>{' '}
-                    <InfoTooltip label="Giải thích: Loại thông báo">
+                    <span id={`notifications-${pref}-types`}>{tr('Loại thông báo')}</span>{' '}
+                    <InfoTooltip label={tr('Giải thích: Loại thông báo')}>
                       {NOTIFICATION_TYPE_HELP}
                     </InfoTooltip>
                   </legend>
@@ -696,11 +704,13 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
                   </div>
                   {!enabled ? (
                     <p className="mt-2 text-[12px] text-text-secondary">
-                      Bật kênh để chọn loại thông báo.
+                      {tr('Bật kênh để chọn loại thông báo.')}
                     </p>
                   ) : types.length === 0 ? (
                     <p className="mt-2 text-[12px] text-warning-text">
-                      Chưa chọn loại thông báo nào nên sẽ không có thông báo bên ngoài được gửi.
+                      {tr(
+                        'Chưa chọn loại thông báo nào nên sẽ không có thông báo bên ngoài được gửi.',
+                      )}
                     </p>
                   ) : null}
                 </fieldset>
@@ -709,13 +719,13 @@ export function NotificationsTab({ onNotify }: NotificationsTabProps) {
                 {pref === 'email' ? (
                   <div className={subPanelClass}>
                     <div className="flex items-baseline gap-1.5">
-                      <p className="shrink-0 text-[12px] text-text-secondary">Gửi tới</p>
+                      <p className="shrink-0 text-[12px] text-text-secondary">{tr('Gửi tới')}</p>
                       <p className="truncate text-[13px] font-semibold text-navy-950">
                         {user?.email}
                       </p>
                     </div>
                     <p className="mt-1 text-[12px] text-text-secondary">
-                      Email được gửi tới địa chỉ tài khoản của bạn.
+                      {tr('Email được gửi tới địa chỉ tài khoản của bạn.')}
                     </p>
                   </div>
                 ) : null}

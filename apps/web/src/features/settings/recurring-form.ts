@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   CreateRecurringInput,
   RecurringFrequency,
@@ -69,27 +70,27 @@ export function validateRecurringForm(
   const description = values.description.trim();
 
   if (!values.amountDigits || /^0+$/.test(values.amountDigits)) {
-    errors.amountDigits = 'Nhập số tiền lớn hơn 0đ.';
+    errors.amountDigits = tr('Nhập số tiền lớn hơn 0đ.');
   }
-  if (!values.categoryId) errors.categoryId = 'Chọn danh mục.';
-  if (!values.accountId) errors.accountId = 'Chọn tài khoản.';
-  if (!description) errors.description = 'Vui lòng nhập mô tả.';
-  else if (description.length > 200) errors.description = 'Mô tả tối đa 200 ký tự.';
-  if (values.notes.length > 2000) errors.notes = 'Ghi chú tối đa 2000 ký tự.';
+  if (!values.categoryId) errors.categoryId = tr('Chọn danh mục.');
+  if (!values.accountId) errors.accountId = tr('Chọn tài khoản.');
+  if (!description) errors.description = tr('Vui lòng nhập mô tả.');
+  else if (description.length > 200) errors.description = tr('Mô tả tối đa 200 ký tự.');
+  if (values.notes.length > 2000) errors.notes = tr('Ghi chú tối đa 2000 ký tự.');
 
   if (!isValidDateKey(values.startDate)) {
-    errors.startDate = 'Chọn ngày bắt đầu hợp lệ.';
+    errors.startDate = tr('Chọn ngày bắt đầu hợp lệ.');
   } else if (!rule && values.startDate < today) {
-    errors.startDate = 'Ngày bắt đầu phải từ hôm nay trở đi.';
+    errors.startDate = tr('Ngày bắt đầu phải từ hôm nay trở đi.');
   }
 
   if (values.endDate) {
     if (!isValidDateKey(values.endDate)) {
-      errors.endDate = 'Ngày kết thúc không hợp lệ.';
+      errors.endDate = tr('Ngày kết thúc không hợp lệ.');
     } else if (values.endDate < values.startDate) {
-      errors.endDate = 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.';
+      errors.endDate = tr('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.');
     } else if (values.endDate !== (rule?.endDate ?? '') && values.endDate < today) {
-      errors.endDate = 'Ngày kết thúc phải từ hôm nay trở đi.';
+      errors.endDate = tr('Ngày kết thúc phải từ hôm nay trở đi.');
     }
   }
   return errors;

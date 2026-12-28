@@ -26,6 +26,8 @@ async function createRecord(input: CreateProposalInput) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
   const dto = await service.create({ aiActionProposal: { create } } as never, input);
   const [args] = create.mock.calls[0] as unknown as [
@@ -73,14 +75,20 @@ function makeHarness(proposal: Record<string, unknown>) {
   };
   const events = { create: vi.fn(async () => ({ id: 'event-created' })) };
   const memories = { save: vi.fn(async () => ({ id: 'memory-created' })) };
+  const transfers = { create: vi.fn(async () => ({ id: 'transfer-created' })) };
+  const savingsGoals = {
+    createContribution: vi.fn(async () => ({ contribution: { id: 'contribution-created' } })),
+  };
   const service = new ProposalService(
     prisma as never,
     activity as never,
     transactions as never,
     events as never,
     memories as never,
+    transfers as never,
+    savingsGoals as never,
   );
-  return { service, prisma, tx, activity, transactions, events, memories };
+  return { service, prisma, tx, activity, transactions, events, memories, transfers, savingsGoals };
 }
 
 describe('ProposalService canonical payload hashing', () => {
@@ -186,7 +194,7 @@ describe('ProposalService.create idempotency', () => {
       },
     };
     const none = {} as never;
-    const service = new ProposalService(none, none, none, none, none);
+    const service = new ProposalService(none, none, none, none, none, none, none);
     const create = (overrides: Partial<CreateProposalInput> = {}) =>
       service.create(db as never, { ...input, ...overrides } as CreateProposalInput);
     return { rows, create };
@@ -354,6 +362,8 @@ describe('ProposalService atomic approval', () => {
       transactions as never,
       { create: vi.fn() } as never,
       { save: vi.fn() } as never,
+      {} as never,
+      {} as never,
     );
 
     await expect(service.approve(USER_ID, PROPOSAL_ID)).rejects.toBe(failure);
@@ -422,6 +432,8 @@ describe('ProposalService atomic approval', () => {
       { create: vi.fn(async () => ({ id: 'tx-created' })) } as never,
       { create: vi.fn() } as never,
       { save: vi.fn() } as never,
+      {} as never,
+      {} as never,
     );
 
     await expect(service.approve(USER_ID, PROPOSAL_ID)).rejects.toThrow('log failed');
@@ -501,6 +513,55 @@ describe('ProposalService atomic approval', () => {
     // Memory logs never repeat remembered content and never get the edited suffix.
     expect(memoryHarness.activity.log.mock.calls[0]![1].summary).toBe(
       'Milo: đồng ý lưu một mục ghi nhớ',
+    );
+  });
+});
+
+describe('ProposalService money moves', () => {
+  const OTHER_ACCOUNT_ID = '9b2f6f6e-4c2a-4f3e-9b1a-2f6d5c4b3a21';
+
+  it('approves a transfer through the transfers service, inside the claim transaction', async () => {
+    const payload = {
+      fromAccountId: ACCOUNT_ID,
+      toAccountId: OTHER_ACCOUNT_ID,
+      amount: '2000000',
+      transferDate: '2026-12-23',
+    };
+    const { service, tx, transfers, transactions } = makeHarness(
+      pendingProposal({ actionType: 'create_transfer', payload }),
+    );
+
+    await expect(service.approve(USER_ID, PROPOSAL_ID)).resolves.toEqual({
+      transfer: { id: 'transfer-created' },
+    });
+    expect(transfers.create).toHaveBeenCalledWith(
+      USER_ID,
+      expect.objectContaining({ toAccountId: OTHER_ACCOUNT_ID }),
+      tx,
+    );
+    expect(transactions.create).not.toHaveBeenCalled();
+  });
+
+  it('approves a fund contribution, passing the goal id apart from the contribution', async () => {
+    const goalId = OTHER_ACCOUNT_ID;
+    const payload = {
+      goalId,
+      direction: 'CONTRIBUTE',
+      amount: '1000000',
+      contributionDate: '2026-12-23',
+      fromAccountId: ACCOUNT_ID,
+    };
+    const { service, tx, savingsGoals } = makeHarness(
+      pendingProposal({ actionType: 'create_goal_contribution', payload }),
+    );
+
+    await service.approve(USER_ID, PROPOSAL_ID);
+
+    expect(savingsGoals.createContribution).toHaveBeenCalledWith(
+      USER_ID,
+      goalId,
+      expect.not.objectContaining({ goalId }),
+      tx,
     );
   });
 });

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { DEFAULT_TIMEZONE, type DashboardDto } from '@finmate/contracts';
 import { apiRequest } from '@/lib/api-client';
 import type {
@@ -65,7 +66,7 @@ function toCategories(dto: DashboardDto): DashboardData['categories'] {
     const single = rest.length === 1;
     items.push({
       id: single ? only.category.id : 'other',
-      label: single ? only.category.name : 'Khác',
+      label: single ? only.category.name : tr('Khác'),
       amount: rest.reduce((sum, row) => sum + num(row.netAmount), 0),
       sharePct: rest.reduce((sum, row) => sum + Math.round(num(row.sharePercent)), 0),
       color: 'other',
@@ -73,7 +74,7 @@ function toCategories(dto: DashboardDto): DashboardData['categories'] {
   }
   return {
     total: rows.reduce((sum, row) => sum + num(row.netAmount), 0),
-    periodLabel: 'Tháng này',
+    periodLabel: tr('Tháng này'),
     items,
   };
 }
@@ -139,10 +140,10 @@ export function toDashboardData(
       averageMonthly: saved / month,
       statusTitle:
         target <= 0
-          ? 'Chưa đặt mục tiêu tiết kiệm năm'
+          ? tr('Chưa đặt mục tiêu tiết kiệm năm')
           : projected !== null && num(projected) >= 100
-            ? 'Bạn đang đi đúng hướng!'
-            : 'Cần tăng tốc để đạt mục tiêu',
+            ? tr('Bạn đang đi đúng hướng!')
+            : tr('Cần tăng tốc để đạt mục tiêu'),
       statusNote: '',
     },
     categories: toCategories(dto),
@@ -151,8 +152,8 @@ export function toDashboardData(
       name: item.name,
       price: num(item.estimatedPrice),
       plannedMonth: item.plannedPurchaseDate
-        ? `Tháng ${Number(item.plannedPurchaseDate.slice(5, 7))}`
-        : 'Chưa chọn tháng',
+        ? tr('Tháng {0}', Number(item.plannedPurchaseDate.slice(5, 7)))
+        : tr('Chưa chọn tháng'),
       status: item.plannedPurchaseDate ? 'planned' : 'notStarted',
       icon: 'gift',
     })),

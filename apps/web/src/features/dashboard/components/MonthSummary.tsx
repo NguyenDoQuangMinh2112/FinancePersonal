@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
@@ -26,7 +27,7 @@ function Delta({ value, goodWhenUp }: { value: number; goodWhenUp: boolean }) {
         {value < 0 ? '−' : '+'}
         {Math.abs(value)}%
       </span>{' '}
-      <span>so với tháng trước</span>
+      <span>{tr('so với tháng trước')}</span>
     </span>
   );
 }
@@ -85,7 +86,7 @@ function LedgerRow({
           {formatVnd(amount)}
         </span>
       </Link>
-      <InfoTooltip label={`Giải thích: ${label}`}>{info}</InfoTooltip>
+      <InfoTooltip label={tr('Giải thích: {0}', label)}>{info}</InfoTooltip>
     </div>
   );
 }
@@ -100,16 +101,16 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
 
   let budgetNote: ReactNode;
   if (!budget) {
-    budgetNote = 'Đặt mức chi cho từng danh mục để biết tháng này còn được chi bao nhiêu.';
+    budgetNote = tr('Đặt mức chi cho từng danh mục để biết tháng này còn được chi bao nhiêu.');
   } else if (overspent) {
-    budgetNote = `Đã dùng ${budget.usedPct}% và chi vượt ngân sách tháng này.`;
+    budgetNote = tr('Đã dùng {0}% và chi vượt ngân sách tháng này.', budget.usedPct);
   } else {
-    budgetNote = `Đã dùng ${budget.usedPct}% ngân sách tháng này.`;
+    budgetNote = tr('Đã dùng {0}% ngân sách tháng này.', budget.usedPct);
   }
 
   return (
     <section
-      aria-label="Tóm tắt tài chính tháng này"
+      aria-label={tr('Tóm tắt tài chính tháng này')}
       className="grid rounded-card border border-border bg-card lg:grid-cols-2"
     >
       <div className="relative border-b border-border lg:border-b-0 lg:border-r">
@@ -118,7 +119,7 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
           className="flex h-full flex-col justify-center rounded-t-card px-4 py-5 transition-colors hover:bg-surface-subtle sm:px-5 lg:rounded-l-card lg:rounded-tr-none"
         >
           <span className="text-[13.5px] font-medium leading-5 text-text-secondary">
-            Ngân sách còn lại
+            {tr('Ngân sách còn lại')}
           </span>
           <span
             className={cn(
@@ -126,12 +127,12 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
               overspent ? 'text-danger-text' : 'text-navy-950',
             )}
           >
-            {budget ? formatVnd(budget.remaining) : 'Chưa đặt'}
+            {budget ? formatVnd(budget.remaining) : tr('Chưa đặt')}
           </span>
           {budget ? (
             <span
               role="progressbar"
-              aria-label={`Đã dùng ${budget.usedPct}% ngân sách tháng`}
+              aria-label={tr('Đã dùng {0}% ngân sách tháng', budget.usedPct)}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={budget.usedPct}
@@ -148,7 +149,7 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
           </span>
         </Link>
         <InfoTooltip
-          label="Giải thích: Ngân sách còn lại"
+          label={tr('Giải thích: Ngân sách còn lại')}
           className="absolute right-3 top-3 z-10 sm:right-4"
         >
           {budget ? info.budget : info.noBudget}
@@ -157,7 +158,7 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
 
       <div className="flex flex-col justify-center">
         <LedgerRow
-          label="Thu nhập"
+          label={tr('Thu nhập')}
           amount={kpis.income.amount}
           deltaPct={kpis.income.deltaPct}
           to="/transactions?type=INCOME"
@@ -165,7 +166,7 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
           tone="text-income"
         />
         <LedgerRow
-          label="Chi tiêu"
+          label={tr('Chi tiêu')}
           amount={kpis.expense.amount}
           deltaPct={kpis.expense.deltaPct}
           goodWhenUp={false}
@@ -174,7 +175,7 @@ export function MonthSummary({ kpis, info }: MonthSummaryProps) {
           tone="text-expense"
         />
         <LedgerRow
-          label="Tiết kiệm"
+          label={tr('Tiết kiệm')}
           amount={kpis.savings.amount}
           deltaPct={kpis.savings.deltaPct}
           to="/financial"

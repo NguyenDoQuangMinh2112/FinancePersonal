@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router';
 import {
@@ -133,8 +134,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       key={label}
       type="button"
       disabled
-      title="Sắp ra mắt"
-      aria-label={`${label}, sắp ra mắt`}
+      title={tr('Sắp ra mắt')}
+      aria-label={tr('{0}, sắp ra mắt', label)}
       className={cn(itemClass, 'text-sidebar-muted', collapsed && 'lg:justify-center lg:px-0')}
     >
       <span className={iconSlotClass}>
@@ -180,7 +181,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       )}
 
       <aside
-        aria-label="Điều hướng chính"
+        aria-label={tr('Điều hướng chính')}
         className={cn(
           'sidebar-surface fixed inset-y-0 left-0 z-40 flex w-[280px] max-w-[84vw] flex-col overflow-hidden text-sidebar-strong transition-transform duration-200 ease-out lg:sticky lg:inset-y-auto lg:left-auto lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:rounded-none',
           collapsed ? 'lg:w-[76px]' : 'lg:w-[264px]',
@@ -190,7 +191,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng menu"
+          aria-label={tr('Đóng menu')}
           className="absolute right-2.5 top-4 z-10 flex size-11 items-center justify-center rounded-control text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-strong lg:hidden"
         >
           <X className="size-5" aria-hidden="true" />
@@ -208,15 +209,15 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               FinMate
             </p>
             <p className="whitespace-nowrap text-[11px] leading-4 text-sidebar-muted">
-              Tài chính cá nhân của bạn
+              {tr('Tài chính cá nhân của bạn')}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
-            aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+            aria-label={collapsed ? tr('Mở rộng thanh điều hướng') : tr('Thu gọn thanh điều hướng')}
             aria-expanded={!collapsed}
-            title={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+            title={collapsed ? tr('Mở rộng thanh điều hướng') : tr('Thu gọn thanh điều hướng')}
             className="hidden size-9 shrink-0 items-center justify-center rounded-control text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-strong lg:flex"
           >
             {collapsed ? (
@@ -228,7 +229,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav
-          aria-label="Menu chính"
+          aria-label={tr('Menu chính')}
           className={cn('scrollbar-none flex-1 overflow-y-auto px-3 pb-3', collapsed && 'lg:px-2')}
         >
           <NavLink
@@ -265,8 +266,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             end
             onClick={onClose}
             {...prefetchHandlers('/assistant')}
-            aria-label="Trợ lý AI"
-            title="Trợ lý AI"
+            aria-label={tr('Trợ lý AI')}
+            title={tr('Trợ lý AI')}
             className={({ isActive }) =>
               cn(
                 'assistant-sidebar-card group mt-1.5 flex items-center gap-2.5 rounded-inner px-2.5 py-1.5',
@@ -287,55 +288,55 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             />
             <span className={cn('min-w-0 flex-1', collapsed && 'lg:sr-only')}>
               <span className="block font-display text-[14px] font-bold leading-5 text-sidebar-strong">
-                Trợ lý AI
+                {tr('Trợ lý AI')}
               </span>
               <span className="mt-0.5 block truncate text-[11.5px] leading-4 text-sidebar-text">
-                Người bạn đồng hành tài chính
+                {tr('Người bạn đồng hành tài chính')}
               </span>
             </span>
           </NavLink>
 
           <div>
-            {renderGroupHeader('finance', 'Tài chính')}
+            {renderGroupHeader('finance', tr('Tài chính'))}
             {openGroups.finance && (
               <div className={groupItemsClass}>
-                {renderNavLink('/transactions', 'Giao dịch', ArrowLeftRight, false)}
-                {renderNavLink('/budgets', 'Ngân sách', CalendarRange)}
-                {renderNavLink('/accounts', 'Tài khoản', Landmark, false)}
+                {renderNavLink('/transactions', tr('Giao dịch'), ArrowLeftRight, false)}
+                {renderNavLink('/budgets', tr('Ngân sách'), CalendarRange)}
+                {renderNavLink('/accounts', tr('Tài khoản'), Landmark, false)}
               </div>
             )}
           </div>
 
           <div>
-            {renderGroupHeader('plan', 'Kế hoạch')}
+            {renderGroupHeader('plan', tr('Kế hoạch'))}
             {openGroups.plan && (
               <div className={groupItemsClass}>
-                {renderNavLink('/calendar', 'Lịch & Sự kiện', CalendarDays)}
-                {renderNavLink('/shopping', 'Mua sắm', ShoppingBag)}
-                {renderNavLink('/goals', 'Mục tiêu năm', Target)}
-                {renderNavLink('/savings', 'Tiết kiệm', PiggyBank, false)}
+                {renderNavLink('/calendar', tr('Lịch & Sự kiện'), CalendarDays)}
+                {renderNavLink('/shopping', tr('Mua sắm'), ShoppingBag)}
+                {renderNavLink('/goals', tr('Mục tiêu năm'), Target)}
+                {renderNavLink('/savings', tr('Tiết kiệm'), PiggyBank, false)}
               </div>
             )}
           </div>
 
           <div>
-            {renderGroupHeader('insight', 'Phân tích')}
+            {renderGroupHeader('insight', tr('Phân tích'))}
             {openGroups.insight && (
               <div className={groupItemsClass}>
-                {renderNavLink('/reports', 'Báo cáo', ChartColumn, false)}
-                {renderNavLink('/financial', 'Tổng quan tài chính', ChartPie)}
-                {renderNavLink('/forecast', 'Dự báo', TrendingUp)}
+                {renderNavLink('/reports', tr('Báo cáo'), ChartColumn, false)}
+                {renderNavLink('/financial', tr('Tổng quan tài chính'), ChartPie)}
+                {renderNavLink('/forecast', tr('Dự báo'), TrendingUp)}
               </div>
             )}
           </div>
 
           <div>
-            {renderGroupHeader('soon', 'Sắp ra mắt')}
+            {renderGroupHeader('soon', tr('Sắp ra mắt'))}
             {openGroups.soon && (
               <div className={groupItemsClass}>
-                {renderSoon('Du lịch', Plane)}
-                {renderSoon('Công nợ & Quỹ', HandCoins)}
-                {renderSoon('Khoản khác', Boxes)}
+                {renderSoon(tr('Du lịch'), Plane)}
+                {renderSoon(tr('Công nợ & Quỹ'), HandCoins)}
+                {renderSoon(tr('Khoản khác'), Boxes)}
               </div>
             )}
           </div>
@@ -343,14 +344,14 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         {/* Outside the scroll area: always reachable, however short the window is. */}
         <nav
-          aria-label="Hoạt động và cài đặt"
+          aria-label={tr('Hoạt động và cài đặt')}
           className={cn(
             'space-y-0.5 border-t border-sidebar-border px-3 py-2',
             collapsed && 'lg:px-2',
           )}
         >
-          {renderNavLink('/activity', 'Hoạt động', History)}
-          {renderNavLink('/settings', 'Cài đặt', Settings)}
+          {renderNavLink('/activity', tr('Hoạt động'), History)}
+          {renderNavLink('/settings', tr('Cài đặt'), Settings)}
         </nav>
       </aside>
     </>

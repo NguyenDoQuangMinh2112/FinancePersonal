@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useQuery } from '@tanstack/react-query';
 import type {
   BudgetDto,
@@ -57,9 +58,9 @@ export function useMonthlyBudget(year: number, month: number): MonthlyBudgetStat
 
   const isLoading = budgetsQuery.isLoading || categoriesQuery.isLoading;
   const loadError = budgetsQuery.isError
-    ? getApiErrorMessage(budgetsQuery.error, 'Không thể tải ngân sách tháng.')
+    ? getApiErrorMessage(budgetsQuery.error, tr('Không thể tải ngân sách tháng.'))
     : categoriesQuery.isError
-      ? getApiErrorMessage(categoriesQuery.error, 'Không thể tải danh mục chi tiêu.')
+      ? getApiErrorMessage(categoriesQuery.error, tr('Không thể tải danh mục chi tiêu.'))
       : null;
 
   const retry = () => {

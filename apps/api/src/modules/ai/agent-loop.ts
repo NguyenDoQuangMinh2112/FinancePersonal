@@ -193,11 +193,11 @@ export function resolveMessageHints(message: string, todayLocal: string, now: Da
 /** One short Vietnamese rule per routed domain, appended only for the domains a message hits. */
 const DOMAIN_GUIDANCE: Partial<Record<AssistantDomain, string>> = {
   ledger:
-    'Sổ thu chi: tổng theo khoảng ngày dùng get_spending_summary, chi tiết dùng get_transactions, một tài khoản cụ thể dùng get_account_activity. Milo chỉ đề xuất giao dịch mới; sửa, xoá, hoàn tiền hay chuyển khoản người dùng tự làm ở trang Giao dịch/Tài khoản.',
+    'Sổ thu chi: tổng theo khoảng ngày dùng get_spending_summary, chi tiết dùng get_transactions, một tài khoản cụ thể dùng get_account_activity. Chuyển tiền giữa ví dùng propose_transfer, hoàn tiền một khoản chi dùng propose_refund (khi được bật, không ghi thành thu/chi); thiếu thông tin thì xin người dùng nhắn lại cả câu lệnh. Sửa và xoá người dùng tự làm ở trang Giao dịch.',
   budget:
     'Ngân sách: ngân sách tháng theo danh mục (get_budget_status) khác hạn mức chi tiêu mỗi ngày (get_daily_budget_status); estimate_purchase_impact chỉ ước tính, không ghi gì.',
   goals_savings:
-    'Tiết kiệm: tiết kiệm thực tế của tháng (thu trừ chi) khác số dư quỹ mục tiêu; lịch sử nạp/rút một quỹ dùng get_goal_contributions; Milo không tự nạp hay rút quỹ.',
+    'Tiết kiệm: tiết kiệm thực tế của tháng (thu trừ chi) khác số dư quỹ mục tiêu; lịch sử nạp/rút một quỹ dùng get_goal_contributions; nạp/rút quỹ dùng propose_goal_contribution (chỉ tạo đề xuất chờ duyệt); thiếu quỹ hoặc ví thì xin người dùng nhắn lại cả câu lệnh.',
   events_holidays:
     'Sự kiện/ngày lễ: ngày lễ lấy từ get_upcoming_holidays hoặc get_holiday_catalog (một năm cụ thể) — lịch cố định, không tự suy ra ngày âm lịch; chi phí, checklist hay mức chuẩn bị của một sự kiện cụ thể dùng get_event_detail; muốn thêm sự kiện/lời nhắc mới thì gọi propose_event_draft (chỉ tạo bản nháp để người dùng xác nhận, không sửa/xoá sự kiện có sẵn).',
   shopping:
@@ -377,6 +377,14 @@ function canonicalJson(value: unknown): string {
   );
 }
 
+const PROPOSABLE_WRITES: ReadonlySet<string> = new Set(['TRANSFER', 'GOAL_CONTRIBUTION', 'REFUND']);
+
+const MONEY_MOVE_TOOLS: ReadonlySet<string> = new Set([
+  'propose_transfer',
+  'propose_goal_contribution',
+  'propose_refund',
+]);
+
 /** Forces deterministic date/amount fields computed in TS onto model-emitted tool args. */
 export function applyDeterministicOverrides(
   toolName: string,
@@ -417,6 +425,9 @@ export function applyDeterministicOverrides(
     }
     // A wallet the user named is never lost because the model left it out.
     next.accountName ??= accountMention(hints.message) ?? undefined;
+  } else if (MONEY_MOVE_TOOLS.has(toolName) && hints.preAmount) {
+    next.amount = hints.preAmount.amount;
+    next.transactionDate = hints.preAmount.transactionDate;
   } else if (toolName === 'propose_transactions' && hints.preItems) {
     // Amounts/dates always come from TS; the model's wording/category is kept only
     // when it returned the same items in the same order.
@@ -497,7 +508,9 @@ export async function* runAgentLoop(
   // Unsupported write intents never reach the LLM (which could misread them as a new
   // income/expense proposal) or any parser: deterministic, zero-cost guidance instead.
   const unsupported = detectUnsupportedWriteIntent(input.message);
-  if (unsupported) {
+  // Transfers, fund moves and refunds go on to the model, which the router limits to the
+  // matching proposal tool. Without a model the rules fallback gives the same guidance.
+  if (unsupported && !PROPOSABLE_WRITES.has(unsupported.kind)) {
     yield {
       type: 'answer',
       outcome: {

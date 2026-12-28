@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import {
   ACCENT_COLORS,
   DEFAULT_APPEARANCE,
@@ -16,18 +17,18 @@ const MODE_OPTIONS: ReadonlyArray<{
   hint: string;
   icon: LucideIcon;
 }> = [
-  { value: 'light', label: 'Sáng', hint: 'Nền sáng, chữ tối', icon: Sun },
-  { value: 'dark', label: 'Tối', hint: 'Nền tối, chữ sáng', icon: Moon },
-  { value: 'system', label: 'Hệ thống', hint: 'Đổi theo thiết bị', icon: Monitor },
+  { value: 'light', label: tr('Sáng'), hint: tr('Nền sáng, chữ tối'), icon: Sun },
+  { value: 'dark', label: tr('Tối'), hint: tr('Nền tối, chữ sáng'), icon: Moon },
+  { value: 'system', label: tr('Hệ thống'), hint: tr('Đổi theo thiết bị'), icon: Monitor },
 ];
 
 const ACCENT_LABELS: Record<AccentColor, string> = {
-  blue: 'Xanh dương',
-  indigo: 'Xanh chàm',
-  teal: 'Xanh ngọc',
-  plum: 'Tím mận',
-  pink: 'Hồng sen',
-  graphite: 'Than chì',
+  blue: tr('Xanh dương'),
+  indigo: tr('Xanh chàm'),
+  teal: tr('Xanh ngọc'),
+  plum: tr('Tím mận'),
+  pink: tr('Hồng sen'),
+  graphite: tr('Than chì'),
 };
 
 const OPTION_CLASS =
@@ -44,8 +45,8 @@ export function AppearanceTab() {
     appearance.mode === DEFAULT_APPEARANCE.mode && appearance.accent === DEFAULT_APPEARANCE.accent;
 
   let status = '';
-  if (save.isPending) status = 'Đang lưu…';
-  else if (save.isSuccess) status = 'Đã lưu vào tài khoản.';
+  if (save.isPending) status = tr('Đang lưu…');
+  else if (save.isSuccess) status = tr('Đã lưu vào tài khoản.');
 
   return (
     <section
@@ -56,29 +57,29 @@ export function AppearanceTab() {
         id="settings-appearance-heading"
         className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
       >
-        Giao diện
+        {tr('Giao diện')}
       </h2>
       <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-        Áp dụng ngay khi bạn chọn và lưu theo tài khoản, nên giữ nguyên ở lần đăng nhập sau.
+        {tr('Áp dụng ngay khi bạn chọn và lưu theo tài khoản, nên giữ nguyên ở lần đăng nhập sau.')}
       </p>
 
       {save.isError ? (
         <div className="mt-4">
           <AlertBanner tone="danger" role="alert">
-            Chưa lưu được vào tài khoản. Lựa chọn này có thể mất khi tải lại trang.{' '}
+            {tr('Chưa lưu được vào tài khoản. Lựa chọn này có thể mất khi tải lại trang. ')}
             <button
               type="button"
               onClick={() => setAppearance(appearance)}
               className="min-h-11 font-semibold underline lg:min-h-0"
             >
-              Thử lại
+              {tr('Thử lại')}
             </button>
           </AlertBanner>
         </div>
       ) : null}
 
       <fieldset className="mt-5">
-        <legend className="text-[13px] font-semibold text-navy-950">Chế độ hiển thị</legend>
+        <legend className="text-[13px] font-semibold text-navy-950">{tr('Chế độ hiển thị')}</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           {MODE_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
             const selected = appearance.mode === value;
@@ -114,12 +115,14 @@ export function AppearanceTab() {
       </fieldset>
 
       <fieldset className="mt-6" aria-describedby="appearance-accent-hint">
-        <legend className="text-[13px] font-semibold text-navy-950">Màu chủ đạo</legend>
+        <legend className="text-[13px] font-semibold text-navy-950">{tr('Màu chủ đạo')}</legend>
         <p
           id="appearance-accent-hint"
           className="mt-0.5 text-[12.5px] leading-5 text-text-secondary"
         >
-          Dùng cho nút, liên kết và mục đang chọn. Màu thu nhập, chi tiêu và cảnh báo không đổi.
+          {tr(
+            'Dùng cho nút, liên kết và mục đang chọn. Màu thu nhập, chi tiêu và cảnh báo không đổi.',
+          )}
         </p>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {ACCENT_COLORS.map((accent) => {
@@ -162,7 +165,7 @@ export function AppearanceTab() {
           className="w-full sm:w-auto"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
-          Đặt lại mặc định
+          {tr('Đặt lại mặc định')}
         </Button>
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -118,11 +119,15 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         : createRecurringRule(payload.input),
     onSuccess: (_data, payload) => {
       invalidateRecurringConsumers(queryClient);
-      onNotify('id' in payload ? 'Đã cập nhật quy tắc định kỳ.' : 'Đã tạo quy tắc định kỳ.');
+      onNotify(
+        'id' in payload ? tr('Đã cập nhật quy tắc định kỳ.') : tr('Đã tạo quy tắc định kỳ.'),
+      );
       onClose();
     },
     onError: (error) => {
-      setServerError(getApiErrorMessage(error, 'Không thể lưu quy tắc định kỳ. Vui lòng thử lại.'));
+      setServerError(
+        getApiErrorMessage(error, tr('Không thể lưu quy tắc định kỳ. Vui lòng thử lại.')),
+      );
     },
   });
 
@@ -153,9 +158,9 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
   const amount = digitsToMoneyInput(values.amountDigits);
   const accountName = accounts.find((account) => account.id === values.accountId)?.name;
   const generated = [
-    expense ? 'khoản chi' : 'khoản thu',
+    expense ? tr('khoản chi') : tr('khoản thu'),
     isPositiveMoney(amount) ? formatVndMoney(amount) : null,
-    accountName ? `${expense ? 'từ' : 'vào'} ${accountName}` : null,
+    accountName ? `${expense ? tr('từ') : tr('vào')} ${accountName}` : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -190,8 +195,8 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
   return (
     <Modal
-      title={rule ? 'Sửa quy tắc định kỳ' : 'Quy tắc định kỳ mới'}
-      description="FinMate tự tạo giao dịch vào mỗi ngày đến hạn."
+      title={rule ? tr('Sửa quy tắc định kỳ') : tr('Quy tắc định kỳ mới')}
+      description={tr('FinMate tự tạo giao dịch vào mỗi ngày đến hạn.')}
       onClose={close}
       size="lg"
     >
@@ -203,14 +208,14 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         ) : null}
         {categoriesQuery.isError || accountsQuery.isError ? (
           <AlertBanner tone="danger">
-            Không thể tải danh mục hoặc tài khoản. Vui lòng đóng và thử lại.
+            {tr('Không thể tải danh mục hoặc tài khoản. Vui lòng đóng và thử lại.')}
           </AlertBanner>
         ) : null}
         {accountsQuery.isSuccess && accounts.length === 0 ? (
           <AlertBanner tone="warning">
-            Bạn cần ít nhất một tài khoản đang hoạt động.{' '}
+            {tr('Bạn cần ít nhất một tài khoản đang hoạt động. ')}
             <Link to="/accounts" className="font-semibold underline">
-              Thêm tài khoản
+              {tr('Thêm tài khoản')}
             </Link>
           </AlertBanner>
         ) : null}
@@ -218,11 +223,11 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="recurring-type"
-            label="Loại giao dịch"
+            label={tr('Loại giao dịch')}
             hint={
               rule
-                ? 'Không thể đổi loại sau khi tạo.'
-                : 'Chi tiêu là tiền ra (tiền nhà, hoá đơn); Thu nhập là tiền vào (lương).'
+                ? tr('Không thể đổi loại sau khi tạo.')
+                : tr('Chi tiêu là tiền ra (tiền nhà, hoá đơn); Thu nhập là tiền vào (lương).')
             }
           >
             {(field) => (
@@ -234,17 +239,17 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
                   update({ type: event.target.value as RecurringType, categoryId: '' });
                 }}
               >
-                <option value="EXPENSE">Chi tiêu</option>
-                <option value="INCOME">Thu nhập</option>
+                <option value="EXPENSE">{tr('Chi tiêu')}</option>
+                <option value="INCOME">{tr('Thu nhập')}</option>
               </Select>
             )}
           </FormField>
 
           <FormField
             id="recurring-amount"
-            label="Số tiền"
+            label={tr('Số tiền')}
             required
-            hint="Số tiền của mỗi lần ghi, tính bằng đồng."
+            hint={tr('Số tiền của mỗi lần ghi, tính bằng đồng.')}
             error={errors.amountDigits}
           >
             {(field) => (
@@ -263,9 +268,9 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
         <FormField
           id="recurring-description"
-          label="Mô tả"
+          label={tr('Mô tả')}
           required
-          hint="Tên của mỗi giao dịch được ghi tự động, để bạn nhận ra nó trong sổ giao dịch."
+          hint={tr('Tên của mỗi giao dịch được ghi tự động, để bạn nhận ra nó trong sổ giao dịch.')}
           error={errors.description}
         >
           {(field) => (
@@ -275,7 +280,7 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
               onChange={(event) => {
                 update({ description: event.target.value });
               }}
-              placeholder="Ví dụ: Tiền nhà, Lương tháng"
+              placeholder={tr('Ví dụ: Tiền nhà, Lương tháng')}
               maxLength={200}
               disabled={pending}
             />
@@ -285,12 +290,12 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="recurring-category"
-            label="Danh mục"
+            label={tr('Danh mục')}
             required
             hint={
               expense
-                ? 'Giao dịch được tính vào ngân sách và báo cáo của danh mục này.'
-                : 'Giao dịch được thống kê theo danh mục này trong báo cáo.'
+                ? tr('Giao dịch được tính vào ngân sách và báo cáo của danh mục này.')
+                : tr('Giao dịch được thống kê theo danh mục này trong báo cáo.')
             }
             error={errors.categoryId}
           >
@@ -304,12 +309,12 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
                 disabled={pending}
               >
                 <option value="">
-                  Chọn danh mục {categoryKindLabel(values.type).toLowerCase()}
+                  {tr('Chọn danh mục {0}', categoryKindLabel(values.type).toLowerCase())}
                 </option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
-                    {category.isArchived ? ' (đã lưu trữ)' : ''}
+                    {category.isArchived ? tr(' (đã lưu trữ)') : ''}
                   </option>
                 ))}
               </Select>
@@ -318,12 +323,12 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
           <FormField
             id="recurring-account"
-            label="Tài khoản"
+            label={tr('Tài khoản')}
             required
             hint={
               expense
-                ? 'Mỗi lần ghi, số dư tài khoản này giảm đúng số tiền trên.'
-                : 'Mỗi lần ghi, số dư tài khoản này tăng đúng số tiền trên.'
+                ? tr('Mỗi lần ghi, số dư tài khoản này giảm đúng số tiền trên.')
+                : tr('Mỗi lần ghi, số dư tài khoản này tăng đúng số tiền trên.')
             }
             error={errors.accountId}
           >
@@ -336,11 +341,11 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
                 }}
                 disabled={pending}
               >
-                <option value="">Chọn tài khoản</option>
+                <option value="">{tr('Chọn tài khoản')}</option>
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.name}
-                    {account.isArchived ? ' (đã lưu trữ)' : ''}
+                    {account.isArchived ? tr(' (đã lưu trữ)') : ''}
                   </option>
                 ))}
               </Select>
@@ -351,9 +356,11 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="recurring-frequency"
-            label="Tần suất"
-            hint="Bao lâu FinMate ghi một lần."
-            info="Hàng tháng và hàng năm giữ đúng ngày của ngày bắt đầu. Tháng không có ngày đó (như ngày 31) sẽ ghi vào ngày cuối tháng: 31/01 → 28/02 → 31/03."
+            label={tr('Tần suất')}
+            hint={tr('Bao lâu FinMate ghi một lần.')}
+            info={tr(
+              'Hàng tháng và hàng năm giữ đúng ngày của ngày bắt đầu. Tháng không có ngày đó (như ngày 31) sẽ ghi vào ngày cuối tháng: 31/01 → 28/02 → 31/03.',
+            )}
           >
             {(field) => (
               <Select
@@ -375,8 +382,11 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
           <FormField
             id="recurring-interval"
-            label="Lặp lại"
-            hint={`Khoảng cách giữa hai lần ghi, ví dụ “${formatRecurringSchedule(values.frequency, 2)}”.`}
+            label={tr('Lặp lại')}
+            hint={tr(
+              'Khoảng cách giữa hai lần ghi, ví dụ “{0}”.',
+              formatRecurringSchedule(values.frequency, 2),
+            )}
           >
             {(field) => (
               <Select
@@ -400,9 +410,9 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="recurring-start"
-            label="Ngày bắt đầu"
+            label={tr('Ngày bắt đầu')}
             required
-            hint="Ngày ghi lần đầu; các lần sau được tính theo ngày này."
+            hint={tr('Ngày ghi lần đầu; các lần sau được tính theo ngày này.')}
             error={errors.startDate}
           >
             {(field) => (
@@ -421,8 +431,10 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
           <FormField
             id="recurring-end"
-            label="Ngày kết thúc (tuỳ chọn)"
-            hint="Để trống nếu khoản này lặp lại không thời hạn. Sau ngày này FinMate ngừng ghi."
+            label={tr('Ngày kết thúc (tuỳ chọn)')}
+            hint={tr(
+              'Để trống nếu khoản này lặp lại không thời hạn. Sau ngày này FinMate ngừng ghi.',
+            )}
             error={errors.endDate}
           >
             {(field) => (
@@ -442,14 +454,14 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
         {rule && detailQuery.data && scheduleLocked ? (
           <p className="text-xs leading-4 text-text-secondary">
-            Quy tắc đã tạo giao dịch nên không thể đổi tần suất, chu kỳ hoặc ngày bắt đầu.
+            {tr('Quy tắc đã tạo giao dịch nên không thể đổi tần suất, chu kỳ hoặc ngày bắt đầu.')}
           </p>
         ) : null}
 
         <FormField
           id="recurring-notes"
-          label="Ghi chú (tuỳ chọn)"
-          hint="Được chép vào từng giao dịch FinMate ghi tự động."
+          label={tr('Ghi chú (tuỳ chọn)')}
+          hint={tr('Được chép vào từng giao dịch FinMate ghi tự động.')}
           error={errors.notes}
         >
           {(field) => (
@@ -459,7 +471,7 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
               onChange={(event) => {
                 update({ notes: event.target.value });
               }}
-              placeholder="Ví dụ: Chuyển khoản cho chủ nhà trước ngày 5"
+              placeholder={tr('Ví dụ: Chuyển khoản cho chủ nhà trước ngày 5')}
               maxLength={2000}
               disabled={pending}
             />
@@ -467,23 +479,30 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
         </FormField>
 
         {rule && !rule.isActive ? (
-          <AlertBanner tone="info" title="Xem trước">
-            Quy tắc đang dừng nên FinMate chưa ghi giao dịch mới cho tới khi bạn bấm “Tiếp tục”
-            trong danh sách.
+          <AlertBanner tone="info" title={tr('Xem trước')}>
+            {tr(
+              'Quy tắc đang dừng nên FinMate chưa ghi giao dịch mới cho tới khi bạn bấm “Tiếp tục” trong danh sách.',
+            )}
           </AlertBanner>
         ) : upcoming ? (
-          <AlertBanner tone="info" title="Xem trước">
+          <AlertBanner tone="info" title={tr('Xem trước')}>
             {upcoming.length === 0 ? (
-              'Không còn lần ghi nào trước ngày kết thúc nên quy tắc sẽ dừng sau khi lưu.'
+              tr('Không còn lần ghi nào trước ngày kết thúc nên quy tắc sẽ dừng sau khi lưu.')
             ) : (
               <>
                 <p>
-                  Các lần ghi tiếp theo: {upcoming.map(formatDateOnlyVi).join(', ')}.
-                  {upcoming.length < 3 ? ' Sau đó quy tắc kết thúc.' : ''}
+                  {tr(
+                    'Các lần ghi tiếp theo: {0}.{1}',
+                    upcoming.map(formatDateOnlyVi).join(', '),
+                    upcoming.length < 3 ? tr(' Sau đó quy tắc kết thúc.') : '',
+                  )}
                 </p>
                 <p className="mt-1">
-                  Vào mỗi ngày đó, FinMate tự ghi {generated}; số dư tài khoản
-                  {expense ? ', ngân sách tháng' : ''} và báo cáo sẽ cập nhật theo.
+                  {tr(
+                    'Vào mỗi ngày đó, FinMate tự ghi {0}; số dư tài khoản{1} và báo cáo sẽ cập nhật theo.',
+                    generated,
+                    expense ? tr(', ngân sách tháng') : '',
+                  )}
                 </p>
               </>
             )}
@@ -492,18 +511,18 @@ function RecurringFormModal({ rule, onClose, onNotify }: RecurringFormModalProps
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={close} disabled={pending}>
-            Hủy
+            {tr('Hủy')}
           </Button>
           <Button type="submit" disabled={pending} className="sm:min-w-[150px]">
             {pending ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                Đang lưu…
+                {tr('Đang lưu…')}
               </>
             ) : (
               <>
                 <Save className="size-4" aria-hidden="true" />
-                {rule ? 'Lưu thay đổi' : 'Tạo quy tắc'}
+                {rule ? tr('Lưu thay đổi') : tr('Tạo quy tắc')}
               </>
             )}
           </Button>
@@ -523,17 +542,17 @@ function OccurrencesModal({ rule, onClose }: { rule: RecurringRuleDto; onClose: 
   const totalPages = query.data?.meta.totalPages ?? 1;
 
   return (
-    <Modal title="Các lần đã tạo" description={rule.description} onClose={onClose}>
+    <Modal title={tr('Các lần đã tạo')} description={rule.description} onClose={onClose}>
       {query.isError ? (
         <DataLoadState
-          error={getApiErrorMessage(query.error, 'Không thể tải các lần đã tạo.')}
+          error={getApiErrorMessage(query.error, tr('Không thể tải các lần đã tạo.'))}
           onRetry={() => void query.refetch()}
         />
       ) : query.isLoading ? (
-        <DataLoadState loading label="Đang tải các lần đã tạo…" />
+        <DataLoadState loading label={tr('Đang tải các lần đã tạo…')} />
       ) : occurrences.length === 0 ? (
         <p className="py-6 text-center text-sm text-text-secondary">
-          Quy tắc này chưa tạo giao dịch nào.
+          {tr('Quy tắc này chưa tạo giao dịch nào.')}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -551,7 +570,7 @@ function OccurrencesModal({ rule, onClose }: { rule: RecurringRuleDto; onClose: 
                   <p className="truncate text-[12.5px] text-text-secondary">
                     {summary
                       ? `${summary.description} · ${formatVndMoney(summary.amount)}`
-                      : 'Không có thông tin giao dịch'}
+                      : tr('Không có thông tin giao dịch')}
                   </p>
                 </div>
                 {summary && !summary.deletedAt ? (
@@ -559,10 +578,12 @@ function OccurrencesModal({ rule, onClose }: { rule: RecurringRuleDto; onClose: 
                     to={`/transactions/${occurrence.transactionId}`}
                     className="shrink-0 text-sm font-semibold text-primary hover:underline"
                   >
-                    Xem giao dịch
+                    {tr('Xem giao dịch')}
                   </Link>
                 ) : (
-                  <span className="shrink-0 text-xs text-text-tertiary">Giao dịch đã xoá</span>
+                  <span className="shrink-0 text-xs text-text-tertiary">
+                    {tr('Giao dịch đã xoá')}
+                  </span>
                 )}
               </li>
             );
@@ -579,10 +600,10 @@ function OccurrencesModal({ rule, onClose }: { rule: RecurringRuleDto; onClose: 
             disabled={page <= 1 || query.isFetching}
             onClick={() => setPage((current) => current - 1)}
           >
-            Trang trước
+            {tr('Trang trước')}
           </Button>
           <span className="text-xs tabular-nums text-text-secondary">
-            Trang {page}/{totalPages}
+            {tr('Trang {0}/{1}', page, totalPages)}
           </span>
           <Button
             type="button"
@@ -591,7 +612,7 @@ function OccurrencesModal({ rule, onClose }: { rule: RecurringRuleDto; onClose: 
             disabled={page >= totalPages || query.isFetching}
             onClick={() => setPage((current) => current + 1)}
           >
-            Trang sau
+            {tr('Trang sau')}
           </Button>
         </div>
       ) : null}
@@ -614,10 +635,12 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
       rule.isActive ? pauseRecurringRule(rule.id) : resumeRecurringRule(rule.id),
     onSuccess: (_data, rule) => {
       invalidateRecurringConsumers(queryClient);
-      onNotify(rule.isActive ? 'Đã tạm dừng quy tắc định kỳ.' : 'Đã tiếp tục quy tắc định kỳ.');
+      onNotify(
+        rule.isActive ? tr('Đã tạm dừng quy tắc định kỳ.') : tr('Đã tiếp tục quy tắc định kỳ.'),
+      );
     },
     onError: (error) => {
-      onNotify(getApiErrorMessage(error, 'Không thể cập nhật quy tắc. Vui lòng thử lại.'));
+      onNotify(getApiErrorMessage(error, tr('Không thể cập nhật quy tắc. Vui lòng thử lại.')));
     },
   });
 
@@ -627,10 +650,10 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
       invalidateRecurringConsumers(queryClient);
       setDeleteTarget(null);
       setDeleteError(null);
-      onNotify('Đã xoá quy tắc định kỳ.');
+      onNotify(tr('Đã xoá quy tắc định kỳ.'));
     },
     onError: (error) => {
-      setDeleteError(getApiErrorMessage(error, 'Không thể xoá quy tắc. Vui lòng thử lại.'));
+      setDeleteError(getApiErrorMessage(error, tr('Không thể xoá quy tắc. Vui lòng thử lại.')));
     },
   });
 
@@ -642,7 +665,7 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
 
   const rules = rulesQuery.data?.data ?? [];
   const loadError = rulesQuery.isError
-    ? getApiErrorMessage(rulesQuery.error, 'Không thể tải quy tắc định kỳ. Vui lòng thử lại.')
+    ? getApiErrorMessage(rulesQuery.error, tr('Không thể tải quy tắc định kỳ. Vui lòng thử lại.'))
     : null;
 
   return (
@@ -655,21 +678,21 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                 id="settings-recurring-heading"
                 className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
               >
-                Giao dịch định kỳ
+                {tr('Giao dịch định kỳ')}
               </h2>
-              <InfoTooltip label="Giải thích: Giao dịch định kỳ">
-                Đến ngày hẹn, FinMate tự ghi một giao dịch mang đúng ngày đó vào sổ. “Tạm dừng”
-                ngừng ghi; khi “Tiếp tục”, các kỳ trong lúc dừng không được ghi bù. Xoá quy tắc
-                không xoá các giao dịch đã ghi.
+              <InfoTooltip label={tr('Giải thích: Giao dịch định kỳ')}>
+                {tr(
+                  'Đến ngày hẹn, FinMate tự ghi một giao dịch mang đúng ngày đó vào sổ. “Tạm dừng” ngừng ghi; khi “Tiếp tục”, các kỳ trong lúc dừng không được ghi bù. Xoá quy tắc không xoá các giao dịch đã ghi.',
+                )}
               </InfoTooltip>
             </div>
             <p className="text-[12.5px] leading-5 text-text-secondary">
-              Tự động ghi các khoản thu chi lặp lại như lương, tiền nhà, hoá đơn.
+              {tr('Tự động ghi các khoản thu chi lặp lại như lương, tiền nhà, hoá đơn.')}
             </p>
           </div>
           <Button type="button" onClick={() => setFormRule(null)} className="w-full sm:w-auto">
             <Plus className="size-4" aria-hidden="true" />
-            Quy tắc định kỳ mới
+            {tr('Quy tắc định kỳ mới')}
           </Button>
         </div>
       </section>
@@ -677,22 +700,24 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
       {loadError ? (
         <DataLoadState error={loadError} onRetry={() => void rulesQuery.refetch()} />
       ) : rulesQuery.isLoading ? (
-        <DataLoadState loading label="Đang tải quy tắc định kỳ…" />
+        <DataLoadState loading label={tr('Đang tải quy tắc định kỳ…')} />
       ) : rules.length === 0 ? (
         <MiloEmptyState
           mood="reminder"
-          title="Chưa có quy tắc định kỳ nào"
-          description="Khai báo một lần các khoản lặp lại như lương, tiền nhà, hoá đơn điện nước: FinMate sẽ tự ghi giao dịch đúng ngày, bạn không cần nhập tay mỗi kỳ."
+          title={tr('Chưa có quy tắc định kỳ nào')}
+          description={tr(
+            'Khai báo một lần các khoản lặp lại như lương, tiền nhà, hoá đơn điện nước: FinMate sẽ tự ghi giao dịch đúng ngày, bạn không cần nhập tay mỗi kỳ.',
+          )}
           action={
             <Button type="button" onClick={() => setFormRule(null)}>
               <Plus className="size-4" aria-hidden="true" />
-              Tạo quy tắc đầu tiên
+              {tr('Tạo quy tắc đầu tiên')}
             </Button>
           }
         />
       ) : (
         <section
-          aria-label="Danh sách quy tắc định kỳ"
+          aria-label={tr('Danh sách quy tắc định kỳ')}
           className="rounded-card border border-border bg-card"
         >
           <ul className="divide-y divide-border">
@@ -728,7 +753,11 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                             : 'border border-border text-text-secondary',
                         )}
                       >
-                        {rule.isActive ? 'Đang chạy' : ended ? 'Đã kết thúc' : 'Tạm dừng'}
+                        {rule.isActive
+                          ? tr('Đang chạy')
+                          : ended
+                            ? tr('Đã kết thúc')
+                            : tr('Tạm dừng')}
                       </span>
                     </div>
                     <p className="mt-1 text-[12px] text-text-tertiary">
@@ -737,9 +766,9 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                     <p className="mt-0.5 text-[12px] text-text-secondary">
                       {formatRecurringSchedule(rule.frequency, rule.interval)}
                       {rule.isActive
-                        ? ` · kế tiếp ${formatDateOnlyVi(rule.nextOccurrenceDate)}`
+                        ? tr(' · kế tiếp {0}', formatDateOnlyVi(rule.nextOccurrenceDate))
                         : ''}
-                      {rule.endDate ? ` · đến ${formatDateOnlyVi(rule.endDate)}` : ''}
+                      {rule.endDate ? tr(' · đến {0}', formatDateOnlyVi(rule.endDate)) : ''}
                     </p>
                   </div>
                   <span
@@ -756,18 +785,22 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label={`Sửa quy tắc ${rule.description}`}
+                      aria-label={tr('Sửa quy tắc {0}', rule.description)}
                       onClick={() => setFormRule(rule)}
                     >
                       <Pencil className="size-4" aria-hidden="true" />
-                      Sửa
+                      {tr('Sửa')}
                     </Button>
                     {ended ? null : (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        aria-label={`${rule.isActive ? 'Tạm dừng' : 'Tiếp tục'} quy tắc ${rule.description}`}
+                        aria-label={tr(
+                          '{0} quy tắc {1}',
+                          rule.isActive ? tr('Tạm dừng') : tr('Tiếp tục'),
+                          rule.description,
+                        )}
                         disabled={togglePending}
                         onClick={() => toggleMutation.mutate(rule)}
                       >
@@ -778,34 +811,34 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
                         ) : (
                           <Play className="size-4" aria-hidden="true" />
                         )}
-                        {rule.isActive ? 'Tạm dừng' : 'Tiếp tục'}
+                        {rule.isActive ? tr('Tạm dừng') : tr('Tiếp tục')}
                       </Button>
                     )}
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label={`Xem các lần đã tạo của ${rule.description}`}
-                      title="Các lần đã tạo"
+                      aria-label={tr('Xem các lần đã tạo của {0}', rule.description)}
+                      title={tr('Các lần đã tạo')}
                       onClick={() => setHistoryRule(rule)}
                     >
                       <History className="size-4" aria-hidden="true" />
-                      <span className="hidden xl:inline">Các lần đã tạo</span>
+                      <span className="hidden xl:inline">{tr('Các lần đã tạo')}</span>
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       className="text-danger-text hover:bg-danger-bg"
-                      aria-label={`Xoá quy tắc ${rule.description}`}
-                      title="Xoá"
+                      aria-label={tr('Xoá quy tắc {0}', rule.description)}
+                      title={tr('Xoá')}
                       onClick={() => {
                         setDeleteError(null);
                         setDeleteTarget(rule);
                       }}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
-                      <span className="hidden xl:inline">Xoá</span>
+                      <span className="hidden xl:inline">{tr('Xoá')}</span>
                     </Button>
                   </div>
                 </li>
@@ -828,10 +861,12 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
       ) : null}
 
       {deleteTarget ? (
-        <Modal title="Xoá quy tắc định kỳ?" onClose={closeDeleteModal}>
+        <Modal title={tr('Xoá quy tắc định kỳ?')} onClose={closeDeleteModal}>
           <p className="text-sm leading-6 text-text-secondary">
-            <span className="font-semibold text-navy-950">“{deleteTarget.description}”</span> sẽ
-            ngừng tạo giao dịch mới. Các giao dịch đã tạo trước đó vẫn được giữ nguyên trong sổ.
+            <span className="font-semibold text-navy-950">“{deleteTarget.description}”</span>
+            {tr(
+              ' sẽ ngừng tạo giao dịch mới. Các giao dịch đã tạo trước đó vẫn được giữ nguyên trong sổ.',
+            )}
           </p>
           {deleteError ? (
             <div className="mt-3">
@@ -847,7 +882,7 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
               onClick={closeDeleteModal}
               disabled={deleteMutation.isPending}
             >
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button
               type="button"
@@ -863,7 +898,7 @@ export function RecurringTab({ onNotify }: RecurringTabProps) {
               ) : (
                 <Trash2 className="size-4" aria-hidden="true" />
               )}
-              Xoá quy tắc
+              {tr('Xoá quy tắc')}
             </Button>
           </div>
         </Modal>

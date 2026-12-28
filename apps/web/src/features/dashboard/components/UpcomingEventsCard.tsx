@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { Gift, Heart, Plane, TreePine, type LucideIcon } from 'lucide-react';
 import { MiloMascot } from '@/components/milo/MiloMascot';
 import type { EventIcon, UpcomingEventItem } from '../types';
@@ -14,19 +15,21 @@ const EVENT_ICON: Record<EventIcon, LucideIcon> = {
 export function UpcomingEventsCard({ events }: { events: UpcomingEventItem[] }) {
   return (
     <DashboardCard
-      title="Sự kiện sắp tới"
-      action={<CardLink to="/calendar">Xem tất cả</CardLink>}
+      title={tr('Sự kiện sắp tới')}
+      action={<CardLink to="/calendar">{tr('Xem tất cả')}</CardLink>}
       className="h-full"
     >
       {events.length === 0 ? (
         <div className="mt-3 flex flex-1 flex-col items-start justify-center gap-1 py-2">
           <MiloMascot mood="sleeping" size="md" />
-          <p className="text-[12.5px] leading-5 text-text-secondary">Chưa có sự kiện sắp tới.</p>
+          <p className="text-[12.5px] leading-5 text-text-secondary">
+            {tr('Chưa có sự kiện sắp tới.')}
+          </p>
           <p className="max-w-xs text-[12px] leading-[18px] text-text-secondary">
-            Lưu sinh nhật, chuyến đi hay ngày lễ để được nhắc trước và dự trù chi phí.
+            {tr('Lưu sinh nhật, chuyến đi hay ngày lễ để được nhắc trước và dự trù chi phí.')}
           </p>
           <div className="-ml-2">
-            <CardLink to="/calendar?new=1">Thêm sự kiện</CardLink>
+            <CardLink to="/calendar?new=1">{tr('Thêm sự kiện')}</CardLink>
           </div>
         </div>
       ) : (
@@ -49,7 +52,7 @@ export function UpcomingEventsCard({ events }: { events: UpcomingEventItem[] }) 
                   </p>
                 </div>
                 <span className="shrink-0 text-[12.5px] font-semibold text-navy-950 tabular-nums">
-                  {event.daysUntil} ngày
+                  {tr('{0} ngày', event.daysUntil)}
                 </span>
               </li>
             );

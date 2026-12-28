@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Wallet } from 'lucide-react';
 import { useSearchParams } from 'react-router';
@@ -17,8 +18,8 @@ interface ToastState {
 }
 
 const MODE_OPTIONS = [
-  { event: false, label: 'Chi tiêu', Icon: Wallet },
-  { event: true, label: 'Sự kiện', Icon: CalendarPlus },
+  { event: false, label: tr('Chi tiêu'), Icon: Wallet },
+  { event: true, label: tr('Sự kiện'), Icon: CalendarPlus },
 ] as const;
 
 /**
@@ -43,7 +44,7 @@ export function AssistantPage() {
   };
 
   useEffect(() => {
-    document.title = 'Trợ lý AI · FinMate';
+    document.title = tr('Trợ lý AI · FinMate');
   }, []);
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export function AssistantPage() {
               id="assistant-page-heading"
               className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
             >
-              {eventMode ? 'Soạn sự kiện với Milo' : 'Trò chuyện với Milo về tài chính'}
+              {eventMode ? tr('Soạn sự kiện với Milo') : tr('Trò chuyện với Milo về tài chính')}
             </h1>
             {/* On a phone the chat needs the height, and Milo's greeting says the same thing. */}
             <p
@@ -86,12 +87,16 @@ export function AssistantPage() {
               )}
             >
               {eventMode
-                ? 'Mô tả sự kiện, Milo soạn bản nháp để bạn kiểm tra và bấm xác nhận trước khi thêm vào lịch.'
-                : 'Nhắn tự nhiên: Milo ghi khoản thu/chi, lập báo cáo tài chính và thêm sự kiện vào lịch. Mọi thay đổi đều chờ bạn bấm Lưu trước khi ghi thật.'}
+                ? tr(
+                    'Mô tả sự kiện, Milo soạn bản nháp để bạn kiểm tra và bấm xác nhận trước khi thêm vào lịch.',
+                  )
+                : tr(
+                    'Nhắn tự nhiên: Milo ghi khoản thu/chi, lập báo cáo tài chính và thêm sự kiện vào lịch. Mọi thay đổi đều chờ bạn bấm Lưu trước khi ghi thật.',
+                  )}
             </p>
             <div
               role="group"
-              aria-label="Chế độ trợ lý"
+              aria-label={tr('Chế độ trợ lý')}
               className="mt-1 inline-flex shrink-0 justify-self-start rounded-inner border border-border bg-surface-subtle p-1 sm:col-start-2 sm:row-start-1 sm:mt-0"
             >
               {MODE_OPTIONS.map(({ event, label, Icon }) => (
@@ -125,13 +130,13 @@ export function AssistantPage() {
                 id="event-composer-heading"
                 className="font-display text-[15px] font-bold text-navy-950"
               >
-                Soạn sự kiện
+                {tr('Soạn sự kiện')}
               </h2>
               <div className="mt-3">
                 <EventDraftPanel
                   draft={draft}
                   onDraftChange={setDraft}
-                  onConfirmed={() => notify('Đã tạo sự kiện')}
+                  onConfirmed={() => notify(tr('Đã tạo sự kiện'))}
                 />
               </div>
             </section>

@@ -219,6 +219,8 @@ describe('prompt injection hardening', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
     await service.create({ aiActionProposal: { create } } as never, {
       userId: 'user-1',

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   AgentEventDraftDto,
   AgentEventDraftListResponse,
@@ -34,10 +35,10 @@ export const discardEventDraft = (id: string) =>
   apiRequest<void>(`${BASE}/${id}`, { method: 'DELETE' });
 
 export const EVENT_DRAFT_STATUS_LABELS: Record<AgentEventDraftStatus, string> = {
-  PENDING: 'Chờ xác nhận',
-  CONFIRMED: 'Đã lưu',
-  DISCARDED: 'Đã hủy',
-  EXPIRED: 'Hết hạn',
+  PENDING: tr('Chờ xác nhận'),
+  CONFIRMED: tr('Đã lưu'),
+  DISCARDED: tr('Đã hủy'),
+  EXPIRED: tr('Hết hạn'),
 };
 
 /** Exact warning copy from docs/DESIGN_SYSTEM.md §9.14. */
@@ -49,22 +50,22 @@ export function eventDraftWarningText(
   switch (warning) {
     case 'YEAR_INFERRED':
       return year
-        ? `Chưa ghi rõ năm, đã dùng năm gần nhất: ${year}.`
-        : 'Chưa ghi rõ năm, đã dùng năm gần nhất.';
+        ? tr('Chưa ghi rõ năm, đã dùng năm gần nhất: {0}.', year)
+        : tr('Chưa ghi rõ năm, đã dùng năm gần nhất.');
     case 'DATE_UNRESOLVED':
-      return 'Chưa xác định được ngày. Hãy chọn ngày.';
+      return tr('Chưa xác định được ngày. Hãy chọn ngày.');
     case 'HOLIDAY_DATE_UNRESOLVED':
-      return 'Ngày lễ này chưa có ngày trong danh mục. Hãy chọn ngày thủ công.';
+      return tr('Ngày lễ này chưa có ngày trong danh mục. Hãy chọn ngày thủ công.');
     case 'DURATION_ASSUMED':
       // Timed drafts get a one-hour slot on the server, all-day drafts one day.
       return allDay
-        ? 'Chưa có giờ kết thúc, tạm tính 1 ngày.'
-        : 'Chưa có giờ kết thúc, tạm tính 1 giờ.';
+        ? tr('Chưa có giờ kết thúc, tạm tính 1 ngày.')
+        : tr('Chưa có giờ kết thúc, tạm tính 1 giờ.');
     case 'REMINDER_DEFAULTED':
-      return 'Chưa có nhắc nhở, đã đặt mặc định trước 1 ngày.';
+      return tr('Chưa có nhắc nhở, đã đặt mặc định trước 1 ngày.');
     case 'LOW_CONFIDENCE':
-      return 'Nội dung chưa rõ. Hãy kiểm tra lại.';
+      return tr('Nội dung chưa rõ. Hãy kiểm tra lại.');
     case 'TRUNCATED':
-      return 'Nội dung quá dài, đã rút gọn.';
+      return tr('Nội dung quá dài, đã rút gọn.');
   }
 }

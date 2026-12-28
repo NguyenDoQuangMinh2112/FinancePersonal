@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 export interface TimezoneOption {
   value: string;
   label: string;
@@ -5,7 +6,7 @@ export interface TimezoneOption {
 
 /** Common IANA zones for the Vietnamese-first onboarding and profile pickers. */
 export const TIMEZONE_OPTIONS: ReadonlyArray<TimezoneOption> = [
-  { value: 'Asia/Ho_Chi_Minh', label: 'Việt Nam (GMT+7)' },
+  { value: 'Asia/Ho_Chi_Minh', label: tr('Việt Nam (GMT+7)') },
   { value: 'Asia/Bangkok', label: 'Bangkok (GMT+7)' },
   { value: 'Asia/Singapore', label: 'Singapore (GMT+8)' },
   { value: 'Asia/Tokyo', label: 'Tokyo (GMT+9)' },

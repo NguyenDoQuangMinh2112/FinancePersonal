@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -77,7 +78,7 @@ export function EventDraftReviewCard({
         <>
           {' '}
           <Link to={`/events/${banner.eventId}`} className="font-semibold underline">
-            Xem sự kiện
+            {tr('Xem sự kiện')}
           </Link>
         </>
       ) : null}
@@ -86,23 +87,23 @@ export function EventDraftReviewCard({
 
   if (draft.status !== 'PENDING') {
     return (
-      <section aria-label="Bản nháp sự kiện" className="space-y-3">
+      <section aria-label={tr('Bản nháp sự kiện')} className="space-y-3">
         {bannerView}
         {draft.status === 'CONFIRMED' ? (
-          <AlertBanner tone="success" title="Đã tạo sự kiện">
+          <AlertBanner tone="success" title={tr('Đã tạo sự kiện')}>
             {draft.title} · {describeDraftWhen(draft, timeZone)}
             {draft.createdEventId ? (
               <>
                 {' '}
                 <Link to={`/events/${draft.createdEventId}`} className="font-semibold underline">
-                  Xem sự kiện
+                  {tr('Xem sự kiện')}
                 </Link>
               </>
             ) : null}
           </AlertBanner>
         ) : (
           <AlertBanner tone="info" title={EVENT_DRAFT_STATUS_LABELS[draft.status]}>
-            Không có sự kiện nào được tạo từ bản nháp này.
+            {tr('Không có sự kiện nào được tạo từ bản nháp này.')}
           </AlertBanner>
         )}
       </section>
@@ -121,7 +122,7 @@ export function EventDraftReviewCard({
     if (code === 'EVENT_DRAFT_NOT_PENDING') {
       setBanner({
         tone: 'warning',
-        text: 'Bản nháp này không còn hiệu lực. Danh sách đã được làm mới.',
+        text: tr('Bản nháp này không còn hiệu lực. Danh sách đã được làm mới.'),
       });
       void queryClient.invalidateQueries({ queryKey: EVENT_DRAFTS_KEY });
       fetchEventDraft(draft.id).then(onDraftChange, () => undefined);
@@ -129,13 +130,13 @@ export function EventDraftReviewCard({
       const eventId = error instanceof ApiError ? error.details?.eventId : undefined;
       setBanner({
         tone: 'info',
-        text: 'Ngày lễ này đã có trong lịch của bạn.',
+        text: tr('Ngày lễ này đã có trong lịch của bạn.'),
         eventId: typeof eventId === 'string' ? eventId : undefined,
       });
     } else if (code === 'EVENT_DRAFT_INVALID' || code === 'VALIDATION_ERROR') {
       setBanner({
         tone: 'danger',
-        text: 'Không thể tạo sự kiện. Vui lòng kiểm tra lại thông tin.',
+        text: tr('Không thể tạo sự kiện. Vui lòng kiểm tra lại thông tin.'),
       });
     } else {
       setBanner({ tone: 'danger', text: fallback });
@@ -156,7 +157,7 @@ export function EventDraftReviewCard({
       onDraftChange(result.draft);
       onConfirmed?.(result);
     } catch (error) {
-      handleError(error, 'Không thể tạo sự kiện. Bản nháp của bạn vẫn được giữ nguyên.');
+      handleError(error, tr('Không thể tạo sự kiện. Bản nháp của bạn vẫn được giữ nguyên.'));
     } finally {
       setBusy(null);
     }
@@ -171,7 +172,7 @@ export function EventDraftReviewCard({
       onDiscarded();
     } catch (error) {
       setAskDiscard(false);
-      handleError(error, 'Không thể hủy bản nháp. Vui lòng thử lại.');
+      handleError(error, tr('Không thể hủy bản nháp. Vui lòng thử lại.'));
     } finally {
       setBusy(null);
     }
@@ -179,14 +180,14 @@ export function EventDraftReviewCard({
 
   return (
     // No border of its own: it always sits inside a card (/assistant) or a dialog (/calendar).
-    <section aria-label="Bản nháp sự kiện" className="space-y-3">
+    <section aria-label={tr('Bản nháp sự kiện')} className="space-y-3">
       <AlertBanner tone="warning">
-        Bản nháp: chưa lưu vào lịch. Kiểm tra và xác nhận để tạo sự kiện.
+        {tr('Bản nháp: chưa lưu vào lịch. Kiểm tra và xác nhận để tạo sự kiện.')}
       </AlertBanner>
 
       <div className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-navy-950">Bản nháp sự kiện</p>
+          <p className="text-[13px] font-semibold text-navy-950">{tr('Bản nháp sự kiện')}</p>
           <p className="line-clamp-2 text-[12.5px] leading-5 text-text-secondary">“{draft.text}”</p>
         </div>
         <span
@@ -197,12 +198,12 @@ export function EventDraftReviewCard({
               : 'bg-success-bg text-success-text',
           )}
         >
-          {draft.needsReview ? 'Cần kiểm tra' : 'Chắc chắn'}
+          {draft.needsReview ? tr('Cần kiểm tra') : tr('Chắc chắn')}
         </span>
       </div>
 
       {isHoliday ? (
-        <AlertBanner tone="info" title="Theo danh mục ngày lễ Việt Nam">
+        <AlertBanner tone="info" title={tr('Theo danh mục ngày lễ Việt Nam')}>
           {draft.holiday
             ? `${draft.holiday.name} · ${formatDateRangeVi(draft.holiday.startDate, draft.holiday.endDate)}`
             : null}
@@ -218,8 +219,8 @@ export function EventDraftReviewCard({
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField
           id={`${id}-title`}
-          label="Tiêu đề"
-          hint="Tên hiện trên Lịch và trong thông báo nhắc."
+          label={tr('Tiêu đề')}
+          hint={tr('Tên hiện trên Lịch và trong thông báo nhắc.')}
           error={errors.title}
           className="sm:col-span-2"
         >
@@ -228,15 +229,15 @@ export function EventDraftReviewCard({
               {...props}
               value={values.title}
               maxLength={120}
-              placeholder="Ví dụ: Sinh nhật mẹ"
+              placeholder={tr('Ví dụ: Sinh nhật mẹ')}
               onChange={(event) => set('title', event.target.value)}
             />
           )}
         </FormField>
         <FormField
           id={`${id}-category`}
-          label="Danh mục"
-          hint="Dùng để tô màu và lọc sự kiện trên Lịch."
+          label={tr('Danh mục')}
+          hint={tr('Dùng để tô màu và lọc sự kiện trên Lịch.')}
         >
           {(props) => (
             <Select
@@ -254,8 +255,8 @@ export function EventDraftReviewCard({
         </FormField>
         <FormField
           id={`${id}-reminder`}
-          label="Nhắc trước"
-          hint="FinMate gửi thông báo nhắc trước giờ bắt đầu đúng khoảng này."
+          label={tr('Nhắc trước')}
+          hint={tr('FinMate gửi thông báo nhắc trước giờ bắt đầu đúng khoảng này.')}
         >
           {(props) => (
             <Select
@@ -286,15 +287,15 @@ export function EventDraftReviewCard({
             }
             className="size-4 accent-primary"
           />
-          Cả ngày
+          {tr('Cả ngày')}
         </label>
         <FormField
           id={`${id}-startDate`}
-          label="Ngày bắt đầu"
+          label={tr('Ngày bắt đầu')}
           // Exact helper from docs/DESIGN_SYSTEM.md §9.14; also says why the dates are locked.
           hint={
             isHoliday
-              ? 'Ngày lễ được lấy từ danh mục ngày lễ Việt Nam, không do AI tính.'
+              ? tr('Ngày lễ được lấy từ danh mục ngày lễ Việt Nam, không do AI tính.')
               : undefined
           }
           error={errors.startDate}
@@ -309,7 +310,7 @@ export function EventDraftReviewCard({
             />
           )}
         </FormField>
-        <FormField id={`${id}-endDate`} label="Ngày kết thúc" error={errors.endDate}>
+        <FormField id={`${id}-endDate`} label={tr('Ngày kết thúc')} error={errors.endDate}>
           {(props) => (
             <Input
               {...props}
@@ -322,7 +323,7 @@ export function EventDraftReviewCard({
         </FormField>
         {values.allDay ? null : (
           <>
-            <FormField id={`${id}-startTime`} label="Giờ bắt đầu" error={errors.startTime}>
+            <FormField id={`${id}-startTime`} label={tr('Giờ bắt đầu')} error={errors.startTime}>
               {(props) => (
                 <Input
                   {...props}
@@ -332,7 +333,7 @@ export function EventDraftReviewCard({
                 />
               )}
             </FormField>
-            <FormField id={`${id}-endTime`} label="Giờ kết thúc" error={errors.endTime}>
+            <FormField id={`${id}-endTime`} label={tr('Giờ kết thúc')} error={errors.endTime}>
               {(props) => (
                 <Input
                   {...props}
@@ -346,8 +347,8 @@ export function EventDraftReviewCard({
         )}
         <FormField
           id={`${id}-location`}
-          label="Địa điểm"
-          hint="Không bắt buộc."
+          label={tr('Địa điểm')}
+          hint={tr('Không bắt buộc.')}
           className="sm:col-span-2"
         >
           {(props) => (
@@ -355,15 +356,15 @@ export function EventDraftReviewCard({
               {...props}
               value={values.location}
               maxLength={120}
-              placeholder="Ví dụ: Nhà hàng Sen, Hà Nội"
+              placeholder={tr('Ví dụ: Nhà hàng Sen, Hà Nội')}
               onChange={(event) => set('location', event.target.value)}
             />
           )}
         </FormField>
         <FormField
           id={`${id}-notes`}
-          label="Ghi chú"
-          hint="Không bắt buộc; hiện ở trang chi tiết sự kiện."
+          label={tr('Ghi chú')}
+          hint={tr('Không bắt buộc; hiện ở trang chi tiết sự kiện.')}
           className="sm:col-span-2"
         >
           {(props) => (
@@ -372,7 +373,7 @@ export function EventDraftReviewCard({
               rows={2}
               maxLength={2000}
               value={values.notes}
-              placeholder="Ví dụ: Đặt bánh kem trước 2 ngày"
+              placeholder={tr('Ví dụ: Đặt bánh kem trước 2 ngày')}
               onChange={(event) => set('notes', event.target.value)}
               className={DRAFT_TEXTAREA_CLASS}
             />
@@ -390,10 +391,12 @@ export function EventDraftReviewCard({
           className="rounded-inner border border-danger/25 bg-danger-bg p-3"
         >
           <p id={`${id}-discard-title`} className="text-[13px] font-semibold text-danger-text">
-            Hủy bản nháp sự kiện?
+            {tr('Hủy bản nháp sự kiện?')}
           </p>
           <p id={`${id}-discard-body`} className="mt-0.5 text-[12px] text-danger-text">
-            Bản nháp sự kiện sẽ không được lưu vào lịch và được đánh dấu Đã hủy trong lịch sử.
+            {tr(
+              'Bản nháp sự kiện sẽ không được lưu vào lịch và được đánh dấu Đã hủy trong lịch sử.',
+            )}
           </p>
           <div className="mt-2.5 flex flex-wrap justify-end gap-2">
             <Button
@@ -403,7 +406,7 @@ export function EventDraftReviewCard({
               disabled={busy !== null}
               onClick={() => setAskDiscard(false)}
             >
-              Giữ bản nháp
+              {tr('Giữ bản nháp')}
             </Button>
             <Button
               type="button"
@@ -412,7 +415,7 @@ export function EventDraftReviewCard({
               disabled={busy !== null}
               onClick={() => void discard()}
             >
-              {busy === 'discard' ? 'Đang hủy…' : 'Hủy bản nháp'}
+              {busy === 'discard' ? tr('Đang hủy…') : tr('Hủy bản nháp')}
             </Button>
           </div>
         </div>
@@ -420,7 +423,7 @@ export function EventDraftReviewCard({
         <div className="space-y-2 border-t border-border pt-3">
           {invalid ? (
             <p className="text-[11.5px] text-text-secondary">
-              Hoàn tất các trường được đánh dấu để tiếp tục
+              {tr('Hoàn tất các trường được đánh dấu để tiếp tục')}
             </p>
           ) : null}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -430,14 +433,14 @@ export function EventDraftReviewCard({
               disabled={busy !== null}
               onClick={() => setAskDiscard(true)}
             >
-              Hủy bản nháp
+              {tr('Hủy bản nháp')}
             </Button>
             <Button
               type="button"
               disabled={invalid || busy !== null}
               onClick={() => void confirm()}
             >
-              {busy === 'confirm' ? 'Đang tạo sự kiện…' : 'Xác nhận tạo sự kiện'}
+              {busy === 'confirm' ? tr('Đang tạo sự kiện…') : tr('Xác nhận tạo sự kiện')}
             </Button>
           </div>
         </div>

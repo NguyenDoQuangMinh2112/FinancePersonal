@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { AssistantPanelSkeleton } from '@/components/layout/PageSkeleton';
 import { LazyErrorFallback } from '@/lib/lazy-error-boundary';
 import {
@@ -23,8 +24,8 @@ export const LazyMiloChatWorkspace = createLazyComponent<MiloChatWorkspaceProps>
       <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-card border border-border bg-card p-4">
         <LazyErrorFallback
           compact
-          title="Không thể tải Milo"
-          description="Không gian trò chuyện với Milo chưa tải được. Vui lòng thử lại."
+          title={tr('Không thể tải Milo')}
+          description={tr('Không gian trò chuyện với Milo chưa tải được. Vui lòng thử lại.')}
           onRetry={retry}
         />
       </div>

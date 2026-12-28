@@ -552,7 +552,7 @@ describe('Milo Vietnamese routing eval (deterministic, no LLM)', () => {
     }
   });
 
-  it('unsupported writes never advertise a propose tool (accented and stripped)', () => {
+  it('writes Milo cannot do as asked never advertise a transaction tool (accented and stripped)', () => {
     const unsupported = [
       ['Xóa giao dịch 45k hôm qua', 'DELETE_TRANSACTION', 'Giao dịch'],
       ['Sửa khoản phở hôm qua thành 50k', 'EDIT_TRANSACTION', 'Giao dịch'],
@@ -562,14 +562,26 @@ describe('Milo Vietnamese routing eval (deterministic, no LLM)', () => {
     ] as const;
     for (const [phrase, kind, page] of unsupported) {
       for (const variant of [phrase, stripDiacritics(phrase)]) {
-        expect
-          .soft(routeVnIntent(variant), variant)
-          .toEqual({ domains: ['general'], toolNames: [] });
+        const { toolNames } = routeVnIntent(variant);
+        if (kind === 'DELETE_TRANSACTION' || kind === 'EDIT_TRANSACTION') {
+          expect.soft(toolNames, variant).toEqual([]);
+        }
         expect.soft(detectUnsupportedWriteIntent(variant), variant).toMatchObject({ kind, page });
         for (const tool of PROPOSE_TOOLS) {
-          expect.soft(routeVnIntent(variant).toolNames, variant).not.toContain(tool);
+          expect.soft(toolNames, variant).not.toContain(tool);
         }
       }
+    }
+  });
+
+  it.each([
+    ['Chuyển 2 triệu từ Vietcombank sang MoMo', 'propose_transfer'],
+    ['Nạp 1 triệu vào quỹ du lịch', 'propose_goal_contribution'],
+    ['Hoàn tiền 200k từ Shopee', 'propose_refund'],
+  ])('"%s" is offered %s only among the write tools', (phrase, tool) => {
+    for (const variant of [phrase, stripDiacritics(phrase)]) {
+      const writes = routeVnIntent(variant).toolNames.filter((name) => name.startsWith('propose_'));
+      expect(writes, variant).toEqual([tool]);
     }
   });
 

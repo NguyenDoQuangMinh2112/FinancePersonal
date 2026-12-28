@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { Power } from 'lucide-react';
@@ -25,32 +26,48 @@ interface ToastState {
 type BudgetTab = 'monthly' | 'daily';
 
 const BUDGET_TABS: ReadonlyArray<{ id: BudgetTab; label: string }> = [
-  { id: 'monthly', label: 'Ngân sách tháng' },
-  { id: 'daily', label: 'Hạn mức ngày' },
+  { id: 'monthly', label: tr('Ngân sách tháng') },
+  { id: 'daily', label: tr('Hạn mức ngày') },
 ];
 
 // Formulas and thresholds mirror apps/api/src/modules/budgets/budgets.service.ts.
 const BUDGET_GUIDE_STEPS = [
-  'Chọn tháng và năm ngay dưới hai tab, bấm “Tạo ngân sách” rồi thêm từng danh mục chi với số tiền tối đa. Mỗi tháng có một ngân sách; bạn có thể sao chép từ tháng trước.',
-  '“Thực tế” là tổng khoản chi trong tháng của các danh mục đó, đã trừ tiền được hoàn lại; mỗi giao dịch bạn ghi sẽ tự được cộng vào.',
-  '% đã dùng = Thực tế ÷ Số tiền kế hoạch × 100. Dưới 80% là “Ổn”, từ 80% đến 100% là “Gần giới hạn”, trên 100% là “Vượt”; FinMate cũng nhắc trong chuông thông báo.',
-  'Khoản chi ở danh mục chưa có trong ngân sách được cộng riêng ở dòng “Chi tiêu chưa có trong ngân sách”.',
-  'Tab “Hạn mức ngày” (tuỳ chọn) chia một khoản tiền thành mức chi cho từng ngày và tự tính lại khi bạn chi vượt; nó tách biệt với ngân sách tháng.',
+  tr(
+    'Chọn tháng và năm ngay dưới hai tab, bấm “Tạo ngân sách” rồi thêm từng danh mục chi với số tiền tối đa. Mỗi tháng có một ngân sách; bạn có thể sao chép từ tháng trước.',
+  ),
+  tr(
+    '“Thực tế” là tổng khoản chi trong tháng của các danh mục đó, đã trừ tiền được hoàn lại; mỗi giao dịch bạn ghi sẽ tự được cộng vào.',
+  ),
+  tr(
+    '% đã dùng = Thực tế ÷ Số tiền kế hoạch × 100. Dưới 80% là “Ổn”, từ 80% đến 100% là “Gần giới hạn”, trên 100% là “Vượt”; FinMate cũng nhắc trong chuông thông báo.',
+  ),
+  tr(
+    'Khoản chi ở danh mục chưa có trong ngân sách được cộng riêng ở dòng “Chi tiêu chưa có trong ngân sách”.',
+  ),
+  tr(
+    'Tab “Hạn mức ngày” (tuỳ chọn) chia một khoản tiền thành mức chi cho từng ngày và tự tính lại khi bạn chi vượt; nó tách biệt với ngân sách tháng.',
+  ),
 ];
 
 /** How the daily allowance works, shown only while the feature is off. */
 const DAILY_BUDGET_STEPS = [
   {
-    title: '1. Chia đều theo kỳ',
-    body: 'Chọn tổng ngân sách, ngày bắt đầu và số ngày (mặc định 30). FinMate tính hạn mức cho mỗi ngày trong lịch.',
+    title: tr('1. Chia đều theo kỳ'),
+    body: tr(
+      'Chọn tổng ngân sách, ngày bắt đầu và số ngày (mặc định 30). FinMate tính hạn mức cho mỗi ngày trong lịch.',
+    ),
   },
   {
-    title: '2. Tự cân lại khi vượt',
-    body: 'Ví dụ 60.000đ cho 2 ngày, ngày 1 chi 50.000đ thì ngày 2 chỉ còn 10.000đ. Lịch và nhắc nhở tự cập nhật theo số tiền thực chi.',
+    title: tr('2. Tự cân lại khi vượt'),
+    body: tr(
+      'Ví dụ 60.000đ cho 2 ngày, ngày 1 chi 50.000đ thì ngày 2 chỉ còn 10.000đ. Lịch và nhắc nhở tự cập nhật theo số tiền thực chi.',
+    ),
   },
   {
-    title: '3. Chỉ tính khoản bạn chọn',
-    body: 'Chỉ khoản chi thuộc danh mục bạn tích mới trừ vào hạn mức; thu nhập không bị trừ. Bỏ tích các khoản cố định như tiền nhà để tách riêng.',
+    title: tr('3. Chỉ tính khoản bạn chọn'),
+    body: tr(
+      'Chỉ khoản chi thuộc danh mục bạn tích mới trừ vào hạn mức; thu nhập không bị trừ. Bỏ tích các khoản cố định như tiền nhà để tách riêng.',
+    ),
   },
 ];
 
@@ -69,18 +86,18 @@ function DailyBudgetTab({ notify }: { notify: (message: string) => void }) {
   const handleEnable = async () => {
     try {
       await saveConfig({ ...config, enabled: true, updatedAt: new Date().toISOString() });
-      notify('Đã bật hạn mức chi tiêu mỗi ngày.');
+      notify(tr('Đã bật hạn mức chi tiêu mỗi ngày.'));
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể bật hạn mức chi tiêu.'));
+      notify(getApiErrorMessage(error, tr('Không thể bật hạn mức chi tiêu.')));
     }
   };
 
   const handleDisable = async () => {
     try {
       await saveConfig({ ...config, enabled: false, updatedAt: new Date().toISOString() });
-      notify('Đã tắt hạn mức chi tiêu mỗi ngày.');
+      notify(tr('Đã tắt hạn mức chi tiêu mỗi ngày.'));
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể tắt hạn mức chi tiêu.'));
+      notify(getApiErrorMessage(error, tr('Không thể tắt hạn mức chi tiêu.')));
     }
   };
 
@@ -89,7 +106,7 @@ function DailyBudgetTab({ notify }: { notify: (message: string) => void }) {
       await saveConfig(next);
       notify(message);
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể lưu thiết lập hạn mức chi tiêu.'));
+      notify(getApiErrorMessage(error, tr('Không thể lưu thiết lập hạn mức chi tiêu.')));
     }
   };
 
@@ -98,7 +115,7 @@ function DailyBudgetTab({ notify }: { notify: (message: string) => void }) {
       loading={isLoading}
       error={loadError}
       onRetry={retry}
-      label="Đang tải hạn mức chi tiêu…"
+      label={tr('Đang tải hạn mức chi tiêu…')}
     />
   ) : !enabled ? (
     <section
@@ -111,15 +128,16 @@ function DailyBudgetTab({ notify }: { notify: (message: string) => void }) {
             id="budget-disabled-heading"
             className="font-display text-[19px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
-            Hạn mức chi tiêu mỗi ngày
+            {tr('Hạn mức chi tiêu mỗi ngày')}
           </h2>
           <p className="mt-0.5 max-w-[560px] text-[13px] leading-5 text-text-secondary">
-            Tính năng này đang tắt. Bạn có thể bật khi muốn chia một khoản ngân sách thành hạn mức
-            cho từng ngày, ví dụ 2.000.000đ cho 30 ngày để chi ăn uống, đi lại và đi chơi.
+            {tr(
+              'Tính năng này đang tắt. Bạn có thể bật khi muốn chia một khoản ngân sách thành hạn mức cho từng ngày, ví dụ 2.000.000đ cho 30 ngày để chi ăn uống, đi lại và đi chơi.',
+            )}
           </p>
         </div>
         <span className="rounded-control border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
-          Đang tắt
+          {tr('Đang tắt')}
         </span>
       </div>
 
@@ -134,11 +152,13 @@ function DailyBudgetTab({ notify }: { notify: (message: string) => void }) {
 
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <p className="text-[12.5px] leading-5 text-text-secondary">
-          Chỉ bật khi bạn muốn dùng. Khi tắt, lịch và tiện ích trên Dashboard sẽ ẩn hoàn toàn.
+          {tr(
+            'Chỉ bật khi bạn muốn dùng. Khi tắt, lịch và tiện ích trên Dashboard sẽ ẩn hoàn toàn.',
+          )}
         </p>
         <Button type="button" onClick={handleEnable} className="shrink-0">
           <Power className="size-4" aria-hidden="true" />
-          Bật hạn mức chi tiêu
+          {tr('Bật hạn mức chi tiêu')}
         </Button>
       </div>
     </section>
@@ -176,7 +196,7 @@ export function BudgetPage() {
   const tab: BudgetTab = searchParams.get('tab') === 'daily' ? 'daily' : 'monthly';
 
   useEffect(() => {
-    document.title = 'Ngân sách · FinMate';
+    document.title = tr('Ngân sách · FinMate');
   }, []);
 
   useEffect(() => {
@@ -222,23 +242,26 @@ export function BudgetPage() {
             id="budget-page-heading"
             className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
           >
-            Ngân sách
+            {tr('Ngân sách')}
           </h1>
           <p className="mt-1 text-sm leading-5 text-text-secondary">
-            Lập ngân sách tháng theo danh mục để so sánh thực tế với kế hoạch, hoặc bật hạn mức chi
-            tiêu tự động cho từng ngày.
+            {tr(
+              'Lập ngân sách tháng theo danh mục để so sánh thực tế với kế hoạch, hoặc bật hạn mức chi tiêu tự động cho từng ngày.',
+            )}
           </p>
         </section>
 
         <PageGuide
           id="budgets"
-          summary="Ngân sách tháng là kế hoạch chi tiêu: bạn đặt mức chi tối đa cho từng danh mục, FinMate so với số tiền đã chi thực tế để bạn biết còn được chi bao nhiêu. Ngân sách không làm thay đổi số dư tài khoản."
+          summary={tr(
+            'Ngân sách tháng là kế hoạch chi tiêu: bạn đặt mức chi tối đa cho từng danh mục, FinMate so với số tiền đã chi thực tế để bạn biết còn được chi bao nhiêu. Ngân sách không làm thay đổi số dư tài khoản.',
+          )}
           steps={BUDGET_GUIDE_STEPS}
         />
 
         <div
           role="tablist"
-          aria-label="Loại ngân sách"
+          aria-label={tr('Loại ngân sách')}
           className="flex gap-1 border-b border-border"
         >
           {BUDGET_TABS.map((item) => {

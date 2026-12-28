@@ -1,3 +1,5 @@
+import { LanguageSwitch } from '@/components/ui/language-switch';
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import {
   BadgeCheck,
@@ -23,15 +25,15 @@ interface AuthLayoutProps {
 }
 
 const FEATURES = [
-  { icon: Mic, label: 'Ghi chi tiêu bằng giọng nói và trợ lý AI' },
-  { icon: PieChart, label: 'Ngân sách, mục tiêu và dự báo rõ ràng' },
-  { icon: ChartNoAxesColumnIncreasing, label: 'Theo dõi dòng tiền và tài sản mỗi ngày' },
-  { icon: ShieldCheck, label: 'Dữ liệu tài chính cá nhân của riêng bạn' },
+  { icon: Mic, label: tr('Ghi chi tiêu bằng giọng nói và trợ lý AI') },
+  { icon: PieChart, label: tr('Ngân sách, mục tiêu và dự báo rõ ràng') },
+  { icon: ChartNoAxesColumnIncreasing, label: tr('Theo dõi dòng tiền và tài sản mỗi ngày') },
+  { icon: ShieldCheck, label: tr('Dữ liệu tài chính cá nhân của riêng bạn') },
 ] as const;
 
 const AUTH_TABS = [
-  { id: 'login', to: '/login', label: 'Đăng nhập', icon: UserRound },
-  { id: 'register', to: '/register', label: 'Đăng ký', icon: UserPlus },
+  { id: 'login', to: '/login', label: tr('Đăng nhập'), icon: UserRound },
+  { id: 'register', to: '/register', label: tr('Đăng ký'), icon: UserPlus },
 ] as const;
 
 /**
@@ -50,18 +52,19 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
               FinMate
             </p>
             <p className="mt-1 text-[12.5px] leading-4 text-sidebar-strong/75">
-              Tài chính cá nhân, an tâm mỗi ngày
+              {tr('Tài chính cá nhân, an tâm mỗi ngày')}
             </p>
           </div>
         </div>
 
         <div className="max-w-[560px]">
           <h2 className="font-display text-[32px] font-bold leading-[1.2] tracking-[-0.025em] text-sidebar-strong xl:text-[38px]">
-            Quản lý chi tiêu thông minh, sống chủ động mỗi ngày.
+            {tr('Quản lý chi tiêu thông minh, sống chủ động mỗi ngày.')}
           </h2>
           <p className="mt-5 max-w-[500px] text-[14.5px] leading-6 text-sidebar-strong/80">
-            Ghi chi tiêu, lập ngân sách và biến mục tiêu tài chính thành kế hoạch rõ ràng. Mọi đề
-            xuất từ Milo đều chờ bạn kiểm tra trước khi lưu.
+            {tr(
+              'Ghi chi tiêu, lập ngân sách và biến mục tiêu tài chính thành kế hoạch rõ ràng. Mọi đề xuất từ Milo đều chờ bạn kiểm tra trước khi lưu.',
+            )}
           </p>
 
           <ul className="mt-8 divide-y divide-sidebar-border border-y border-sidebar-border">
@@ -81,7 +84,7 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
         </div>
 
         <p className="max-w-[560px] text-[13px] leading-5 text-sidebar-strong/75">
-          Có sẵn 15 danh mục thu chi. Mọi số tiền tính bằng VND.
+          {tr('Có sẵn 15 danh mục thu chi. Mọi số tiền tính bằng VND.')}
         </p>
       </aside>
 
@@ -101,8 +104,12 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
               </p>
             </div>
 
+            <div className="mt-4 flex justify-center">
+              <LanguageSwitch />
+            </div>
+
             <nav
-              aria-label="Chuyển giữa đăng nhập và đăng ký"
+              aria-label={tr('Chuyển giữa đăng nhập và đăng ký')}
               className="mt-6 grid grid-cols-2 gap-1 rounded-control border border-border bg-surface-subtle p-1"
             >
               {AUTH_TABS.map((tab) => {
@@ -133,8 +140,8 @@ export function AuthLayout({ activeTab, title, subtitle, children }: AuthLayoutP
               <BadgeCheck className="mt-px size-4 shrink-0 text-primary" aria-hidden="true" />
               <p>
                 {USE_PREVIEW_STORES
-                  ? 'Bản xem trước · Dữ liệu demo chỉ lưu trên trình duyệt này'
-                  : 'Dữ liệu được đồng bộ với máy chủ FinMate'}
+                  ? tr('Bản xem trước · Dữ liệu demo chỉ lưu trên trình duyệt này')
+                  : tr('Dữ liệu được đồng bộ với máy chủ FinMate')}
               </p>
             </div>
           </div>

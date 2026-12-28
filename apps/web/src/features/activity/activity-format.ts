@@ -1,3 +1,4 @@
+import { DATE_LOCALE, tr } from '@/lib/i18n';
 import type { ActivityEntityType, ActivityItemDto } from '@finmate/contracts';
 
 /**
@@ -5,89 +6,89 @@ import type { ActivityEntityType, ActivityItemDto } from '@finmate/contracts';
  * so rows are labelled from `action` instead; unknown actions get a generic label.
  */
 const ACTION_LABELS: Record<string, string> = {
-  'transaction.created': 'Thêm giao dịch',
-  'transaction.updated': 'Sửa giao dịch',
-  'transaction.deleted': 'Xoá giao dịch',
-  'transaction.refunded': 'Ghi nhận hoàn tiền',
-  'recurring.generated': 'Tự động ghi giao dịch định kỳ',
-  'transfer.created': 'Chuyển khoản giữa tài khoản',
-  'transfer.updated': 'Sửa chuyển khoản',
-  'transfer.deleted': 'Xoá chuyển khoản',
-  'account.created': 'Thêm tài khoản',
-  'account.deleted': 'Xoá tài khoản',
-  'category.created': 'Thêm danh mục',
-  'category.deleted': 'Xoá danh mục',
-  'budget.created': 'Tạo ngân sách tháng',
-  'budget.updated': 'Cập nhật ngân sách tháng',
-  'budget.deleted': 'Xoá ngân sách tháng',
-  'annual_goal.created': 'Tạo mục tiêu năm',
-  'annual_goal.updated': 'Cập nhật mục tiêu năm',
-  'annual_goal.deleted': 'Xoá mục tiêu năm',
-  'goal.count_updated': 'Cập nhật tiến độ mục tiêu năm',
-  'savings_goal.created': 'Tạo quỹ tiết kiệm',
-  'savings_goal.updated': 'Cập nhật quỹ tiết kiệm',
-  'savings_goal.deleted': 'Xoá quỹ tiết kiệm',
-  'goal.contributed': 'Nạp tiền vào quỹ',
-  'goal.withdrawn': 'Rút tiền từ quỹ',
-  'goal.contribution_updated': 'Sửa khoản nạp/rút quỹ',
-  'goal.contribution_deleted': 'Xoá khoản nạp/rút quỹ',
-  'event.created': 'Tạo sự kiện',
-  'event.updated': 'Cập nhật sự kiện',
-  'event.deleted': 'Xoá sự kiện',
-  'event.expense.created': 'Thêm chi phí sự kiện',
-  'event.expense.deleted': 'Xoá chi phí sự kiện',
-  'calendar.holidays_imported': 'Thêm ngày lễ vào lịch',
-  'calendar.auto_events_added': 'Milo tự thêm sự kiện vào lịch',
-  'attachment.uploaded': 'Đính kèm tệp',
-  'attachment.deleted': 'Xoá tệp đính kèm',
-  'shopping.created': 'Thêm món cần mua',
-  'shopping.updated': 'Cập nhật món cần mua',
-  'shopping.deleted': 'Xoá món cần mua',
-  'shopping.purchased': 'Đánh dấu đã mua',
-  'shopping.reverted': 'Hoàn tác đã mua',
-  'recurring_rule.created': 'Tạo giao dịch định kỳ',
-  'recurring_rule.updated': 'Cập nhật giao dịch định kỳ',
-  'recurring_rule.deleted': 'Xoá giao dịch định kỳ',
-  'recurring_rule.paused': 'Tạm dừng giao dịch định kỳ',
-  'recurring_rule.resumed': 'Tiếp tục giao dịch định kỳ',
-  'ai_proposal.approve': 'Lưu giao dịch Milo đề xuất',
-  'ai_memory.saved': 'Lưu một mục ghi nhớ cho Milo',
-  'ai_memory.deleted': 'Xoá một mục ghi nhớ của Milo',
-  'assistant.event_draft.confirmed': 'Xác nhận sự kiện từ trợ lý',
-  'assistant.event_draft.discarded': 'Huỷ bản nháp sự kiện',
-  'notification.preferences_updated': 'Cập nhật cài đặt thông báo',
-  'notification.web_push_subscribed': 'Bật thông báo trên trình duyệt',
-  'notification.web_push_unsubscribed': 'Tắt thông báo trên trình duyệt',
-  'notification.zalo_linked': 'Liên kết Zalo',
-  'notification.zalo_unlinked': 'Huỷ liên kết Zalo',
-  'notification.email_digest_updated': 'Cập nhật báo cáo qua email',
-  'notification.email_digest_unsubscribed': 'Huỷ nhận báo cáo qua email',
+  'transaction.created': tr('Thêm giao dịch'),
+  'transaction.updated': tr('Sửa giao dịch'),
+  'transaction.deleted': tr('Xoá giao dịch'),
+  'transaction.refunded': tr('Ghi nhận hoàn tiền'),
+  'recurring.generated': tr('Tự động ghi giao dịch định kỳ'),
+  'transfer.created': tr('Chuyển khoản giữa tài khoản'),
+  'transfer.updated': tr('Sửa chuyển khoản'),
+  'transfer.deleted': tr('Xoá chuyển khoản'),
+  'account.created': tr('Thêm tài khoản'),
+  'account.deleted': tr('Xoá tài khoản'),
+  'category.created': tr('Thêm danh mục'),
+  'category.deleted': tr('Xoá danh mục'),
+  'budget.created': tr('Tạo ngân sách tháng'),
+  'budget.updated': tr('Cập nhật ngân sách tháng'),
+  'budget.deleted': tr('Xoá ngân sách tháng'),
+  'annual_goal.created': tr('Tạo mục tiêu năm'),
+  'annual_goal.updated': tr('Cập nhật mục tiêu năm'),
+  'annual_goal.deleted': tr('Xoá mục tiêu năm'),
+  'goal.count_updated': tr('Cập nhật tiến độ mục tiêu năm'),
+  'savings_goal.created': tr('Tạo quỹ tiết kiệm'),
+  'savings_goal.updated': tr('Cập nhật quỹ tiết kiệm'),
+  'savings_goal.deleted': tr('Xoá quỹ tiết kiệm'),
+  'goal.contributed': tr('Nạp tiền vào quỹ'),
+  'goal.withdrawn': tr('Rút tiền từ quỹ'),
+  'goal.contribution_updated': tr('Sửa khoản nạp/rút quỹ'),
+  'goal.contribution_deleted': tr('Xoá khoản nạp/rút quỹ'),
+  'event.created': tr('Tạo sự kiện'),
+  'event.updated': tr('Cập nhật sự kiện'),
+  'event.deleted': tr('Xoá sự kiện'),
+  'event.expense.created': tr('Thêm chi phí sự kiện'),
+  'event.expense.deleted': tr('Xoá chi phí sự kiện'),
+  'calendar.holidays_imported': tr('Thêm ngày lễ vào lịch'),
+  'calendar.auto_events_added': tr('Milo tự thêm sự kiện vào lịch'),
+  'attachment.uploaded': tr('Đính kèm tệp'),
+  'attachment.deleted': tr('Xoá tệp đính kèm'),
+  'shopping.created': tr('Thêm món cần mua'),
+  'shopping.updated': tr('Cập nhật món cần mua'),
+  'shopping.deleted': tr('Xoá món cần mua'),
+  'shopping.purchased': tr('Đánh dấu đã mua'),
+  'shopping.reverted': tr('Hoàn tác đã mua'),
+  'recurring_rule.created': tr('Tạo giao dịch định kỳ'),
+  'recurring_rule.updated': tr('Cập nhật giao dịch định kỳ'),
+  'recurring_rule.deleted': tr('Xoá giao dịch định kỳ'),
+  'recurring_rule.paused': tr('Tạm dừng giao dịch định kỳ'),
+  'recurring_rule.resumed': tr('Tiếp tục giao dịch định kỳ'),
+  'ai_proposal.approve': tr('Lưu giao dịch Milo đề xuất'),
+  'ai_memory.saved': tr('Lưu một mục ghi nhớ cho Milo'),
+  'ai_memory.deleted': tr('Xoá một mục ghi nhớ của Milo'),
+  'assistant.event_draft.confirmed': tr('Xác nhận sự kiện từ trợ lý'),
+  'assistant.event_draft.discarded': tr('Huỷ bản nháp sự kiện'),
+  'notification.preferences_updated': tr('Cập nhật cài đặt thông báo'),
+  'notification.web_push_subscribed': tr('Bật thông báo trên trình duyệt'),
+  'notification.web_push_unsubscribed': tr('Tắt thông báo trên trình duyệt'),
+  'notification.zalo_linked': tr('Liên kết Zalo'),
+  'notification.zalo_unlinked': tr('Huỷ liên kết Zalo'),
+  'notification.email_digest_updated': tr('Cập nhật báo cáo qua email'),
+  'notification.email_digest_unsubscribed': tr('Huỷ nhận báo cáo qua email'),
 };
 
 /** Entity types the feed can be filtered by (the ones the API currently records). */
 export const ACTIVITY_FILTERS: ReadonlyArray<{ value: ActivityEntityType; label: string }> = [
-  { value: 'transaction', label: 'Giao dịch' },
-  { value: 'transfer', label: 'Chuyển khoản' },
-  { value: 'account', label: 'Tài khoản' },
-  { value: 'category', label: 'Danh mục' },
-  { value: 'budget', label: 'Ngân sách' },
-  { value: 'annual_goal', label: 'Mục tiêu năm' },
-  { value: 'savings_goal', label: 'Quỹ tiết kiệm' },
-  { value: 'savings_contribution', label: 'Nạp/rút quỹ' },
-  { value: 'event', label: 'Sự kiện' },
-  { value: 'event_expense', label: 'Chi phí sự kiện' },
-  { value: 'shopping_item', label: 'Mua sắm' },
-  { value: 'recurring_rule', label: 'Giao dịch định kỳ' },
-  { value: 'assistant_event_draft', label: 'Bản nháp sự kiện' },
+  { value: 'transaction', label: tr('Giao dịch') },
+  { value: 'transfer', label: tr('Chuyển khoản') },
+  { value: 'account', label: tr('Tài khoản') },
+  { value: 'category', label: tr('Danh mục') },
+  { value: 'budget', label: tr('Ngân sách') },
+  { value: 'annual_goal', label: tr('Mục tiêu năm') },
+  { value: 'savings_goal', label: tr('Quỹ tiết kiệm') },
+  { value: 'savings_contribution', label: tr('Nạp/rút quỹ') },
+  { value: 'event', label: tr('Sự kiện') },
+  { value: 'event_expense', label: tr('Chi phí sự kiện') },
+  { value: 'shopping_item', label: tr('Mua sắm') },
+  { value: 'recurring_rule', label: tr('Giao dịch định kỳ') },
+  { value: 'assistant_event_draft', label: tr('Bản nháp sự kiện') },
 ];
 
 const ENTITY_LABELS: Record<string, string> = {
   ...Object.fromEntries(ACTIVITY_FILTERS.map((filter) => [filter.value, filter.label])),
-  ai_action_proposal: 'Trợ lý Milo',
-  ai_memory: 'Trợ lý Milo',
-  notification_preference: 'Thông báo',
-  web_push_subscription: 'Thông báo',
-  zalo_link: 'Thông báo',
+  ai_action_proposal: tr('Trợ lý Milo'),
+  ai_memory: tr('Trợ lý Milo'),
+  notification_preference: tr('Thông báo'),
+  web_push_subscription: tr('Thông báo'),
+  zalo_link: tr('Thông báo'),
 };
 
 export function parseActivityFilter(value: string | null): ActivityEntityType | null {
@@ -98,11 +99,11 @@ export function activityLabel(item: ActivityItemDto): string {
   // Milo proposal summaries are the one summary the API writes in Vietnamese.
   if (item.action === 'ai_proposal.approve' && item.summary.startsWith('Milo:'))
     return item.summary;
-  return ACTION_LABELS[item.action] ?? 'Cập nhật dữ liệu';
+  return ACTION_LABELS[item.action] ?? tr('Cập nhật dữ liệu');
 }
 
 export function activityEntityLabel(item: ActivityItemDto): string {
-  return ENTITY_LABELS[item.entityType] ?? 'Khác';
+  return ENTITY_LABELS[item.entityType] ?? tr('Khác');
 }
 
 /** Detail page when the record still exists, otherwise its module page; `null` when none fits. */
@@ -151,17 +152,17 @@ export function activityHref(item: ActivityItemDto): string | null {
   }
 }
 
-const relativeTime = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });
+const relativeTime = new Intl.RelativeTimeFormat(DATE_LOCALE, { numeric: 'auto' });
 
 /** "Vừa xong", "5 phút trước", "hôm qua"… for the last week, then the local date. */
 export function formatActivityTime(iso: string, timeZone: string, now = Date.now()): string {
   const seconds = Math.round((Date.parse(iso) - now) / 1000);
   const elapsed = Math.abs(seconds);
-  if (elapsed < 60) return 'Vừa xong';
+  if (elapsed < 60) return tr('Vừa xong');
   if (elapsed < 3600) return relativeTime.format(Math.round(seconds / 60), 'minute');
   if (elapsed < 86_400) return relativeTime.format(Math.round(seconds / 3600), 'hour');
   if (elapsed < 7 * 86_400) return relativeTime.format(Math.round(seconds / 86_400), 'day');
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(DATE_LOCALE, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -171,7 +172,7 @@ export function formatActivityTime(iso: string, timeZone: string, now = Date.now
 
 /** Full local timestamp for the `title` tooltip, e.g. "14:05 21/12/2026". */
 export function formatActivityTimestamp(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(DATE_LOCALE, {
     hour: '2-digit',
     minute: '2-digit',
     day: '2-digit',

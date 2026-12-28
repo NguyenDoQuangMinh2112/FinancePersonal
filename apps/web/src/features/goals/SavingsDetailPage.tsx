@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Pencil, Trash2 } from 'lucide-react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -87,7 +88,7 @@ export function SavingsDetailPage() {
   const goal = goalQuery.data;
 
   useEffect(() => {
-    document.title = goal ? `${goal.name} · FinMate` : 'Tiết kiệm · FinMate';
+    document.title = goal ? `${goal.name} · FinMate` : tr('Tiết kiệm · FinMate');
   }, [goal]);
 
   useEffect(() => {
@@ -107,7 +108,7 @@ export function SavingsDetailPage() {
       navigate('/savings', { replace: true });
       void invalidateGoalQueries(queryClient);
     } catch (error) {
-      setActionError(getApiErrorMessage(error, 'Không thể xoá quỹ. Vui lòng thử lại.'));
+      setActionError(getApiErrorMessage(error, tr('Không thể xoá quỹ. Vui lòng thử lại.')));
     }
   };
 
@@ -119,9 +120,9 @@ export function SavingsDetailPage() {
       await invalidateGoalQueries(queryClient);
       setContributionToDelete(null);
       setPage(1);
-      notify('Đã xoá giao dịch khỏi lịch sử quỹ.');
+      notify(tr('Đã xoá giao dịch khỏi lịch sử quỹ.'));
     } catch (error) {
-      setActionError(getApiErrorMessage(error, 'Không thể xoá giao dịch. Vui lòng thử lại.'));
+      setActionError(getApiErrorMessage(error, tr('Không thể xoá giao dịch. Vui lòng thử lại.')));
     }
   };
 
@@ -137,7 +138,7 @@ export function SavingsDetailPage() {
   );
 
   if (goalQuery.isPending) {
-    return appShell(<DataLoadState loading label="Đang tải quỹ tiết kiệm…" />);
+    return appShell(<DataLoadState loading label={tr('Đang tải quỹ tiết kiệm…')} />);
   }
 
   if (!goal) {
@@ -147,7 +148,7 @@ export function SavingsDetailPage() {
     if (!notFound) {
       return appShell(
         <DataLoadState
-          error={getApiErrorMessage(error, 'Không thể tải quỹ tiết kiệm.')}
+          error={getApiErrorMessage(error, tr('Không thể tải quỹ tiết kiệm.'))}
           onRetry={() => void goalQuery.refetch()}
         />,
       );
@@ -162,13 +163,13 @@ export function SavingsDetailPage() {
             id="savings-not-found-heading"
             className="font-display text-[20px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
-            Không tìm thấy quỹ tiết kiệm
+            {tr('Không tìm thấy quỹ tiết kiệm')}
           </h1>
           <p className="mx-auto mt-1 max-w-[420px] text-[12.5px] leading-5 text-text-secondary">
-            Quỹ có thể đã bị xoá hoặc đường dẫn không đúng.
+            {tr('Quỹ có thể đã bị xoá hoặc đường dẫn không đúng.')}
           </p>
           <Button asChild className="mt-4">
-            <Link to="/savings">Về danh sách quỹ</Link>
+            <Link to="/savings">{tr('Về danh sách quỹ')}</Link>
           </Button>
         </section>
       </div>,
@@ -190,7 +191,7 @@ export function SavingsDetailPage() {
             className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:text-navy-950 lg:mb-1 lg:min-h-0"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Danh sách quỹ tiết kiệm
+            {tr('Danh sách quỹ tiết kiệm')}
           </Link>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
@@ -213,13 +214,17 @@ export function SavingsDetailPage() {
                   {SAVINGS_GOAL_TYPE_LABELS[goal.type]}
                   {' · '}
                   {goal.deadline
-                    ? `Hạn ${formatDateDisplay(goal.deadline)} · ${formatDeadlineHint(goal.deadline, today)}`
-                    : 'Không có hạn chót, tích lũy theo tốc độ của bạn.'}
+                    ? tr(
+                        'Hạn {0} · {1}',
+                        formatDateDisplay(goal.deadline),
+                        formatDeadlineHint(goal.deadline, today),
+                      )
+                    : tr('Không có hạn chót, tích lũy theo tốc độ của bạn.')}
                 </span>
               </p>
               {goal.annualGoal ? (
                 <p className="text-[13px] leading-5 text-text-secondary">
-                  Thuộc mục tiêu năm:{' '}
+                  {tr('Thuộc mục tiêu năm: ')}
                   <Link
                     to={`/goals?year=${goal.annualGoal.planYear}`}
                     className="font-semibold text-info-text underline underline-offset-2"
@@ -238,7 +243,7 @@ export function SavingsDetailPage() {
                 disabled={goal.status !== 'ACTIVE'}
               >
                 <ArrowDownToLine className="size-4" aria-hidden="true" />
-                Nạp tiền
+                {tr('Nạp tiền')}
               </Button>
               <Button
                 type="button"
@@ -247,10 +252,10 @@ export function SavingsDetailPage() {
                   setEntryDialog({ direction: 'WITHDRAW', contribution: null });
                 }}
                 disabled={!canWithdraw}
-                title={canWithdraw ? 'Rút tiền từ quỹ' : 'Quỹ chưa có số dư để rút'}
+                title={canWithdraw ? tr('Rút tiền từ quỹ') : tr('Quỹ chưa có số dư để rút')}
               >
                 <ArrowUpFromLine className="size-4" aria-hidden="true" />
-                Rút tiền
+                {tr('Rút tiền')}
               </Button>
               <Button
                 type="button"
@@ -259,7 +264,7 @@ export function SavingsDetailPage() {
                 onClick={() => {
                   setEditOpen(true);
                 }}
-                aria-label={`Sửa quỹ ${goal.name}`}
+                aria-label={tr('Sửa quỹ {0}', goal.name)}
                 className="text-text-secondary hover:text-navy-950"
               >
                 <Pencil className="size-4" aria-hidden="true" />
@@ -280,7 +285,7 @@ export function SavingsDetailPage() {
             </p>
             <div
               role="progressbar"
-              aria-label={`Tiến độ quỹ ${goal.name}`}
+              aria-label={tr('Tiến độ quỹ {0}', goal.name)}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={barPct}
@@ -294,8 +299,8 @@ export function SavingsDetailPage() {
               </span>
               <span>
                 {isPositiveMoney(goal.remainingAmount)
-                  ? `Còn ${formatVndMoney(goal.remainingAmount)}`
-                  : 'Đã đạt mục tiêu'}
+                  ? tr('Còn {0}', formatVndMoney(goal.remainingAmount))
+                  : tr('Đã đạt mục tiêu')}
               </span>
             </p>
           </div>
@@ -303,21 +308,23 @@ export function SavingsDetailPage() {
           <div className="grid grid-cols-2 divide-x divide-border border-t border-border lg:border-l lg:border-t-0">
             <SummaryTile
               variant="cell"
-              label="Cần mỗi tháng"
+              label={tr('Cần mỗi tháng')}
               value={
                 goal.monthlyNeeded === null
                   ? goal.deadline
-                    ? 'Đã qua hạn'
-                    : 'Không có hạn'
+                    ? tr('Đã qua hạn')
+                    : tr('Không có hạn')
                   : goal.monthlyNeeded === '0.00'
-                    ? 'Đã đủ mục tiêu'
+                    ? tr('Đã đủ mục tiêu')
                     : formatVndMoney(goal.monthlyNeeded)
               }
-              info="Số tiền còn thiếu chia đều cho số tháng từ tháng này đến tháng hạn chót (tính cả hai tháng), làm tròn lên. Quỹ không có hạn chót thì không tính."
+              info={tr(
+                'Số tiền còn thiếu chia đều cho số tháng từ tháng này đến tháng hạn chót (tính cả hai tháng), làm tròn lên. Quỹ không có hạn chót thì không tính.',
+              )}
             />
             <div className="relative min-w-0 p-4 sm:px-5">
               <p className="text-[12px] font-medium leading-4 text-text-secondary">
-                Tài khoản tiết kiệm
+                {tr('Tài khoản tiết kiệm')}
               </p>
               <Link
                 to={`/accounts/${goal.linkedAccount.id}`}
@@ -326,7 +333,7 @@ export function SavingsDetailPage() {
                 {goal.linkedAccount.name}
               </Link>
               <p className="text-[12px] leading-4 text-text-secondary tabular-nums">
-                Số dư tài khoản {formatVndMoney(goal.linkedAccount.balance)}
+                {tr('Số dư tài khoản {0}', formatVndMoney(goal.linkedAccount.balance))}
               </p>
             </div>
           </div>
@@ -348,29 +355,31 @@ export function SavingsDetailPage() {
             id="savings-history-heading"
             className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            Lịch sử nạp / rút
+            {tr('Lịch sử nạp / rút')}
           </h2>
           {meta ? (
             <span className="shrink-0 text-[12px] font-medium text-text-secondary tabular-nums">
-              {meta.total} giao dịch
+              {tr('{0} giao dịch', meta.total)}
             </span>
           ) : null}
         </div>
         <p className="text-[12px] leading-4 text-text-secondary">
-          Mới nhất trước, kèm số dư quỹ sau mỗi giao dịch.
+          {tr('Mới nhất trước, kèm số dư quỹ sau mỗi giao dịch.')}
         </p>
 
         {contributionsQuery.isError ? (
           <AlertBanner tone="danger" className="mt-4">
-            {getApiErrorMessage(contributionsQuery.error, 'Không thể tải lịch sử nạp/rút.')}
+            {getApiErrorMessage(contributionsQuery.error, tr('Không thể tải lịch sử nạp/rút.'))}
           </AlertBanner>
         ) : !meta ? (
-          <p className="mt-4 text-[12.5px] text-text-secondary">Đang tải lịch sử…</p>
+          <p className="mt-4 text-[12.5px] text-text-secondary">{tr('Đang tải lịch sử…')}</p>
         ) : meta.total === 0 ? (
           <TransactionsEmptyState
             className="mt-4"
-            title="Chưa có giao dịch nào"
-            description="Quỹ này chưa có khoản nạp hay rút nào. Bắt đầu bằng nút “Nạp tiền” để Milo cùng bạn theo dõi tiến độ nhé."
+            title={tr('Chưa có giao dịch nào')}
+            description={tr(
+              'Quỹ này chưa có khoản nạp hay rút nào. Bắt đầu bằng nút “Nạp tiền” để Milo cùng bạn theo dõi tiến độ nhé.',
+            )}
             action={
               goal.status === 'ACTIVE' ? (
                 <Button
@@ -381,7 +390,7 @@ export function SavingsDetailPage() {
                   }}
                 >
                   <ArrowDownToLine className="size-4" aria-hidden="true" />
-                  Nạp khoản đầu tiên
+                  {tr('Nạp khoản đầu tiên')}
                 </Button>
               ) : undefined
             }
@@ -394,36 +403,41 @@ export function SavingsDetailPage() {
                 role="table"
                 className="block w-full border-collapse text-left text-[12.5px] sm:table sm:min-w-[640px]"
               >
-                <caption className="sr-only">Lịch sử nạp rút quỹ {goal.name}</caption>
+                <caption className="sr-only">{tr('Lịch sử nạp rút quỹ {0}', goal.name)}</caption>
                 <thead className="hidden sm:table-header-group">
                   <tr className="border-b border-border text-[12px] font-medium text-text-secondary">
                     <th scope="col" className="py-2 pr-3">
-                      Ngày
+                      {tr('Ngày')}
                     </th>
                     <th scope="col" className="py-2 pr-3">
-                      Loại
+                      {tr('Loại')}
                     </th>
                     <th scope="col" className="py-2 pr-3">
-                      Từ → Đến
+                      {tr('Từ → Đến')}
                     </th>
                     <th scope="col" className="py-2 pr-3">
-                      Ghi chú
+                      {tr('Ghi chú')}
                     </th>
                     <th scope="col" className="py-2 pr-3 text-right">
-                      Số tiền
+                      {tr('Số tiền')}
                     </th>
                     <th scope="col" className="py-2 pr-3 text-right">
-                      Số dư sau
+                      {tr('Số dư sau')}
                     </th>
                     <th scope="col" className="py-2 text-right">
-                      <span className="sr-only">Thao tác</span>
+                      <span className="sr-only">{tr('Thao tác')}</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody role="rowgroup" className="block sm:table-row-group">
                   {rows.map((row) => {
                     const isContribution = row.direction === 'CONTRIBUTE';
-                    const rowLabel = `${isContribution ? 'khoản nạp' : 'khoản rút'} ${formatVndMoney(row.amount)} ngày ${formatDateDisplay(row.contributionDate)}`;
+                    const rowLabel = tr(
+                      '{0} {1} ngày {2}',
+                      isContribution ? tr('khoản nạp') : tr('khoản rút'),
+                      formatVndMoney(row.amount),
+                      formatDateDisplay(row.contributionDate),
+                    );
                     return (
                       <tr
                         key={row.id}
@@ -440,7 +454,7 @@ export function SavingsDetailPage() {
                           role="cell"
                           className="col-start-1 row-start-1 font-medium text-navy-950 sm:py-2.5 sm:pr-3"
                         >
-                          {isContribution ? 'Nạp tiền' : 'Rút tiền'}
+                          {isContribution ? tr('Nạp tiền') : tr('Rút tiền')}
                         </td>
                         <td
                           role="cell"
@@ -474,7 +488,7 @@ export function SavingsDetailPage() {
                           className="col-start-2 row-start-2 text-right font-medium text-navy-950 tabular-nums sm:py-2.5 sm:pr-3"
                         >
                           <span className="font-normal text-text-secondary sm:hidden">
-                            Số dư sau{' '}
+                            {tr('Số dư sau ')}
                           </span>
                           {formatVndMoney(row.runningBalance)}
                         </td>
@@ -488,7 +502,7 @@ export function SavingsDetailPage() {
                               onClick={() => {
                                 setEntryDialog({ direction: row.direction, contribution: row });
                               }}
-                              aria-label={`Sửa ${rowLabel}`}
+                              aria-label={tr('Sửa {0}', rowLabel)}
                               className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-surface-hover hover:text-navy-950"
                             >
                               <Pencil className="size-4" aria-hidden="true" />
@@ -499,7 +513,7 @@ export function SavingsDetailPage() {
                                 setActionError(null);
                                 setContributionToDelete(row);
                               }}
-                              aria-label={`Xoá ${rowLabel}`}
+                              aria-label={tr('Xoá {0}', rowLabel)}
                               className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-danger-bg hover:text-danger-text"
                             >
                               <Trash2 className="size-4" aria-hidden="true" />
@@ -521,10 +535,10 @@ export function SavingsDetailPage() {
                   disabled={page <= 1}
                   onClick={() => setPage((current) => current - 1)}
                 >
-                  Trang trước
+                  {tr('Trang trước')}
                 </Button>
                 <span className="tabular-nums">
-                  Trang {meta.page}/{meta.totalPages}
+                  {tr('Trang {0}/{1}', meta.page, meta.totalPages)}
                 </span>
                 <Button
                   type="button"
@@ -533,7 +547,7 @@ export function SavingsDetailPage() {
                   disabled={page >= meta.totalPages}
                   onClick={() => setPage((current) => current + 1)}
                 >
-                  Trang sau
+                  {tr('Trang sau')}
                 </Button>
               </div>
             ) : null}
@@ -544,12 +558,14 @@ export function SavingsDetailPage() {
       <section className="flex flex-col items-start gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-display text-[14px] font-bold leading-5 text-navy-950">
-            Xoá quỹ tiết kiệm
+            {tr('Xoá quỹ tiết kiệm')}
           </h2>
           <p className="mt-0.5 text-[12px] leading-5 text-text-secondary">
             {hasHistory
-              ? 'Quỹ đã có giao dịch nên không thể xoá. Bạn có thể đổi trạng thái sang “Đã đóng” để dừng nạp thêm.'
-              : 'Quỹ chưa có giao dịch nên có thể xoá. Hành động này không thể hoàn tác.'}
+              ? tr(
+                  'Quỹ đã có giao dịch nên không thể xoá. Bạn có thể đổi trạng thái sang “Đã đóng” để dừng nạp thêm.',
+                )
+              : tr('Quỹ chưa có giao dịch nên có thể xoá. Hành động này không thể hoàn tác.')}
           </p>
         </div>
         <Button
@@ -564,7 +580,7 @@ export function SavingsDetailPage() {
           className="shrink-0 text-danger-text hover:bg-danger-bg"
         >
           <Trash2 className="size-4" aria-hidden="true" />
-          Xoá quỹ
+          {tr('Xoá quỹ')}
         </Button>
       </section>
 
@@ -593,7 +609,9 @@ export function SavingsDetailPage() {
             const { direction, contribution } = entryDialog;
             setEntryDialog(null);
             notify(
-              contribution ? 'Đã cập nhật giao dịch quỹ.' : contributionToast(direction, result),
+              contribution
+                ? tr('Đã cập nhật giao dịch quỹ.')
+                : contributionToast(direction, result),
             );
             if (reachedTarget(goal, result)) setCelebrationName(goal.name);
           }}
@@ -601,53 +619,58 @@ export function SavingsDetailPage() {
       ) : null}
 
       {deleteGoalOpen ? (
-        <Modal title="Xoá quỹ tiết kiệm?" onClose={() => setDeleteGoalOpen(false)}>
+        <Modal title={tr('Xoá quỹ tiết kiệm?')} onClose={() => setDeleteGoalOpen(false)}>
           {actionError ? (
             <AlertBanner tone="danger" role="alert" className="mb-3">
               {actionError}
             </AlertBanner>
           ) : null}
           <p className="text-sm leading-6 text-text-secondary">
-            Bạn có chắc muốn xoá quỹ{' '}
-            <span className="font-semibold text-navy-950">“{goal.name}”</span>? Quỹ sẽ được gỡ khỏi
-            mục tiêu năm liên kết và không thể khôi phục.
+            {tr('Bạn có chắc muốn xoá quỹ ')}
+            <span className="font-semibold text-navy-950">“{goal.name}”</span>
+            {tr('? Quỹ sẽ được gỡ khỏi mục tiêu năm liên kết và không thể khôi phục.')}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={() => setDeleteGoalOpen(false)}>
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button type="button" variant="destructive" onClick={() => void handleDeleteGoal()}>
-              Xoá quỹ
+              {tr('Xoá quỹ')}
             </Button>
           </div>
         </Modal>
       ) : null}
 
       {contributionToDelete ? (
-        <Modal title="Xoá giao dịch quỹ?" onClose={() => setContributionToDelete(null)}>
+        <Modal title={tr('Xoá giao dịch quỹ?')} onClose={() => setContributionToDelete(null)}>
           {actionError ? (
             <AlertBanner tone="danger" role="alert" className="mb-3">
               {actionError}
             </AlertBanner>
           ) : null}
           <p className="text-sm leading-6 text-text-secondary">
-            Xoá {contributionToDelete.direction === 'CONTRIBUTE' ? 'khoản nạp' : 'khoản rút'}{' '}
+            {tr(
+              'Xoá {0} ',
+              contributionToDelete.direction === 'CONTRIBUTE' ? tr('khoản nạp') : tr('khoản rút'),
+            )}
             <span className="font-semibold text-navy-950">
               {formatVndMoney(contributionToDelete.amount)}
-            </span>{' '}
-            ngày {formatDateDisplay(contributionToDelete.contributionDate)}? Lệnh chuyển khoản đi
-            kèm cũng bị xoá và số dư quỹ được tính lại.
+            </span>
+            {tr(
+              ' ngày {0}? Lệnh chuyển khoản đi kèm cũng bị xoá và số dư quỹ được tính lại.',
+              formatDateDisplay(contributionToDelete.contributionDate),
+            )}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={() => setContributionToDelete(null)}>
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button
               type="button"
               variant="destructive"
               onClick={() => void handleDeleteContribution()}
             >
-              Xoá giao dịch
+              {tr('Xoá giao dịch')}
             </Button>
           </div>
         </Modal>

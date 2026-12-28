@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown, CircleHelp, Lightbulb, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -41,7 +42,7 @@ export function PageGuide({
   id,
   summary,
   steps,
-  title = 'Hướng dẫn nhanh',
+  title = tr('Hướng dẫn nhanh'),
   className,
 }: PageGuideProps) {
   const [hidden, setHidden] = useState(() => readHidden(id));
@@ -62,7 +63,7 @@ export function PageGuide({
         )}
       >
         <CircleHelp className="size-4" aria-hidden="true" />
-        Xem hướng dẫn trang
+        {tr('Xem hướng dẫn trang')}
       </button>
     );
   }
@@ -96,7 +97,7 @@ export function PageGuide({
             onClick={() => setExpanded((value) => !value)}
             className="ml-6 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control text-[12.5px] font-semibold text-info-text transition-colors hover:text-navy-950 md:ml-0 lg:min-h-8"
           >
-            {expanded ? 'Thu gọn' : 'Xem cách dùng'}
+            {expanded ? tr('Thu gọn') : tr('Xem cách dùng')}
             <ChevronDown
               className={cn('size-4 transition-transform', expanded && 'rotate-180')}
               aria-hidden="true"
@@ -105,7 +106,7 @@ export function PageGuide({
         ) : null}
         <button
           type="button"
-          aria-label="Ẩn hướng dẫn trang"
+          aria-label={tr('Ẩn hướng dẫn trang')}
           onClick={() => {
             writeHidden(id, true);
             setHidden(true);

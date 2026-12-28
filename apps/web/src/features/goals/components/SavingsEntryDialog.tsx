@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SavingsContributionDto, SavingsDirection, SavingsGoalDto } from '@finmate/contracts';
@@ -87,12 +88,12 @@ export function SavingsEntryDialog({
     const nextErrors: FormErrors = {};
     const amount = digitsToMoneyInput(amountDigits);
 
-    if (!isPositiveMoney(amount)) nextErrors.amount = 'Nhập số tiền lớn hơn 0đ.';
-    if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày hợp lệ.';
+    if (!isPositiveMoney(amount)) nextErrors.amount = tr('Nhập số tiền lớn hơn 0đ.');
+    if (!isValidDateKey(date)) nextErrors.date = tr('Chọn ngày hợp lệ.');
     if (!accountId) {
       nextErrors.account = isContribution
-        ? 'Chọn tài khoản sẽ chuyển tiền vào quỹ.'
-        : 'Chọn tài khoản nhận tiền.';
+        ? tr('Chọn tài khoản sẽ chuyển tiền vào quỹ.')
+        : tr('Chọn tài khoản nhận tiền.');
     }
 
     setErrors(nextErrors);
@@ -120,18 +121,20 @@ export function SavingsEntryDialog({
       await invalidateGoalQueries(queryClient);
       onSaved(result);
     } catch (error) {
-      setSubmitError(getApiErrorMessage(error, 'Không thể lưu giao dịch quỹ. Vui lòng thử lại.'));
+      setSubmitError(
+        getApiErrorMessage(error, tr('Không thể lưu giao dịch quỹ. Vui lòng thử lại.')),
+      );
       setSubmitting(false);
     }
   };
 
   const title = contribution
     ? isContribution
-      ? 'Sửa khoản nạp'
-      : 'Sửa khoản rút'
+      ? tr('Sửa khoản nạp')
+      : tr('Sửa khoản rút')
     : isContribution
-      ? 'Nạp tiền vào quỹ'
-      : 'Rút tiền từ quỹ';
+      ? tr('Nạp tiền vào quỹ')
+      : tr('Rút tiền từ quỹ');
 
   const preview = savingsEntryPreview({
     target: goal.targetAmount,
@@ -142,7 +145,7 @@ export function SavingsEntryDialog({
   });
   const otherAccountName =
     accounts.find((account) => account.id === accountId)?.name ??
-    (originalAccount?.id === accountId ? originalAccount.name : 'tài khoản bạn chọn');
+    (originalAccount?.id === accountId ? originalAccount.name : tr('tài khoản bạn chọn'));
 
   return (
     <Modal title={title} description={goal.name} onClose={onClose}>
@@ -160,23 +163,24 @@ export function SavingsEntryDialog({
 
         <div className="rounded-inner bg-surface-subtle px-3 py-2.5 text-[12px] leading-5 text-text-secondary">
           <p className="text-[13px] font-semibold text-navy-950 tabular-nums">
-            Số dư quỹ hiện tại: {formatVndMoney(goal.currentBalance)}
+            {tr('Số dư quỹ hiện tại: {0}', formatVndMoney(goal.currentBalance))}
           </p>
           <p>
-            Thao tác này chuyển tiền bằng lệnh chuyển khoản. Nó không được tính là thu nhập hay chi
-            tiêu.
+            {tr(
+              'Thao tác này chuyển tiền bằng lệnh chuyển khoản. Nó không được tính là thu nhập hay chi tiêu.',
+            )}
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="savings-entry-amount"
-            label="Số tiền"
+            label={tr('Số tiền')}
             required
             hint={
               isContribution
-                ? 'Số tiền chuyển vào quỹ lần này, tính bằng đồng (VNĐ).'
-                : 'Số tiền lấy ra khỏi quỹ, tối đa bằng số dư quỹ hiện tại.'
+                ? tr('Số tiền chuyển vào quỹ lần này, tính bằng đồng (VNĐ).')
+                : tr('Số tiền lấy ra khỏi quỹ, tối đa bằng số dư quỹ hiện tại.')
             }
             error={errors.amount}
           >
@@ -193,8 +197,10 @@ export function SavingsEntryDialog({
 
           <FormField
             id="savings-entry-date"
-            label="Ngày"
-            hint="Ngày chuyển tiền; dùng để xếp lịch sử quỹ và tính tiến độ mục tiêu năm liên kết (nếu có)."
+            label={tr('Ngày')}
+            hint={tr(
+              'Ngày chuyển tiền; dùng để xếp lịch sử quỹ và tính tiến độ mục tiêu năm liên kết (nếu có).',
+            )}
             error={errors.date}
           >
             {(field) => (
@@ -212,17 +218,17 @@ export function SavingsEntryDialog({
 
         <FormField
           id="savings-entry-account"
-          label={isContribution ? 'Từ tài khoản' : 'Về tài khoản'}
+          label={isContribution ? tr('Từ tài khoản') : tr('Về tài khoản')}
           required
           hint={
             isContribution
-              ? 'Tài khoản bị trừ tiền; số dư của nó giảm đúng bằng số tiền nạp.'
-              : 'Tài khoản nhận lại tiền rút từ quỹ.'
+              ? tr('Tài khoản bị trừ tiền; số dư của nó giảm đúng bằng số tiền nạp.')
+              : tr('Tài khoản nhận lại tiền rút từ quỹ.')
           }
           error={
             errors.account ??
             (accountsQuery.isError
-              ? getApiErrorMessage(accountsQuery.error, 'Không thể tải danh sách tài khoản.')
+              ? getApiErrorMessage(accountsQuery.error, tr('Không thể tải danh sách tài khoản.'))
               : undefined)
           }
         >
@@ -235,12 +241,14 @@ export function SavingsEntryDialog({
               }}
             >
               <option value="">
-                {accountsQuery.isLoading ? 'Đang tải tài khoản…' : 'Chọn tài khoản'}
+                {accountsQuery.isLoading ? tr('Đang tải tài khoản…') : tr('Chọn tài khoản')}
               </option>
               {originalAccount &&
               accountsQuery.data &&
               !accounts.some((account) => account.id === originalAccount.id) ? (
-                <option value={originalAccount.id}>{originalAccount.name} (đã lưu trữ)</option>
+                <option value={originalAccount.id}>
+                  {tr('{0} (đã lưu trữ)', originalAccount.name)}
+                </option>
               ) : null}
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -253,8 +261,8 @@ export function SavingsEntryDialog({
 
         <FormField
           id="savings-entry-note"
-          label="Ghi chú"
-          hint="Tuỳ chọn, hiện trong lịch sử nạp/rút của quỹ."
+          label={tr('Ghi chú')}
+          hint={tr('Tuỳ chọn, hiện trong lịch sử nạp/rút của quỹ.')}
         >
           {(field) => (
             <Input
@@ -265,42 +273,50 @@ export function SavingsEntryDialog({
                 setNote(event.target.value);
               }}
               placeholder={
-                isContribution ? 'Ví dụ: trích lương tháng này' : 'Ví dụ: dùng cho việc gấp'
+                isContribution ? tr('Ví dụ: trích lương tháng này') : tr('Ví dụ: dùng cho việc gấp')
               }
             />
           )}
         </FormField>
 
         {preview ? (
-          <AlertBanner tone="info" title="Xem trước">
+          <AlertBanner tone="info" title={tr('Xem trước')}>
             <p>
-              {isContribution ? 'Sau khi nạp' : 'Sau khi rút'}, quỹ có{' '}
+              {tr('{0}, quỹ có ', isContribution ? tr('Sau khi nạp') : tr('Sau khi rút'))}
               <span className="font-semibold">{formatVndMoney(preview.balance)}</span> /{' '}
               {formatVndMoney(goal.targetAmount)} ({formatPercent(preview.progress)})
               {isPositiveMoney(preview.remaining)
-                ? `, còn thiếu ${formatVndMoney(preview.remaining)}.`
-                : ', đủ mục tiêu!'}
+                ? tr(', còn thiếu {0}.', formatVndMoney(preview.remaining))
+                : tr(', đủ mục tiêu!')}
             </p>
             <p className="mt-1">
               {isContribution
-                ? `Tiền chuyển từ ${otherAccountName} sang tài khoản tiết kiệm “${goal.account.name}” của quỹ. Đây không phải chi tiêu nên ngân sách tháng không bị trừ.`
-                : `Tiền chuyển từ tài khoản tiết kiệm “${goal.account.name}” về ${otherAccountName}. Đây không phải thu nhập.`}
+                ? tr(
+                    'Tiền chuyển từ {0} sang tài khoản tiết kiệm “{1}” của quỹ. Đây không phải chi tiêu nên ngân sách tháng không bị trừ.',
+                    otherAccountName,
+                    goal.account.name,
+                  )
+                : tr(
+                    'Tiền chuyển từ tài khoản tiết kiệm “{0}” về {1}. Đây không phải thu nhập.',
+                    goal.account.name,
+                    otherAccountName,
+                  )}
             </p>
           </AlertBanner>
         ) : null}
 
         <ModalActions>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Huỷ
+            {tr('Huỷ')}
           </Button>
           <Button type="submit" className="sm:min-w-[150px]" disabled={submitting}>
             {submitting
-              ? 'Đang lưu…'
+              ? tr('Đang lưu…')
               : contribution
-                ? 'Lưu thay đổi'
+                ? tr('Lưu thay đổi')
                 : isContribution
-                  ? 'Xác nhận nạp'
-                  : 'Xác nhận rút'}
+                  ? tr('Xác nhận nạp')
+                  : tr('Xác nhận rút')}
           </Button>
         </ModalActions>
       </form>

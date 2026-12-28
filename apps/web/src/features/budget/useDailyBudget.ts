@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -151,11 +152,11 @@ export function useDailyBudget(): DailyBudgetState {
   const isLoading =
     categoriesQuery.isLoading || configQuery.isLoading || transactionsQuery.isLoading;
   const loadError = configQuery.isError
-    ? getApiErrorMessage(configQuery.error, 'Không thể tải thiết lập hạn mức chi tiêu.')
+    ? getApiErrorMessage(configQuery.error, tr('Không thể tải thiết lập hạn mức chi tiêu.'))
     : categoriesQuery.isError
-      ? getApiErrorMessage(categoriesQuery.error, 'Không thể tải danh mục chi.')
+      ? getApiErrorMessage(categoriesQuery.error, tr('Không thể tải danh mục chi.'))
       : transactionsQuery.isError
-        ? getApiErrorMessage(transactionsQuery.error, 'Không thể tải giao dịch chi tiêu.')
+        ? getApiErrorMessage(transactionsQuery.error, tr('Không thể tải giao dịch chi tiêu.'))
         : null;
 
   const retry = () => {

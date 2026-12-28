@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -86,24 +87,24 @@ function TransactionRow({ item }: { item: TransactionListItemDto }) {
           <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
             {item.type === 'REFUND' ? (
               <span className="rounded-control bg-info-bg px-1.5 py-0.5 text-[11px] font-semibold text-info-text">
-                Hoàn tiền
+                {tr('Hoàn tiền')}
               </span>
             ) : null}
             {item.links.eventId ? (
               <span className="inline-flex items-center gap-1 rounded-control bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
                 <CalendarDays className="size-3" aria-hidden="true" />
-                Sự kiện
+                {tr('Sự kiện')}
               </span>
             ) : null}
             {item.links.shoppingItemId ? (
               <span className="inline-flex items-center gap-1 rounded-control bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
                 <ShoppingBag className="size-3" aria-hidden="true" />
-                Mua sắm
+                {tr('Mua sắm')}
               </span>
             ) : null}
             {item.type === 'EXPENSE' && isPositiveMoney(item.refundedAmount) ? (
               <span className="text-[11px] font-medium text-info-text">
-                Đã hoàn {formatVndMoney(item.refundedAmount)}
+                {tr('Đã hoàn {0}', formatVndMoney(item.refundedAmount))}
               </span>
             ) : null}
           </span>
@@ -178,7 +179,7 @@ export function TransactionsPage() {
   });
 
   useEffect(() => {
-    document.title = 'Giao dịch · FinMate';
+    document.title = tr('Giao dịch · FinMate');
   }, []);
 
   useEffect(() => {
@@ -230,12 +231,13 @@ export function TransactionsPage() {
   }, [searchInput, filters.q, updateParams]);
 
   const categoryName = (id: string) =>
-    lookups.categories.find((category) => category.id === id)?.name ?? 'Danh mục';
+    lookups.categories.find((category) => category.id === id)?.name ?? tr('Danh mục');
   const accountName = (id: string) =>
-    lookups.accounts.find((account) => account.id === id)?.name ?? 'Tài khoản';
+    lookups.accounts.find((account) => account.id === id)?.name ?? tr('Tài khoản');
 
   const chips: Array<{ key: string; label: string; clear: Record<string, null> }> = [];
-  if (filters.q) chips.push({ key: 'q', label: `Từ khoá: “${filters.q}”`, clear: { q: null } });
+  if (filters.q)
+    chips.push({ key: 'q', label: tr('Từ khoá: “{0}”', filters.q), clear: { q: null } });
   if (filters.period !== 'this_month') {
     const label =
       filters.period === 'custom'
@@ -243,42 +245,42 @@ export function TransactionsPage() {
         : DATE_PRESET_LABELS[filters.period];
     chips.push({
       key: 'period',
-      label: `Thời gian: ${label}`,
+      label: tr('Thời gian: {0}', label),
       clear: { period: null, from: null, to: null },
     });
   }
   if (filters.type) {
     chips.push({
       key: 'type',
-      label: `Loại: ${TRANSACTION_TYPE_LABELS[filters.type]}`,
+      label: tr('Loại: {0}', TRANSACTION_TYPE_LABELS[filters.type]),
       clear: { type: null },
     });
   }
   if (filters.categoryId) {
     chips.push({
       key: 'categoryId',
-      label: `Danh mục: ${categoryName(filters.categoryId)}`,
+      label: tr('Danh mục: {0}', categoryName(filters.categoryId)),
       clear: { categoryId: null },
     });
   }
   if (filters.accountId) {
     chips.push({
       key: 'accountId',
-      label: `Tài khoản: ${accountName(filters.accountId)}`,
+      label: tr('Tài khoản: {0}', accountName(filters.accountId)),
       clear: { accountId: null },
     });
   }
   if (filters.minAmount) {
     chips.push({
       key: 'minAmount',
-      label: `Từ ${formatVndMoney(filters.minAmount)}`,
+      label: tr('Từ {0}', formatVndMoney(filters.minAmount)),
       clear: { minAmount: null },
     });
   }
   if (filters.maxAmount) {
     chips.push({
       key: 'maxAmount',
-      label: `Đến ${formatVndMoney(filters.maxAmount)}`,
+      label: tr('Đến {0}', formatVndMoney(filters.maxAmount)),
       clear: { maxAmount: null },
     });
   }
@@ -306,29 +308,31 @@ export function TransactionsPage() {
 
   let body;
   if (listQuery.isLoading || (listEmpty && anyQuery.isLoading)) {
-    body = <DataLoadState loading label="Đang tải giao dịch…" />;
+    body = <DataLoadState loading label={tr('Đang tải giao dịch…')} />;
   } else if (listQuery.isError || !meta) {
     body = (
       <DataLoadState
-        error={getApiErrorMessage(listQuery.error, 'Không thể tải danh sách giao dịch.')}
+        error={getApiErrorMessage(listQuery.error, tr('Không thể tải danh sách giao dịch.'))}
         onRetry={() => void listQuery.refetch()}
       />
     );
   } else if (listEmpty && anyQuery.data?.meta.total === 0) {
     body = (
       <TransactionsEmptyState
-        description="Ghi khoản thu hoặc chi đầu tiên để theo dõi dòng tiền: số dư tài khoản, Báo cáo và Dashboard sẽ tự cập nhật. Bạn cũng có thể thiết lập số dư đầu kỳ trong Tài khoản, hoặc nhắn Milo “ăn trưa 50k” để Milo soạn sẵn cho bạn xác nhận."
+        description={tr(
+          'Ghi khoản thu hoặc chi đầu tiên để theo dõi dòng tiền: số dư tài khoản, Báo cáo và Dashboard sẽ tự cập nhật. Bạn cũng có thể thiết lập số dư đầu kỳ trong Tài khoản, hoặc nhắn Milo “ăn trưa 50k” để Milo soạn sẵn cho bạn xác nhận.',
+        )}
         action={
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" onClick={() => setCreating(true)}>
               <Plus className="size-4" aria-hidden="true" />
-              Thêm giao dịch đầu tiên
+              {tr('Thêm giao dịch đầu tiên')}
             </Button>
             <Button asChild size="sm" variant="outline">
-              <Link to="/accounts">Mở Tài khoản</Link>
+              <Link to="/accounts">{tr('Mở Tài khoản')}</Link>
             </Button>
             <Button asChild size="sm" variant="ghost">
-              <Link to="/assistant">Nhờ Milo ghi giúp</Link>
+              <Link to="/assistant">{tr('Nhờ Milo ghi giúp')}</Link>
             </Button>
           </div>
         }
@@ -337,19 +341,21 @@ export function TransactionsPage() {
   } else if (rows.length === 0) {
     body = (
       <div className="rounded-card border border-border bg-card px-5 py-10 text-center">
-        <p className="text-sm font-semibold text-navy-950">Không có giao dịch phù hợp với bộ lọc</p>
+        <p className="text-sm font-semibold text-navy-950">
+          {tr('Không có giao dịch phù hợp với bộ lọc')}
+        </p>
         <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-          Thử đổi khoảng thời gian hoặc bỏ bớt điều kiện lọc.
+          {tr('Thử đổi khoảng thời gian hoặc bỏ bớt điều kiện lọc.')}
         </p>
         <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={clearFilters}>
-          Xoá bộ lọc
+          {tr('Xoá bộ lọc')}
         </Button>
       </div>
     );
   } else {
     body = (
       <section
-        aria-label="Danh sách giao dịch"
+        aria-label={tr('Danh sách giao dịch')}
         aria-busy={listQuery.isFetching ? true : undefined}
         className="overflow-hidden rounded-card border border-border bg-card"
       >
@@ -357,11 +363,11 @@ export function TransactionsPage() {
           aria-hidden="true"
           className="hidden grid-cols-[96px_minmax(0,1fr)_minmax(0,150px)_minmax(0,150px)_140px] gap-3 border-b border-border bg-surface-subtle px-5 py-2.5 text-[11.5px] font-semibold text-text-secondary md:grid"
         >
-          <span>Ngày</span>
-          <span>Mô tả</span>
-          <span>Danh mục</span>
-          <span>Tài khoản</span>
-          <span className="text-right">Số tiền</span>
+          <span>{tr('Ngày')}</span>
+          <span>{tr('Mô tả')}</span>
+          <span>{tr('Danh mục')}</span>
+          <span>{tr('Tài khoản')}</span>
+          <span className="text-right">{tr('Số tiền')}</span>
         </div>
         <ul className="divide-y divide-border">
           {rows.map((item) => (
@@ -370,7 +376,7 @@ export function TransactionsPage() {
         </ul>
         <div className="flex flex-col gap-2 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-5">
           <p className="text-[12px] text-text-secondary">
-            Hiển thị {firstRow}–{firstRow + rows.length - 1} trên {meta.total}
+            {tr('Hiển thị {0}–{1} trên {2}', firstRow, firstRow + rows.length - 1, meta.total)}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -383,10 +389,10 @@ export function TransactionsPage() {
               }
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
-              Trước
+              {tr('Trước')}
             </Button>
             <span className="text-[12px] tabular-nums text-text-secondary">
-              Trang {meta.page}/{Math.max(1, meta.totalPages)}
+              {tr('Trang {0}/{1}', meta.page, Math.max(1, meta.totalPages))}
             </span>
             <Button
               type="button"
@@ -395,7 +401,7 @@ export function TransactionsPage() {
               disabled={meta.page >= meta.totalPages}
               onClick={() => updateParams({ page: String(meta.page + 1) }, true)}
             >
-              Sau
+              {tr('Sau')}
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
@@ -419,42 +425,54 @@ export function TransactionsPage() {
                 id="transactions-page-heading"
                 className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                Giao dịch
+                {tr('Giao dịch')}
               </h1>
               <p className="mt-1 text-sm leading-5 text-text-secondary">
                 {meta
-                  ? `${meta.total} giao dịch · ${DATE_PRESET_LABELS[filters.period]}`
-                  : 'Tìm, lọc và quản lý các khoản thu chi của bạn.'}
+                  ? tr('{0} giao dịch · {1}', meta.total, DATE_PRESET_LABELS[filters.period])
+                  : tr('Tìm, lọc và quản lý các khoản thu chi của bạn.')}
               </p>
             </div>
             <Button type="button" onClick={() => setCreating(true)} className="shrink-0">
               <Plus className="size-4" aria-hidden="true" />
-              Thêm giao dịch
+              {tr('Thêm giao dịch')}
             </Button>
           </div>
         </section>
 
         <PageGuide
           id="transactions"
-          summary="Nơi ghi mọi khoản tiền vào (thu nhập) và tiền ra (chi tiêu). Mỗi giao dịch tự cập nhật số dư tài khoản, Báo cáo và Dashboard; khoản chi còn được tính vào Ngân sách."
+          summary={tr(
+            'Nơi ghi mọi khoản tiền vào (thu nhập) và tiền ra (chi tiêu). Mỗi giao dịch tự cập nhật số dư tài khoản, Báo cáo và Dashboard; khoản chi còn được tính vào Ngân sách.',
+          )}
           steps={[
-            'Bấm “Thêm giao dịch”, chọn Thu nhập (ví dụ lương) hoặc Chi tiêu (ví dụ ăn uống), rồi chọn danh mục cho biết tiền dùng vào việc gì.',
-            'Thu nhập cộng vào, chi tiêu trừ khỏi số dư tài khoản bạn chọn. Khoản chi được tính vào ngân sách của danh mục đó, nếu bạn đã đặt.',
-            'Ngày giao dịch quyết định giao dịch thuộc tháng nào trong Ngân sách, Báo cáo và Dashboard.',
-            'Được hoàn tiền? Mở khoản chi và bấm “Thêm hoàn tiền”: tiền về lại tài khoản, chi tiêu giảm và không tính là thu nhập.',
-            'Chuyển tiền giữa hai tài khoản của bạn (ví dụ rút tiền mặt) thì dùng “Chuyển khoản” ở trang Tài khoản, vì đó không phải thu hay chi.',
+            tr(
+              'Bấm “Thêm giao dịch”, chọn Thu nhập (ví dụ lương) hoặc Chi tiêu (ví dụ ăn uống), rồi chọn danh mục cho biết tiền dùng vào việc gì.',
+            ),
+            tr(
+              'Thu nhập cộng vào, chi tiêu trừ khỏi số dư tài khoản bạn chọn. Khoản chi được tính vào ngân sách của danh mục đó, nếu bạn đã đặt.',
+            ),
+            tr(
+              'Ngày giao dịch quyết định giao dịch thuộc tháng nào trong Ngân sách, Báo cáo và Dashboard.',
+            ),
+            tr(
+              'Được hoàn tiền? Mở khoản chi và bấm “Thêm hoàn tiền”: tiền về lại tài khoản, chi tiêu giảm và không tính là thu nhập.',
+            ),
+            tr(
+              'Chuyển tiền giữa hai tài khoản của bạn (ví dụ rút tiền mặt) thì dùng “Chuyển khoản” ở trang Tài khoản, vì đó không phải thu hay chi.',
+            ),
           ]}
         />
 
         <section
-          aria-label="Bộ lọc giao dịch"
+          aria-label={tr('Bộ lọc giao dịch')}
           className="rounded-card border border-border bg-card p-4 sm:p-5"
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-6 lg:grid-cols-5">
             {/* From `sm` up, -order-1 keeps search, period and sort in the first row, before custom dates. */}
             <div className="col-span-2 space-y-1 sm:-order-1 lg:col-span-3">
               <label htmlFor="transactions-search" className={LABEL_CLASS}>
-                Tìm kiếm
+                {tr('Tìm kiếm')}
               </label>
               <div className="relative">
                 <Search
@@ -467,7 +485,7 @@ export function TransactionsPage() {
                   value={searchInput}
                   maxLength={200}
                   onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Tìm theo mô tả hoặc ghi chú (ít nhất 2 ký tự)…"
+                  placeholder={tr('Tìm theo mô tả hoặc ghi chú (ít nhất 2 ký tự)…')}
                   className="pl-9"
                 />
               </div>
@@ -475,7 +493,7 @@ export function TransactionsPage() {
 
             <div className="space-y-1 sm:-order-1 sm:col-span-2 lg:col-span-1">
               <label htmlFor="transactions-period" className={LABEL_CLASS}>
-                Thời gian
+                {tr('Thời gian')}
               </label>
               <Select
                 id="transactions-period"
@@ -509,14 +527,14 @@ export function TransactionsPage() {
               onClick={() => setFiltersOpen((open) => !open)}
             >
               <SlidersHorizontal className="size-4" aria-hidden="true" />
-              Bộ lọc
+              {tr('Bộ lọc')}
             </Button>
 
             {filters.period === 'custom' ? (
               <>
                 <div className="space-y-1 sm:col-span-3 lg:col-span-1">
                   <label htmlFor="transactions-from" className={LABEL_CLASS}>
-                    Từ ngày
+                    {tr('Từ ngày')}
                   </label>
                   <Input
                     id="transactions-from"
@@ -527,7 +545,7 @@ export function TransactionsPage() {
                 </div>
                 <div className="space-y-1 sm:col-span-3 lg:col-span-1">
                   <label htmlFor="transactions-to" className={LABEL_CLASS}>
-                    Đến ngày
+                    {tr('Đến ngày')}
                   </label>
                   <Input
                     id="transactions-to"
@@ -546,7 +564,7 @@ export function TransactionsPage() {
             >
               <div className="space-y-1 sm:-order-1 sm:col-span-2 lg:col-span-1">
                 <label htmlFor="transactions-sort" className={LABEL_CLASS}>
-                  Sắp xếp
+                  {tr('Sắp xếp')}
                 </label>
                 <Select
                   id="transactions-sort"
@@ -567,14 +585,14 @@ export function TransactionsPage() {
 
               <div className="space-y-1 sm:col-span-2 lg:col-span-1">
                 <label htmlFor="transactions-type" className={LABEL_CLASS}>
-                  Loại
+                  {tr('Loại')}
                 </label>
                 <Select
                   id="transactions-type"
                   value={filters.type}
                   onChange={(event) => updateParams({ type: event.target.value || null })}
                 >
-                  <option value="">Tất cả</option>
+                  <option value="">{tr('Tất cả')}</option>
                   {TRANSACTION_TYPES.map((value) => (
                     <option key={value} value={value}>
                       {TRANSACTION_TYPE_LABELS[value]}
@@ -585,16 +603,19 @@ export function TransactionsPage() {
 
               <div className="space-y-1 sm:col-span-2 lg:col-span-1">
                 <label htmlFor="transactions-category" className={LABEL_CLASS}>
-                  Danh mục
+                  {tr('Danh mục')}
                 </label>
                 <Select
                   id="transactions-category"
                   value={filters.categoryId}
                   onChange={(event) => updateParams({ categoryId: event.target.value || null })}
                 >
-                  <option value="">Tất cả danh mục</option>
+                  <option value="">{tr('Tất cả danh mục')}</option>
                   {(['EXPENSE', 'INCOME'] as const).map((kind) => (
-                    <optgroup key={kind} label={kind === 'EXPENSE' ? 'Chi tiêu' : 'Thu nhập'}>
+                    <optgroup
+                      key={kind}
+                      label={kind === 'EXPENSE' ? tr('Chi tiêu') : tr('Thu nhập')}
+                    >
                       {lookups.categories
                         .filter((category) => category.kind === kind)
                         .map((category) => (
@@ -609,14 +630,14 @@ export function TransactionsPage() {
 
               <div className="space-y-1 sm:col-span-2 lg:col-span-1">
                 <label htmlFor="transactions-account" className={LABEL_CLASS}>
-                  Tài khoản
+                  {tr('Tài khoản')}
                 </label>
                 <Select
                   id="transactions-account"
                   value={filters.accountId}
                   onChange={(event) => updateParams({ accountId: event.target.value || null })}
                 >
-                  <option value="">Tất cả tài khoản</option>
+                  <option value="">{tr('Tất cả tài khoản')}</option>
                   {ACCOUNT_TYPES.map((accountType) => {
                     const group = lookups.accounts.filter(
                       (account) => account.type === accountType,
@@ -626,7 +647,7 @@ export function TransactionsPage() {
                         {group.map((account) => (
                           <option key={account.id} value={account.id}>
                             {account.name}
-                            {account.isArchived ? ' (đã lưu trữ)' : ''}
+                            {account.isArchived ? tr(' (đã lưu trữ)') : ''}
                           </option>
                         ))}
                       </optgroup>
@@ -637,7 +658,7 @@ export function TransactionsPage() {
 
               <div className="space-y-1 sm:col-span-3 lg:col-span-1">
                 <label htmlFor="transactions-min-amount" className={LABEL_CLASS}>
-                  Số tiền từ
+                  {tr('Số tiền từ')}
                 </label>
                 <MoneyInput
                   id="transactions-min-amount"
@@ -650,7 +671,7 @@ export function TransactionsPage() {
               </div>
               <div className="space-y-1 sm:col-span-3 lg:col-span-1">
                 <label htmlFor="transactions-max-amount" className={LABEL_CLASS}>
-                  Số tiền đến
+                  {tr('Số tiền đến')}
                 </label>
                 <MoneyInput
                   id="transactions-max-amount"
@@ -658,7 +679,7 @@ export function TransactionsPage() {
                   onValueChange={(digits) =>
                     updateParams({ maxAmount: digits === '0' ? null : digits })
                   }
-                  placeholder="Không giới hạn"
+                  placeholder={tr('Không giới hạn')}
                 />
               </div>
             </div>
@@ -674,7 +695,7 @@ export function TransactionsPage() {
                   {chip.label}
                   <button
                     type="button"
-                    aria-label={`Bỏ lọc ${chip.label}`}
+                    aria-label={tr('Bỏ lọc {0}', chip.label)}
                     onClick={() => updateParams(chip.clear)}
                     // The padded ::after keeps the chip compact with a 44px touch target.
                     className="relative flex size-7 items-center justify-center rounded-control transition-colors after:absolute after:-inset-2 hover:bg-card"
@@ -684,7 +705,7 @@ export function TransactionsPage() {
                 </span>
               ))}
               <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-                Xoá bộ lọc
+                {tr('Xoá bộ lọc')}
               </Button>
             </div>
           ) : null}

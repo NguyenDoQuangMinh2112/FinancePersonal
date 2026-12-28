@@ -1,10 +1,19 @@
 import { z } from 'zod';
 import { eventCategorySchema, isoTimestampSchema } from '../events';
+import { createContributionSchema } from '../goals';
 import { nonNegativeMoneyInputSchema } from '../money';
+import { createRefundSchema } from '../transactions';
 
 /** L2-approval action proposals the Milo AI agent can create (docs: finmate_ai_agent_architecture_v2_0.md). */
 
-export const ACTION_TYPES = ['create_transaction', 'create_event', 'create_memory'] as const;
+export const ACTION_TYPES = [
+  'create_transaction',
+  'create_event',
+  'create_memory',
+  'create_transfer',
+  'create_goal_contribution',
+  'create_refund',
+] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 export const actionTypeSchema = z.enum(ACTION_TYPES);
 
@@ -48,6 +57,17 @@ export const createEventProposalPayloadSchema = z.object({
   checklist: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
 });
 export type CreateEventProposalPayload = z.infer<typeof createEventProposalPayloadSchema>;
+
+/** Payload of an L2 `create_goal_contribution` proposal: the fund plus the usual contribution. */
+export const goalContributionProposalPayloadSchema = z.intersection(
+  z.object({ goalId: z.uuid() }),
+  createContributionSchema,
+);
+export type GoalContributionProposalPayload = z.infer<typeof goalContributionProposalPayloadSchema>;
+
+/** Payload of an L2 `create_refund` proposal: the refunded expense plus the usual refund. */
+export const refundProposalPayloadSchema = createRefundSchema.extend({ transactionId: z.uuid() });
+export type RefundProposalPayload = z.infer<typeof refundProposalPayloadSchema>;
 
 /**
  * Optional edits the user made on the proposal card before clicking "Lưu".

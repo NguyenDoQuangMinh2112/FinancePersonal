@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { Landmark, PiggyBank, Smartphone, Wallet, type LucideIcon } from 'lucide-react';
 import type { AccountType } from '@finmate/contracts';
 
@@ -14,15 +15,15 @@ export const ACCOUNT_TYPE_ICONS: Record<AccountType, LucideIcon> = {
  */
 export const ACCOUNT_COLOR_SWATCHES: ReadonlyArray<{ value: string; label: string }> = [
   { value: '#172541', label: 'Xanh navy' },
-  { value: '#3E6BE0', label: 'Xanh dương' },
-  { value: '#7C93C3', label: 'Xanh nhạt' },
-  { value: '#0E7A5A', label: 'Xanh lục' },
-  { value: '#B45309', label: 'Vàng cam' },
-  { value: '#64748B', label: 'Xám xanh' },
+  { value: '#3E6BE0', label: tr('Xanh dương') },
+  { value: '#7C93C3', label: tr('Xanh nhạt') },
+  { value: '#0E7A5A', label: tr('Xanh lục') },
+  { value: '#B45309', label: tr('Vàng cam') },
+  { value: '#64748B', label: tr('Xám xanh') },
 ];
 
 export const TRANSFER_PURPOSE_LABELS: Record<string, string> = {
-  GENERAL: 'Chuyển khoản',
-  SAVINGS_CONTRIBUTION: 'Nạp tiết kiệm',
-  SAVINGS_WITHDRAWAL: 'Rút tiết kiệm',
+  GENERAL: tr('Chuyển khoản'),
+  SAVINGS_CONTRIBUTION: tr('Nạp tiết kiệm'),
+  SAVINGS_WITHDRAWAL: tr('Rút tiết kiệm'),
 };

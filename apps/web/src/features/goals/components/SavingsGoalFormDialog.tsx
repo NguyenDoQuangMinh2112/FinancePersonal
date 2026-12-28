@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Save } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,7 +54,7 @@ interface FormErrors {
 const TEXTAREA_CLASS =
   'w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary';
 
-const defaultAccountName = (goalName: string) => `Tiết kiệm - ${goalName}`.slice(0, 60);
+const defaultAccountName = (goalName: string) => tr('Tiết kiệm - {0}', goalName).slice(0, 60);
 
 /**
  * Create/edit dialog for a savings fund (POST/PATCH /savings-goals). Each fund
@@ -107,19 +108,19 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
     const trimmedName = name.trim();
     const targetAmount = digitsToMoneyInput(targetDigits);
 
-    if (!trimmedName) nextErrors.name = 'Nhập tên quỹ tiết kiệm.';
+    if (!trimmedName) nextErrors.name = tr('Nhập tên quỹ tiết kiệm.');
     if (!isPositiveMoney(targetAmount)) {
-      nextErrors.targetAmount = 'Nhập số tiền mục tiêu lớn hơn 0đ.';
+      nextErrors.targetAmount = tr('Nhập số tiền mục tiêu lớn hơn 0đ.');
     }
     if (!isValidDateKey(startDate)) {
-      nextErrors.dates = 'Chọn ngày bắt đầu hợp lệ.';
+      nextErrors.dates = tr('Chọn ngày bắt đầu hợp lệ.');
     } else if (deadline && !isValidDateKey(deadline)) {
-      nextErrors.dates = 'Chọn hạn chót hợp lệ hoặc để trống.';
+      nextErrors.dates = tr('Chọn hạn chót hợp lệ hoặc để trống.');
     } else if (deadline && deadline < startDate) {
-      nextErrors.dates = 'Hạn chót phải sau hoặc bằng ngày bắt đầu.';
+      nextErrors.dates = tr('Hạn chót phải sau hoặc bằng ngày bắt đầu.');
     }
     if (!goal && accountMode === 'existing' && !accountId) {
-      nextErrors.account = 'Chọn một tài khoản tiết kiệm hiện có.';
+      nextErrors.account = tr('Chọn một tài khoản tiết kiệm hiện có.');
     }
 
     setErrors(nextErrors);
@@ -149,9 +150,11 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
         });
       }
       await invalidateGoalQueries(queryClient);
-      onSaved(goal ? 'Đã cập nhật quỹ tiết kiệm.' : 'Đã tạo quỹ tiết kiệm mới.');
+      onSaved(goal ? tr('Đã cập nhật quỹ tiết kiệm.') : tr('Đã tạo quỹ tiết kiệm mới.'));
     } catch (error) {
-      setSubmitError(getApiErrorMessage(error, 'Không thể lưu quỹ tiết kiệm. Vui lòng thử lại.'));
+      setSubmitError(
+        getApiErrorMessage(error, tr('Không thể lưu quỹ tiết kiệm. Vui lòng thử lại.')),
+      );
       setSubmitting(false);
     }
   };
@@ -167,8 +170,10 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
 
   return (
     <Modal
-      title={goal ? 'Sửa quỹ tiết kiệm' : 'Tạo quỹ tiết kiệm'}
-      description="Mỗi quỹ giữ tiền trong một tài khoản tiết kiệm riêng; tiền nạp vào quỹ không phải chi tiêu."
+      title={goal ? tr('Sửa quỹ tiết kiệm') : tr('Tạo quỹ tiết kiệm')}
+      description={tr(
+        'Mỗi quỹ giữ tiền trong một tài khoản tiết kiệm riêng; tiền nạp vào quỹ không phải chi tiêu.',
+      )}
       onClose={onClose}
       size="lg"
     >
@@ -186,9 +191,11 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
 
         <FormField
           id="savings-name"
-          label="Tên quỹ"
+          label={tr('Tên quỹ')}
           required
-          hint="Đặt tên cho mục tiêu bạn muốn tiết kiệm tiền để thực hiện; tên hiện trên thẻ quỹ và trong báo cáo năm."
+          hint={tr(
+            'Đặt tên cho mục tiêu bạn muốn tiết kiệm tiền để thực hiện; tên hiện trên thẻ quỹ và trong báo cáo năm.',
+          )}
           error={errors.name}
         >
           {(field) => (
@@ -199,7 +206,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
               onChange={(event) => {
                 setName(event.target.value);
               }}
-              placeholder="Ví dụ: Du lịch Nhật Bản 2027"
+              placeholder={tr('Ví dụ: Du lịch Nhật Bản 2027')}
               autoFocus
             />
           )}
@@ -208,8 +215,8 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="savings-type"
-            label="Loại quỹ"
-            hint="Chỉ để phân loại quỹ, không ảnh hưởng đến cách tính tiền."
+            label={tr('Loại quỹ')}
+            hint={tr('Chỉ để phân loại quỹ, không ảnh hưởng đến cách tính tiền.')}
           >
             {(field) => (
               <Select
@@ -229,9 +236,9 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
           </FormField>
           <FormField
             id="savings-target"
-            label="Số tiền mục tiêu"
+            label={tr('Số tiền mục tiêu')}
             required
-            hint="Tổng số tiền bạn cần tích luỹ để hoàn thành mục tiêu, tính bằng đồng (VNĐ)."
+            hint={tr('Tổng số tiền bạn cần tích luỹ để hoàn thành mục tiêu, tính bằng đồng (VNĐ).')}
             error={errors.targetAmount}
           >
             {(field) => (
@@ -248,7 +255,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
         <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="savings-start-date">Ngày bắt đầu</Label>
+              <Label htmlFor="savings-start-date">{tr('Ngày bắt đầu')}</Label>
               <Input
                 id="savings-start-date"
                 type="date"
@@ -261,7 +268,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="savings-deadline">Hạn chót (tuỳ chọn)</Label>
+              <Label htmlFor="savings-deadline">{tr('Hạn chót (tuỳ chọn)')}</Label>
               <Input
                 id="savings-deadline"
                 type="date"
@@ -275,8 +282,9 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
             </div>
           </div>
           <p id="savings-dates-hint" className="text-xs leading-[18px] text-text-secondary">
-            Có hạn chót, FinMate tính số tiền cần để dành mỗi tháng (tính từ tháng này). Không có
-            hạn thì để trống.
+            {tr(
+              'Có hạn chót, FinMate tính số tiền cần để dành mỗi tháng (tính từ tháng này). Không có hạn thì để trống.',
+            )}
           </p>
           <FieldMessage id="savings-dates-error" message={errors.dates} />
         </div>
@@ -284,8 +292,10 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
         <div className={cn('grid gap-4', goal && 'sm:grid-cols-2')}>
           <FormField
             id="savings-linked-goal"
-            label="Mục tiêu năm liên kết"
-            hint="Tiền nạp (trừ tiền rút) vào quỹ trong thời gian của mục tiêu năm được cộng vào tiến độ mục tiêu đó."
+            label={tr('Mục tiêu năm liên kết')}
+            hint={tr(
+              'Tiền nạp (trừ tiền rút) vào quỹ trong thời gian của mục tiêu năm được cộng vào tiến độ mục tiêu đó.',
+            )}
           >
             {(field) => (
               <Select
@@ -295,7 +305,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                   setAnnualGoalId(event.target.value);
                 }}
               >
-                <option value="">Không liên kết</option>
+                <option value="">{tr('Không liên kết')}</option>
                 {amountGoals.map((annualGoal) => (
                   <option key={annualGoal.id} value={annualGoal.id}>
                     {annualGoal.title} · {annualGoal.planYear}
@@ -307,8 +317,10 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
           {goal ? (
             <FormField
               id="savings-status"
-              label="Trạng thái"
-              hint="Chỉ quỹ “Đang tích luỹ” mới nạp thêm được; đổi trạng thái không xoá số dư hay lịch sử."
+              label={tr('Trạng thái')}
+              hint={tr(
+                'Chỉ quỹ “Đang tích luỹ” mới nạp thêm được; đổi trạng thái không xoá số dư hay lịch sử.',
+              )}
             >
               {(field) => (
                 <Select
@@ -331,16 +343,18 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
 
         {goal ? (
           <p className="rounded-inner bg-surface-subtle px-3 py-2 text-[12px] leading-5 text-text-secondary">
-            Tài khoản tiết kiệm: <span className="font-semibold">{goal.account.name}</span>
+            {tr('Tài khoản tiết kiệm: ')}
+            <span className="font-semibold">{goal.account.name}</span>
           </p>
         ) : (
           <fieldset className="space-y-2" aria-describedby="savings-account-hint">
             <legend className="text-sm font-medium leading-5 text-navy-950">
-              Tài khoản giữ tiền của quỹ
+              {tr('Tài khoản giữ tiền của quỹ')}
             </legend>
             <p id="savings-account-hint" className="text-xs leading-[18px] text-text-secondary">
-              Tiền nạp vào quỹ được chuyển vào tài khoản tiết kiệm này; tài khoản cũng hiện trong
-              trang Tài khoản.
+              {tr(
+                'Tiền nạp vào quỹ được chuyển vào tài khoản tiết kiệm này; tài khoản cũng hiện trong trang Tài khoản.',
+              )}
             </p>
             <label className="flex min-h-11 items-center gap-2 text-[12.5px] text-text-primary lg:min-h-10">
               <input
@@ -352,13 +366,13 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                 }}
                 className="size-4 accent-primary"
               />
-              Tạo tài khoản tiết kiệm mới
+              {tr('Tạo tài khoản tiết kiệm mới')}
             </label>
             {accountMode === 'new' ? (
               <FormField
                 id="savings-new-account"
-                label="Tên tài khoản tiết kiệm mới"
-                hint="Để trống để dùng tên gợi ý."
+                label={tr('Tên tài khoản tiết kiệm mới')}
+                hint={tr('Để trống để dùng tên gợi ý.')}
                 className="pl-6"
               >
                 {(field) => (
@@ -369,7 +383,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                     onChange={(event) => {
                       setNewAccountName(event.target.value);
                     }}
-                    placeholder={defaultAccountName(name.trim() || 'tên quỹ')}
+                    placeholder={defaultAccountName(name.trim() || tr('tên quỹ'))}
                   />
                 )}
               </FormField>
@@ -385,17 +399,19 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                 }}
                 className="size-4 accent-primary"
               />
-              Dùng tài khoản tiết kiệm hiện có
+              {tr('Dùng tài khoản tiết kiệm hiện có')}
               {savingsAccounts.length === 0 ? (
-                <span className="text-text-secondary">(chưa có tài khoản tiết kiệm)</span>
+                <span className="text-text-secondary">{tr('(chưa có tài khoản tiết kiệm)')}</span>
               ) : null}
             </label>
             {accountMode === 'existing' ? (
               <FormField
                 id="savings-existing-account"
-                label="Tài khoản tiết kiệm hiện có"
+                label={tr('Tài khoản tiết kiệm hiện có')}
                 required
-                hint="Số dư sẵn có của tài khoản không tính vào tiến độ quỹ; chỉ tiền nạp qua quỹ mới được tính."
+                hint={tr(
+                  'Số dư sẵn có của tài khoản không tính vào tiến độ quỹ; chỉ tiền nạp qua quỹ mới được tính.',
+                )}
                 error={errors.account}
                 className="pl-6"
               >
@@ -407,7 +423,7 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                       setAccountId(event.target.value);
                     }}
                   >
-                    <option value="">Chọn tài khoản</option>
+                    <option value="">{tr('Chọn tài khoản')}</option>
                     {savingsAccounts.map((account) => (
                       <option key={account.id} value={account.id}>
                         {account.name}
@@ -422,8 +438,8 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
 
         <FormField
           id="savings-notes"
-          label="Ghi chú"
-          hint="Tuỳ chọn; hiện trên trang chi tiết quỹ."
+          label={tr('Ghi chú')}
+          hint={tr('Tuỳ chọn; hiện trên trang chi tiết quỹ.')}
         >
           {(field) => (
             <textarea
@@ -434,46 +450,56 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
                 setNotes(event.target.value);
               }}
               rows={3}
-              placeholder="Ví dụ: chỉ dùng cho trường hợp khẩn cấp."
+              placeholder={tr('Ví dụ: chỉ dùng cho trường hợp khẩn cấp.')}
               className={TEXTAREA_CLASS}
             />
           )}
         </FormField>
 
         {preview ? (
-          <AlertBanner tone="info" title="Xem trước">
+          <AlertBanner tone="info" title={tr('Xem trước')}>
             {preview.kind === 'monthly' ? (
               <>
                 <p>
-                  Để đạt mục tiêu {targetText} trước tháng {formatMonthYear(deadline)}, bạn cần tiết
-                  kiệm trung bình khoảng{' '}
-                  <span className="font-semibold">{formatVndMoney(preview.monthly)}</span> mỗi
-                  tháng.
+                  {tr(
+                    'Để đạt mục tiêu {0} trước tháng {1}, bạn cần tiết kiệm trung bình khoảng ',
+                    targetText,
+                    formatMonthYear(deadline),
+                  )}
+                  <span className="font-semibold">{formatVndMoney(preview.monthly)}</span>
+                  {tr(' mỗi tháng.')}
                 </p>
                 <p>
-                  Cách tính: {formatVndMoney(preview.remaining)} còn thiếu ÷ {preview.months} tháng
-                  (từ tháng này đến tháng hạn chót), làm tròn lên.
+                  {tr(
+                    'Cách tính: {0} còn thiếu ÷ {1} tháng (từ tháng này đến tháng hạn chót), làm tròn lên.',
+                    formatVndMoney(preview.remaining),
+                    preview.months,
+                  )}
                 </p>
               </>
             ) : preview.kind === 'reached' ? (
-              <p>Quỹ đã có đủ {targetText}, không cần nạp thêm.</p>
+              <p>{tr('Quỹ đã có đủ {0}, không cần nạp thêm.', targetText)}</p>
             ) : preview.kind === 'overdue' ? (
               <p>
-                Hạn chót đã qua nên FinMate không tính được số tiền cần để dành mỗi tháng. Hãy chọn
-                hạn chót từ hôm nay trở đi.
+                {tr(
+                  'Hạn chót đã qua nên FinMate không tính được số tiền cần để dành mỗi tháng. Hãy chọn hạn chót từ hôm nay trở đi.',
+                )}
               </p>
             ) : (
               <p>
-                Không có hạn chót nên FinMate không tính số tiền cần mỗi tháng. Tiến độ (%) = số dư
-                quỹ ÷ {targetText}
-                {goal ? `, hiện đạt ${formatPercent(preview.progress)}` : ''}.
+                {tr(
+                  'Không có hạn chót nên FinMate không tính số tiền cần mỗi tháng. Tiến độ (%) = số dư quỹ ÷ {0}{1}.',
+                  targetText,
+                  goal ? tr(', hiện đạt {0}', formatPercent(preview.progress)) : '',
+                )}
               </p>
             )}
             {goal ? null : (
               <p className="mt-1">
-                Sau khi lưu, quỹ xuất hiện trong danh sách Tiết kiệm
-                {accountMode === 'new' ? ' cùng một tài khoản tiết kiệm mới' : ''}; mỗi lần bạn nạp
-                tiền, tiến độ sẽ tăng lên.
+                {tr(
+                  'Sau khi lưu, quỹ xuất hiện trong danh sách Tiết kiệm{0}; mỗi lần bạn nạp tiền, tiến độ sẽ tăng lên.',
+                  accountMode === 'new' ? tr(' cùng một tài khoản tiết kiệm mới') : '',
+                )}
               </p>
             )}
           </AlertBanner>
@@ -481,11 +507,11 @@ export function SavingsGoalFormDialog({ goal, onClose, onSaved }: SavingsGoalFor
 
         <ModalActions>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Huỷ
+            {tr('Huỷ')}
           </Button>
           <Button type="submit" className="sm:min-w-[140px]" disabled={submitting}>
             <Save className="size-4" aria-hidden="true" />
-            {submitting ? 'Đang lưu…' : 'Lưu quỹ'}
+            {submitting ? tr('Đang lưu…') : tr('Lưu quỹ')}
           </Button>
         </ModalActions>
       </form>

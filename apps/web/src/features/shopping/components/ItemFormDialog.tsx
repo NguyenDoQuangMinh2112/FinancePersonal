@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type FormEvent } from 'react';
 import { Save } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -78,17 +79,17 @@ export function ItemFormDialog({
     const trimmedUrl = url.trim();
     const amount = Number(digits);
 
-    if (!trimmedName) nextErrors.name = 'Nhập tên món đồ.';
+    if (!trimmedName) nextErrors.name = tr('Nhập tên món đồ.');
     if (trimmedUrl && !/^https?:\/\/\S+$/i.test(trimmedUrl)) {
-      nextErrors.url = 'Đường dẫn cần bắt đầu bằng http:// hoặc https://.';
+      nextErrors.url = tr('Đường dẫn cần bắt đầu bằng http:// hoặc https://.');
     }
     if (!digits || !Number.isFinite(amount) || amount <= 0) {
-      nextErrors.price = 'Nhập giá dự kiến lớn hơn 0đ.';
+      nextErrors.price = tr('Nhập giá dự kiến lớn hơn 0đ.');
     } else if (amount > MAX_MONEY) {
-      nextErrors.price = 'Giá tối đa là 1.000.000.000.000đ.';
+      nextErrors.price = tr('Giá tối đa là 1.000.000.000.000đ.');
     }
     if (plannedDate && !isValidDateKey(plannedDate)) {
-      nextErrors.date = 'Chọn ngày dự kiến hợp lệ.';
+      nextErrors.date = tr('Chọn ngày dự kiến hợp lệ.');
     }
 
     setErrors(nextErrors);
@@ -116,7 +117,7 @@ export function ItemFormDialog({
       await onSubmit(next);
     } catch (error) {
       setSubmitError(
-        getApiErrorMessage(error, 'Không thể lưu món đồ. Vui lòng kiểm tra lại và thử lại.'),
+        getApiErrorMessage(error, tr('Không thể lưu món đồ. Vui lòng kiểm tra lại và thử lại.')),
       );
     } finally {
       setSubmitting(false);
@@ -132,17 +133,19 @@ export function ItemFormDialog({
 
   return (
     <Modal
-      title={item ? 'Sửa món đồ' : 'Thêm món đồ'}
-      description="Món đang lên kế hoạch chỉ là dự tính, chưa trừ vào số dư cho tới khi bạn đánh dấu đã mua."
+      title={item ? tr('Sửa món đồ') : tr('Thêm món đồ')}
+      description={tr(
+        'Món đang lên kế hoạch chỉ là dự tính, chưa trừ vào số dư cho tới khi bạn đánh dấu đã mua.',
+      )}
       onClose={onClose}
       size="lg"
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <FormField
           id="item-name"
-          label="Tên món đồ"
+          label={tr('Tên món đồ')}
           required
-          hint="Tên dễ nhận ra; khi bạn đánh dấu đã mua, tên này cũng là mô tả của khoản chi."
+          hint={tr('Tên dễ nhận ra; khi bạn đánh dấu đã mua, tên này cũng là mô tả của khoản chi.')}
           error={errors.name}
         >
           {(field) => (
@@ -152,7 +155,7 @@ export function ItemFormDialog({
               onChange={(changeEvent) => {
                 setName(changeEvent.target.value);
               }}
-              placeholder="Ví dụ: Máy lọc không khí"
+              placeholder={tr('Ví dụ: Máy lọc không khí')}
               autoFocus
             />
           )}
@@ -161,9 +164,9 @@ export function ItemFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="item-price"
-            label="Giá dự kiến"
+            label={tr('Giá dự kiến')}
             required
-            hint="Số tiền bạn dự tính chi, dùng để tính “Tổng dự kiến”."
+            hint={tr('Số tiền bạn dự tính chi, dùng để tính “Tổng dự kiến”.')}
             error={errors.price}
           >
             {(field) => (
@@ -177,11 +180,13 @@ export function ItemFormDialog({
           </FormField>
           <FormField
             id="item-date"
-            label="Ngày dự kiến mua"
+            label={tr('Ngày dự kiến mua')}
             hint={
               apiMode && purchased
-                ? 'Đã mua nên không đổi được ngày dự kiến.'
-                : 'Không bắt buộc. Đến ngày này bạn sẽ được nhắc; quá ngày mà chưa mua, món hiện “Quá hạn”.'
+                ? tr('Đã mua nên không đổi được ngày dự kiến.')
+                : tr(
+                    'Không bắt buộc. Đến ngày này bạn sẽ được nhắc; quá ngày mà chưa mua, món hiện “Quá hạn”.',
+                  )
             }
             error={errors.date}
           >
@@ -202,8 +207,8 @@ export function ItemFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="item-priority"
-            label="Ưu tiên"
-            hint="Giúp bạn sắp xếp, lọc và thấy món nào cần mua trước."
+            label={tr('Ưu tiên')}
+            hint={tr('Giúp bạn sắp xếp, lọc và thấy món nào cần mua trước.')}
           >
             {(field) => (
               <Select
@@ -225,16 +230,18 @@ export function ItemFormDialog({
           {purchased ? (
             <FormField
               id="item-status"
-              label="Trạng thái"
-              hint="Dùng “Hoàn tác mua” trong danh sách để đổi trạng thái."
+              label={tr('Trạng thái')}
+              hint={tr('Dùng “Hoàn tác mua” trong danh sách để đổi trạng thái.')}
             >
-              {(field) => <Input {...field} value="Đã mua (hoàn tác để đổi)" disabled readOnly />}
+              {(field) => (
+                <Input {...field} value={tr('Đã mua (hoàn tác để đổi)')} disabled readOnly />
+              )}
             </FormField>
           ) : (
             <FormField
               id="item-status"
-              label="Trạng thái"
-              hint="Món “Đã huỷ” không tính vào “Tổng dự kiến”; bạn có thể khôi phục sau."
+              label={tr('Trạng thái')}
+              hint={tr('Món “Đã huỷ” không tính vào “Tổng dự kiến”; bạn có thể khôi phục sau.')}
             >
               {(field) => (
                 <Select
@@ -244,8 +251,8 @@ export function ItemFormDialog({
                     setStatus(changeEvent.target.value as ShoppingStatus);
                   }}
                 >
-                  <option value="PLANNED">Đang lên kế hoạch</option>
-                  <option value="CANCELLED">Đã huỷ</option>
+                  <option value="PLANNED">{tr('Đang lên kế hoạch')}</option>
+                  <option value="CANCELLED">{tr('Đã huỷ')}</option>
                 </Select>
               )}
             </FormField>
@@ -255,11 +262,13 @@ export function ItemFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="item-event"
-            label="Gắn với sự kiện"
+            label={tr('Gắn với sự kiện')}
             hint={
               purchased
-                ? 'Hoàn tác mua để đổi sự kiện liên kết.'
-                : 'Món hiện trong trang sự kiện; khi đã mua, khoản chi được cộng vào chi phí thực tế của sự kiện.'
+                ? tr('Hoàn tác mua để đổi sự kiện liên kết.')
+                : tr(
+                    'Món hiện trong trang sự kiện; khi đã mua, khoản chi được cộng vào chi phí thực tế của sự kiện.',
+                  )
             }
           >
             {(field) => (
@@ -271,7 +280,7 @@ export function ItemFormDialog({
                   setEventId(changeEvent.target.value);
                 }}
               >
-                <option value="">Không gắn sự kiện</option>
+                <option value="">{tr('Không gắn sự kiện')}</option>
                 {events.map((event) => (
                   <option key={event.id} value={event.id}>
                     {event.title}
@@ -282,8 +291,8 @@ export function ItemFormDialog({
           </FormField>
           <FormField
             id="item-goal"
-            label="Gắn với quỹ tiết kiệm"
-            hint={apiMode ? 'Gắn món đồ với quỹ tiết kiệm sẽ sớm khả dụng.' : undefined}
+            label={tr('Gắn với quỹ tiết kiệm')}
+            hint={apiMode ? tr('Gắn món đồ với quỹ tiết kiệm sẽ sớm khả dụng.') : undefined}
           >
             {(field) => (
               <Select
@@ -294,7 +303,7 @@ export function ItemFormDialog({
                   setSavingsGoalId(changeEvent.target.value);
                 }}
               >
-                <option value="">Không gắn quỹ</option>
+                <option value="">{tr('Không gắn quỹ')}</option>
                 {savingsGoals.map((goal) => (
                   <option key={goal.id} value={goal.id}>
                     {goal.name}
@@ -307,8 +316,10 @@ export function ItemFormDialog({
 
         <FormField
           id="item-url"
-          label="Đường dẫn sản phẩm"
-          hint="Không bắt buộc. Bắt đầu bằng http:// hoặc https://; mở nhanh bằng nút “Xem sản phẩm”."
+          label={tr('Đường dẫn sản phẩm')}
+          hint={tr(
+            'Không bắt buộc. Bắt đầu bằng http:// hoặc https://; mở nhanh bằng nút “Xem sản phẩm”.',
+          )}
           error={errors.url}
         >
           {(field) => (
@@ -319,15 +330,15 @@ export function ItemFormDialog({
               onChange={(changeEvent) => {
                 setUrl(changeEvent.target.value);
               }}
-              placeholder="Ví dụ: https://cuahang.vn/may-loc-khong-khi"
+              placeholder={tr('Ví dụ: https://cuahang.vn/may-loc-khong-khi')}
             />
           )}
         </FormField>
 
         <FormField
           id="item-notes"
-          label="Ghi chú"
-          hint="Không bắt buộc. Hiện dưới món đồ trong danh sách và tìm kiếm được."
+          label={tr('Ghi chú')}
+          hint={tr('Không bắt buộc. Hiện dưới món đồ trong danh sách và tìm kiếm được.')}
         >
           {(field) => (
             <textarea
@@ -337,19 +348,19 @@ export function ItemFormDialog({
               onChange={(changeEvent) => {
                 setNotes(changeEvent.target.value);
               }}
-              placeholder="Ví dụ: Chờ đợt giảm giá cuối năm, chọn màu trắng"
+              placeholder={tr('Ví dụ: Chờ đợt giảm giá cuối năm, chọn màu trắng')}
               className={TEXTAREA_CLASS}
             />
           )}
         </FormField>
 
         {purchased ? (
-          <AlertBanner tone="info" title="Sau khi lưu">
-            Chỉ thông tin món đồ được cập nhật; khoản chi đã ghi khi mua giữ nguyên.
+          <AlertBanner tone="info" title={tr('Sau khi lưu')}>
+            {tr('Chỉ thông tin món đồ được cập nhật; khoản chi đã ghi khi mua giữ nguyên.')}
           </AlertBanner>
         ) : totalAfter !== null ? (
-          <AlertBanner tone="info" title="Sau khi lưu">
-            “Tổng dự kiến” của danh sách: {formatVnd(plannedTotal)} →{' '}
+          <AlertBanner tone="info" title={tr('Sau khi lưu')}>
+            {tr('“Tổng dự kiến” của danh sách: {0} → ', formatVnd(plannedTotal))}
             <span className="font-semibold">{formatVnd(totalAfter)}</span>.
           </AlertBanner>
         ) : null}
@@ -362,11 +373,11 @@ export function ItemFormDialog({
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" disabled={submitting} onClick={onClose}>
-            Huỷ
+            {tr('Huỷ')}
           </Button>
           <Button type="submit" disabled={submitting} className="sm:min-w-[140px]">
             <Save className="size-4" aria-hidden="true" />
-            Lưu món đồ
+            {tr('Lưu món đồ')}
           </Button>
         </div>
       </form>

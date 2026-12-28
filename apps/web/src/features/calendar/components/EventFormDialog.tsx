@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type FormEvent } from 'react';
 import { ArrowUpRight, Save } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -90,20 +91,20 @@ export function EventFormDialog({
     const nextErrors: FormErrors = {};
     const trimmedTitle = title.trim();
 
-    if (!trimmedTitle) nextErrors.title = 'Nhập tên sự kiện.';
+    if (!trimmedTitle) nextErrors.title = tr('Nhập tên sự kiện.');
     if (!isValidDateKey(startDate)) {
-      nextErrors.dates = 'Chọn ngày bắt đầu hợp lệ.';
+      nextErrors.dates = tr('Chọn ngày bắt đầu hợp lệ.');
     } else if (!isValidDateKey(endDate)) {
-      nextErrors.dates = 'Chọn ngày kết thúc hợp lệ.';
+      nextErrors.dates = tr('Chọn ngày kết thúc hợp lệ.');
     } else if (endDate < startDate) {
-      nextErrors.dates = 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.';
+      nextErrors.dates = tr('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.');
     }
 
     if (!allDay) {
       if (!isValidTime(startTime) || !isValidTime(endTime)) {
-        nextErrors.times = 'Chọn giờ bắt đầu và kết thúc hợp lệ.';
+        nextErrors.times = tr('Chọn giờ bắt đầu và kết thúc hợp lệ.');
       } else if (startDate === endDate && endTime < startTime) {
-        nextErrors.times = 'Giờ kết thúc phải sau hoặc bằng giờ bắt đầu.';
+        nextErrors.times = tr('Giờ kết thúc phải sau hoặc bằng giờ bắt đầu.');
       }
     }
 
@@ -146,17 +147,19 @@ export function EventFormDialog({
 
   return (
     <Modal
-      title={event ? 'Sửa sự kiện' : 'Thêm sự kiện'}
-      description="Sự kiện chỉ là kế hoạch: chi phí dự kiến không trừ vào số dư cho tới khi bạn ghi chi thực tế."
+      title={event ? tr('Sửa sự kiện') : tr('Thêm sự kiện')}
+      description={tr(
+        'Sự kiện chỉ là kế hoạch: chi phí dự kiến không trừ vào số dư cho tới khi bạn ghi chi thực tế.',
+      )}
       onClose={onClose}
       size="lg"
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <FormField
           id="event-title"
-          label="Tên sự kiện"
+          label={tr('Tên sự kiện')}
           required
-          hint="Tên hiện trên lịch, trong “Sự kiện sắp tới” và trong lời nhắc."
+          hint={tr('Tên hiện trên lịch, trong “Sự kiện sắp tới” và trong lời nhắc.')}
           error={errors.title}
         >
           {(field) => (
@@ -166,7 +169,7 @@ export function EventFormDialog({
               onChange={(changeEvent) => {
                 setTitle(changeEvent.target.value);
               }}
-              placeholder="Ví dụ: Du lịch Đà Lạt"
+              placeholder={tr('Ví dụ: Du lịch Đà Lạt')}
               autoFocus
             />
           )}
@@ -175,8 +178,8 @@ export function EventFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="event-category"
-            label="Danh mục"
-            hint="Quyết định màu của sự kiện trên lịch và dùng để lọc."
+            label={tr('Danh mục')}
+            hint={tr('Quyết định màu của sự kiện trên lịch và dùng để lọc.')}
           >
             {(field) => (
               <Select
@@ -196,8 +199,10 @@ export function EventFormDialog({
           </FormField>
           <FormField
             id="event-status"
-            label="Trạng thái"
-            hint="Sự kiện đã hoàn thành hoặc đã huỷ không còn được nhắc và không cộng vào “Chi phí dự kiến” của lịch."
+            label={tr('Trạng thái')}
+            hint={tr(
+              'Sự kiện đã hoàn thành hoặc đã huỷ không còn được nhắc và không cộng vào “Chi phí dự kiến” của lịch.',
+            )}
           >
             {(field) => (
               <Select
@@ -220,8 +225,8 @@ export function EventFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="event-start-date"
-            label="Ngày bắt đầu"
-            hint="Lời nhắc được tính ngược từ lúc sự kiện bắt đầu."
+            label={tr('Ngày bắt đầu')}
+            hint={tr('Lời nhắc được tính ngược từ lúc sự kiện bắt đầu.')}
           >
             {(field) => (
               <Input
@@ -241,8 +246,8 @@ export function EventFormDialog({
           </FormField>
           <FormField
             id="event-end-date"
-            label="Ngày kết thúc"
-            hint="Sự kiện nhiều ngày hiện trên mọi ngày trong khoảng này."
+            label={tr('Ngày kết thúc')}
+            hint={tr('Sự kiện nhiều ngày hiện trên mọi ngày trong khoảng này.')}
           >
             {(field) => (
               <Input
@@ -274,15 +279,15 @@ export function EventFormDialog({
               aria-describedby="event-all-day-hint"
               className="size-4 accent-primary"
             />
-            Cả ngày
+            {tr('Cả ngày')}
           </label>
           <p id="event-all-day-hint" className="mt-1 text-xs leading-[18px] text-text-secondary">
-            Sự kiện cả ngày tính từ 0:00. Bỏ chọn để đặt giờ bắt đầu và kết thúc.
+            {tr('Sự kiện cả ngày tính từ 0:00. Bỏ chọn để đặt giờ bắt đầu và kết thúc.')}
           </p>
           {!allDay ? (
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="event-start-time">Giờ bắt đầu</Label>
+                <Label htmlFor="event-start-time">{tr('Giờ bắt đầu')}</Label>
                 <Input
                   id="event-start-time"
                   type="time"
@@ -295,7 +300,7 @@ export function EventFormDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="event-end-time">Giờ kết thúc</Label>
+                <Label htmlFor="event-end-time">{tr('Giờ kết thúc')}</Label>
                 <Input
                   id="event-end-time"
                   type="time"
@@ -317,8 +322,8 @@ export function EventFormDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="event-location"
-            label="Địa điểm"
-            hint="Không bắt buộc. Hiện cạnh sự kiện trong danh sách và trang chi tiết."
+            label={tr('Địa điểm')}
+            hint={tr('Không bắt buộc. Hiện cạnh sự kiện trong danh sách và trang chi tiết.')}
           >
             {(field) => (
               <Input
@@ -327,15 +332,17 @@ export function EventFormDialog({
                 onChange={(changeEvent) => {
                   setLocation(changeEvent.target.value);
                 }}
-                placeholder="Ví dụ: Đà Lạt"
+                placeholder={tr('Ví dụ: Đà Lạt')}
               />
             )}
           </FormField>
           <FormField
             id="event-reminder"
-            label="Nhắc trước"
-            hint="FinMate gửi thông báo “Sự kiện sắp tới” vào thời điểm này."
-            info="Lời nhắc hiện ở chuông thông báo và qua các kênh bạn bật trong Cài đặt. Sự kiện cả ngày tính từ 0:00, nên “Trước 1 ngày” nhắc vào khoảng 0:00 hôm trước. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc."
+            label={tr('Nhắc trước')}
+            hint={tr('FinMate gửi thông báo “Sự kiện sắp tới” vào thời điểm này.')}
+            info={tr(
+              'Lời nhắc hiện ở chuông thông báo và qua các kênh bạn bật trong Cài đặt. Sự kiện cả ngày tính từ 0:00, nên “Trước 1 ngày” nhắc vào khoảng 0:00 hôm trước. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc.',
+            )}
           >
             {(field) => (
               <Select
@@ -357,8 +364,8 @@ export function EventFormDialog({
 
         <FormField
           id="event-description"
-          label="Mô tả"
-          hint="Không bắt buộc. Hiện dưới tên sự kiện ở trang chi tiết."
+          label={tr('Mô tả')}
+          hint={tr('Không bắt buộc. Hiện dưới tên sự kiện ở trang chi tiết.')}
         >
           {(field) => (
             <textarea
@@ -368,7 +375,7 @@ export function EventFormDialog({
                 setDescription(changeEvent.target.value);
               }}
               rows={2}
-              placeholder="Ví dụ: Chuyến đi 3 ngày 2 đêm cùng gia đình"
+              placeholder={tr('Ví dụ: Chuyến đi 3 ngày 2 đêm cùng gia đình')}
               className={TEXTAREA_CLASS}
             />
           )}
@@ -376,8 +383,8 @@ export function EventFormDialog({
 
         <FormField
           id="event-notes"
-          label="Ghi chú"
-          hint="Không bắt buộc. Hiện ở mục “Ghi chú” của trang chi tiết."
+          label={tr('Ghi chú')}
+          hint={tr('Không bắt buộc. Hiện ở mục “Ghi chú” của trang chi tiết.')}
         >
           {(field) => (
             <textarea
@@ -387,32 +394,33 @@ export function EventFormDialog({
                 setNotes(changeEvent.target.value);
               }}
               rows={2}
-              placeholder="Ví dụ: Mang áo ấm, sạc dự phòng"
+              placeholder={tr('Ví dụ: Mang áo ấm, sạc dự phòng')}
               className={TEXTAREA_CLASS}
             />
           )}
         </FormField>
 
         {event ? null : (
-          <AlertBanner tone="info" title="Sau khi lưu">
-            Sự kiện hiện trên lịch. Mở trang chi tiết của sự kiện để thêm chi phí dự kiến, checklist
-            và lịch trình.
+          <AlertBanner tone="info" title={tr('Sau khi lưu')}>
+            {tr(
+              'Sự kiện hiện trên lịch. Mở trang chi tiết của sự kiện để thêm chi phí dự kiến, checklist và lịch trình.',
+            )}
           </AlertBanner>
         )}
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Huỷ
+            {tr('Huỷ')}
           </Button>
           {onSubmitAndOpen ? (
             <Button type="button" variant="secondary" onClick={handleSaveAndOpen}>
               <ArrowUpRight className="size-4" aria-hidden="true" />
-              Lưu &amp; mở chi tiết
+              {tr('Lưu & mở chi tiết')}
             </Button>
           ) : null}
           <Button type="submit" className="sm:min-w-[140px]">
             <Save className="size-4" aria-hidden="true" />
-            Lưu sự kiện
+            {tr('Lưu sự kiện')}
           </Button>
         </div>
       </form>

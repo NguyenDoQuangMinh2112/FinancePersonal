@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type ReactNode } from 'react';
 import { Menu } from 'lucide-react';
 import { formatLongDateVi } from '@/features/dashboard/format';
@@ -35,7 +36,7 @@ export function AppShell({
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-control focus:bg-inverse focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-inverse-foreground"
       >
-        Bỏ qua điều hướng
+        {tr('Bỏ qua điều hướng')}
       </a>
 
       <div className="flex min-h-screen w-full">
@@ -56,7 +57,7 @@ export function AppShell({
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    aria-label="Mở menu điều hướng"
+                    aria-label={tr('Mở menu điều hướng')}
                     onClick={() => setSidebarOpen(true)}
                     className="inline-flex h-11 items-center gap-1.5 rounded-control border border-border bg-card px-3 text-[13px] font-semibold text-navy-900 transition-colors hover:bg-surface-hover lg:hidden"
                   >

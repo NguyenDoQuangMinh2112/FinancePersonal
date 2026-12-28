@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { AgentEventDraftDto, ConfirmEventDraftResponse } from '@finmate/contracts';
 import { Button } from '@/components/ui/button';
 import { EventDraftComposer } from './EventDraftComposer';
@@ -23,7 +24,7 @@ export function EventDraftPanel({ draft, onDraftChange, onConfirmed }: EventDraf
       />
       {draft.status === 'PENDING' ? null : (
         <Button type="button" variant="secondary" onClick={() => onDraftChange(null)}>
-          Soạn bản nháp mới
+          {tr('Soạn bản nháp mới')}
         </Button>
       )}
     </div>

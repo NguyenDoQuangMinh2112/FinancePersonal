@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { formatCompactVnd, formatDateViShort, formatMonthTitle } from './daily-budget-format';
 import type { DailyBudgetDay, DailyBudgetPlan } from './types';
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+const WEEKDAYS = [tr('T2'), tr('T3'), tr('T4'), tr('T5'), tr('T6'), tr('T7'), tr('CN')];
 
 interface MonthView {
   year: number;
@@ -45,14 +46,17 @@ function buildMonthWeeks(year: number, month: number): Array<Array<string | null
 
 function dayAriaLabel(day: DailyBudgetDay): string {
   const [, month, dayNumber] = day.date.split('-').map(Number);
-  const parts = [`Ngày ${dayNumber} tháng ${month}`, `hạn mức ${formatVnd(day.allowance)}`];
-  if (day.spent > 0) parts.push(`đã chi ${formatVnd(day.spent)}`);
+  const parts = [
+    tr('Ngày {0} tháng {1}', dayNumber, month),
+    tr('hạn mức {0}', formatVnd(day.allowance)),
+  ];
+  if (day.spent > 0) parts.push(tr('đã chi {0}', formatVnd(day.spent)));
   if (!day.isPast && !day.isToday && day.reduced) {
-    parts.push(`đã điều chỉnh từ ${formatVnd(day.initialAllowance)}`);
+    parts.push(tr('đã điều chỉnh từ {0}', formatVnd(day.initialAllowance)));
   } else if (day.overspentBy > 0) {
-    parts.push(`vượt hạn mức ${formatVnd(day.overspentBy)}`);
+    parts.push(tr('vượt hạn mức {0}', formatVnd(day.overspentBy)));
   }
-  if (day.isToday) parts.push('hôm nay');
+  if (day.isToday) parts.push(tr('hôm nay'));
   return parts.join(', ');
 }
 
@@ -87,23 +91,23 @@ function CalendarDay({ date, day }: { date: string; day: DailyBudgetDay | null }
   let detail: { text: string; className: string; quiet?: boolean };
   if (day.isToday) {
     detail = isOver
-      ? { text: `Lố ${formatCompactVnd(day.overspentBy)}`, className: 'text-danger-text' }
+      ? { text: tr('Lố {0}', formatCompactVnd(day.overspentBy)), className: 'text-danger-text' }
       : {
-          text: `Còn ${formatCompactVnd(Math.max(0, day.remaining))}`,
+          text: tr('Còn {0}', formatCompactVnd(Math.max(0, day.remaining))),
           className: 'text-info-text',
         };
   } else if (day.isPast) {
     detail =
       day.spent > 0
-        ? { text: `Chi ${formatCompactVnd(day.spent)}`, className: 'text-text-secondary' }
-        : { text: 'Chưa chi', className: 'text-text-tertiary', quiet: true };
+        ? { text: tr('Chi {0}', formatCompactVnd(day.spent)), className: 'text-text-secondary' }
+        : { text: tr('Chưa chi'), className: 'text-text-tertiary', quiet: true };
   } else if (isReduced) {
     detail = {
-      text: `Trước ${formatCompactVnd(day.initialAllowance)}`,
+      text: tr('Trước {0}', formatCompactVnd(day.initialAllowance)),
       className: 'text-warning-text',
     };
   } else {
-    detail = { text: 'Dự kiến', className: 'text-text-tertiary', quiet: true };
+    detail = { text: tr('Dự kiến'), className: 'text-text-tertiary', quiet: true };
   }
 
   return (
@@ -151,7 +155,7 @@ function CalendarDay({ date, day }: { date: string; day: DailyBudgetDay | null }
       </p>
       {day.isPast && isOver ? (
         <p className="break-words font-semibold leading-[14px] text-danger-text sm:leading-4">
-          Lố {formatCompactVnd(day.overspentBy)}
+          {tr('Lố {0}', formatCompactVnd(day.overspentBy))}
         </p>
       ) : null}
     </div>
@@ -187,15 +191,16 @@ export function DailyBudgetCalendar({ plan }: { plan: DailyBudgetPlan }) {
 
   return (
     <section
-      aria-label="Lịch hạn mức chi tiêu"
+      aria-label={tr('Lịch hạn mức chi tiêu')}
       className="rounded-card border border-border bg-card p-2 pt-3 sm:p-5"
     >
       <h2 className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950">
-        Lịch hạn mức chi tiêu
+        {tr('Lịch hạn mức chi tiêu')}
       </h2>
       <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-        Mỗi ô là hạn mức của ngày đó. Ngày vượt hạn mức được tô đỏ, ngày tới được tự động điều chỉnh
-        màu vàng.
+        {tr(
+          'Mỗi ô là hạn mức của ngày đó. Ngày vượt hạn mức được tô đỏ, ngày tới được tự động điều chỉnh màu vàng.',
+        )}
       </p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
@@ -203,18 +208,21 @@ export function DailyBudgetCalendar({ plan }: { plan: DailyBudgetPlan }) {
           <h3 className="font-display text-[15px] font-bold text-navy-950">{title}</h3>
           {plan.periodStart && plan.periodEnd && (
             <p className="text-[12px] text-text-secondary tabular-nums">
-              Kỳ ngân sách: {formatDateViShort(plan.periodStart)} –{' '}
-              {formatDateViShort(plan.periodEnd)}
+              {tr(
+                'Kỳ ngân sách: {0} – {1}',
+                formatDateViShort(plan.periodStart),
+                formatDateViShort(plan.periodEnd),
+              )}
             </p>
           )}
         </div>
 
-        <div role="group" aria-label="Điều hướng tháng" className="flex items-center gap-1.5">
+        <div role="group" aria-label={tr('Điều hướng tháng')} className="flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Tháng trước"
+            aria-label={tr('Tháng trước')}
             onClick={() => shiftMonth(-1)}
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
@@ -224,13 +232,13 @@ export function DailyBudgetCalendar({ plan }: { plan: DailyBudgetPlan }) {
             variant="outline"
             onClick={() => setView(monthViewFromKey(plan.today))}
           >
-            Hôm nay
+            {tr('Hôm nay')}
           </Button>
           <Button
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Tháng sau"
+            aria-label={tr('Tháng sau')}
             onClick={() => shiftMonth(1)}
           >
             <ChevronRight className="size-4" aria-hidden="true" />
@@ -240,7 +248,7 @@ export function DailyBudgetCalendar({ plan }: { plan: DailyBudgetPlan }) {
 
       <div className="mt-3 overflow-x-auto">
         <table
-          aria-label={`Lịch hạn mức chi tiêu ${title.toLowerCase()}`}
+          aria-label={tr('Lịch hạn mức chi tiêu {0}', title.toLowerCase())}
           className="w-full table-fixed border-separate border-spacing-0.5 sm:border-spacing-1.5"
         >
           <thead>
@@ -276,34 +284,35 @@ export function DailyBudgetCalendar({ plan }: { plan: DailyBudgetPlan }) {
             className="size-3 rounded-checkbox border border-border bg-card"
             aria-hidden="true"
           />
-          Dự kiến
+          {tr('Dự kiến')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
             className="size-3 rounded-checkbox border border-primary bg-primary"
             aria-hidden="true"
           />
-          Hôm nay
+          {tr('Hôm nay')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
             className="size-3 rounded-checkbox border border-danger/40 bg-danger-bg"
             aria-hidden="true"
           />
-          Vượt hạn mức
+          {tr('Vượt hạn mức')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
             className="size-3 rounded-checkbox border border-warning/40 bg-warning-bg"
             aria-hidden="true"
           />
-          Đã điều chỉnh
+          {tr('Đã điều chỉnh')}
         </span>
       </div>
 
       <p className="mt-3 text-[12px] leading-[18px] text-text-secondary">
-        Chỉ tính khoản chi thuộc các danh mục bạn tích trong thiết lập; thu nhập không bị trừ. Bỏ
-        tích tiền nhà nếu muốn tách riêng khỏi hạn mức ngày.
+        {tr(
+          'Chỉ tính khoản chi thuộc các danh mục bạn tích trong thiết lập; thu nhập không bị trừ. Bỏ tích tiền nhà nếu muốn tách riêng khỏi hạn mức ngày.',
+        )}
       </p>
     </section>
   );

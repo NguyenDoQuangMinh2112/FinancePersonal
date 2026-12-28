@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import type { AiInsightsResponse } from '@finmate/contracts';
@@ -20,7 +21,7 @@ export interface MiloInsightCardProps {
  */
 export function MiloInsightCard({
   month,
-  label = 'Milo phân tích tháng này',
+  label = tr('Milo phân tích tháng này'),
 }: MiloInsightCardProps) {
   const [data, setData] = useState<AiInsightsResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -36,7 +37,9 @@ export function MiloInsightCard({
       });
       setData(result);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Milo chưa phân tích được tháng này. Bạn thử lại sau nhé!'));
+      setError(
+        getApiErrorMessage(err, tr('Milo chưa phân tích được tháng này. Bạn thử lại sau nhé!')),
+      );
     } finally {
       setLoading(false);
     }
@@ -44,16 +47,16 @@ export function MiloInsightCard({
 
   return (
     <section
-      aria-label="Milo phân tích"
+      aria-label={tr('Milo phân tích')}
       className="rounded-card border border-border bg-card p-4 sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-[15px] font-bold leading-6 text-navy-950">
-            Milo phân tích
+            {tr('Milo phân tích')}
           </h2>
           <p className="text-[12px] leading-[18px] text-text-secondary">
-            Nhận xét tháng {month} từ số liệu thật, có cache theo dữ liệu.
+            {tr('Nhận xét tháng {0} từ số liệu thật, có cache theo dữ liệu.', month)}
           </p>
         </div>
         <Button
@@ -64,13 +67,13 @@ export function MiloInsightCard({
           disabled={loading}
         >
           <MessageCircle className="size-4" aria-hidden="true" />
-          {loading ? 'Đang phân tích...' : label}
+          {loading ? tr('Đang phân tích...') : label}
         </Button>
       </div>
 
       {loading ? (
         <div className="mt-3">
-          <MiloLoader variant="chat" message="Milo đang phân tích dòng tiền..." />
+          <MiloLoader variant="chat" message={tr('Milo đang phân tích dòng tiền...')} />
         </div>
       ) : null}
 
@@ -90,7 +93,9 @@ export function MiloInsightCard({
                 <li key={index}>{item}</li>
               ))}
             </ul>
-            <p className="mt-3 text-[12.5px] font-semibold text-navy-950">Gợi ý điều chỉnh</p>
+            <p className="mt-3 text-[12.5px] font-semibold text-navy-950">
+              {tr('Gợi ý điều chỉnh')}
+            </p>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-[12.5px] leading-5 text-text-secondary">
               {data.actionableTips.map((tip, index) => (
                 <li key={index}>{tip}</li>
@@ -98,7 +103,7 @@ export function MiloInsightCard({
             </ul>
             {data.cached ? (
               <p className="mt-2 text-[11px] text-text-tertiary">
-                Kết quả đã lưu cho dữ liệu này (không tốn lượt AI mới).
+                {tr('Kết quả đã lưu cho dữ liệu này (không tốn lượt AI mới).')}
               </p>
             ) : null}
           </div>

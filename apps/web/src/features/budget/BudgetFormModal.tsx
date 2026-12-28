@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Copy, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react';
 import { daysInMonth, type CategoryDto } from '@finmate/contracts';
@@ -56,8 +57,9 @@ interface FormErrors {
 
 // Matches the API: actuals are expense − refund per category, status thresholds in
 // apps/api/src/modules/budgets/budgets.service.ts, reminders in notifications/notification-engine.service.ts.
-const AFTER_SAVE_NOTE =
-  'FinMate tự cộng tiền đã chi (trừ hoàn tiền) của từng danh mục để so với kế hoạch: từ 80% là “Gần giới hạn”, trên 100% là “Vượt”, kèm nhắc trong chuông thông báo. Ngân sách tháng hiện tại cũng hiện ở thẻ “Ngân sách còn lại” trên Dashboard. Số dư tài khoản không thay đổi.';
+const AFTER_SAVE_NOTE = tr(
+  'FinMate tự cộng tiền đã chi (trừ hoàn tiền) của từng danh mục để so với kế hoạch: từ 80% là “Gần giới hạn”, trên 100% là “Vượt”, kèm nhắc trong chuông thông báo. Ngân sách tháng hiện tại cũng hiện ở thẻ “Ngân sách còn lại” trên Dashboard. Số dư tài khoản không thay đổi.',
+);
 
 // Row keys only need to be unique within one open form.
 let rowKeySequence = 0;
@@ -106,7 +108,9 @@ export function BudgetFormModal({
   const [copying, setCopying] = useState(false);
   const [copyNote, setCopyNote] = useState<string | null>(() =>
     initialItems.some((item) => !isActiveCategory(item.categoryId))
-      ? 'Một số danh mục trong ngân sách đã được lưu trữ. Hãy chọn danh mục khác hoặc xoá dòng đó.'
+      ? tr(
+          'Một số danh mục trong ngân sách đã được lưu trữ. Hãy chọn danh mục khác hoặc xoá dòng đó.',
+        )
       : null,
   );
   const formRef = useRef<HTMLFormElement>(null);
@@ -136,16 +140,16 @@ export function BudgetFormModal({
       if (usable.length === 0) {
         setCopyNote(
           items.length === 0
-            ? 'Tháng trước chưa có ngân sách để sao chép.'
-            : 'Các danh mục của tháng trước không còn hoạt động.',
+            ? tr('Tháng trước chưa có ngân sách để sao chép.')
+            : tr('Các danh mục của tháng trước không còn hoạt động.'),
         );
         return;
       }
       setRows(toInitialRows(usable));
       setErrors((current) => ({ notes: current.notes, rows: {} }));
-      setCopyNote(`Đã sao chép ${usable.length} danh mục từ tháng trước.`);
+      setCopyNote(tr('Đã sao chép {0} danh mục từ tháng trước.', usable.length));
     } catch (error) {
-      setCopyNote(getApiErrorMessage(error, 'Không thể tải ngân sách tháng trước.'));
+      setCopyNote(getApiErrorMessage(error, tr('Không thể tải ngân sách tháng trước.')));
     } finally {
       setCopying(false);
     }
@@ -153,8 +157,8 @@ export function BudgetFormModal({
 
   const title =
     mode === 'create'
-      ? `Tạo ngân sách tháng ${month} năm ${year}`
-      : `Chỉnh sửa ngân sách tháng ${month} năm ${year}`;
+      ? tr('Tạo ngân sách tháng {0} năm {1}', month, year)
+      : tr('Chỉnh sửa ngân sách tháng {0} năm {1}', month, year);
 
   const addRow = () => {
     if (rows.length >= 100 || rows.length >= categories.length) return;
@@ -184,11 +188,11 @@ export function BudgetFormModal({
 
     const nextErrors: FormErrors = { rows: {} };
     if (notes.length > 500) {
-      nextErrors.notes = 'Ghi chú tối đa 500 ký tự.';
+      nextErrors.notes = tr('Ghi chú tối đa 500 ký tự.');
     }
 
     if (rows.length === 0) {
-      nextErrors.items = 'Thêm ít nhất một khoản chi trong tháng.';
+      nextErrors.items = tr('Thêm ít nhất một khoản chi trong tháng.');
     }
 
     const counts = new Map<string, number>();
@@ -200,15 +204,15 @@ export function BudgetFormModal({
     for (const row of rows) {
       const rowErrors: RowErrors = {};
       if (!row.categoryId) {
-        rowErrors.categoryId = 'Chọn danh mục chi tiêu.';
+        rowErrors.categoryId = tr('Chọn danh mục chi tiêu.');
       } else if ((counts.get(row.categoryId) ?? 0) > 1) {
-        rowErrors.categoryId = 'Danh mục này đã được chọn ở khoản khác.';
+        rowErrors.categoryId = tr('Danh mục này đã được chọn ở khoản khác.');
       }
 
       if (!row.amountDigits || /^0+$/.test(row.amountDigits)) {
-        rowErrors.amount = 'Nhập số tiền kế hoạch lớn hơn 0đ.';
+        rowErrors.amount = tr('Nhập số tiền kế hoạch lớn hơn 0đ.');
       } else if (row.amountDigits.length > 16) {
-        rowErrors.amount = 'Số tiền kế hoạch quá lớn.';
+        rowErrors.amount = tr('Số tiền kế hoạch quá lớn.');
       }
 
       if (rowErrors.categoryId || rowErrors.amount) {
@@ -217,7 +221,7 @@ export function BudgetFormModal({
     }
 
     if (Object.keys(nextErrors.rows).length > 0) {
-      nextErrors.items = 'Vui lòng kiểm tra lại các khoản chi trong tháng.';
+      nextErrors.items = tr('Vui lòng kiểm tra lại các khoản chi trong tháng.');
     }
 
     setErrors(nextErrors);
@@ -241,7 +245,7 @@ export function BudgetFormModal({
   return (
     <Modal
       title={title}
-      description="Đặt số tiền kế hoạch cho từng danh mục chi tiêu trong tháng."
+      description={tr('Đặt số tiền kế hoạch cho từng danh mục chi tiêu trong tháng.')}
       onClose={onClose}
       size="lg"
     >
@@ -254,18 +258,19 @@ export function BudgetFormModal({
 
         {categories.length === 0 ? (
           <AlertBanner tone="warning">
-            Chưa có danh mục chi tiêu nào đang hoạt động. Hãy tạo danh mục trước khi lập ngân sách
-            tháng.
+            {tr(
+              'Chưa có danh mục chi tiêu nào đang hoạt động. Hãy tạo danh mục trước khi lập ngân sách tháng.',
+            )}
           </AlertBanner>
         ) : null}
 
         <FormField
           id="budget-notes"
-          label="Ghi chú"
+          label={tr('Ghi chú')}
           hint={
             <>
-              Không bắt buộc. Hiện trong thẻ ngân sách để bạn nhớ kế hoạch của tháng.{' '}
-              <span className="tabular-nums">{notes.length}/500 ký tự.</span>
+              {tr('Không bắt buộc. Hiện trong thẻ ngân sách để bạn nhớ kế hoạch của tháng. ')}
+              <span className="tabular-nums">{tr('{0}/500 ký tự.', notes.length)}</span>
             </>
           }
           error={errors.notes}
@@ -280,7 +285,7 @@ export function BudgetFormModal({
               }}
               rows={3}
               maxLength={500}
-              placeholder="Ví dụ: Tháng có sinh nhật mẹ, hạn chế ăn ngoài"
+              placeholder={tr('Ví dụ: Tháng có sinh nhật mẹ, hạn chế ăn ngoài')}
               className="flex min-h-[88px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-text-primary transition-colors duration-150 placeholder:text-text-tertiary focus-visible:border-primary aria-invalid:border-danger"
             />
           )}
@@ -297,16 +302,17 @@ export function BudgetFormModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1">
               <h3 id="budget-items-heading" className="text-sm font-semibold text-navy-950">
-                Các khoản chi trong tháng
+                {tr('Các khoản chi trong tháng')}
               </h3>
-              <InfoTooltip label="Giải thích: Các khoản chi trong tháng">
-                Mỗi danh mục chỉ chọn một lần. Khoản chi ở danh mục không có trong danh sách vẫn
-                được ghi nhận và hiện riêng ở dòng “Chi tiêu chưa có trong ngân sách”.
+              <InfoTooltip label={tr('Giải thích: Các khoản chi trong tháng')}>
+                {tr(
+                  'Mỗi danh mục chỉ chọn một lần. Khoản chi ở danh mục không có trong danh sách vẫn được ghi nhận và hiện riêng ở dòng “Chi tiêu chưa có trong ngân sách”.',
+                )}
               </InfoTooltip>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs tabular-nums text-text-secondary">
-                {rows.length} danh mục
+                {tr('{0} danh mục', rows.length)}
               </span>
               {onCopyPrevious ? (
                 <Button
@@ -321,15 +327,16 @@ export function BudgetFormModal({
                   ) : (
                     <Copy className="size-4" aria-hidden="true" />
                   )}
-                  Sao chép từ tháng trước
+                  {tr('Sao chép từ tháng trước')}
                 </Button>
               ) : null}
             </div>
           </div>
 
           <p id="budget-items-help" className="text-xs leading-[18px] text-text-secondary">
-            Mỗi dòng: chọn một danh mục chi tiêu và nhập số tiền tối đa bạn định chi cho nó trong
-            tháng.
+            {tr(
+              'Mỗi dòng: chọn một danh mục chi tiêu và nhập số tiền tối đa bạn định chi cho nó trong tháng.',
+            )}
           </p>
 
           {copyNote ? (
@@ -350,21 +357,21 @@ export function BudgetFormModal({
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,190px)_auto] sm:items-start">
                     <FormField
                       id={`budget-item-category-${row.key}`}
-                      label="Danh mục"
+                      label={tr('Danh mục')}
                       required
                       error={rowErrors?.categoryId}
                     >
                       {(field) => (
                         <Select
                           {...field}
-                          aria-label={`Danh mục khoản ${position}`}
+                          aria-label={tr('Danh mục khoản {0}', position)}
                           value={row.categoryId}
                           onChange={(event) => {
                             updateRow(row.key, { categoryId: event.target.value });
                           }}
                           disabled={submitting}
                         >
-                          <option value="">Chọn danh mục</option>
+                          <option value="">{tr('Chọn danh mục')}</option>
                           {categories.map((category) => {
                             const selectedElsewhere = rows.some(
                               (other) => other.key !== row.key && other.categoryId === category.id,
@@ -385,14 +392,14 @@ export function BudgetFormModal({
 
                     <FormField
                       id={`budget-item-amount-${row.key}`}
-                      label="Số tiền kế hoạch"
+                      label={tr('Số tiền kế hoạch')}
                       required
                       error={rowErrors?.amount}
                     >
                       {(field) => (
                         <MoneyInput
                           {...field}
-                          aria-label={`Số tiền kế hoạch khoản ${position}`}
+                          aria-label={tr('Số tiền kế hoạch khoản {0}', position)}
                           value={row.amountDigits}
                           onValueChange={(digits) => {
                             updateRow(row.key, { amountDigits: digits });
@@ -407,7 +414,7 @@ export function BudgetFormModal({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Xoá khoản ${position}`}
+                      aria-label={tr('Xoá khoản {0}', position)}
                       onClick={() => {
                         removeRow(row.key);
                       }}
@@ -431,29 +438,36 @@ export function BudgetFormModal({
             className="w-full sm:w-auto"
           >
             <Plus className="size-4" aria-hidden="true" />
-            Thêm khoản chi
+            {tr('Thêm khoản chi')}
           </Button>
         </div>
 
-        <AlertBanner tone="info" title={previewLines.length > 0 ? 'Xem trước' : 'Sau khi lưu'}>
+        <AlertBanner
+          tone="info"
+          title={previewLines.length > 0 ? tr('Xem trước') : tr('Sau khi lưu')}
+        >
           {previewLines.length > 0 ? (
             <>
               <p>
-                Tháng {month}/{year} có {daysInMonth(year, month)} ngày. Chia đều, mỗi ngày bạn chi
-                được khoảng:
+                {tr(
+                  'Tháng {0}/{1} có {2} ngày. Chia đều, mỗi ngày bạn chi được khoảng:',
+                  month,
+                  year,
+                  daysInMonth(year, month),
+                )}
               </p>
               <ul className="mt-1 space-y-0.5">
                 {previewLines.map((line) => (
                   <li key={line.key}>
                     {line.name}:{' '}
                     <span className="font-semibold tabular-nums">
-                      {formatMoneyDisplay(line.perDay)}/ngày
+                      {tr('{0}/ngày', formatMoneyDisplay(line.perDay))}
                     </span>
                   </li>
                 ))}
               </ul>
               <p className="mt-1.5">
-                <span className="font-semibold">Sau khi lưu:</span> {AFTER_SAVE_NOTE}
+                <span className="font-semibold">{tr('Sau khi lưu:')}</span> {AFTER_SAVE_NOTE}
               </p>
             </>
           ) : (
@@ -463,18 +477,18 @@ export function BudgetFormModal({
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
-            Hủy
+            {tr('Hủy')}
           </Button>
           <Button type="submit" disabled={submitting} className="sm:min-w-[150px]">
             {submitting ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                Đang lưu…
+                {tr('Đang lưu…')}
               </>
             ) : (
               <>
                 <Save className="size-4" aria-hidden="true" />
-                {mode === 'create' ? 'Tạo ngân sách' : 'Lưu thay đổi'}
+                {mode === 'create' ? tr('Tạo ngân sách') : tr('Lưu thay đổi')}
               </>
             )}
           </Button>

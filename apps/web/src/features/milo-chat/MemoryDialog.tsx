@@ -1,3 +1,4 @@
+import { DATE_LOCALE, tr } from '@/lib/i18n';
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -21,10 +22,10 @@ import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
 const MEMORY_QUERY_KEY = ['ai-memories'] as const;
 
 const CATEGORY_LABELS: Record<MemoryCategory, string> = {
-  PREFERENCE: 'Sở thích',
-  RULE: 'Quy tắc',
-  GOAL_CONTEXT: 'Mục tiêu',
-  HABIT: 'Thói quen',
+  PREFERENCE: tr('Sở thích'),
+  RULE: tr('Quy tắc'),
+  GOAL_CONTEXT: tr('Mục tiêu'),
+  HABIT: tr('Thói quen'),
 };
 
 /** How long to remember; `keep` is the end date of the memory being edited. */
@@ -64,7 +65,7 @@ function expiresAtOf({ expiry, currentExpiresAt }: MemoryForm): string | null {
   }
 }
 
-const dayFormatter = new Intl.DateTimeFormat('vi-VN', {
+const dayFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
@@ -119,30 +120,31 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Milo ghi nhớ"
-      description="Chỉ lưu những gì bạn đồng ý; không dùng để train trên Cloudflare"
+      title={tr('Milo ghi nhớ')}
+      description={tr('Chỉ lưu những gì bạn đồng ý; không dùng để train trên Cloudflare')}
       onClose={onClose}
     >
       <div className="space-y-4">
         <p className="text-[12px] leading-5 text-text-secondary">
-          Khi bạn nhắn, tối đa 8 mục liên quan được gửi kèm cho dịch vụ AI đang trả lời. Đừng lưu
-          mật khẩu hay số thẻ.
+          {tr(
+            'Khi bạn nhắn, tối đa 8 mục liên quan được gửi kèm cho dịch vụ AI đang trả lời. Đừng lưu mật khẩu hay số thẻ.',
+          )}
         </p>
 
         {memories.isPending ? (
           <Skeleton className="h-16 rounded-inner" />
         ) : memories.isError ? (
           <AlertBanner tone="danger" role="alert">
-            {getApiErrorMessage(memories.error, 'Không thể tải danh sách ghi nhớ.')}
+            {getApiErrorMessage(memories.error, tr('Không thể tải danh sách ghi nhớ.'))}
           </AlertBanner>
         ) : rows.length === 0 ? (
           <p className="text-[12px] text-text-secondary">
-            Milo chưa ghi nhớ gì. Thêm bên dưới, hoặc nhắn “Nhớ giúp mình…”.
+            {tr('Milo chưa ghi nhớ gì. Thêm bên dưới, hoặc nhắn “Nhớ giúp mình…”.')}
           </p>
         ) : (
           <ul
             className="max-h-60 divide-y divide-border overflow-y-auto border-y border-border"
-            aria-label="Các mục đã ghi nhớ"
+            aria-label={tr('Các mục đã ghi nhớ')}
           >
             {rows.map((memory) => (
               <li key={memory.id} className="flex items-start gap-1 py-2">
@@ -151,7 +153,7 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
                     {memory.key}{' '}
                     {memory.defaultAccountRule ? (
                       <span className="rounded-control bg-info-bg px-1.5 py-0.5 text-[11px] font-medium text-info-text">
-                        Quy tắc mặc định
+                        {tr('Quy tắc mặc định')}
                       </span>
                     ) : (
                       <span className="font-normal text-text-secondary">
@@ -162,13 +164,13 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
                   <p className="text-text-secondary">{memory.value}</p>
                   {memory.expiresAt ? (
                     <p className="text-[12px] text-text-secondary">
-                      Nhớ đến hết {lastDay(memory.expiresAt)}
+                      {tr('Nhớ đến hết {0}', lastDay(memory.expiresAt))}
                     </p>
                   ) : null}
                 </div>
                 <button
                   type="button"
-                  aria-label={`Sửa ghi nhớ ${memory.key}`}
+                  aria-label={tr('Sửa ghi nhớ {0}', memory.key)}
                   onClick={() => {
                     setForm({
                       key: memory.key,
@@ -185,7 +187,7 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
                 </button>
                 <button
                   type="button"
-                  aria-label={`Xoá ghi nhớ ${memory.key}`}
+                  aria-label={tr('Xoá ghi nhớ {0}', memory.key)}
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(memory)}
                   className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-danger-bg hover:text-danger-text disabled:opacity-50 lg:size-10"
@@ -200,7 +202,7 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
         <form onSubmit={handleSubmit} className="space-y-2.5 border-t border-border pt-3">
           <div className="grid gap-2 sm:grid-cols-[1fr_140px]">
             <div className="space-y-1">
-              <Label htmlFor={`${id}-key`}>Tên mục</Label>
+              <Label htmlFor={`${id}-key`}>{tr('Tên mục')}</Label>
               {/* The name identifies the memory, so an edit keeps it. */}
               <Input
                 id={`${id}-key`}
@@ -208,12 +210,12 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
                 maxLength={MEMORY_KEY_MAX_CHARS}
                 readOnly={editing}
                 required
-                placeholder="Ví ăn uống mặc định"
+                placeholder={tr('Ví ăn uống mặc định')}
                 onChange={(event) => setForm({ ...form, key: event.target.value })}
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-category`}>Loại</Label>
+              <Label htmlFor={`${id}-category`}>{tr('Loại')}</Label>
               <Select
                 id={`${id}-category`}
                 value={form.category}
@@ -230,35 +232,37 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor={`${id}-value`}>Nội dung cần nhớ</Label>
+            <Label htmlFor={`${id}-value`}>{tr('Nội dung cần nhớ')}</Label>
             <Input
               id={`${id}-value`}
               value={form.value}
               maxLength={MEMORY_VALUE_MAX_CHARS}
               required
-              placeholder="Ăn uống thì trừ vào ví MoMo"
+              placeholder={tr('Ăn uống thì trừ vào ví MoMo')}
               onChange={(event) => setForm({ ...form, value: event.target.value })}
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor={`${id}-expiry`}>Thời hạn</Label>
+            <Label htmlFor={`${id}-expiry`}>{tr('Thời hạn')}</Label>
             <Select
               id={`${id}-expiry`}
               value={form.expiry}
               onChange={(event) => setForm({ ...form, expiry: event.target.value as Expiry })}
             >
               {form.currentExpiresAt ? (
-                <option value="keep">Giữ nguyên, đến hết {lastDay(form.currentExpiresAt)}</option>
+                <option value="keep">
+                  {tr('Giữ nguyên, đến hết {0}', lastDay(form.currentExpiresAt))}
+                </option>
               ) : null}
-              <option value="never">Không hết hạn</option>
-              <option value="7days">7 ngày</option>
-              <option value="30days">30 ngày</option>
-              <option value="month">Cuối tháng</option>
+              <option value="never">{tr('Không hết hạn')}</option>
+              <option value="7days">{tr('7 ngày')}</option>
+              <option value="30days">{tr('30 ngày')}</option>
+              <option value="month">{tr('Cuối tháng')}</option>
             </Select>
           </div>
           {replaces ? (
             <p role="status" className="text-[12px] text-warning-text">
-              Đã có mục cùng tên: lưu sẽ thay nội dung cũ.
+              {tr('Đã có mục cùng tên: lưu sẽ thay nội dung cũ.')}
             </p>
           ) : null}
           {error ? (
@@ -269,7 +273,7 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
           <div className="flex justify-end gap-2">
             {editing ? (
               <Button type="button" size="sm" variant="secondary" onClick={reset}>
-                Bỏ sửa
+                {tr('Bỏ sửa')}
               </Button>
             ) : null}
             <Button
@@ -277,7 +281,11 @@ export function MemoryDialog({ onClose }: { onClose: () => void }) {
               size="sm"
               disabled={save.isPending || !form.key.trim() || !form.value.trim()}
             >
-              {save.isPending ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Thêm ghi nhớ'}
+              {save.isPending
+                ? tr('Đang lưu...')
+                : editing
+                  ? tr('Lưu thay đổi')
+                  : tr('Thêm ghi nhớ')}
             </Button>
           </div>
         </form>

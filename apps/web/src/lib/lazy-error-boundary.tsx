@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { Component, useEffect, type ReactNode } from 'react';
 import { CircleAlert, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -52,8 +53,8 @@ interface LazyErrorFallbackProps {
 export function LazyErrorFallback({
   onRetry,
   onReload,
-  title = 'Không thể tải nội dung',
-  description = 'Đã xảy ra lỗi khi tải nội dung. Vui lòng kiểm tra kết nối và thử lại.',
+  title = tr('Không thể tải nội dung'),
+  description = tr('Đã xảy ra lỗi khi tải nội dung. Vui lòng kiểm tra kết nối và thử lại.'),
   compact = false,
   className,
 }: LazyErrorFallbackProps) {
@@ -87,7 +88,7 @@ export function LazyErrorFallback({
           className="inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover lg:h-10"
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          Thử lại
+          {tr('Thử lại')}
         </button>
         {onReload ? (
           <button
@@ -95,7 +96,7 @@ export function LazyErrorFallback({
             onClick={onReload}
             className="inline-flex h-11 items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
           >
-            Tải lại trang
+            {tr('Tải lại trang')}
           </button>
         ) : null}
       </div>
@@ -109,8 +110,8 @@ export function PageLoadError({ onRetry }: { onRetry: () => void }) {
     <div className="app-canvas flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <LazyErrorFallback
-          title="Không thể tải trang"
-          description="Trang chưa tải được. Kiểm tra kết nối mạng rồi thử lại."
+          title={tr('Không thể tải trang')}
+          description={tr('Trang chưa tải được. Kiểm tra kết nối mạng rồi thử lại.')}
           onRetry={onRetry}
           onReload={() => window.location.reload()}
         />
@@ -148,7 +149,7 @@ export function LazyDialogError({ onRetry, onClose, title, description }: LazyDi
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-label={title ?? 'Không thể tải biểu mẫu'}
+        aria-label={title ?? tr('Không thể tải biểu mẫu')}
         className="w-full rounded-t-modal bg-card p-4 shadow-popover sm:max-w-md sm:rounded-modal sm:p-5"
       >
         <LazyErrorFallback
@@ -165,7 +166,7 @@ export function LazyDialogError({ onRetry, onClose, title, description }: LazyDi
               onClick={onClose}
               className="inline-flex h-11 items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
             >
-              Đóng
+              {tr('Đóng')}
             </button>
           </div>
         ) : null}

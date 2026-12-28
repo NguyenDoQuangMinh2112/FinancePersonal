@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -66,7 +67,7 @@ export function GoalsPage() {
   const summary = goalsQuery.data?.summary;
 
   useEffect(() => {
-    document.title = 'Mục tiêu năm · FinMate';
+    document.title = tr('Mục tiêu năm · FinMate');
   }, []);
 
   useEffect(() => {
@@ -93,7 +94,7 @@ export function GoalsPage() {
       await invalidateGoalQueries(queryClient);
       notify(message);
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể cập nhật mục tiêu. Vui lòng thử lại.'));
+      notify(getApiErrorMessage(error, tr('Không thể cập nhật mục tiêu. Vui lòng thử lại.')));
     } finally {
       setBusyId(null);
     }
@@ -102,7 +103,12 @@ export function GoalsPage() {
   const handleIncrement = (goal: AnnualGoalDto) =>
     runCardAction(goal, async () => {
       const updated = await setGoalCount(goal.id, goal.currentCount + 1);
-      return `Đã cập nhật ${updated.currentCount} / ${updated.targetCount ?? 0} cho “${goal.title}”.`;
+      return tr(
+        'Đã cập nhật {0} / {1} cho “{2}”.',
+        updated.currentCount,
+        updated.targetCount ?? 0,
+        goal.title,
+      );
     });
 
   const handleToggleAchieved = (goal: AnnualGoalDto) =>
@@ -110,8 +116,8 @@ export function GoalsPage() {
       const reopen = goal.status === 'ACHIEVED';
       await updateAnnualGoal(goal.id, { status: reopen ? 'ACTIVE' : 'ACHIEVED' });
       return reopen
-        ? `Đã mở lại mục tiêu “${goal.title}”.`
-        : `Đã đánh dấu “${goal.title}” là hoàn thành.`;
+        ? tr('Đã mở lại mục tiêu “{0}”.', goal.title)
+        : tr('Đã đánh dấu “{0}” là hoàn thành.', goal.title);
     });
 
   const handleDelete = async () => {
@@ -121,30 +127,32 @@ export function GoalsPage() {
       await deleteAnnualGoal(deleteTarget.id);
       await invalidateGoalQueries(queryClient);
       setDeleteTarget(null);
-      notify('Đã xoá mục tiêu và gỡ liên kết khỏi các quỹ tiết kiệm.');
+      notify(tr('Đã xoá mục tiêu và gỡ liên kết khỏi các quỹ tiết kiệm.'));
     } catch (error) {
-      setDeleteError(getApiErrorMessage(error, 'Không thể xoá mục tiêu. Vui lòng thử lại.'));
+      setDeleteError(getApiErrorMessage(error, tr('Không thể xoá mục tiêu. Vui lòng thử lại.')));
     }
   };
 
   let content;
   if (goalsQuery.isPending) {
-    content = <DataLoadState loading label="Đang tải mục tiêu năm…" />;
+    content = <DataLoadState loading label={tr('Đang tải mục tiêu năm…')} />;
   } else if (goalsQuery.isError) {
     content = (
       <DataLoadState
-        error={getApiErrorMessage(goalsQuery.error, 'Không thể tải mục tiêu năm.')}
+        error={getApiErrorMessage(goalsQuery.error, tr('Không thể tải mục tiêu năm.'))}
         onRetry={() => void goalsQuery.refetch()}
       />
     );
   } else if (goals.length === 0) {
-    const emptyTitle = `Chưa có mục tiêu nào cho năm ${year}`;
+    const emptyTitle = tr('Chưa có mục tiêu nào cho năm {0}', year);
     content = (
       <section aria-label={emptyTitle}>
         <MiloEmptyState
           mood="thinking"
           title={emptyTitle}
-          description="Tạo mục tiêu theo số tiền để theo dõi tiến độ từ quỹ tiết kiệm, hoặc mục tiêu theo số lần cho những trải nghiệm bạn muốn hoàn thành."
+          description={tr(
+            'Tạo mục tiêu theo số tiền để theo dõi tiến độ từ quỹ tiết kiệm, hoặc mục tiêu theo số lần cho những trải nghiệm bạn muốn hoàn thành.',
+          )}
           action={
             <Button
               type="button"
@@ -153,7 +161,7 @@ export function GoalsPage() {
               }}
             >
               <Plus className="size-4" aria-hidden="true" />
-              Thêm mục tiêu đầu tiên
+              {tr('Thêm mục tiêu đầu tiên')}
             </Button>
           }
         />
@@ -162,7 +170,7 @@ export function GoalsPage() {
   } else {
     content = (
       <section
-        aria-label={`Danh sách mục tiêu năm ${year}`}
+        aria-label={tr('Danh sách mục tiêu năm {0}', year)}
         className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
         {goals.map((goal) => (
@@ -201,15 +209,15 @@ export function GoalsPage() {
                 id="goals-page-heading"
                 className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                Mục tiêu năm
+                {tr('Mục tiêu năm')}
               </h1>
               <p className="mt-0.5 text-sm leading-5 text-text-secondary">
-                Đích đến theo năm và tiến độ tích lũy thực tế từ các quỹ tiết kiệm.
+                {tr('Đích đến theo năm và tiến độ tích lũy thực tế từ các quỹ tiết kiệm.')}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Select
-                aria-label="Chọn năm mục tiêu"
+                aria-label={tr('Chọn năm mục tiêu')}
                 value={String(year)}
                 onChange={(event) => {
                   handleYearChange(event.target.value);
@@ -218,7 +226,7 @@ export function GoalsPage() {
               >
                 {yearOptions.map((option) => (
                   <option key={option} value={option}>
-                    Năm {option}
+                    {tr('Năm {0}', option)}
                   </option>
                 ))}
               </Select>
@@ -229,7 +237,7 @@ export function GoalsPage() {
                 }}
               >
                 <Plus className="size-4" aria-hidden="true" />
-                Thêm mục tiêu
+                {tr('Thêm mục tiêu')}
               </Button>
             </div>
           </div>
@@ -237,48 +245,68 @@ export function GoalsPage() {
 
         <PageGuide
           id="goals"
-          summary="Đặt đích đến cho cả năm: để dành một số tiền, hoặc làm một việc đủ số lần (ví dụ: đi du lịch 3 lần)."
+          summary={tr(
+            'Đặt đích đến cho cả năm: để dành một số tiền, hoặc làm một việc đủ số lần (ví dụ: đi du lịch 3 lần).',
+          )}
           steps={[
-            'Bấm “Thêm mục tiêu”, chọn “Theo số tiền” hoặc “Theo số lần”, rồi đặt ngày bắt đầu và hạn chót trong năm.',
-            'Mục tiêu theo số tiền lấy tiến độ từ quỹ tiết kiệm liên kết: tiền nạp (trừ tiền rút) vào các quỹ đó trong thời gian của mục tiêu ÷ số tiền mục tiêu.',
-            '“Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng còn lại (từ tháng này, hoặc tháng bắt đầu nếu chưa tới, đến tháng hạn chót). “Phân bổ hằng tháng” là kế hoạch: mục tiêu ÷ số tháng của mục tiêu, hoặc số bạn tự nhập.',
-            'Mục tiêu theo số lần: bấm “+1” mỗi lần hoàn thành; tiến độ = số lần đã đạt ÷ số lần mục tiêu.',
-            'Mục tiêu theo số tiền đang thực hiện hoặc đã đạt được cộng vào “Mục tiêu tiết kiệm năm” ở đây và trên thẻ “Mục tiêu năm” của Tổng quan.',
+            tr(
+              'Bấm “Thêm mục tiêu”, chọn “Theo số tiền” hoặc “Theo số lần”, rồi đặt ngày bắt đầu và hạn chót trong năm.',
+            ),
+            tr(
+              'Mục tiêu theo số tiền lấy tiến độ từ quỹ tiết kiệm liên kết: tiền nạp (trừ tiền rút) vào các quỹ đó trong thời gian của mục tiêu ÷ số tiền mục tiêu.',
+            ),
+            tr(
+              '“Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng còn lại (từ tháng này, hoặc tháng bắt đầu nếu chưa tới, đến tháng hạn chót). “Phân bổ hằng tháng” là kế hoạch: mục tiêu ÷ số tháng của mục tiêu, hoặc số bạn tự nhập.',
+            ),
+            tr(
+              'Mục tiêu theo số lần: bấm “+1” mỗi lần hoàn thành; tiến độ = số lần đã đạt ÷ số lần mục tiêu.',
+            ),
+            tr(
+              'Mục tiêu theo số tiền đang thực hiện hoặc đã đạt được cộng vào “Mục tiêu tiết kiệm năm” ở đây và trên thẻ “Mục tiêu năm” của Tổng quan.',
+            ),
           ]}
         />
 
         {summary ? (
           <section
-            aria-label={`Tổng quan mục tiêu năm ${year}`}
+            aria-label={tr('Tổng quan mục tiêu năm {0}', year)}
             className="grid divide-y divide-border rounded-card border border-border bg-card xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:divide-x xl:divide-y-0"
           >
             <SummaryTile
               variant="lead"
-              label="Tiết kiệm thực tế năm"
+              label={tr('Tiết kiệm thực tế năm')}
               value={formatVndMoney(summary.actualAnnualSavings)}
               progress={{
                 pct: barPercent(summary.annualSavingsProgressPercent),
-                label: `Tiến độ tiết kiệm năm ${year}`,
+                label: tr('Tiến độ tiết kiệm năm {0}', year),
               }}
-              hint="Tiết kiệm thực tế = thu nhập − chi tiêu ròng. Tiến độ mục tiêu theo dõi các khoản nạp tiết kiệm liên kết riêng."
+              hint={tr(
+                'Tiết kiệm thực tế = thu nhập − chi tiêu ròng. Tiến độ mục tiêu theo dõi các khoản nạp tiết kiệm liên kết riêng.',
+              )}
             />
             <div className="grid grid-cols-2 sm:grid-cols-3">
               <SummaryTile
                 variant="cell"
-                label="Mục tiêu tiết kiệm năm"
+                label={tr('Mục tiêu tiết kiệm năm')}
                 value={formatVndMoney(summary.annualSavingsTarget)}
-                hint="Tổng mục tiêu theo số tiền đang thực hiện hoặc đã đạt."
+                hint={tr('Tổng mục tiêu theo số tiền đang thực hiện hoặc đã đạt.')}
               />
               <div className="border-l border-border">
                 <SummaryTile
                   variant="cell"
-                  label="Tiến độ tiết kiệm năm"
+                  label={tr('Tiến độ tiết kiệm năm')}
                   value={formatPercent(summary.annualSavingsProgressPercent)}
-                  info="= Tiết kiệm thực tế năm ÷ Mục tiêu tiết kiệm năm. Khác tiến độ từng mục tiêu, vốn chỉ tính tiền nạp vào quỹ liên kết."
+                  info={tr(
+                    '= Tiết kiệm thực tế năm ÷ Mục tiêu tiết kiệm năm. Khác tiến độ từng mục tiêu, vốn chỉ tính tiền nạp vào quỹ liên kết.',
+                  )}
                 />
               </div>
               <div className="col-span-2 border-t border-border sm:col-span-1 sm:border-l sm:border-t-0">
-                <SummaryTile variant="cell" label="Số mục tiêu" value={String(summary.goalCount)} />
+                <SummaryTile
+                  variant="cell"
+                  label={tr('Số mục tiêu')}
+                  value={String(summary.goalCount)}
+                />
               </div>
             </div>
           </section>
@@ -287,10 +315,11 @@ export function GoalsPage() {
         {content}
 
         <p className="text-[12px] leading-5 text-text-secondary">
-          Tiến độ mục tiêu theo số tiền được tính từ các khoản nạp ròng vào quỹ tiết kiệm liên kết
-          trong khoảng thời gian của mục tiêu.{' '}
+          {tr(
+            'Tiến độ mục tiêu theo số tiền được tính từ các khoản nạp ròng vào quỹ tiết kiệm liên kết trong khoảng thời gian của mục tiêu. ',
+          )}
           <Link to="/savings" className="font-semibold text-info-text underline underline-offset-2">
-            Quản lý quỹ tiết kiệm
+            {tr('Quản lý quỹ tiết kiệm')}
           </Link>
           .
         </p>
@@ -311,23 +340,23 @@ export function GoalsPage() {
       ) : null}
 
       {deleteTarget ? (
-        <Modal title="Xoá mục tiêu?" onClose={() => setDeleteTarget(null)}>
+        <Modal title={tr('Xoá mục tiêu?')} onClose={() => setDeleteTarget(null)}>
           {deleteError ? (
             <AlertBanner tone="danger" role="alert" className="mb-3">
               {deleteError}
             </AlertBanner>
           ) : null}
           <p className="text-sm leading-6 text-text-secondary">
-            Bạn có chắc muốn xoá{' '}
-            <span className="font-semibold text-navy-950">“{deleteTarget.title}”</span>? Các quỹ
-            tiết kiệm liên kết sẽ được gỡ khỏi mục tiêu này chứ không bị xoá.
+            {tr('Bạn có chắc muốn xoá ')}
+            <span className="font-semibold text-navy-950">“{deleteTarget.title}”</span>
+            {tr('? Các quỹ tiết kiệm liên kết sẽ được gỡ khỏi mục tiêu này chứ không bị xoá.')}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button type="button" variant="destructive" onClick={() => void handleDelete()}>
-              Xoá mục tiêu
+              {tr('Xoá mục tiêu')}
             </Button>
           </div>
         </Modal>

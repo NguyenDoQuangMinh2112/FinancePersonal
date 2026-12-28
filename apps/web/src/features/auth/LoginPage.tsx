@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn, Mail } from 'lucide-react';
@@ -43,7 +44,7 @@ export function LoginPage() {
   });
 
   useEffect(() => {
-    document.title = 'Đăng nhập · FinMate';
+    document.title = tr('Đăng nhập · FinMate');
   }, []);
 
   useEffect(() => {
@@ -68,8 +69,8 @@ export function LoginPage() {
   return (
     <AuthLayout
       activeTab="login"
-      title="Chào mừng trở lại!"
-      subtitle="Đăng nhập để tiếp tục quản lý tài chính cá nhân của bạn."
+      title={tr('Chào mừng trở lại!')}
+      subtitle={tr('Đăng nhập để tiếp tục quản lý tài chính cá nhân của bạn.')}
     >
       {serverError ? (
         <div ref={errorRef} tabIndex={-1} className="mb-4 outline-none">
@@ -91,7 +92,7 @@ export function LoginPage() {
                 autoComplete="email"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="Ví dụ: minh@gmail.com"
+                placeholder={tr('Ví dụ: minh@gmail.com')}
                 className={FIELD_CLASS}
                 disabled={isSubmitting}
                 {...register('email')}
@@ -102,9 +103,9 @@ export function LoginPage() {
 
         <FormField
           id="login-password"
-          label="Mật khẩu"
+          label={tr('Mật khẩu')}
           required
-          hint="Mật khẩu bạn đặt khi đăng ký, dài từ 8 đến 72 ký tự."
+          hint={tr('Mật khẩu bạn đặt khi đăng ký, dài từ 8 đến 72 ký tự.')}
           error={errors.password?.message}
         >
           {(field) => (
@@ -114,7 +115,7 @@ export function LoginPage() {
                 {...field}
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
-                placeholder="Nhập mật khẩu"
+                placeholder={tr('Nhập mật khẩu')}
                 className={`${FIELD_CLASS} pr-11`}
                 disabled={isSubmitting}
                 {...register('password')}
@@ -122,7 +123,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-label={showPassword ? tr('Ẩn mật khẩu') : tr('Hiện mật khẩu')}
                 aria-pressed={showPassword}
                 aria-controls="login-password"
                 className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-control text-text-tertiary transition-colors hover:text-navy-900"
@@ -150,20 +151,22 @@ export function LoginPage() {
               disabled={isSubmitting}
               className="size-4 shrink-0 cursor-pointer rounded-checkbox border border-input accent-primary"
             />
-            Ghi nhớ đăng nhập
+            {tr('Ghi nhớ đăng nhập')}
           </label>
           <button
             type="button"
             onClick={() => setRecoveryHint(true)}
             className="inline-flex min-h-11 items-center text-[13px] font-semibold leading-5 text-primary underline-offset-4 transition-colors hover:text-primary-hover hover:underline lg:min-h-8"
           >
-            Quên mật khẩu?
+            {tr('Quên mật khẩu?')}
           </button>
         </div>
 
         {recoveryHint ? (
           <AlertBanner tone="info" role="status">
-            Tính năng khôi phục mật khẩu sẽ khả dụng khi hệ thống tài khoản chính thức được kết nối.
+            {tr(
+              'Tính năng khôi phục mật khẩu sẽ khả dụng khi hệ thống tài khoản chính thức được kết nối.',
+            )}
           </AlertBanner>
         ) : null}
 
@@ -171,12 +174,12 @@ export function LoginPage() {
           {isSubmitting ? (
             <>
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              Đang đăng nhập…
+              {tr('Đang đăng nhập…')}
             </>
           ) : (
             <>
               <LogIn className="size-[18px]" aria-hidden="true" />
-              Đăng nhập
+              {tr('Đăng nhập')}
             </>
           )}
         </Button>

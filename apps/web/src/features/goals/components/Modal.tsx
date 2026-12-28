@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { trapTabKey } from '@/lib/focus-trap';
@@ -89,7 +90,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={tr('Đóng')}
             className="-my-1.5 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
           >
             <X className="size-[18px]" aria-hidden="true" />

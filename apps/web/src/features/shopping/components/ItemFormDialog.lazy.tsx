@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { DialogSkeleton } from '@/components/layout/PageSkeleton';
 import { LazyDialogError } from '@/lib/lazy-error-boundary';
 import {
@@ -17,11 +18,11 @@ export function preloadItemFormDialog(): Promise<void> {
 
 export const LazyItemFormDialog = createLazyComponent<ItemFormDialogProps>(itemFormDialogLoader, {
   displayName: 'LazyItemFormDialog',
-  fallback: <DialogSkeleton label="Đang tải biểu mẫu món đồ" />,
+  fallback: <DialogSkeleton label={tr('Đang tải biểu mẫu món đồ')} />,
   errorFallback: (retry, props) => (
     <LazyDialogError
-      title="Không thể tải biểu mẫu món đồ"
-      description="Biểu mẫu món đồ chưa tải được. Vui lòng kiểm tra kết nối và thử lại."
+      title={tr('Không thể tải biểu mẫu món đồ')}
+      description={tr('Biểu mẫu món đồ chưa tải được. Vui lòng kiểm tra kết nối và thử lại.')}
       onRetry={retry}
       onClose={props.onClose}
     />

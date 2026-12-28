@@ -5,11 +5,19 @@ import {
   API_ERROR_CODES,
   createEventProposalPayloadSchema,
   createTransactionSchema,
+  createTransferSchema,
+  goalContributionProposalPayloadSchema,
+  refundProposalPayloadSchema,
   saveMemorySchema,
   type ActionProposalDto,
   type CreateEventProposalPayload,
   type CreateTransactionInput,
+  type CreateTransferInput,
   type EventDetailDto,
+  type GoalContributionProposalPayload,
+  type RefundProposalPayload,
+  type SavingsContributionDto,
+  type TransferDto,
   type MemoryDto,
   type SaveMemoryInput,
   type TransactionDetailDto,
@@ -20,7 +28,9 @@ import { conflict, notFound, unprocessable } from '../../common/api-error';
 import { parseInput } from '../../common/zod';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { EventsService } from '../events/events.service';
+import { SavingsGoalsService } from '../savings-goals/savings-goals.service';
 import { TransactionsService } from '../transactions/transactions.service';
+import { TransfersService } from '../transfers/transfers.service';
 import { MemoryService } from './memory/memory.service';
 import type { ToolProposalDraft } from './tools/types';
 
@@ -38,12 +48,20 @@ export type CreateProposalInput = ToolProposalDraft & {
 export type ProposalDto = ActionProposalDto;
 
 export type ApproveProposalResult =
-  { transaction: TransactionDetailDto } | { event: EventDetailDto } | { memory: MemoryDto };
+  | { transaction: TransactionDetailDto }
+  | { event: EventDetailDto }
+  | { memory: MemoryDto }
+  | { transfer: TransferDto }
+  | { contribution: SavingsContributionDto }
+  | { refund: { id: string } };
 
 const PAYLOAD_SCHEMAS = {
   create_transaction: createTransactionSchema,
   create_event: createEventProposalPayloadSchema,
   create_memory: saveMemorySchema,
+  create_transfer: createTransferSchema,
+  create_goal_contribution: goalContributionProposalPayloadSchema,
+  create_refund: refundProposalPayloadSchema,
 } as const;
 type ProposalAction = keyof typeof PAYLOAD_SCHEMAS;
 
@@ -83,6 +101,8 @@ export class ProposalService {
     private readonly transactions: TransactionsService,
     private readonly events: EventsService,
     private readonly memories: MemoryService,
+    private readonly transfers: TransfersService,
+    private readonly savingsGoals: SavingsGoalsService,
   ) {}
 
   private hashPayload(payload: unknown): string {
@@ -262,6 +282,21 @@ export class ProposalService {
           tx,
         ),
       };
+    }
+    if (action === 'create_transfer') {
+      return {
+        transfer: await this.transfers.create(userId, payload as CreateTransferInput, tx),
+      };
+    }
+    if (action === 'create_goal_contribution') {
+      const { goalId, ...input } = payload as GoalContributionProposalPayload;
+      const result = await this.savingsGoals.createContribution(userId, goalId, input, tx);
+      return { contribution: result.contribution };
+    }
+    if (action === 'create_refund') {
+      const { transactionId, ...input } = payload as RefundProposalPayload;
+      const result = await this.transactions.createRefund(userId, transactionId, input, tx);
+      return { refund: { id: result.refund.id } };
     }
     return {
       transaction: (await this.transactions.create(

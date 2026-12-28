@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -48,11 +49,11 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
   return (
     <section aria-labelledby={headingId} className="rounded-card border border-border bg-card p-4">
       <h2 id={headingId} className="font-display text-[15px] font-bold text-navy-950">
-        Lịch sử bản nháp sự kiện
+        {tr('Lịch sử bản nháp sự kiện')}
       </h2>
       <div className="mt-2 space-y-1">
         <Label htmlFor={filterId} className="text-[11.5px] text-text-secondary">
-          Lọc theo trạng thái
+          {tr('Lọc theo trạng thái')}
         </Label>
         <Select
           id={filterId}
@@ -62,7 +63,7 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
             setPage(1);
           }}
         >
-          <option value="">Tất cả</option>
+          <option value="">{tr('Tất cả')}</option>
           {AGENT_EVENT_DRAFT_STATUSES.map((value) => (
             <option key={value} value={value}>
               {EVENT_DRAFT_STATUS_LABELS[value]}
@@ -72,24 +73,24 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
       </div>
 
       {query.isPending ? (
-        <p className="mt-3 text-[12px] text-text-secondary">Đang tải lịch sử…</p>
+        <p className="mt-3 text-[12px] text-text-secondary">{tr('Đang tải lịch sử…')}</p>
       ) : query.isError ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong px-3 py-2.5">
           <p className="text-[12px] text-text-secondary">
-            {getApiErrorMessage(query.error, 'Không thể tải lịch sử bản nháp.')}
+            {getApiErrorMessage(query.error, tr('Không thể tải lịch sử bản nháp.'))}
           </p>
           <Button type="button" size="sm" variant="secondary" onClick={() => void query.refetch()}>
-            Thử lại
+            {tr('Thử lại')}
           </Button>
         </div>
       ) : items.length === 0 ? (
         <p className="mt-3 text-[12px] leading-5 text-text-secondary">
-          Chưa có bản nháp sự kiện nào. Hãy mô tả sự kiện ở khung bên cạnh.
+          {tr('Chưa có bản nháp sự kiện nào. Hãy mô tả sự kiện ở khung bên cạnh.')}
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-border">
           {items.map((item) => {
-            const label = item.title || 'Chưa có tiêu đề';
+            const label = item.title || tr('Chưa có tiêu đề');
             return (
               <li
                 key={item.id}
@@ -120,19 +121,19 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
                     size="sm"
                     variant="secondary"
                     className="mt-2"
-                    aria-label={`Mở bản nháp ${label}`}
+                    aria-label={tr('Mở bản nháp {0}', label)}
                     onClick={() => onOpen(item)}
                   >
-                    Mở bản nháp
+                    {tr('Mở bản nháp')}
                   </Button>
                 ) : null}
                 {item.status === 'CONFIRMED' && item.createdEventId ? (
                   <Link
                     to={`/events/${item.createdEventId}`}
-                    aria-label={`Xem sự kiện ${label}`}
+                    aria-label={tr('Xem sự kiện {0}', label)}
                     className="inline-flex min-h-11 items-center text-[12.5px] font-semibold text-primary hover:underline lg:min-h-10"
                   >
-                    Xem sự kiện
+                    {tr('Xem sự kiện')}
                   </Link>
                 ) : null}
               </li>
@@ -150,10 +151,10 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
             disabled={page <= 1}
             onClick={() => setPage((current) => current - 1)}
           >
-            Trang trước
+            {tr('Trang trước')}
           </Button>
           <span className="text-[11.5px] text-text-secondary">
-            Trang {page}/{totalPages}
+            {tr('Trang {0}/{1}', page, totalPages)}
           </span>
           <Button
             type="button"
@@ -162,7 +163,7 @@ export function EventDraftHistory({ activeId, onOpen }: EventDraftHistoryProps) 
             disabled={page >= totalPages}
             onClick={() => setPage((current) => current + 1)}
           >
-            Trang sau
+            {tr('Trang sau')}
           </Button>
         </div>
       ) : null}

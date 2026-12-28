@@ -771,9 +771,6 @@ describe('runAgentLoop (tool calling)', () => {
   it.each([
     ['Xóa giao dịch 45k hôm qua', 'Giao dịch'],
     ['Sửa khoản phở hôm qua thành 50k', 'Giao dịch'],
-    ['Chuyển 2 triệu từ Vietcombank sang MoMo', 'Tài khoản / Giao dịch'],
-    ['Nạp 1 triệu vào quỹ du lịch', 'Mục tiêu'],
-    ['Hoàn tiền 200k từ Shopee', 'Giao dịch'],
   ] as const)(
     'short-circuits unsupported write "%s" before any LLM call or proposal',
     async (phrase, page) => {

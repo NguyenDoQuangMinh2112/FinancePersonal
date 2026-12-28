@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -35,10 +36,10 @@ function SkeletonFrame({ children, variant, greeting = false }: SkeletonFramePro
       className="app-canvas min-h-screen"
       role="status"
       aria-live="polite"
-      aria-label="Đang tải trang"
+      aria-label={tr('Đang tải trang')}
       data-skeleton={variant}
     >
-      <span className="sr-only">Đang tải trang…</span>
+      <span className="sr-only">{tr('Đang tải trang…')}</span>
       <div className="flex min-h-screen w-full" aria-hidden="true">
         <SkeletonSidebar />
         <div className="min-w-0 flex-1">
@@ -386,10 +387,10 @@ export function AuthPageSkeleton() {
       className="app-canvas flex min-h-screen flex-col lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]"
       role="status"
       aria-live="polite"
-      aria-label="Đang tải trang"
+      aria-label={tr('Đang tải trang')}
       data-skeleton="auth"
     >
-      <span className="sr-only">Đang tải trang…</span>
+      <span className="sr-only">{tr('Đang tải trang…')}</span>
       <div
         className="sidebar-surface hidden flex-col justify-between p-10 text-sidebar-strong lg:flex"
         aria-hidden="true"
@@ -498,10 +499,10 @@ export function AssistantPanelSkeleton() {
       className="flex h-full flex-col bg-card"
       role="status"
       aria-live="polite"
-      aria-label="Đang tải trợ lý"
+      aria-label={tr('Đang tải trợ lý')}
       data-skeleton="assistant-panel"
     >
-      <span className="sr-only">Đang tải trợ lý…</span>
+      <span className="sr-only">{tr('Đang tải trợ lý…')}</span>
       <div
         className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5"
         aria-hidden="true"
@@ -544,7 +545,7 @@ export function AssistantPanelSkeleton() {
 }
 
 /** Fixed-position fallback while a lazy dialog module is fetched. */
-export function DialogSkeleton({ label = 'Đang tải biểu mẫu' }: { label?: string }) {
+export function DialogSkeleton({ label = tr('Đang tải biểu mẫu') }: { label?: string }) {
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
@@ -600,10 +601,10 @@ export function FinanceChartSkeleton() {
       className="mt-1 flex h-[250px] w-full flex-col justify-end sm:h-[268px] xl:h-[282px]"
       role="status"
       aria-live="polite"
-      aria-label="Đang tải biểu đồ tài chính"
+      aria-label={tr('Đang tải biểu đồ tài chính')}
       data-skeleton="chart"
     >
-      <span className="sr-only">Đang tải biểu đồ tài chính…</span>
+      <span className="sr-only">{tr('Đang tải biểu đồ tài chính…')}</span>
       <div className="flex flex-1 items-end gap-2 px-6 pb-7" aria-hidden="true">
         {heights.map((height, index) => (
           <Skeleton

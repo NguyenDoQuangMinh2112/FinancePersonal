@@ -2,7 +2,10 @@ import type {
   AccountMatchWarning,
   CreateEventProposalPayload,
   CreateTransactionInput,
+  CreateTransferInput,
+  GoalContributionProposalPayload,
   MiloMood,
+  RefundProposalPayload,
   SaveMemoryInput,
   UiPayload,
 } from '@finmate/contracts';
@@ -39,8 +42,35 @@ export interface MemoryProposalDraft {
   payload: SaveMemoryInput;
 }
 
+/** A PENDING wallet-to-wallet transfer draft (L2 `propose_transfer`). */
+export interface TransferProposalDraft {
+  actionType: 'create_transfer';
+  summaryVi: string;
+  payload: CreateTransferInput;
+}
+
+/** A PENDING savings fund contribution or withdrawal (L2 `propose_goal_contribution`). */
+export interface GoalContributionProposalDraft {
+  actionType: 'create_goal_contribution';
+  summaryVi: string;
+  payload: GoalContributionProposalPayload;
+}
+
+/** A PENDING refund of an existing expense (L2 `propose_refund`). */
+export interface RefundProposalDraft {
+  actionType: 'create_refund';
+  summaryVi: string;
+  payload: RefundProposalPayload;
+}
+
 /** A PENDING proposal draft an L2 tool hands to the orchestrator to persist. */
-export type ToolProposalDraft = TransactionProposalDraft | EventProposalDraft | MemoryProposalDraft;
+export type ToolProposalDraft =
+  | TransactionProposalDraft
+  | EventProposalDraft
+  | MemoryProposalDraft
+  | TransferProposalDraft
+  | GoalContributionProposalDraft
+  | RefundProposalDraft;
 
 export interface ToolResult {
   /** JSON string fed back to the LLM as `<user_data>` tool data. */

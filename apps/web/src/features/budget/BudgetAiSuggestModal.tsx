@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import type { AiBudgetSuggestResponse } from '@finmate/contracts';
@@ -68,7 +69,7 @@ export function BudgetAiSuggestModal({
       setSummary(result.summary);
       setMood(result.miloMood);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Milo chưa gợi ý được ngân sách lúc này.'));
+      setError(getApiErrorMessage(err, tr('Milo chưa gợi ý được ngân sách lúc này.')));
     } finally {
       setLoading(false);
     }
@@ -96,15 +97,17 @@ export function BudgetAiSuggestModal({
   if (!open) return null;
 
   return (
-    <Modal title="Milo gợi ý ngân sách" onClose={close}>
+    <Modal title={tr('Milo gợi ý ngân sách')} onClose={close}>
       <div className="space-y-3">
         <p className="text-[12.5px] leading-5 text-text-secondary">
-          Milo tính mức chi trung bình 3 tháng trọn vẹn gần nhất cho từng danh mục rồi làm tròn.
-          Tháng chưa hết không được tính. Bạn có thể sửa từng con số hoặc bỏ chọn danh mục trước khi
-          bấm Áp dụng.
+          {tr(
+            'Milo tính mức chi trung bình 3 tháng trọn vẹn gần nhất cho từng danh mục rồi làm tròn. Tháng chưa hết không được tính. Bạn có thể sửa từng con số hoặc bỏ chọn danh mục trước khi bấm Áp dụng.',
+          )}
         </p>
 
-        {loading ? <MiloLoader variant="chat" message="Milo đang tính gợi ý ngân sách..." /> : null}
+        {loading ? (
+          <MiloLoader variant="chat" message={tr('Milo đang tính gợi ý ngân sách...')} />
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-[12px] text-danger-text">
@@ -114,8 +117,9 @@ export function BudgetAiSuggestModal({
 
         {rows && rows.length === 0 && !loading ? (
           <p className="text-[12.5px] text-text-secondary">
-            Chưa có dữ liệu chi tiêu trong 3 tháng trọn vẹn gần nhất để gợi ý ngân sách. Tháng này
-            chưa hết nên chưa được tính.
+            {tr(
+              'Chưa có dữ liệu chi tiêu trong 3 tháng trọn vẹn gần nhất để gợi ý ngân sách. Tháng này chưa hết nên chưa được tính.',
+            )}
           </p>
         ) : null}
 
@@ -131,7 +135,7 @@ export function BudgetAiSuggestModal({
                   <label className="flex min-h-11 items-center gap-2 lg:min-h-8">
                     <input
                       type="checkbox"
-                      aria-label={`Chọn ${row.categoryName}`}
+                      aria-label={tr('Chọn {0}', row.categoryName)}
                       checked={row.checked}
                       onChange={(event) =>
                         setRows((current) =>
@@ -152,7 +156,7 @@ export function BudgetAiSuggestModal({
                     </span>
                   </label>
                   <MoneyInput
-                    aria-label={`Hạn mức ${row.categoryName}`}
+                    aria-label={tr('Hạn mức {0}', row.categoryName)}
                     value={row.amountDigits}
                     onValueChange={(digits) =>
                       setRows((current) =>
@@ -174,7 +178,7 @@ export function BudgetAiSuggestModal({
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
           <Button type="button" variant="outline" onClick={close} disabled={loading}>
-            Đóng
+            {tr('Đóng')}
           </Button>
           {rows && rows.length > 0 ? (
             <Button
@@ -182,12 +186,12 @@ export function BudgetAiSuggestModal({
               onClick={apply}
               disabled={!rows.some((row) => row.checked && row.amountDigits.trim() !== '')}
             >
-              Áp dụng
+              {tr('Áp dụng')}
             </Button>
           ) : (
             <Button type="button" onClick={() => void run()} disabled={loading}>
               <MessageCircle className="size-4" aria-hidden="true" />
-              {loading ? 'Đang tính...' : 'Milo gợi ý ngân sách'}
+              {loading ? tr('Đang tính...') : tr('Milo gợi ý ngân sách')}
             </Button>
           )}
         </div>

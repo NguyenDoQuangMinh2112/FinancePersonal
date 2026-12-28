@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, ImageIcon, LoaderCircle, Trash2, Upload } from 'lucide-react';
@@ -58,11 +59,11 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
     if (!file) return;
     // Mirrors the server checks to skip a pointless upload; the server stays authoritative.
     if (!(ATTACHMENT_MIME_TYPES as readonly string[]).includes(file.type)) {
-      setError('Chỉ hỗ trợ tệp JPEG, PNG, WebP hoặc PDF.');
+      setError(tr('Chỉ hỗ trợ tệp JPEG, PNG, WebP hoặc PDF.'));
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      setError(`Tệp vượt quá giới hạn ${MAX_SIZE_LABEL}. Hãy chọn tệp nhỏ hơn.`);
+      setError(tr('Tệp vượt quá giới hạn {0}. Hãy chọn tệp nhỏ hơn.', MAX_SIZE_LABEL));
       return;
     }
     const form = new FormData();
@@ -74,9 +75,9 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
     try {
       await apiRequest<AttachmentDto>('/attachments', { method: 'POST', body: form });
       await queryClient.invalidateQueries({ queryKey });
-      onNotify('Đã tải tệp lên.');
+      onNotify(tr('Đã tải tệp lên.'));
     } catch (uploadError) {
-      setError(getApiErrorMessage(uploadError, 'Không thể tải tệp lên. Vui lòng thử lại.'));
+      setError(getApiErrorMessage(uploadError, tr('Không thể tải tệp lên. Vui lòng thử lại.')));
     } finally {
       setUploading(false);
     }
@@ -99,7 +100,7 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
       // Revoking in the same tick can cancel the download in some browsers.
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (downloadError) {
-      setError(getApiErrorMessage(downloadError, 'Không thể tải tệp xuống. Vui lòng thử lại.'));
+      setError(getApiErrorMessage(downloadError, tr('Không thể tải tệp xuống. Vui lòng thử lại.')));
     } finally {
       setBusyId(null);
     }
@@ -111,9 +112,9 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
     try {
       await apiRequest(`/attachments/${attachment.id}`, { method: 'DELETE' });
       await queryClient.invalidateQueries({ queryKey });
-      onNotify('Đã xoá tệp đính kèm.');
+      onNotify(tr('Đã xoá tệp đính kèm.'));
     } catch (deleteError) {
-      setError(getApiErrorMessage(deleteError, 'Không thể xoá tệp. Vui lòng thử lại.'));
+      setError(getApiErrorMessage(deleteError, tr('Không thể xoá tệp. Vui lòng thử lại.')));
     } finally {
       setBusyId(null);
       setPendingDelete(null);
@@ -127,7 +128,7 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id={headingId} className="font-display text-[16px] font-bold text-navy-950">
-          Tệp đính kèm
+          {tr('Tệp đính kèm')}
         </h2>
         <Button
           type="button"
@@ -142,20 +143,25 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
           ) : (
             <Upload className="size-4" aria-hidden="true" />
           )}
-          {uploading ? 'Đang tải lên…' : 'Thêm tệp'}
+          {uploading ? tr('Đang tải lên…') : tr('Thêm tệp')}
         </Button>
         <input
           ref={inputRef}
           type="file"
           hidden
           accept={ATTACHMENT_MIME_TYPES.join(',')}
-          aria-label="Chọn tệp đính kèm"
+          aria-label={tr('Chọn tệp đính kèm')}
           onChange={(event) => void handleFile(event)}
         />
       </div>
       <p id={hintId} className="mt-2 text-[11.5px] text-text-secondary">
-        {`JPEG, PNG, WebP hoặc PDF · tối đa ${MAX_SIZE_LABEL} mỗi tệp · ${items.length}/${MAX_ATTACHMENTS_PER_OWNER} tệp`}
-        {full ? '. Đã đủ số tệp, hãy xoá bớt một tệp để thêm tệp mới.' : ''}
+        {tr(
+          'JPEG, PNG, WebP hoặc PDF · tối đa {0} mỗi tệp · {1}/{2} tệp',
+          MAX_SIZE_LABEL,
+          items.length,
+          MAX_ATTACHMENTS_PER_OWNER,
+        )}
+        {full ? tr('. Đã đủ số tệp, hãy xoá bớt một tệp để thêm tệp mới.') : ''}
       </p>
 
       {error ? (
@@ -165,21 +171,21 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
       ) : null}
 
       {query.isPending ? (
-        <p className="mt-3 text-[12.5px] text-text-secondary">Đang tải tệp đính kèm…</p>
+        <p className="mt-3 text-[12.5px] text-text-secondary">{tr('Đang tải tệp đính kèm…')}</p>
       ) : query.isError ? (
         <AlertBanner tone="danger" className="mt-3">
-          {getApiErrorMessage(query.error, 'Không thể tải danh sách tệp đính kèm.')}{' '}
+          {getApiErrorMessage(query.error, tr('Không thể tải danh sách tệp đính kèm.'))}{' '}
           <button
             type="button"
             className="min-h-11 font-semibold underline lg:min-h-10"
             onClick={() => void query.refetch()}
           >
-            Thử lại
+            {tr('Thử lại')}
           </button>
         </AlertBanner>
       ) : items.length === 0 ? (
         <p className="mt-3 border-t border-border pt-3 text-[12.5px] leading-5 text-text-secondary">
-          Chưa có tệp nào. Bạn có thể đính kèm hoá đơn, biên lai hoặc ảnh chụp.
+          {tr('Chưa có tệp nào. Bạn có thể đính kèm hoá đơn, biên lai hoặc ảnh chụp.')}
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-border border-t border-border">
@@ -204,7 +210,7 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Tải xuống ${item.originalName}`}
+                aria-label={tr('Tải xuống {0}', item.originalName)}
                 disabled={busyId === item.id}
                 onClick={() => void handleDownload(item)}
               >
@@ -215,7 +221,7 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
                 variant="ghost"
                 size="icon"
                 className="text-danger-text hover:bg-danger-bg"
-                aria-label={`Xoá ${item.originalName}`}
+                aria-label={tr('Xoá {0}', item.originalName)}
                 disabled={busyId === item.id}
                 onClick={() => setPendingDelete(item)}
               >
@@ -228,10 +234,10 @@ export function AttachmentsSection({ ownerType, ownerId, onNotify }: Attachments
 
       {pendingDelete ? (
         <ConfirmDialog
-          title="Xoá tệp đính kèm?"
-          description={`Tệp “${pendingDelete.originalName}” sẽ bị xoá khỏi mục này.`}
-          confirmLabel="Xoá tệp"
-          cancelLabel="Giữ lại"
+          title={tr('Xoá tệp đính kèm?')}
+          description={tr('Tệp “{0}” sẽ bị xoá khỏi mục này.', pendingDelete.originalName)}
+          confirmLabel={tr('Xoá tệp')}
+          cancelLabel={tr('Giữ lại')}
           pending={busyId === pendingDelete.id}
           onConfirm={() => void handleDelete(pendingDelete)}
           onCancel={() => setPendingDelete(null)}

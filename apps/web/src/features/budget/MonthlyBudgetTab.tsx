@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
@@ -60,8 +61,8 @@ function isOverspent(remaining: string): boolean {
 function remainingLabel(remaining: string): string {
   const value = remaining.trim();
   return isOverspent(value)
-    ? `Vượt ${formatMoneyDisplay(value.slice(1))}`
-    : `Còn ${formatMoneyDisplay(value)}`;
+    ? tr('Vượt {0}', formatMoneyDisplay(value.slice(1)))
+    : tr('Còn {0}', formatMoneyDisplay(value));
 }
 
 function StatusBadge({ status }: { status: BudgetStatus }) {
@@ -112,7 +113,7 @@ function FigureLabel({ label, info }: { label: string; info?: string }) {
       {label}
       {/* -my-1: the 24px button must not make this label taller than its neighbours. */}
       {info ? (
-        <InfoTooltip label={`Giải thích: ${label}`} className="-my-1">
+        <InfoTooltip label={tr('Giải thích: {0}', label)} className="-my-1">
           {info}
         </InfoTooltip>
       ) : null}
@@ -153,7 +154,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
     onSuccess: async (_budget, { target }) => {
       await invalidateBudgetConsumers();
       setForm(null);
-      notify(target.budgetId ? 'Đã cập nhật ngân sách tháng.' : 'Đã tạo ngân sách tháng.');
+      notify(target.budgetId ? tr('Đã cập nhật ngân sách tháng.') : tr('Đã tạo ngân sách tháng.'));
     },
     onError: (error, { target }) => {
       // Another tab created this month's budget: refresh so closing the dialog reveals it.
@@ -169,7 +170,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
     onSuccess: async () => {
       await invalidateBudgetConsumers();
       setConfirmingDelete(false);
-      notify('Đã xóa ngân sách tháng.');
+      notify(tr('Đã xóa ngân sách tháng.'));
     },
   });
 
@@ -219,7 +220,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
         <BudgetPeriodPicker year={year} month={month} onChange={changePeriod} />
         <Button type="button" variant="outline" onClick={() => setAiSuggestOpen(true)}>
           <MessageCircle className="size-4" aria-hidden="true" />
-          Milo gợi ý ngân sách
+          {tr('Milo gợi ý ngân sách')}
         </Button>
       </div>
 
@@ -228,7 +229,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
           loading={isLoading}
           error={loadError}
           onRetry={retry}
-          label="Đang tải ngân sách tháng…"
+          label={tr('Đang tải ngân sách tháng…')}
         />
       ) : !budget ? (
         <section
@@ -239,13 +240,13 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
             id="monthly-budget-empty-heading"
             className="font-display text-[19px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
-            Chưa có ngân sách tháng {periodLabel}
+            {tr('Chưa có ngân sách tháng {0}', periodLabel)}
           </h2>
           <p className="mx-auto mt-1 max-w-md text-[13px] leading-5 text-text-secondary">
-            Ngân sách là kế hoạch. Nó không làm thay đổi số dư.
+            {tr('Ngân sách là kế hoạch. Nó không làm thay đổi số dư.')}
           </p>
           <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-            Đặt số tiền dự kiến cho từng danh mục chi tiêu để so sánh thực tế với kế hoạch.
+            {tr('Đặt số tiền dự kiến cho từng danh mục chi tiêu để so sánh thực tế với kế hoạch.')}
           </p>
           <Button
             type="button"
@@ -253,14 +254,14 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
             onClick={() => openForm({ budgetId: null, year, month, notes: null, items: [] })}
           >
             <Plus className="size-4" aria-hidden="true" />
-            Tạo ngân sách
+            {tr('Tạo ngân sách')}
           </Button>
         </section>
       ) : (
         <>
           {summary ? (
             <section
-              aria-label={`Tổng quan ngân sách tháng ${periodLabel}`}
+              aria-label={tr('Tổng quan ngân sách tháng {0}', periodLabel)}
               className="rounded-card border border-border bg-card"
             >
               <div className="grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:divide-x md:divide-border">
@@ -268,8 +269,10 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   <div>
                     <div className="flex items-center justify-between gap-3 xl:justify-start">
                       <FigureLabel
-                        label="Còn lại"
-                        info="Đã lên kế hoạch − Thực tế. Số âm nghĩa là bạn đã chi vượt kế hoạch."
+                        label={tr('Còn lại')}
+                        info={tr(
+                          'Đã lên kế hoạch − Thực tế. Số âm nghĩa là bạn đã chi vượt kế hoạch.',
+                        )}
                       />
                       <StatusBadge status={summary.status} />
                     </div>
@@ -285,8 +288,10 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   <div className="mt-2 xl:mt-0">
                     <div className="flex items-center justify-between gap-3">
                       <FigureLabel
-                        label="Tỷ lệ sử dụng"
-                        info="Thực tế ÷ Đã lên kế hoạch × 100. Dưới 80%: Ổn · từ 80% đến 100%: Gần giới hạn · trên 100%: Vượt."
+                        label={tr('Tỷ lệ sử dụng')}
+                        info={tr(
+                          'Thực tế ÷ Đã lên kế hoạch × 100. Dưới 80%: Ổn · từ 80% đến 100%: Gần giới hạn · trên 100%: Vượt.',
+                        )}
                       />
                       <p className="text-[13px] font-semibold text-navy-950 tabular-nums">
                         {formatPercentDisplay(summary.utilizationPercent)}
@@ -295,26 +300,30 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                     <UsageBar
                       percent={summary.utilizationPercent}
                       status={summary.status}
-                      label="Tỷ lệ sử dụng ngân sách tháng"
+                      label={tr('Tỷ lệ sử dụng ngân sách tháng')}
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 divide-x divide-border border-t border-border md:border-t-0">
                   <div className="px-4 py-3 sm:px-5 md:py-4">
-                    <FigureLabel label="Đã lên kế hoạch" />
+                    <FigureLabel label={tr('Đã lên kế hoạch')} />
                     <p className="mt-1 font-display text-[17px] font-bold leading-6 text-navy-950 tabular-nums">
                       {formatMoneyDisplay(summary.planned)}
                     </p>
                   </div>
                   <div className="px-4 py-3 sm:px-5 md:py-4">
                     <FigureLabel
-                      label="Thực tế"
-                      info="Tổng khoản chi trong tháng ở các danh mục có trong ngân sách, đã trừ tiền được hoàn lại."
+                      label={tr('Thực tế')}
+                      info={tr(
+                        'Tổng khoản chi trong tháng ở các danh mục có trong ngân sách, đã trừ tiền được hoàn lại.',
+                      )}
                     />
                     <p className="mt-1 font-display text-[17px] font-bold leading-6 text-navy-950 tabular-nums">
                       {formatMoneyDisplay(summary.actual)}
                     </p>
-                    <p className="text-[11.5px] leading-4 text-text-secondary">Đã trừ hoàn tiền</p>
+                    <p className="text-[11.5px] leading-4 text-text-secondary">
+                      {tr('Đã trừ hoàn tiền')}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -322,18 +331,19 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                 {hasUnbudgeted ? (
                   <>
                     <span>
-                      Chi tiêu chưa có trong ngân sách tháng này:{' '}
+                      {tr('Chi tiêu chưa có trong ngân sách tháng này: ')}
                       <span className="font-semibold tabular-nums text-navy-950">
                         {formatMoneyDisplay(summary.unbudgetedNetExpenses)}
                       </span>
                     </span>
-                    <InfoTooltip label="Giải thích: Chi tiêu chưa có trong ngân sách">
-                      Tiền đã chi trong tháng ở những danh mục chưa có trong ngân sách này (đã trừ
-                      hoàn tiền). Thêm danh mục đó vào ngân sách nếu muốn theo dõi.
+                    <InfoTooltip label={tr('Giải thích: Chi tiêu chưa có trong ngân sách')}>
+                      {tr(
+                        'Tiền đã chi trong tháng ở những danh mục chưa có trong ngân sách này (đã trừ hoàn tiền). Thêm danh mục đó vào ngân sách nếu muốn theo dõi.',
+                      )}
                     </InfoTooltip>
                   </>
                 ) : (
-                  'Tất cả chi tiêu đã được lập ngân sách.'
+                  tr('Tất cả chi tiêu đã được lập ngân sách.')
                 )}
               </p>
             </section>
@@ -348,7 +358,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                 id="monthly-budget-heading"
                 className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
               >
-                Ngân sách tháng {periodLabel}
+                {tr('Ngân sách tháng {0}', periodLabel)}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -367,7 +377,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   }
                 >
                   <Pencil className="size-4" aria-hidden="true" />
-                  <span className="max-sm:sr-only">Sửa</span>
+                  <span className="max-sm:sr-only">{tr('Sửa')}</span>
                 </Button>
                 <Button
                   type="button"
@@ -380,7 +390,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   }}
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
-                  <span className="max-sm:sr-only">Xóa</span>
+                  <span className="max-sm:sr-only">{tr('Xóa')}</span>
                 </Button>
               </div>
             </div>
@@ -438,7 +448,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
                   <UsageBar
                     percent={item.utilizationPercent}
                     status={item.status}
-                    label={`Tỷ lệ sử dụng ${item.category.name}`}
+                    label={tr('Tỷ lệ sử dụng {0}', item.category.name)}
                   />
                 </li>
               ))}
@@ -477,7 +487,10 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
           submitting={saveMutation.isPending}
           serverError={
             saveMutation.error
-              ? getApiErrorMessage(saveMutation.error, 'Không thể lưu ngân sách. Vui lòng thử lại.')
+              ? getApiErrorMessage(
+                  saveMutation.error,
+                  tr('Không thể lưu ngân sách. Vui lòng thử lại.'),
+                )
               : null
           }
           onClose={() => {
@@ -489,17 +502,18 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
       ) : null}
 
       {confirmingDelete && budget ? (
-        <Modal title={`Xóa ngân sách tháng ${periodLabel}?`} onClose={closeDelete}>
+        <Modal title={tr('Xóa ngân sách tháng {0}?', periodLabel)} onClose={closeDelete}>
           <p className="text-sm leading-6 text-text-secondary">
-            Chỉ kế hoạch ngân sách của tháng này bị xóa. Các giao dịch thực tế và số dư tài khoản
-            không bị ảnh hưởng.
+            {tr(
+              'Chỉ kế hoạch ngân sách của tháng này bị xóa. Các giao dịch thực tế và số dư tài khoản không bị ảnh hưởng.',
+            )}
           </p>
           {deleteMutation.error ? (
             <div className="mt-3">
               <AlertBanner tone="danger" role="alert">
                 {getApiErrorMessage(
                   deleteMutation.error,
-                  'Không thể xóa ngân sách. Vui lòng thử lại.',
+                  tr('Không thể xóa ngân sách. Vui lòng thử lại.'),
                 )}
               </AlertBanner>
             </div>
@@ -511,7 +525,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
               onClick={closeDelete}
               disabled={deleteMutation.isPending}
             >
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button
               type="button"
@@ -524,7 +538,7 @@ export function MonthlyBudgetTab({ notify }: { notify: (message: string) => void
               ) : (
                 <Trash2 className="size-4" aria-hidden="true" />
               )}
-              Xóa ngân sách
+              {tr('Xóa ngân sách')}
             </Button>
           </div>
         </Modal>

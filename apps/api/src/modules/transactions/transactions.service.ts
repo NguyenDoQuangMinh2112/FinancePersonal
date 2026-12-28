@@ -624,8 +624,9 @@ export class TransactionsService {
     userId: string,
     originalId: string,
     input: CreateRefundInput,
+    outer?: Prisma.TransactionClient,
   ): Promise<RefundCreateResponse> {
-    const result: RefundCreateResponse = await this.prisma.$transaction(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient): Promise<RefundCreateResponse> => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM transactions
         WHERE id = ${originalId}::uuid AND user_id = ${userId}::uuid AND deleted_at IS NULL
@@ -728,7 +729,10 @@ export class TransactionsService {
           remainingRefundable: centsToMoney(originalCents - newRefundedCents),
         },
       };
-    });
+    };
+    // A caller-owned transaction leaves the post-commit budget check to its owner.
+    if (outer) return execute(outer);
+    const result = await this.prisma.$transaction(execute);
     await this.notifications?.evaluateBudgetsForTransactionDate(
       userId,
       dateOnlyToUtc(input.transactionDate),

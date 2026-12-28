@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE, type ShoppingItemDto } from '@finmate/contracts';
@@ -334,7 +335,7 @@ export function useShopping(): UseShoppingResult {
   const isLoading = !hasData && query.isLoading;
   const loadError =
     !hasData && query.isError
-      ? getApiErrorMessage(query.error, 'Không thể tải kế hoạch mua sắm. Vui lòng thử lại.')
+      ? getApiErrorMessage(query.error, tr('Không thể tải kế hoạch mua sắm. Vui lòng thử lại.'))
       : null;
 
   return {

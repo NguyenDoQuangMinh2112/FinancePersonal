@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import type { AgentEventDraftDto } from '@finmate/contracts';
 import { EventDraftPanel } from '@/features/assistant/components/EventDraftPanel';
@@ -17,8 +18,8 @@ export function EventDraftDialog({ onClose, onConfirmed }: EventDraftDialogProps
 
   return (
     <Modal
-      title="Tạo sự kiện bằng trợ lý"
-      description="Sự kiện chỉ được tạo khi bạn bấm xác nhận bản nháp."
+      title={tr('Tạo sự kiện bằng trợ lý')}
+      description={tr('Sự kiện chỉ được tạo khi bạn bấm xác nhận bản nháp.')}
       onClose={onClose}
       size="lg"
     >

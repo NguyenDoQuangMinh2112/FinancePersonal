@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { formatMillions, formatVnd } from '../format';
 import type { CategoryBreakdown, CategoryColorKey } from '../types';
@@ -18,19 +19,19 @@ export function CategorySpendCard({ categories }: { categories: CategoryBreakdow
 
   return (
     <DashboardCard
-      title="Chi tiêu theo danh mục"
-      action={<CardLink to="/reports?tab=monthly">Xem báo cáo</CardLink>}
+      title={tr('Chi tiêu theo danh mục')}
+      action={<CardLink to="/reports?tab=monthly">{tr('Xem báo cáo')}</CardLink>}
     >
       {categories.items.length === 0 ? (
         <div className="mt-3 flex-1 space-y-1">
           <p className="text-[12.5px] leading-5 text-text-secondary">
-            Chưa có khoản chi nào trong tháng này.
+            {tr('Chưa có khoản chi nào trong tháng này.')}
           </p>
           <p className="text-[12px] leading-[18px] text-text-secondary">
-            Khi bạn ghi khoản chi, biểu đồ sẽ cho thấy tiền đi vào danh mục nào nhiều nhất.
+            {tr('Khi bạn ghi khoản chi, biểu đồ sẽ cho thấy tiền đi vào danh mục nào nhiều nhất.')}
           </p>
           <div className="-ml-2">
-            <CardLink to="/transactions?new=1">Ghi giao dịch</CardLink>
+            <CardLink to="/transactions?new=1">{tr('Ghi giao dịch')}</CardLink>
           </div>
         </div>
       ) : (
@@ -43,7 +44,7 @@ export function CategorySpendCard({ categories }: { categories: CategoryBreakdow
           </p>
           <div
             role="img"
-            aria-label={`Biểu đồ chi tiêu theo danh mục: ${summary}`}
+            aria-label={tr('Biểu đồ chi tiêu theo danh mục: {0}', summary)}
             className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full"
           >
             {categories.items.map((item) => (

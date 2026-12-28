@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   AccountDto,
   AccountType,
@@ -97,14 +98,19 @@ export function createGoalsFakeApi() {
 
   const accounts: FakeAccount[] = [
     { id: 'acc-bank', name: 'Vietcombank', type: 'BANK', balance: 80_000_000 },
-    { id: 'acc-cash', name: 'Tiền mặt', type: 'CASH', balance: 5_000_000 },
-    { id: 'acc-emergency', name: 'Tiết kiệm - Quỹ khẩn cấp', type: 'SAVINGS', balance: 30_000_000 },
+    { id: 'acc-cash', name: tr('Tiền mặt'), type: 'CASH', balance: 5_000_000 },
+    {
+      id: 'acc-emergency',
+      name: tr('Tiết kiệm - Quỹ khẩn cấp'),
+      type: 'SAVINGS',
+      balance: 30_000_000,
+    },
   ];
   const annualGoals: FakeAnnualGoal[] = [
     {
       id: 'ag-savings',
       planYear: 2027,
-      title: 'Tiết kiệm 120.000.000đ',
+      title: tr('Tiết kiệm 120.000.000đ'),
       description: null,
       category: 'SAVINGS',
       metric: 'AMOUNT',
@@ -118,7 +124,7 @@ export function createGoalsFakeApi() {
     {
       id: 'ag-travel',
       planYear: 2027,
-      title: 'Đi du lịch 3 lần',
+      title: tr('Đi du lịch 3 lần'),
       description: null,
       category: 'TRAVEL',
       metric: 'COUNT',
@@ -133,7 +139,7 @@ export function createGoalsFakeApi() {
   const savingsGoals: FakeSavingsGoal[] = [
     {
       id: 'sg-emergency',
-      name: 'Quỹ khẩn cấp',
+      name: tr('Quỹ khẩn cấp'),
       type: 'EMERGENCY',
       targetAmount: 60_000_000,
       startDate: '2026-01-01',
@@ -151,7 +157,7 @@ export function createGoalsFakeApi() {
       direction: 'CONTRIBUTE',
       amount: 30_000_000,
       contributionDate: '2026-06-01',
-      note: 'Trích lương',
+      note: tr('Trích lương'),
       externalAccountId: 'acc-bank',
     },
   ];

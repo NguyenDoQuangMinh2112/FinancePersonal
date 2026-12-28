@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   ExternalNotificationType,
   NotificationChannel,
@@ -23,19 +24,19 @@ export const PREFERENCE_CHANNEL: Record<NotificationPreferenceChannel, Notificat
 };
 
 export const EXTERNAL_TYPE_LABELS: Record<ExternalNotificationType, string> = {
-  EVENT_REMINDER: 'Sự kiện sắp tới',
-  BUDGET_THRESHOLD: 'Ngân sách',
-  SHOPPING_DUE: 'Mua sắm đến hạn',
-  GOAL_DEADLINE: 'Mục tiêu đến hạn',
+  EVENT_REMINDER: tr('Sự kiện sắp tới'),
+  BUDGET_THRESHOLD: tr('Ngân sách'),
+  SHOPPING_DUE: tr('Mua sắm đến hạn'),
+  GOAL_DEADLINE: tr('Mục tiêu đến hạn'),
 };
 
 export const DELIVERY_STATUS_LABELS: Record<NotificationDeliveryStatus, string> = {
-  SENT: 'Đã gửi',
-  PENDING: 'Đang chờ',
-  FAILED: 'Thất bại',
-  SKIPPED: 'Đã bỏ qua',
-  SUPPRESSED_QUIET_HOURS: 'Tạm ẩn theo giờ yên tĩnh',
-  SUPERSEDED: 'Đã thay thế',
+  SENT: tr('Đã gửi'),
+  PENDING: tr('Đang chờ'),
+  FAILED: tr('Thất bại'),
+  SKIPPED: tr('Đã bỏ qua'),
+  SUPPRESSED_QUIET_HOURS: tr('Tạm ẩn theo giờ yên tĩnh'),
+  SUPERSEDED: tr('Đã thay thế'),
 };
 
 export const DELIVERY_STATUS_TONES: Record<NotificationDeliveryStatus, string> = {
@@ -48,19 +49,19 @@ export const DELIVERY_STATUS_TONES: Record<NotificationDeliveryStatus, string> =
 };
 
 const DELIVERY_ERROR_LABELS: Record<string, string> = {
-  PROVIDER_TIMEOUT: 'Nhà cung cấp phản hồi quá chậm.',
-  PROVIDER_UNAVAILABLE: 'Nhà cung cấp tạm thời không khả dụng.',
-  PROVIDER_REJECTED: 'Nhà cung cấp từ chối yêu cầu.',
-  SUBSCRIPTION_GONE: 'Trình duyệt này không còn nhận thông báo đẩy.',
-  NO_SUBSCRIPTION: 'Chưa có trình duyệt nào được bật thông báo đẩy.',
-  ZALO_NOT_LINKED: 'Chưa liên kết Zalo.',
-  NO_EMAIL_PROVIDER: 'Máy chủ chưa cấu hình email.',
-  CHANNEL_DISABLED: 'Kênh đã bị tắt.',
-  QUIET_HOURS: 'Đang trong giờ yên tĩnh.',
+  PROVIDER_TIMEOUT: tr('Nhà cung cấp phản hồi quá chậm.'),
+  PROVIDER_UNAVAILABLE: tr('Nhà cung cấp tạm thời không khả dụng.'),
+  PROVIDER_REJECTED: tr('Nhà cung cấp từ chối yêu cầu.'),
+  SUBSCRIPTION_GONE: tr('Trình duyệt này không còn nhận thông báo đẩy.'),
+  NO_SUBSCRIPTION: tr('Chưa có trình duyệt nào được bật thông báo đẩy.'),
+  ZALO_NOT_LINKED: tr('Chưa liên kết Zalo.'),
+  NO_EMAIL_PROVIDER: tr('Máy chủ chưa cấu hình email.'),
+  CHANNEL_DISABLED: tr('Kênh đã bị tắt.'),
+  QUIET_HOURS: tr('Đang trong giờ yên tĩnh.'),
 };
 
 /** Generic, provider-agnostic reason for a failed/skipped delivery; unknown codes get a fallback. */
 export function deliveryErrorLabel(code: string | null): string | null {
   if (!code) return null;
-  return DELIVERY_ERROR_LABELS[code] ?? 'Không gửi được thông báo.';
+  return DELIVERY_ERROR_LABELS[code] ?? tr('Không gửi được thông báo.');
 }

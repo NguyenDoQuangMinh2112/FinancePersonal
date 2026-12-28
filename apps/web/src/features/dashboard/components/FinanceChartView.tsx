@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import {
   Bar,
   CartesianGrid,
@@ -56,17 +57,17 @@ function FinanceTooltip({ active, payload, label }: FinanceTooltipProps) {
       <div className="mt-1 space-y-1 text-[12px]">
         <TooltipRow
           color="var(--chart-income)"
-          label="Thu nhập"
+          label={tr('Thu nhập')}
           value={formatMillions(point.income)}
         />
         <TooltipRow
           color="var(--chart-expense)"
-          label="Chi tiêu"
+          label={tr('Chi tiêu')}
           value={formatMillions(point.expense)}
         />
         <TooltipRow
           color="var(--chart-savings)"
-          label="Tiết kiệm"
+          label={tr('Tiết kiệm')}
           value={formatMillions(point.savings, { sign: true })}
         />
       </div>
@@ -84,7 +85,11 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
     <div
       className="mt-1 h-[250px] w-full sm:h-[268px] xl:h-[282px]"
       role="img"
-      aria-label={`Biểu đồ cột thu nhập, chi tiêu và đường tiết kiệm ${range} tháng năm ${year}`}
+      aria-label={tr(
+        'Biểu đồ cột thu nhập, chi tiêu và đường tiết kiệm {0} tháng năm {1}',
+        range,
+        year,
+      )}
     >
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
@@ -105,7 +110,7 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
             axisLine={false}
             tickLine={false}
             width={52}
-            tickFormatter={(value: number) => `${axisFormatter.format(value / 1_000_000)}tr`}
+            tickFormatter={(value: number) => tr('{0}tr', axisFormatter.format(value / 1_000_000))}
             tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
           />
           <ReferenceLine y={0} stroke="var(--border-strong)" />
@@ -117,7 +122,7 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
           />
           <Bar
             dataKey="income"
-            name="Thu nhập"
+            name={tr('Thu nhập')}
             fill="var(--chart-income)"
             radius={[2, 2, 0, 0]}
             maxBarSize={range === 12 ? 11 : 18}
@@ -125,7 +130,7 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
           />
           <Bar
             dataKey="expense"
-            name="Chi tiêu"
+            name={tr('Chi tiêu')}
             fill="var(--chart-expense)"
             radius={[2, 2, 0, 0]}
             maxBarSize={range === 12 ? 11 : 18}
@@ -134,7 +139,7 @@ export function FinanceChartView({ data, range, year, highlightIndex }: FinanceC
           <Line
             type="monotone"
             dataKey="savings"
-            name="Tiết kiệm"
+            name={tr('Tiết kiệm')}
             stroke="var(--chart-savings)"
             strokeWidth={2.5}
             dot={{

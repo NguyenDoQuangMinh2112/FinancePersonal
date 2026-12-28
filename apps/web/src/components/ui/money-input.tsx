@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 import { formatVndDigits, normalizeVndDigits } from '@/lib/vnd-input';
@@ -39,7 +40,7 @@ function MoneyInput({ value, onValueChange, className, ...props }: MoneyInputPro
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-text-secondary"
       >
-        đ
+        {tr('đ')}
       </span>
     </div>
   );

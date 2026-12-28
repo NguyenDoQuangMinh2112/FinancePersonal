@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { Link } from 'react-router';
 import { AlertBanner, type AlertBannerTone } from '@/components/ui/alert-banner';
 import { formatVnd } from '@/features/dashboard/format';
@@ -35,55 +36,55 @@ function buildSummaryItems(plan: DailyBudgetPlan): SummaryItem[] {
   const isEnded = plan.status === 'ENDED';
 
   const todayAllowanceHint = hasToday
-    ? `Trung bình ${formatVnd(plan.baseDailyAllowance)}/ngày · ${plan.config.days} ngày`
+    ? tr('Trung bình {0}/ngày · {1} ngày', formatVnd(plan.baseDailyAllowance), plan.config.days)
     : isNotStarted && plan.periodStart
-      ? `Bắt đầu ${formatDateViShort(plan.periodStart)}`
+      ? tr('Bắt đầu {0}', formatDateViShort(plan.periodStart))
       : isEnded && plan.periodEnd
-        ? `Kỳ đã kết thúc ${formatDateViShort(plan.periodEnd)}`
-        : 'Chưa có ngày trong kỳ';
+        ? tr('Kỳ đã kết thúc {0}', formatDateViShort(plan.periodEnd))
+        : tr('Chưa có ngày trong kỳ');
 
   const spentHint = !hasToday
-    ? 'Chưa có khoản chi hôm nay'
+    ? tr('Chưa có khoản chi hôm nay')
     : plan.todayOverspentBy > 0
-      ? `Vượt ${formatVnd(plan.todayOverspentBy)}`
+      ? tr('Vượt {0}', formatVnd(plan.todayOverspentBy))
       : plan.spentToday === 0
-        ? 'Chưa chi hôm nay'
-        : `Còn lại ${formatVnd(Math.max(0, plan.todayRemaining ?? 0))}`;
+        ? tr('Chưa chi hôm nay')
+        : tr('Còn lại {0}', formatVnd(Math.max(0, plan.todayRemaining ?? 0)));
 
   const tomorrowHint =
     plan.tomorrowAllowance === null
       ? isNotStarted
-        ? 'Kỳ ngân sách chưa bắt đầu'
+        ? tr('Kỳ ngân sách chưa bắt đầu')
         : isEnded
-          ? 'Kỳ ngân sách đã kết thúc'
-          : 'Không còn ngày kế tiếp trong kỳ'
+          ? tr('Kỳ ngân sách đã kết thúc')
+          : tr('Không còn ngày kế tiếp trong kỳ')
       : plan.tomorrowReduced
-        ? `Đã điều chỉnh từ ${formatVnd(plan.tomorrowInitialAllowance ?? 0)}`
-        : 'Theo kế hoạch';
+        ? tr('Đã điều chỉnh từ {0}', formatVnd(plan.tomorrowInitialAllowance ?? 0))
+        : tr('Theo kế hoạch');
 
   return [
     {
-      label: 'Hạn mức hôm nay',
-      value: hasToday ? formatVnd(plan.todayAllowance ?? 0) : 'Ngoài kỳ',
+      label: tr('Hạn mức hôm nay'),
+      value: hasToday ? formatVnd(plan.todayAllowance ?? 0) : tr('Ngoài kỳ'),
       hint: todayAllowanceHint,
       tone: 'default',
     },
     {
-      label: 'Đã chi hôm nay',
-      value: hasToday ? formatVnd(plan.spentToday) : 'Ngoài kỳ',
+      label: tr('Đã chi hôm nay'),
+      value: hasToday ? formatVnd(plan.spentToday) : tr('Ngoài kỳ'),
       hint: spentHint,
       tone: isOverToday ? 'danger' : 'default',
     },
     {
-      label: 'Ngày mai',
-      value: plan.tomorrowAllowance !== null ? formatVnd(plan.tomorrowAllowance) : 'Ngoài kỳ',
+      label: tr('Ngày mai'),
+      value: plan.tomorrowAllowance !== null ? formatVnd(plan.tomorrowAllowance) : tr('Ngoài kỳ'),
       hint: tomorrowHint,
       tone: plan.tomorrowReduced ? 'warning' : 'default',
     },
     {
-      label: 'Còn lại trong kỳ',
+      label: tr('Còn lại trong kỳ'),
       value: formatVnd(plan.remainingBudget),
-      hint: `Đã chi ${formatVnd(plan.totalSpent)} / ${formatVnd(plan.config.totalAmount)}`,
+      hint: tr('Đã chi {0} / {1}', formatVnd(plan.totalSpent), formatVnd(plan.config.totalAmount)),
       tone:
         plan.remainingBudget < 0 ? 'danger' : plan.remainingBudget === 0 ? 'warning' : 'default',
     },
@@ -96,17 +97,24 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
     plan.tomorrowAllowance !== null &&
     plan.tomorrowReduced &&
     plan.tomorrowInitialAllowance !== null
-      ? ` (trước ${formatVnd(plan.tomorrowInitialAllowance)}/ngày)`
+      ? tr(' (trước {0}/ngày)', formatVnd(plan.tomorrowInitialAllowance))
       : '';
 
   if (plan.status === 'TODAY_OVER') {
     return {
       tone: 'danger',
-      title: `Hôm nay đã vượt hạn mức ${formatVnd(plan.todayOverspentBy)}`,
+      title: tr('Hôm nay đã vượt hạn mức {0}', formatVnd(plan.todayOverspentBy)),
       body:
         plan.tomorrowAllowance !== null
-          ? `Ngày mai (${tomorrowLabel}) đã được tự động điều chỉnh còn ${formatVnd(plan.tomorrowAllowance)}/ngày${tomorrowReducedNote}. Các ngày sau được tính lại theo số tiền thực chi.`
-          : 'Hôm nay là ngày cuối của kỳ ngân sách. Khoản vượt hạn mức không được dồn sang kỳ sau.',
+          ? tr(
+              'Ngày mai ({0}) đã được tự động điều chỉnh còn {1}/ngày{2}. Các ngày sau được tính lại theo số tiền thực chi.',
+              tomorrowLabel,
+              formatVnd(plan.tomorrowAllowance),
+              tomorrowReducedNote,
+            )
+          : tr(
+              'Hôm nay là ngày cuối của kỳ ngân sách. Khoản vượt hạn mức không được dồn sang kỳ sau.',
+            ),
       showAdjustedDays: plan.futureReducedDays.length > 0,
     };
   }
@@ -116,9 +124,11 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
       tone: 'warning',
       title:
         plan.remainingBudget < 0
-          ? `Đã vượt tổng ngân sách ${formatVnd(-plan.remainingBudget)}`
-          : 'Bạn đã dùng hết ngân sách kỳ này',
-      body: 'Hạn mức các ngày còn lại đang là 0đ. Bạn cân nhắc điều chỉnh tổng ngân sách hoặc giảm chi nhé.',
+          ? tr('Đã vượt tổng ngân sách {0}', formatVnd(-plan.remainingBudget))
+          : tr('Bạn đã dùng hết ngân sách kỳ này'),
+      body: tr(
+        'Hạn mức các ngày còn lại đang là 0đ. Bạn cân nhắc điều chỉnh tổng ngân sách hoặc giảm chi nhé.',
+      ),
       showAdjustedDays: plan.futureReducedDays.length > 0,
     };
   }
@@ -126,8 +136,15 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
   if (plan.status === 'NOT_STARTED') {
     return {
       tone: 'info',
-      title: `Kỳ ngân sách bắt đầu từ ${plan.periodStart ? formatDateViShort(plan.periodStart) : 'ngày đã chọn'}`,
-      body: `Hạn mức dự kiến ${formatVnd(plan.baseDailyAllowance)}/ngày trong ${plan.config.days} ngày. Lịch sẽ tự cập nhật khi có khoản chi.`,
+      title: tr(
+        'Kỳ ngân sách bắt đầu từ {0}',
+        plan.periodStart ? formatDateViShort(plan.periodStart) : tr('ngày đã chọn'),
+      ),
+      body: tr(
+        'Hạn mức dự kiến {0}/ngày trong {1} ngày. Lịch sẽ tự cập nhật khi có khoản chi.',
+        formatVnd(plan.baseDailyAllowance),
+        plan.config.days,
+      ),
       showAdjustedDays: false,
     };
   }
@@ -135,12 +152,17 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
   if (plan.status === 'ENDED') {
     const outcome =
       plan.remainingBudget >= 0
-        ? `còn lại ${formatVnd(plan.remainingBudget)}`
-        : `vượt ${formatVnd(-plan.remainingBudget)}`;
+        ? tr('còn lại {0}', formatVnd(plan.remainingBudget))
+        : tr('vượt {0}', formatVnd(-plan.remainingBudget));
     return {
       tone: 'info',
-      title: 'Kỳ ngân sách đã kết thúc',
-      body: `Bạn đã chi ${formatVnd(plan.totalSpent)} / ${formatVnd(plan.config.totalAmount)}, ${outcome}.`,
+      title: tr('Kỳ ngân sách đã kết thúc'),
+      body: tr(
+        'Bạn đã chi {0} / {1}, {2}.',
+        formatVnd(plan.totalSpent),
+        formatVnd(plan.config.totalAmount),
+        outcome,
+      ),
       showAdjustedDays: false,
     };
   }
@@ -148,22 +170,34 @@ function buildReminder(plan: DailyBudgetPlan): Reminder {
   if (plan.futureReducedDays.length > 0) {
     return {
       tone: 'warning',
-      title: `${plan.futureReducedDays.length} ngày tới đã được tự động điều chỉnh`,
+      title: tr('{0} ngày tới đã được tự động điều chỉnh', plan.futureReducedDays.length),
       body:
         plan.tomorrowAllowance !== null
-          ? `Ngày mai (${tomorrowLabel}) chỉ còn ${formatVnd(plan.tomorrowAllowance)}/ngày${tomorrowReducedNote} do chi tiêu trước đó.`
-          : 'Hạn mức các ngày sau đã được tính lại theo số tiền thực chi.',
+          ? tr(
+              'Ngày mai ({0}) chỉ còn {1}/ngày{2} do chi tiêu trước đó.',
+              tomorrowLabel,
+              formatVnd(plan.tomorrowAllowance),
+              tomorrowReducedNote,
+            )
+          : tr('Hạn mức các ngày sau đã được tính lại theo số tiền thực chi.'),
       showAdjustedDays: true,
     };
   }
 
   return {
     tone: 'success',
-    title: `Hôm nay bạn còn ${formatVnd(Math.max(0, plan.todayRemaining ?? 0))} trong hạn mức ${formatVnd(plan.todayAllowance ?? 0)}`,
+    title: tr(
+      'Hôm nay bạn còn {0} trong hạn mức {1}',
+      formatVnd(Math.max(0, plan.todayRemaining ?? 0)),
+      formatVnd(plan.todayAllowance ?? 0),
+    ),
     body:
       plan.tomorrowAllowance !== null
-        ? `Ngày mai dự kiến ${formatVnd(plan.tomorrowAllowance)}. Hạn mức sẽ tự cập nhật nếu hôm nay chi vượt.`
-        : 'Hôm nay là ngày cuối của kỳ ngân sách.',
+        ? tr(
+            'Ngày mai dự kiến {0}. Hạn mức sẽ tự cập nhật nếu hôm nay chi vượt.',
+            formatVnd(plan.tomorrowAllowance),
+          )
+        : tr('Hôm nay là ngày cuối của kỳ ngân sách.'),
     showAdjustedDays: false,
   };
 }
@@ -182,7 +216,7 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
     reminder.tone === 'danger' || (plan.status === 'BUDGET_EXHAUSTED' && plan.remainingBudget < 0);
   const adjustedDaysList =
     reminder.showAdjustedDays && visibleAdjustedDays.length > 0 ? (
-      <ul aria-label="Các ngày tới đã điều chỉnh" className="flex flex-wrap gap-1.5">
+      <ul aria-label={tr('Các ngày tới đã điều chỉnh')} className="flex flex-wrap gap-1.5">
         {visibleAdjustedDays.map((day) => (
           <li
             key={day.date}
@@ -193,7 +227,7 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
         ))}
         {adjustedDays.length > visibleAdjustedDays.length && (
           <li className="px-1 py-0.5 text-[11px] font-semibold leading-4">
-            +{adjustedDays.length - visibleAdjustedDays.length} ngày
+            {tr('+{0} ngày', adjustedDays.length - visibleAdjustedDays.length)}
           </li>
         )}
       </ul>
@@ -202,7 +236,7 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
   return (
     <div className="space-y-4">
       <section
-        aria-label="Tóm tắt hạn mức ngày"
+        aria-label={tr('Tóm tắt hạn mức ngày')}
         className="divide-y divide-border rounded-card border border-border bg-card md:grid md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:divide-x md:divide-y-0"
       >
         {items.map((item, index) => (
@@ -230,13 +264,16 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
 
       {isOverrun ? (
         <BudgetOverrunBanner
-          ariaLabel="Nhắc nhở hạn mức ngày"
+          ariaLabel={tr('Nhắc nhở hạn mức ngày')}
           title={reminder.title}
           message={reminder.body}
           speechBubble={
             plan.todayOverspentBy > 0
-              ? `Hôm nay mình vượt ${formatVnd(plan.todayOverspentBy)} rồi. Ngày mai mình siết lại một chút nhé!`
-              : 'Kỳ ngân sách này đã vượt hạn mức rồi. Mình cùng xem lại các khoản chi nhé!'
+              ? tr(
+                  'Hôm nay mình vượt {0} rồi. Ngày mai mình siết lại một chút nhé!',
+                  formatVnd(plan.todayOverspentBy),
+                )
+              : tr('Kỳ ngân sách này đã vượt hạn mức rồi. Mình cùng xem lại các khoản chi nhé!')
           }
         >
           {adjustedDaysList}
@@ -246,7 +283,7 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
           tone={reminder.tone}
           title={reminder.title}
           role="region"
-          aria-label="Nhắc nhở hạn mức ngày"
+          aria-label={tr('Nhắc nhở hạn mức ngày')}
         >
           <p>{reminder.body}</p>
           {adjustedDaysList ? <div className="mt-2">{adjustedDaysList}</div> : null}
@@ -254,15 +291,15 @@ export function DailyBudgetOverview({ plan }: { plan: DailyBudgetPlan }) {
       )}
 
       <p className="text-[11.5px] leading-[18px] text-text-secondary">
-        Ghi khoản chi ở{' '}
+        {tr('Ghi khoản chi ở ')}
         <Link to="/transactions?new=1" className="font-semibold text-primary hover:underline">
-          trang Giao dịch
-        </Link>{' '}
-        hoặc kể cho{' '}
+          {tr('trang Giao dịch')}
+        </Link>
+        {tr(' hoặc kể cho ')}
         <Link to="/assistant" className="font-semibold text-primary hover:underline">
           Milo
         </Link>
-        ; lịch và hạn mức tự cập nhật sau khi khoản chi được lưu.
+        {tr('; lịch và hạn mức tự cập nhật sau khi khoản chi được lưu.')}
       </p>
     </div>
   );

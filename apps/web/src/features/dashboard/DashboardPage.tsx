@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE } from '@finmate/contracts';
@@ -38,30 +39,41 @@ interface DashboardViewProps {
 
 // Mirrors apps/api/src/modules/reporting/dashboard.service.ts (current month, user's time zone).
 const KPI_INFO = {
-  income:
+  income: tr(
     'Tổng các khoản thu có ngày trong tháng này. Không tính chuyển khoản giữa các tài khoản, tiền rút từ quỹ tiết kiệm hay số dư ban đầu của tài khoản.',
-  expense:
+  ),
+  expense: tr(
     'Tổng các khoản chi có ngày trong tháng này, đã trừ tiền được hoàn lại. Chuyển khoản giữa các tài khoản và tiền nạp vào quỹ tiết kiệm không bị tính là chi tiêu.',
-  savings:
+  ),
+  savings: tr(
     'Thu nhập − Chi tiêu của tháng này: phần tiền còn dư, âm nếu chi nhiều hơn thu. Đây không phải số dư tài khoản hay số tiền trong quỹ tiết kiệm.',
-  budget:
+  ),
+  budget: tr(
     'Hạn mức trong ngân sách tháng này trừ số đã chi ở các danh mục có trong ngân sách. Thanh tiến độ là % hạn mức đã dùng; số âm nghĩa là đã chi vượt.',
-  noBudget:
+  ),
+  noBudget: tr(
     'Bạn chưa lập ngân sách cho tháng này. Bấm vào “Chưa đặt” để đặt mức chi tối đa cho từng danh mục.',
+  ),
 };
 
 const DASHBOARD_GUIDE_STEPS = [
-  'Thu nhập và Chi tiêu chỉ tính giao dịch có ngày trong tháng này; tiền được hoàn lại sẽ trừ vào Chi tiêu.',
-  'Chuyển khoản giữa các tài khoản và tiền nạp quỹ tiết kiệm không bị tính là thu hay chi.',
+  tr(
+    'Thu nhập và Chi tiêu chỉ tính giao dịch có ngày trong tháng này; tiền được hoàn lại sẽ trừ vào Chi tiêu.',
+  ),
+  tr('Chuyển khoản giữa các tài khoản và tiền nạp quỹ tiết kiệm không bị tính là thu hay chi.'),
   <>
-    Tiết kiệm = Thu nhập − Chi tiêu (âm nếu chi nhiều hơn thu). Số dư từng ví, ngân hàng xem ở{' '}
+    {tr(
+      'Tiết kiệm = Thu nhập − Chi tiêu (âm nếu chi nhiều hơn thu). Số dư từng ví, ngân hàng xem ở ',
+    )}
     <Link to="/accounts" className="font-semibold text-info-text underline">
-      trang Tài khoản
+      {tr('trang Tài khoản')}
     </Link>
     .
   </>,
-  'Ngân sách còn lại = hạn mức tháng này − số đã chi ở các danh mục có ngân sách; hiện “Chưa đặt” nếu bạn chưa lập.',
-  'Bấm vào một con số để mở trang chi tiết; nút (i) bên cạnh giải thích cách tính con số đó.',
+  tr(
+    'Ngân sách còn lại = hạn mức tháng này − số đã chi ở các danh mục có ngân sách; hiện “Chưa đặt” nếu bạn chưa lập.',
+  ),
+  tr('Bấm vào một con số để mở trang chi tiết; nút (i) bên cạnh giải thích cách tính con số đó.'),
 ];
 
 /**
@@ -96,7 +108,9 @@ function DashboardView({ data, showGettingStarted = false }: DashboardViewProps)
       <div className="space-y-5">
         <PageGuide
           id="dashboard"
-          summary="Bức tranh tài chính tháng này của bạn: thu, chi, phần còn dư và ngân sách, cùng sự kiện và món đồ sắp mua. Số liệu tự cập nhật sau mỗi giao dịch bạn lưu."
+          summary={tr(
+            'Bức tranh tài chính tháng này của bạn: thu, chi, phần còn dư và ngân sách, cùng sự kiện và món đồ sắp mua. Số liệu tự cập nhật sau mỗi giao dịch bạn lưu.',
+          )}
           steps={DASHBOARD_GUIDE_STEPS}
         />
 
@@ -184,10 +198,10 @@ function ApiDashboard() {
           role="alert"
           className="rounded-card border border-danger/30 bg-danger-bg p-5 text-[13px] text-danger-text"
         >
-          <p className="font-semibold">Không tải được dữ liệu Dashboard.</p>
+          <p className="font-semibold">{tr('Không tải được dữ liệu Dashboard.')}</p>
           <p className="mt-1">{getApiErrorMessage(query.error)}</p>
           <Button variant="outline" className="mt-3" onClick={() => void query.refetch()}>
-            Thử lại
+            {tr('Thử lại')}
           </Button>
         </div>
       </AppShell>

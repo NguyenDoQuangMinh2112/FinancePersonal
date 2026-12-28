@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE } from '@finmate/contracts';
@@ -260,7 +261,7 @@ export function useCalendar(): UseCalendarResult {
   const isLoading = !hasData && query.isLoading;
   const loadError =
     !hasData && query.isError
-      ? getApiErrorMessage(query.error, 'Không thể tải lịch và sự kiện. Vui lòng thử lại.')
+      ? getApiErrorMessage(query.error, tr('Không thể tải lịch và sự kiện. Vui lòng thử lại.'))
       : null;
 
   return { data, userId, isLoading, loadError, retry, save, refresh };

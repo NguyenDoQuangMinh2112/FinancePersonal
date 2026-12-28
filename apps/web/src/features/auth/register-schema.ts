@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { emailFieldSchema, passwordFieldSchema } from './fields';
 
@@ -6,8 +7,8 @@ export const registerSchema = z.object({
   displayName: z
     .string()
     .trim()
-    .min(1, { error: 'Vui lòng nhập tên hiển thị.' })
-    .max(50, { error: 'Tên hiển thị không được vượt quá 50 ký tự.' }),
+    .min(1, { error: tr('Vui lòng nhập tên hiển thị.') })
+    .max(50, { error: tr('Tên hiển thị không được vượt quá 50 ký tự.') }),
   email: emailFieldSchema,
   password: passwordFieldSchema,
 });

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CircleCheck, X } from 'lucide-react';
@@ -58,29 +59,34 @@ export function GettingStartedCard({ hasBudget }: GettingStartedCardProps) {
     accounts.data && transactions.data && savings.data
       ? [
           {
-            title: 'Thêm tài khoản',
-            description: 'Ví, tiền mặt hay tài khoản ngân hàng bạn đang dùng, kèm số dư hiện có.',
+            title: tr('Thêm tài khoản'),
+            description: tr(
+              'Ví, tiền mặt hay tài khoản ngân hàng bạn đang dùng, kèm số dư hiện có.',
+            ),
             to: '/accounts',
             done: accounts.data.data.some((account) => !account.isArchived),
           },
           {
-            title: 'Ghi giao dịch đầu tiên',
-            description:
+            title: tr('Ghi giao dịch đầu tiên'),
+            description: tr(
               'Một khoản thu hoặc chi bất kỳ; Dashboard sẽ tự tính thu, chi và tiền còn dư của tháng.',
+            ),
             to: '/transactions?new=1',
             done: transactions.data.meta.total > 0,
           },
           {
-            title: 'Tạo ngân sách',
-            description:
+            title: tr('Tạo ngân sách'),
+            description: tr(
               'Đặt mức chi tối đa cho từng danh mục trong tháng này để biết mình còn được chi bao nhiêu.',
+            ),
             to: '/budgets',
             done: hasBudget,
           },
           {
-            title: 'Tạo quỹ tiết kiệm',
-            description:
+            title: tr('Tạo quỹ tiết kiệm'),
+            description: tr(
               'Để dành cho mục tiêu như quỹ khẩn cấp hay du lịch; tiền nạp vào quỹ không tính là chi tiêu.',
+            ),
             to: '/savings',
             done: savings.data.data.length > 0,
           },
@@ -108,19 +114,20 @@ export function GettingStartedCard({ hasBudget }: GettingStartedCardProps) {
             id={headingId}
             className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            Bắt đầu từ đâu?
+            {tr('Bắt đầu từ đâu?')}
           </h2>
           <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-            Làm xong bốn bước này, Dashboard sẽ hiện đúng tình hình tiền của bạn. Bước nào xong sẽ
-            tự được đánh dấu.
+            {tr(
+              'Làm xong bốn bước này, Dashboard sẽ hiện đúng tình hình tiền của bạn. Bước nào xong sẽ tự được đánh dấu.',
+            )}
           </p>
           <p className="mt-1 text-[12px] font-semibold leading-4 text-text-secondary tabular-nums">
-            Đã xong {doneCount}/{steps.length} bước
+            {tr('Đã xong {0}/{1} bước', doneCount, steps.length)}
           </p>
         </div>
         <button
           type="button"
-          aria-label="Ẩn gợi ý bắt đầu"
+          aria-label={tr('Ẩn gợi ý bắt đầu')}
           onClick={() => {
             writeHidden();
             setHidden(true);
@@ -155,7 +162,7 @@ export function GettingStartedCard({ hasBudget }: GettingStartedCardProps) {
             {step.done ? (
               <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-success-text">
                 <CircleCheck className="size-4" aria-hidden="true" />
-                Đã xong
+                {tr('Đã xong')}
               </span>
             ) : null}
           </li>

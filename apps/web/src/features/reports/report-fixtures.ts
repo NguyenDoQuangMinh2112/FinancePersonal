@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   AnnualGoalDto,
   AnnualReportDto,
@@ -7,8 +8,8 @@ import type {
 
 /** Test-only report fixtures shared by the /reports and /financial page tests. */
 
-const FOOD = { id: 'cat-food', name: 'Ăn uống', icon: null, color: null };
-const SHOPPING = { id: 'cat-shopping', name: 'Mua sắm', icon: null, color: null };
+const FOOD = { id: 'cat-food', name: tr('Ăn uống'), icon: null, color: null };
+const SHOPPING = { id: 'cat-shopping', name: tr('Mua sắm'), icon: null, color: null };
 
 export function monthlyReport(
   year: number,
@@ -99,7 +100,7 @@ export const ANNUAL_REPORT: AnnualReportDto = {
   annualGoals: [
     {
       id: 'goal-1',
-      title: 'Tiết kiệm mua xe',
+      title: tr('Tiết kiệm mua xe'),
       metric: 'AMOUNT',
       progressPercent: '40.0',
       status: 'ACTIVE',
@@ -108,7 +109,7 @@ export const ANNUAL_REPORT: AnnualReportDto = {
   savingsGoals: [
     {
       id: 'sg-1',
-      name: 'Quỹ khẩn cấp',
+      name: tr('Quỹ khẩn cấp'),
       currentBalance: '30000000.00',
       targetAmount: '50000000.00',
       progressPercent: '60.0',

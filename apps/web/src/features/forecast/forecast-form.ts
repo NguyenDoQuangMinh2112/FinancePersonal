@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import {
   forecastSimulateSchema,
   type ForecastAdjustmentDirection,
@@ -50,14 +51,14 @@ export const DEFAULT_FORM: ForecastForm = {
 export type FieldErrors = Record<string, string>;
 
 const FIELD_MESSAGES: Record<string, string> = {
-  customMonthlyIncome: 'Nhập thu nhập hằng tháng (nhập 0 nếu không có).',
-  customMonthlyExpenses: 'Nhập chi tiêu hằng tháng (nhập 0 nếu không có).',
-  openingLiquidBalance: 'Số dư đầu kỳ chưa hợp lệ.',
-  safetyBuffer: 'Mức an toàn chưa hợp lệ.',
-  label: 'Nhập tên điều chỉnh (tối đa 80 ký tự).',
-  amount: 'Nhập số tiền lớn hơn 0đ.',
-  startMonth: 'Chọn tháng bắt đầu trong khoảng dự báo.',
-  endMonth: 'Tháng kết thúc phải trong khoảng dự báo, sau hoặc bằng tháng bắt đầu.',
+  customMonthlyIncome: tr('Nhập thu nhập hằng tháng (nhập 0 nếu không có).'),
+  customMonthlyExpenses: tr('Nhập chi tiêu hằng tháng (nhập 0 nếu không có).'),
+  openingLiquidBalance: tr('Số dư đầu kỳ chưa hợp lệ.'),
+  safetyBuffer: tr('Mức an toàn chưa hợp lệ.'),
+  label: tr('Nhập tên điều chỉnh (tối đa 80 ký tự).'),
+  amount: tr('Nhập số tiền lớn hơn 0đ.'),
+  startMonth: tr('Chọn tháng bắt đầu trong khoảng dự báo.'),
+  endMonth: tr('Tháng kết thúc phải trong khoảng dự báo, sau hoặc bằng tháng bắt đầu.'),
 };
 
 /** Maps client (Zod) or server (422 `issues[]`) paths to Vietnamese field messages. */
@@ -65,7 +66,7 @@ export function issuesToFieldErrors(issues: ReadonlyArray<{ path: string }>): Fi
   const errors: FieldErrors = {};
   for (const { path } of issues) {
     const field = path.split('.').pop() ?? path;
-    errors[path] ??= FIELD_MESSAGES[field] ?? 'Giá trị chưa hợp lệ.';
+    errors[path] ??= FIELD_MESSAGES[field] ?? tr('Giá trị chưa hợp lệ.');
   }
   return errors;
 }
@@ -120,7 +121,7 @@ export function horizonMonthKeys(startMonth: string, count: number): string[] {
 /** `2027-01` → `Tháng 1/2027`. */
 export function formatMonthLabel(monthKey: string): string {
   const [year, month] = monthKey.split('-');
-  return `Tháng ${Number(month)}/${year}`;
+  return tr('Tháng {0}/{1}', Number(month), year);
 }
 
 export const ADJUSTMENT_PRESETS: ReadonlyArray<{
@@ -128,8 +129,8 @@ export const ADJUSTMENT_PRESETS: ReadonlyArray<{
   direction: ForecastAdjustmentDirection;
   monthly: boolean;
 }> = [
-  { label: 'Mua một món đồ', direction: 'EXPENSE', monthly: false },
-  { label: 'Chuyến du lịch thêm', direction: 'EXPENSE', monthly: false },
-  { label: 'Thay đổi thu nhập', direction: 'INCOME', monthly: true },
-  { label: 'Tiết kiệm thêm mỗi tháng', direction: 'EXPENSE', monthly: true },
+  { label: tr('Mua một món đồ'), direction: 'EXPENSE', monthly: false },
+  { label: tr('Chuyến du lịch thêm'), direction: 'EXPENSE', monthly: false },
+  { label: tr('Thay đổi thu nhập'), direction: 'INCOME', monthly: true },
+  { label: tr('Tiết kiệm thêm mỗi tháng'), direction: 'EXPENSE', monthly: true },
 ];

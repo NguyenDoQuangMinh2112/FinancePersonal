@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -49,7 +50,7 @@ interface ToastState {
 type TypeFilter = AccountType | 'ALL';
 
 const FILTERS: ReadonlyArray<{ value: TypeFilter; label: string }> = [
-  { value: 'ALL', label: 'Tất cả' },
+  { value: 'ALL', label: tr('Tất cả') },
   ...ACCOUNT_TYPES.map((value) => ({ value, label: ACCOUNT_TYPE_LABELS[value] ?? value })),
 ];
 
@@ -112,7 +113,7 @@ export function AccountsPage() {
   const [showArchived, setShowArchived] = useState(false);
 
   useEffect(() => {
-    document.title = 'Tài khoản · FinMate';
+    document.title = tr('Tài khoản · FinMate');
   }, []);
 
   useEffect(() => {
@@ -137,10 +138,10 @@ export function AccountsPage() {
     onSuccess: (_data, variables) => {
       invalidateAccountQueries(queryClient);
       setDeleteTarget(null);
-      notify(variables.isArchived ? 'Đã lưu trữ tài khoản.' : 'Đã bỏ lưu trữ tài khoản.');
+      notify(variables.isArchived ? tr('Đã lưu trữ tài khoản.') : tr('Đã bỏ lưu trữ tài khoản.'));
     },
     onError: (error) => {
-      notify(getApiErrorMessage(error, 'Không thể cập nhật tài khoản. Vui lòng thử lại.'));
+      notify(getApiErrorMessage(error, tr('Không thể cập nhật tài khoản. Vui lòng thử lại.')));
     },
   });
 
@@ -149,7 +150,7 @@ export function AccountsPage() {
     onSuccess: () => {
       invalidateAccountQueries(queryClient);
       setDeleteTarget(null);
-      notify('Đã xoá tài khoản.');
+      notify(tr('Đã xoá tài khoản.'));
     },
     onError: (error) => setDeleteError(error),
   });
@@ -176,7 +177,7 @@ export function AccountsPage() {
   const active = accounts.filter((account) => !account.isArchived && matchesFilter(account));
   const archived = accounts.filter((account) => account.isArchived && matchesFilter(account));
   const loadError = accountsQuery.isError
-    ? getApiErrorMessage(accountsQuery.error, 'Không thể tải danh sách tài khoản.')
+    ? getApiErrorMessage(accountsQuery.error, tr('Không thể tải danh sách tài khoản.'))
     : null;
   const deleteBlocked =
     deleteError instanceof ApiError && deleteError.code === API_ERROR_CODES.ACCOUNT_HAS_ACTIVITY;
@@ -196,20 +197,20 @@ export function AccountsPage() {
                 id="accounts-page-heading"
                 className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                Tài khoản
+                {tr('Tài khoản')}
               </h1>
               <p className="mt-1 text-sm leading-5 text-text-secondary">
-                Số dư trực tiếp của tiền mặt, ngân hàng, ví điện tử và tiết kiệm.
+                {tr('Số dư trực tiếp của tiền mặt, ngân hàng, ví điện tử và tiết kiệm.')}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => openTransfer(null)}>
                 <ArrowLeftRight className="size-4" aria-hidden="true" />
-                Chuyển khoản
+                {tr('Chuyển khoản')}
               </Button>
               <Button type="button" onClick={() => setFormAccount(null)}>
                 <Plus className="size-4" aria-hidden="true" />
-                Thêm tài khoản
+                {tr('Thêm tài khoản')}
               </Button>
             </div>
           </div>
@@ -217,13 +218,25 @@ export function AccountsPage() {
 
         <PageGuide
           id="accounts"
-          summary="Mỗi tài khoản là một nơi giữ tiền của bạn: tiền mặt, ngân hàng, ví điện tử hoặc tiết kiệm. Số dư được tính tự động từ giao dịch và chuyển khoản."
+          summary={tr(
+            'Mỗi tài khoản là một nơi giữ tiền của bạn: tiền mặt, ngân hàng, ví điện tử hoặc tiết kiệm. Số dư được tính tự động từ giao dịch và chuyển khoản.',
+          )}
           steps={[
-            'Thêm một tài khoản cho mỗi nơi giữ tiền, với số dư ban đầu là số tiền đang có; số này không được tính là thu nhập.',
-            'Số dư hiện tại = số dư ban đầu + thu nhập + hoàn tiền − chi tiêu + chuyển vào − chuyển ra. Mở một tài khoản để xem từng phần.',
-            'Chuyển khoản giữa hai tài khoản của bạn chỉ đổi chỗ tiền: bên này giảm, bên kia tăng đúng bằng nhau, nên không phải thu nhập hay chi tiêu.',
-            'Tổng tài sản ròng cộng số dư mọi tài khoản đang hoạt động; Tiền khả dụng thì không gồm tài khoản Tiết kiệm.',
-            'Tài khoản đã được dùng (có giao dịch, chuyển khoản…) không xoá được: hãy Lưu trữ để ẩn nó và bỏ khỏi các tổng.',
+            tr(
+              'Thêm một tài khoản cho mỗi nơi giữ tiền, với số dư ban đầu là số tiền đang có; số này không được tính là thu nhập.',
+            ),
+            tr(
+              'Số dư hiện tại = số dư ban đầu + thu nhập + hoàn tiền − chi tiêu + chuyển vào − chuyển ra. Mở một tài khoản để xem từng phần.',
+            ),
+            tr(
+              'Chuyển khoản giữa hai tài khoản của bạn chỉ đổi chỗ tiền: bên này giảm, bên kia tăng đúng bằng nhau, nên không phải thu nhập hay chi tiêu.',
+            ),
+            tr(
+              'Tổng tài sản ròng cộng số dư mọi tài khoản đang hoạt động; Tiền khả dụng thì không gồm tài khoản Tiết kiệm.',
+            ),
+            tr(
+              'Tài khoản đã được dùng (có giao dịch, chuyển khoản…) không xoá được: hãy Lưu trữ để ẩn nó và bỏ khỏi các tổng.',
+            ),
           ]}
         />
 
@@ -232,36 +245,36 @@ export function AccountsPage() {
             loading={accountsQuery.isLoading}
             error={loadError}
             onRetry={() => void accountsQuery.refetch()}
-            label="Đang tải tài khoản…"
+            label={tr('Đang tải tài khoản…')}
           />
         ) : (
           <>
             {summary ? (
               <section
-                aria-label="Tổng quan số dư"
+                aria-label={tr('Tổng quan số dư')}
                 className="rounded-card border border-border bg-card"
               >
                 <dl className="grid divide-y divide-border sm:grid-cols-[1.4fr_1fr] sm:divide-x sm:divide-y-0">
                   <div className="min-w-0 p-4">
                     <dt className="text-[12px] font-medium leading-4 text-text-secondary">
-                      Tổng tài sản ròng
+                      {tr('Tổng tài sản ròng')}
                     </dt>
                     <dd className="mt-1 break-words font-display text-[24px] font-bold leading-8 tracking-[-0.015em] text-navy-950 tabular-nums sm:text-[26px]">
                       {formatVndMoney(summary.totalBalance)}
                     </dd>
                     <dd className="mt-0.5 text-[12px] leading-4 text-text-secondary">
-                      Tổng số dư các tài khoản đang hoạt động.
+                      {tr('Tổng số dư các tài khoản đang hoạt động.')}
                     </dd>
                   </div>
                   <div className="min-w-0 p-4">
                     <dt className="text-[12px] font-medium leading-4 text-text-secondary">
-                      Tiền khả dụng
+                      {tr('Tiền khả dụng')}
                     </dt>
                     <dd className="mt-1 break-words font-display text-[16px] font-bold leading-8 tracking-[-0.015em] text-navy-950 tabular-nums">
                       {formatVndMoney(summary.liquidBalance)}
                     </dd>
                     <dd className="mt-0.5 text-[12px] leading-4 text-text-secondary">
-                      Không gồm tài khoản tiết kiệm.
+                      {tr('Không gồm tài khoản tiết kiệm.')}
                     </dd>
                   </div>
                 </dl>
@@ -271,12 +284,14 @@ export function AccountsPage() {
             {accounts.length === 0 ? (
               <MiloEmptyState
                 mood="welcome"
-                title="Thêm tài khoản đầu tiên"
-                description="Mỗi tài khoản có số dư ban đầu, đó là tiền bạn đang có, không được tính là thu nhập. Hãy bắt đầu với nơi bạn hay dùng nhất, ví dụ ví tiền mặt hoặc tài khoản ngân hàng; sau đó bạn có thể ghi giao dịch vào đó."
+                title={tr('Thêm tài khoản đầu tiên')}
+                description={tr(
+                  'Mỗi tài khoản có số dư ban đầu, đó là tiền bạn đang có, không được tính là thu nhập. Hãy bắt đầu với nơi bạn hay dùng nhất, ví dụ ví tiền mặt hoặc tài khoản ngân hàng; sau đó bạn có thể ghi giao dịch vào đó.',
+                )}
                 action={
                   <Button type="button" size="sm" onClick={() => setFormAccount(null)}>
                     <Plus className="size-4" aria-hidden="true" />
-                    Thêm tài khoản
+                    {tr('Thêm tài khoản')}
                   </Button>
                 }
               />
@@ -284,7 +299,7 @@ export function AccountsPage() {
               <>
                 <div
                   role="group"
-                  aria-label="Lọc theo loại tài khoản"
+                  aria-label={tr('Lọc theo loại tài khoản')}
                   className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto p-1"
                 >
                   {FILTERS.map((filter) => {
@@ -312,8 +327,8 @@ export function AccountsPage() {
                   <section className="rounded-card border border-border bg-card px-6 py-8 text-center">
                     <p className="text-sm font-semibold text-navy-950">
                       {typeFilter === 'ALL'
-                        ? 'Chưa có tài khoản đang hoạt động'
-                        : 'Không có tài khoản phù hợp với bộ lọc'}
+                        ? tr('Chưa có tài khoản đang hoạt động')
+                        : tr('Không có tài khoản phù hợp với bộ lọc')}
                     </p>
                     {typeFilter === 'ALL' ? null : (
                       <Button
@@ -322,13 +337,13 @@ export function AccountsPage() {
                         className="mt-3"
                         onClick={() => setTypeFilter('ALL')}
                       >
-                        Xóa bộ lọc
+                        {tr('Xóa bộ lọc')}
                       </Button>
                     )}
                   </section>
                 ) : (
                   <section
-                    aria-label="Tài khoản đang hoạt động"
+                    aria-label={tr('Tài khoản đang hoạt động')}
                     className="divide-y divide-border rounded-card border border-border bg-card"
                   >
                     {active.map((account) => (
@@ -337,48 +352,48 @@ export function AccountsPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          aria-label={`Chuyển khoản từ ${account.name}`}
+                          aria-label={tr('Chuyển khoản từ {0}', account.name)}
                           onClick={() => openTransfer(account.id)}
                         >
                           <ArrowLeftRight className="size-4" aria-hidden="true" />
-                          Chuyển
+                          {tr('Chuyển')}
                         </Button>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          aria-label={`Sửa tài khoản ${account.name}`}
+                          aria-label={tr('Sửa tài khoản {0}', account.name)}
                           onClick={() => setFormAccount(account)}
                         >
                           <Pencil className="size-4" aria-hidden="true" />
-                          Sửa
+                          {tr('Sửa')}
                         </Button>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          aria-label={`Lưu trữ tài khoản ${account.name}`}
+                          aria-label={tr('Lưu trữ tài khoản {0}', account.name)}
                           disabled={archiveMutation.isPending}
                           onClick={() =>
                             archiveMutation.mutate({ id: account.id, isArchived: true })
                           }
                         >
                           <Archive className="size-4" aria-hidden="true" />
-                          Lưu trữ
+                          {tr('Lưu trữ')}
                         </Button>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           className="text-danger-text hover:bg-danger-bg"
-                          aria-label={`Xoá tài khoản ${account.name}`}
+                          aria-label={tr('Xoá tài khoản {0}', account.name)}
                           onClick={() => {
                             setDeleteError(null);
                             setDeleteTarget(account);
                           }}
                         >
                           <Trash2 className="size-4" aria-hidden="true" />
-                          Xoá
+                          {tr('Xoá')}
                         </Button>
                       </AccountRow>
                     ))}
@@ -395,7 +410,7 @@ export function AccountsPage() {
                         onClick={() => setShowArchived((current) => !current)}
                         className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-semibold text-navy-950 sm:px-5"
                       >
-                        Tài khoản đã lưu trữ ({archived.length})
+                        {tr('Tài khoản đã lưu trữ ({0})', archived.length)}
                         <ChevronDown
                           className={cn(
                             'size-4 text-text-tertiary transition-transform',
@@ -417,28 +432,28 @@ export function AccountsPage() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                aria-label={`Bỏ lưu trữ tài khoản ${account.name}`}
+                                aria-label={tr('Bỏ lưu trữ tài khoản {0}', account.name)}
                                 disabled={archiveMutation.isPending}
                                 onClick={() =>
                                   archiveMutation.mutate({ id: account.id, isArchived: false })
                                 }
                               >
                                 <ArchiveRestore className="size-4" aria-hidden="true" />
-                                Bỏ lưu trữ
+                                {tr('Bỏ lưu trữ')}
                               </Button>
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
                                 className="text-danger-text hover:bg-danger-bg"
-                                aria-label={`Xoá tài khoản ${account.name}`}
+                                aria-label={tr('Xoá tài khoản {0}', account.name)}
                                 onClick={() => {
                                   setDeleteError(null);
                                   setDeleteTarget(account);
                                 }}
                               >
                                 <Trash2 className="size-4" aria-hidden="true" />
-                                Xoá
+                                {tr('Xoá')}
                               </Button>
                             </AccountRow>
                           </li>
@@ -476,24 +491,29 @@ export function AccountsPage() {
       ) : null}
 
       {deleteTarget ? (
-        <Modal title="Xoá tài khoản?" onClose={closeDelete}>
+        <Modal title={tr('Xoá tài khoản?')} onClose={closeDelete}>
           <p className="text-sm leading-6 text-text-secondary">
-            Bạn có chắc muốn xoá{' '}
-            <span className="font-semibold text-navy-950">“{deleteTarget.name}”</span>? Chỉ tài
-            khoản chưa từng được dùng mới có thể xoá.
+            {tr('Bạn có chắc muốn xoá ')}
+            <span className="font-semibold text-navy-950">“{deleteTarget.name}”</span>
+            {tr('? Chỉ tài khoản chưa từng được dùng mới có thể xoá.')}
           </p>
           {deleteError ? (
             <div className="mt-3">
               <AlertBanner tone="danger" role="alert">
                 {deleteBlocked
-                  ? 'Tài khoản đã có giao dịch nên không thể xoá. Hãy lưu trữ tài khoản này để ẩn nó khỏi danh sách.'
-                  : getApiErrorMessage(deleteError, 'Không thể xoá tài khoản. Vui lòng thử lại.')}
+                  ? tr(
+                      'Tài khoản đã có giao dịch nên không thể xoá. Hãy lưu trữ tài khoản này để ẩn nó khỏi danh sách.',
+                    )
+                  : getApiErrorMessage(
+                      deleteError,
+                      tr('Không thể xoá tài khoản. Vui lòng thử lại.'),
+                    )}
               </AlertBanner>
             </div>
           ) : null}
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={closeDelete}>
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             {deleteBlocked && !deleteTarget.isArchived ? (
               <Button
@@ -502,7 +522,7 @@ export function AccountsPage() {
                 onClick={() => archiveMutation.mutate({ id: deleteTarget.id, isArchived: true })}
               >
                 <Archive className="size-4" aria-hidden="true" />
-                Lưu trữ tài khoản
+                {tr('Lưu trữ tài khoản')}
               </Button>
             ) : (
               <Button
@@ -519,7 +539,7 @@ export function AccountsPage() {
                 ) : (
                   <Trash2 className="size-4" aria-hidden="true" />
                 )}
-                Xoá tài khoản
+                {tr('Xoá tài khoản')}
               </Button>
             )}
           </div>

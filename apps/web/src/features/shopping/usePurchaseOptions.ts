@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useQuery } from '@tanstack/react-query';
 import type { AccountListResponse, CategoryDto } from '@finmate/contracts';
 import { apiRequest, getApiErrorMessage } from '@/lib/api-client';
@@ -56,9 +57,9 @@ export function usePurchaseOptions(): PurchaseOptionsState {
 
   const isLoading = accountsQuery.isLoading || categoriesQuery.isLoading;
   const error = accountsQuery.isError
-    ? getApiErrorMessage(accountsQuery.error, 'Không thể tải danh sách tài khoản.')
+    ? getApiErrorMessage(accountsQuery.error, tr('Không thể tải danh sách tài khoản.'))
     : categoriesQuery.isError
-      ? getApiErrorMessage(categoriesQuery.error, 'Không thể tải danh mục chi.')
+      ? getApiErrorMessage(categoriesQuery.error, tr('Không thể tải danh mục chi.'))
       : null;
 
   return { accounts, categories, isLoading, error };

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { BudgetStatus } from '@finmate/contracts';
 import { toLocalDateKey } from './daily-budget';
 
@@ -11,9 +12,9 @@ export interface BudgetPeriod {
 
 /** Status badge copy from docs/DESIGN_SYSTEM.md §9.6. */
 export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
-  OK: 'Ổn',
-  WARNING: 'Gần giới hạn',
-  OVER: 'Vượt',
+  OK: tr('Ổn'),
+  WARNING: tr('Gần giới hạn'),
+  OVER: tr('Vượt'),
 };
 
 const moneyIntegerFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -26,7 +27,7 @@ const moneyIntegerFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDi
 export function formatMoneyDisplay(value: string): string {
   const trimmed = value.trim();
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(trimmed);
-  if (!match) return trimmed ? `${trimmed}đ` : '-';
+  if (!match) return trimmed ? tr('{0}đ', trimmed) : '-';
 
   const sign = match[1] ?? '';
   const whole = match[2] ?? '0';
@@ -35,7 +36,7 @@ export function formatMoneyDisplay(value: string): string {
   const fractionTrimmed = fraction.replace(/0+$/, '');
   const isZero = /^0+$/.test(whole) && fractionTrimmed === '';
   const decimalSuffix = fractionTrimmed ? `,${fractionTrimmed}` : '';
-  return `${sign === '-' && !isZero ? '-' : ''}${grouped}${decimalSuffix}đ`;
+  return tr('{0}{1}{2}đ', sign === '-' && !isZero ? '-' : '', grouped, decimalSuffix);
 }
 
 /** Formats an API percentage string ("83.3", "120.0") as "83,3%" / "120%". */

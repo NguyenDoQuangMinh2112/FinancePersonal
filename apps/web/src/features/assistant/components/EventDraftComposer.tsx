@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId, useState, type FormEvent } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,7 +39,7 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
       void queryClient.invalidateQueries({ queryKey: EVENT_DRAFTS_KEY });
       onCreated(draft);
     } catch (submitError) {
-      setError(getApiErrorMessage(submitError, 'Không thể soạn bản nháp. Vui lòng thử lại.'));
+      setError(getApiErrorMessage(submitError, tr('Không thể soạn bản nháp. Vui lòng thử lại.')));
     } finally {
       setSubmitting(false);
     }
@@ -48,8 +49,8 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
     <form onSubmit={handleSubmit} noValidate className="space-y-3">
       <FormField
         id={textId}
-        label="Mô tả sự kiện bạn muốn lên lịch"
-        hint="Ghi rõ việc gì, ngày nào (giờ nếu có) và muốn được nhắc trước bao lâu."
+        label={tr('Mô tả sự kiện bạn muốn lên lịch')}
+        hint={tr('Ghi rõ việc gì, ngày nào (giờ nếu có) và muốn được nhắc trước bao lâu.')}
       >
         {(field) => (
           <textarea
@@ -59,12 +60,12 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
             rows={3}
             maxLength={AGENT_MAX_INPUT_CHARS}
             disabled={submitting}
-            placeholder="Ví dụ: nhắc sinh nhật mẹ 12/3 trước 1 tuần"
+            placeholder={tr('Ví dụ: nhắc sinh nhật mẹ 12/3 trước 1 tuần')}
             className={DRAFT_TEXTAREA_CLASS}
           />
         )}
       </FormField>
-      <div role="group" aria-label="Câu mẫu" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label={tr('Câu mẫu')} className="flex flex-wrap gap-1.5">
         {EXAMPLES.map((example) => (
           <button
             key={example}
@@ -78,7 +79,7 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
         ))}
       </div>
       <p className="text-[12px] leading-4 text-text-secondary">
-        Ngày lễ Việt Nam được tra từ danh mục ngày lễ, không do AI tự tính.
+        {tr('Ngày lễ Việt Nam được tra từ danh mục ngày lễ, không do AI tự tính.')}
       </p>
       {error ? (
         <AlertBanner tone="danger" role="alert">
@@ -87,7 +88,7 @@ export function EventDraftComposer({ onCreated }: EventDraftComposerProps) {
       ) : null}
       <Button type="submit" disabled={!trimmed || submitting}>
         <CalendarPlus className="size-4" aria-hidden="true" />
-        {submitting ? 'Đang soạn…' : 'Soạn bản nháp'}
+        {submitting ? tr('Đang soạn…') : tr('Soạn bản nháp')}
       </Button>
     </form>
   );

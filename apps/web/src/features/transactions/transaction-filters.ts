@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import {
   TRANSACTION_SORTS,
   TRANSACTION_TYPES,
@@ -27,12 +28,12 @@ export const DATE_PRESETS = [
 export type DatePreset = (typeof DATE_PRESETS)[number];
 
 export const DATE_PRESET_LABELS: Record<DatePreset, string> = {
-  this_month: 'Tháng này',
-  last_month: 'Tháng trước',
-  last_3_months: '3 tháng gần nhất',
-  this_year: 'Năm nay',
-  all: 'Tất cả thời gian',
-  custom: 'Tùy chỉnh',
+  this_month: tr('Tháng này'),
+  last_month: tr('Tháng trước'),
+  last_3_months: tr('3 tháng gần nhất'),
+  this_year: tr('Năm nay'),
+  all: tr('Tất cả thời gian'),
+  custom: tr('Tùy chỉnh'),
 };
 
 export interface TransactionFilters {

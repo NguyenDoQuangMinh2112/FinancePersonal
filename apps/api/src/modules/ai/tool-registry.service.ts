@@ -11,6 +11,7 @@ import { createInsightTools } from './tools/insight-tools';
 import { createPlanningTools } from './tools/planning-tools';
 import { createProposeEventTool } from './tools/propose-event';
 import { createProposeMemoryTool } from './tools/propose-memory';
+import { createMoneyMoveTools } from './tools/propose-money-moves';
 import { createRecurringTools } from './tools/recurring-tools';
 import {
   createProposeTransactionTool,
@@ -104,6 +105,7 @@ export class ToolRegistryService {
       createProposeTransactionsTool({ accounts, categories, memories }),
       createProposeEventTool({ events }),
       createProposeMemoryTool({ memories }),
+      ...createMoneyMoveTools({ accounts, savingsGoals, transactions }),
     ];
     this.tools = new Map(all.map((tool) => [tool.name, tool]));
   }

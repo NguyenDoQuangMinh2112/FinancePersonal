@@ -131,6 +131,10 @@ keeps the default tools. `spans.routerSource`/`routerMs` say which step decided.
 Each turn stores `llmCalls`, `promptTokens`, `completionTokens`, `estimatedNeurons`, `fallbackChain`,
 `skippedProviders`, `fallbackReason`, `verification`, `spans` (timings, parallel and deduped tool
 calls, `abortedBy`) and `requestId` in `ai_messages.metadata` and logs one PII-free `milo_turn` line.
+Money moves (`tools/propose-money-moves.ts`: transfer, savings contribution/withdrawal, refund) are L2
+proposals. A message `detectUnsupportedWriteIntent` reads as one of them is offered only the matching
+tool, never `propose_transaction(s)`; wallets must match by name (no default), and without an LLM the
+rules fallback still points to the page. Deleting and editing records stay unsupported.
 Turn runtime (`ai-orchestrator.service.ts` + `agent-loop.ts`): the user's message is saved before the
 LLM runs. The prompt gets up to 6 earlier messages (~600 tokens, `domain/assistant/conversation-history.ts`),
 defanged and never evidence for the verifier; a follow-up inherits the previous turn's `domains`. One
@@ -185,7 +189,10 @@ actually implemented. `report_next_phase.md` §10 tracks the next-phase rollout 
   `PATCH /users/me`). `lib/appearance.ts` paints it through `data-theme`/`data-accent` on `<html>`;
   its localStorage copy only lets the inline script in `index.html` avoid a flash. Money, state and
   chart colors never follow the accent (palette rules: `DESIGN.md`).
-- The UI language is Vietnamese.
+- The UI is bilingual (Vietnamese default, English). Every UI string goes through `tr()` from
+  `lib/i18n` with the Vietnamese text as key; add its English to `lib/i18n/en.ts`
+  (`i18n.test.ts` fails otherwise). The choice is per browser and applies on reload, so label tables
+  may call `tr()` at module level. Milo, emails, notifications and server data stay Vietnamese.
 
 ### Shared contracts (`packages/contracts/src`)
 

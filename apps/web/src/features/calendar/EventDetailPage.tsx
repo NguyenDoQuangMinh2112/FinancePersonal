@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -132,7 +133,7 @@ export function EventDetailPage() {
   const [scheduleError, setScheduleError] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    document.title = event ? `${event.title} · FinMate` : 'Sự kiện · FinMate';
+    document.title = event ? `${event.title} · FinMate` : tr('Sự kiện · FinMate');
   }, [event]);
 
   useEffect(() => {
@@ -161,7 +162,7 @@ export function EventDetailPage() {
       notify(message);
       return true;
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể lưu thay đổi. Vui lòng thử lại.'));
+      notify(getApiErrorMessage(error, tr('Không thể lưu thay đổi. Vui lòng thử lại.')));
       return false;
     }
   };
@@ -178,7 +179,7 @@ export function EventDetailPage() {
           loading={pageLoading}
           error={pageError}
           onRetry={retryPage}
-          label="Đang tải sự kiện…"
+          label={tr('Đang tải sự kiện…')}
         />
       </AppShell>
     );
@@ -194,17 +195,17 @@ export function EventDetailPage() {
       >
         <div className="mx-auto max-w-3xl rounded-card border border-border bg-card px-6 py-10 text-center">
           <h1 className="font-display text-[20px] font-bold text-navy-950">
-            Không tìm thấy sự kiện
+            {tr('Không tìm thấy sự kiện')}
           </h1>
           <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-            Sự kiện này có thể đã bị xoá hoặc không thuộc tài khoản hiện tại.
+            {tr('Sự kiện này có thể đã bị xoá hoặc không thuộc tài khoản hiện tại.')}
           </p>
           <Link
             to="/calendar"
             className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-control bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover lg:h-10"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Về Lịch &amp; Sự kiện
+            {tr('Về Lịch & Sự kiện')}
           </Link>
         </div>
         <Toast message={toast?.message ?? null} />
@@ -240,7 +241,7 @@ export function EventDetailPage() {
   const setStatus = (status: EventStatus) => {
     void persist(
       { ...event, status },
-      `Đã chuyển trạng thái sự kiện sang “${EVENT_STATUS_LABELS[status]}”.`,
+      tr('Đã chuyển trạng thái sự kiện sang “{0}”.', EVENT_STATUS_LABELS[status]),
     );
   };
 
@@ -261,11 +262,11 @@ export function EventDetailPage() {
       }
       const message =
         linkedShoppingItems.length > 0
-          ? `Đã xoá sự kiện “${event.title}”. Các món mua sắm liên quan vẫn được giữ lại.`
-          : `Đã xoá sự kiện “${event.title}”.`;
+          ? tr('Đã xoá sự kiện “{0}”. Các món mua sắm liên quan vẫn được giữ lại.', event.title)
+          : tr('Đã xoá sự kiện “{0}”.', event.title);
       navigate('/calendar', { state: { flashToast: message } });
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể xoá sự kiện. Vui lòng thử lại.'));
+      notify(getApiErrorMessage(error, tr('Không thể xoá sự kiện. Vui lòng thử lại.')));
     }
   };
 
@@ -274,11 +275,11 @@ export function EventDetailPage() {
     const errors: { title?: string; amount?: string } = {};
     const trimmed = costTitle.trim();
     const amount = Number(costDigits);
-    if (!trimmed) errors.title = 'Nhập tên khoản chi.';
+    if (!trimmed) errors.title = tr('Nhập tên khoản chi.');
     if (!costDigits || !Number.isFinite(amount) || amount <= 0) {
-      errors.amount = 'Nhập số tiền dự kiến lớn hơn 0đ.';
+      errors.amount = tr('Nhập số tiền dự kiến lớn hơn 0đ.');
     } else if (amount > 1_000_000_000_000) {
-      errors.amount = 'Số tiền tối đa là 1.000.000.000.000đ.';
+      errors.amount = tr('Số tiền tối đa là 1.000.000.000.000đ.');
     }
     setCostErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -307,7 +308,7 @@ export function EventDetailPage() {
           },
         ],
       },
-      'Đã thêm khoản chi phí dự kiến.',
+      tr('Đã thêm khoản chi phí dự kiến.'),
     );
     if (!saved) return;
     setCostTitle('');
@@ -320,7 +321,7 @@ export function EventDetailPage() {
   const handleDeleteCost = (lineId: string, title: string) => {
     void persist(
       { ...event, costLines: event.costLines.filter((line) => line.id !== lineId) },
-      `Đã xoá khoản chi “${title}”.`,
+      tr('Đã xoá khoản chi “{0}”.', title),
     );
   };
 
@@ -328,7 +329,7 @@ export function EventDetailPage() {
     submitEvent.preventDefault();
     const trimmed = checkTitle.trim();
     if (!trimmed) {
-      setCheckError('Nhập nội dung cần làm.');
+      setCheckError(tr('Nhập nội dung cần làm.'));
       return;
     }
     setCheckError(undefined);
@@ -340,7 +341,7 @@ export function EventDetailPage() {
           { id: createPreviewId('chk'), title: trimmed, done: false },
         ],
       },
-      'Đã thêm việc vào checklist.',
+      tr('Đã thêm việc vào checklist.'),
     );
     if (saved) setCheckTitle('');
   };
@@ -355,14 +356,16 @@ export function EventDetailPage() {
           item.id === itemId ? { ...item, done: !item.done } : item,
         ),
       },
-      target.done ? `Đã bỏ đánh dấu “${target.title}”.` : `Đã hoàn thành “${target.title}”.`,
+      target.done
+        ? tr('Đã bỏ đánh dấu “{0}”.', target.title)
+        : tr('Đã hoàn thành “{0}”.', target.title),
     );
   };
 
   const handleDeleteChecklist = (itemId: string) => {
     void persist(
       { ...event, checklist: event.checklist.filter((item) => item.id !== itemId) },
-      'Đã xoá việc khỏi checklist.',
+      tr('Đã xoá việc khỏi checklist.'),
     );
   };
 
@@ -370,19 +373,19 @@ export function EventDetailPage() {
     submitEvent.preventDefault();
     const trimmed = scheduleTitle.trim();
     if (!trimmed) {
-      setScheduleError('Nhập tên hoạt động.');
+      setScheduleError(tr('Nhập tên hoạt động.'));
       return;
     }
     if (!isValidDateKey(scheduleDate) || !isValidTime(scheduleTime)) {
-      setScheduleError('Chọn ngày và giờ bắt đầu hợp lệ.');
+      setScheduleError(tr('Chọn ngày và giờ bắt đầu hợp lệ.'));
       return;
     }
     if (scheduleEndTime && !isValidTime(scheduleEndTime)) {
-      setScheduleError('Giờ kết thúc không hợp lệ.');
+      setScheduleError(tr('Giờ kết thúc không hợp lệ.'));
       return;
     }
     if (scheduleEndTime && scheduleEndTime < scheduleTime) {
-      setScheduleError('Giờ kết thúc phải sau hoặc bằng giờ bắt đầu.');
+      setScheduleError(tr('Giờ kết thúc phải sau hoặc bằng giờ bắt đầu.'));
       return;
     }
     setScheduleError(undefined);
@@ -401,7 +404,7 @@ export function EventDetailPage() {
           },
         ].sort((a, b) => a.start.localeCompare(b.start)),
       },
-      'Đã thêm hoạt động vào lịch trình.',
+      tr('Đã thêm hoạt động vào lịch trình.'),
     );
     if (!saved) return;
     setScheduleTitle('');
@@ -412,7 +415,7 @@ export function EventDetailPage() {
   const handleDeleteSchedule = (itemId: string) => {
     void persist(
       { ...event, schedule: event.schedule.filter((item) => item.id !== itemId) },
-      'Đã xoá hoạt động khỏi lịch trình.',
+      tr('Đã xoá hoạt động khỏi lịch trình.'),
     );
   };
 
@@ -429,7 +432,7 @@ export function EventDetailPage() {
           className="-mt-2 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-control text-[12.5px] font-semibold text-text-secondary transition-colors hover:text-navy-950 lg:mt-0 lg:min-h-0"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Quay lại Lịch &amp; Sự kiện
+          {tr('Quay lại Lịch & Sự kiện')}
         </Link>
 
         <section aria-labelledby="event-detail-heading" className="ledger-rule">
@@ -464,7 +467,7 @@ export function EventDetailPage() {
                 >
                   {EVENT_STATUS_LABELS[event.status]}
                 </span>
-                <span>Nhắc: {EVENT_REMINDER_LABELS[event.reminder]}</span>
+                <span>{tr('Nhắc: {0}', EVENT_REMINDER_LABELS[event.reminder])}</span>
               </div>
             </div>
 
@@ -479,9 +482,9 @@ export function EventDetailPage() {
                     }}
                   >
                     <CheckCircle2 className="size-4 max-sm:hidden" aria-hidden="true" />
-                    <span className="max-sm:sr-only">Đánh dấu hoàn thành</span>
+                    <span className="max-sm:sr-only">{tr('Đánh dấu hoàn thành')}</span>
                     <span className="sm:hidden" aria-hidden="true">
-                      Hoàn thành
+                      {tr('Hoàn thành')}
                     </span>
                   </Button>
                   <Button
@@ -492,7 +495,7 @@ export function EventDetailPage() {
                       setStatus('CANCELLED');
                     }}
                   >
-                    Huỷ sự kiện
+                    {tr('Huỷ sự kiện')}
                   </Button>
                 </>
               ) : (
@@ -505,7 +508,7 @@ export function EventDetailPage() {
                   }}
                 >
                   <RotateCcw className="size-4" aria-hidden="true" />
-                  Mở lại sự kiện
+                  {tr('Mở lại sự kiện')}
                 </Button>
               )}
               <Button
@@ -519,14 +522,14 @@ export function EventDetailPage() {
                 }}
               >
                 <Pencil className="size-4" aria-hidden="true" />
-                <span className="max-sm:sr-only">Sửa</span>
+                <span className="max-sm:sr-only">{tr('Sửa')}</span>
               </Button>
               <button
                 type="button"
                 onClick={() => {
                   setDeleteOpen(true);
                 }}
-                aria-label={`Xoá sự kiện ${event.title}`}
+                aria-label={tr('Xoá sự kiện {0}', event.title)}
                 className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text lg:size-10"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
@@ -536,32 +539,35 @@ export function EventDetailPage() {
         </section>
 
         <SummaryPanel
-          label="Tóm tắt sự kiện"
+          label={tr('Tóm tắt sự kiện')}
           figures={[
             {
-              label: 'Thực tế đã chi',
+              label: tr('Thực tế đã chi'),
               value: formatVnd(actualTotal),
-              hint: `${utilizationPct}% chi phí dự kiến`,
+              hint: tr('{0}% chi phí dự kiến', utilizationPct),
               progress: {
                 pct: utilizationPct,
-                label: `Tỷ lệ chi thực tế sự kiện ${event.title}`,
+                label: tr('Tỷ lệ chi thực tế sự kiện {0}', event.title),
                 over: variance < 0,
               },
             },
             {
-              label: 'Chi phí dự kiến',
+              label: tr('Chi phí dự kiến'),
               value: formatVnd(estimatedTotal),
-              hint: `${event.costLines.length} khoản chi`,
+              hint: tr('{0} khoản chi', event.costLines.length),
             },
             {
-              label: 'Chênh lệch',
+              label: tr('Chênh lệch'),
               value: formatVnd(Math.abs(variance)),
-              hint: variance >= 0 ? 'Đang trong ngân sách dự kiến.' : 'Đã vượt ngân sách dự kiến.',
+              hint:
+                variance >= 0
+                  ? tr('Đang trong ngân sách dự kiến.')
+                  : tr('Đã vượt ngân sách dự kiến.'),
             },
             {
               label: 'Checklist',
               value: `${checklistDone}/${checklistTotal}`,
-              hint: `${checklistPct}% việc đã hoàn thành`,
+              hint: tr('{0}% việc đã hoàn thành', checklistPct),
             },
           ]}
         />
@@ -575,19 +581,21 @@ export function EventDetailPage() {
               id="event-costs-heading"
               className="font-display text-[16px] font-bold text-navy-950"
             >
-              Chi phí sự kiện
+              {tr('Chi phí sự kiện')}
             </h2>
             {/* Outside the h2: the region takes its name from the heading text. */}
-            <InfoTooltip label="Giải thích: Dự kiến và Thực tế">
-              Dự kiến là số tiền bạn lên kế hoạch cho từng khoản, không trừ vào số dư. Thực tế là số
-              tiền của giao dịch chi đã tạo hoặc liên kết với khoản đó (trừ phần được hoàn), kể cả
-              món mua sắm gắn sự kiện khi bạn đánh dấu đã mua.
+            <InfoTooltip label={tr('Giải thích: Dự kiến và Thực tế')}>
+              {tr(
+                'Dự kiến là số tiền bạn lên kế hoạch cho từng khoản, không trừ vào số dư. Thực tế là số tiền của giao dịch chi đã tạo hoặc liên kết với khoản đó (trừ phần được hoàn), kể cả món mua sắm gắn sự kiện khi bạn đánh dấu đã mua.',
+              )}
             </InfoTooltip>
           </div>
 
           {event.costLines.length === 0 ? (
             <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3.5 py-4 text-[12.5px] text-text-secondary">
-              Chưa có khoản chi nào. Thêm khoản dự kiến bên dưới để theo dõi ngân sách sự kiện.
+              {tr(
+                'Chưa có khoản chi nào. Thêm khoản dự kiến bên dưới để theo dõi ngân sách sự kiện.',
+              )}
             </p>
           ) : (
             <ul className="mt-1 divide-y divide-border">
@@ -612,7 +620,7 @@ export function EventDetailPage() {
                           {formatVnd(line.plannedAmount)}
                         </p>
                         <p className="text-[11px] text-text-secondary tabular-nums">
-                          Thực tế {formatVnd(line.actualAmount)}
+                          {tr('Thực tế {0}', formatVnd(line.actualAmount))}
                         </p>
                       </div>
                       <span
@@ -624,8 +632,8 @@ export function EventDetailPage() {
                         )}
                       >
                         {lineVariance >= 0
-                          ? `Dư ${formatVnd(lineVariance)}`
-                          : `Vượt ${formatVnd(Math.abs(lineVariance))}`}
+                          ? tr('Dư {0}', formatVnd(lineVariance))
+                          : tr('Vượt {0}', formatVnd(Math.abs(lineVariance)))}
                       </span>
                     </div>
                     {/* The preview store has no ledger, so these actions are API-only. */}
@@ -641,10 +649,12 @@ export function EventDetailPage() {
                       onClick={() => {
                         handleDeleteCost(line.id, line.title);
                       }}
-                      aria-label={`Xoá chi phí ${line.title}`}
+                      aria-label={tr('Xoá chi phí {0}', line.title)}
                       // The API refuses to delete a linked line (EVENT_EXPENSE_LINKED): unlink first.
                       disabled={Boolean(line.transaction)}
-                      title={line.transaction ? 'Bỏ liên kết giao dịch trước khi xoá' : undefined}
+                      title={
+                        line.transaction ? tr('Bỏ liên kết giao dịch trước khi xoá') : undefined
+                      }
                       className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-bg hover:text-danger-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-secondary lg:size-10"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
@@ -658,14 +668,14 @@ export function EventDetailPage() {
           <form
             noValidate
             onSubmit={handleAddCost}
-            aria-label="Thêm chi phí dự kiến"
+            aria-label={tr('Thêm chi phí dự kiến')}
             className="mt-4 border-t border-border pt-4"
           >
             <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(160px,0.9fr)_auto] md:items-start">
               <FormField
                 id="cost-title"
-                label="Khoản chi"
-                hint="Mỗi khoản là một dòng chi phí dự kiến của sự kiện."
+                label={tr('Khoản chi')}
+                hint={tr('Mỗi khoản là một dòng chi phí dự kiến của sự kiện.')}
                 error={costErrors.title}
               >
                 {(field) => (
@@ -675,17 +685,17 @@ export function EventDetailPage() {
                     onChange={(changeEvent) => {
                       setCostTitle(changeEvent.target.value);
                     }}
-                    placeholder="Ví dụ: Vé xe khứ hồi"
+                    placeholder={tr('Ví dụ: Vé xe khứ hồi')}
                   />
                 )}
               </FormField>
               <FormField
                 id="cost-category"
-                label="Nhóm (tuỳ chọn)"
+                label={tr('Nhóm (tuỳ chọn)')}
                 hint={
                   USE_PREVIEW_STORES
-                    ? 'Giúp bạn nhóm các khoản chi giống nhau.'
-                    : 'Danh mục chi tiêu, được điền sẵn khi bạn tạo giao dịch cho khoản này.'
+                    ? tr('Giúp bạn nhóm các khoản chi giống nhau.')
+                    : tr('Danh mục chi tiêu, được điền sẵn khi bạn tạo giao dịch cho khoản này.')
                 }
               >
                 {(field) =>
@@ -696,7 +706,7 @@ export function EventDetailPage() {
                       onChange={(changeEvent) => {
                         setCostCategory(changeEvent.target.value);
                       }}
-                      placeholder="Ví dụ: Di chuyển"
+                      placeholder={tr('Ví dụ: Di chuyển')}
                     />
                   ) : (
                     <Select
@@ -707,7 +717,7 @@ export function EventDetailPage() {
                         setCostCategoryId(changeEvent.target.value);
                       }}
                     >
-                      <option value="">Không chọn nhóm</option>
+                      <option value="">{tr('Không chọn nhóm')}</option>
                       {expenseCategories.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
@@ -719,8 +729,8 @@ export function EventDetailPage() {
               </FormField>
               <FormField
                 id="cost-amount"
-                label="Số tiền dự kiến"
-                hint="Chỉ là kế hoạch, chưa trừ vào số dư."
+                label={tr('Số tiền dự kiến')}
+                hint={tr('Chỉ là kế hoạch, chưa trừ vào số dư.')}
                 error={costErrors.amount}
               >
                 {(field) => (
@@ -735,18 +745,21 @@ export function EventDetailPage() {
               <div className="md:pt-[26px]">
                 <Button type="submit" variant="secondary" className="w-full md:w-auto">
                   <Plus className="size-4" aria-hidden="true" />
-                  Thêm khoản
+                  {tr('Thêm khoản')}
                 </Button>
               </div>
             </div>
             {costPreview ? (
-              <AlertBanner tone="info" title="Xem trước" className="mt-3">
-                Tổng dự kiến của sự kiện: {formatVnd(estimatedTotal)} →{' '}
-                <span className="font-semibold">{formatVnd(costPreview.estimated)}</span>. Thực tế
-                đã chi {formatVnd(costPreview.actual)}
-                {costPreview.remaining >= 0
-                  ? `, còn ${formatVnd(costPreview.remaining)} trong dự kiến.`
-                  : `, đã vượt dự kiến ${formatVnd(-costPreview.remaining)}.`}
+              <AlertBanner tone="info" title={tr('Xem trước')} className="mt-3">
+                {tr('Tổng dự kiến của sự kiện: {0} → ', formatVnd(estimatedTotal))}
+                <span className="font-semibold">{formatVnd(costPreview.estimated)}</span>
+                {tr(
+                  '. Thực tế đã chi {0}{1}',
+                  formatVnd(costPreview.actual),
+                  costPreview.remaining >= 0
+                    ? tr(', còn {0} trong dự kiến.', formatVnd(costPreview.remaining))
+                    : tr(', đã vượt dự kiến {0}.', formatVnd(-costPreview.remaining)),
+                )}
               </AlertBanner>
             ) : null}
           </form>
@@ -773,7 +786,7 @@ export function EventDetailPage() {
 
               <div
                 role="progressbar"
-                aria-label={`Tiến độ checklist sự kiện ${event.title}`}
+                aria-label={tr('Tiến độ checklist sự kiện {0}', event.title)}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={checklistPct}
@@ -787,8 +800,9 @@ export function EventDetailPage() {
 
               {event.checklist.length === 0 ? (
                 <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
-                  Chưa có việc nào cần chuẩn bị. Gõ việc vào ô bên dưới rồi bấm “Thêm”; đánh dấu khi
-                  làm xong để theo dõi tiến độ.
+                  {tr(
+                    'Chưa có việc nào cần chuẩn bị. Gõ việc vào ô bên dưới rồi bấm “Thêm”; đánh dấu khi làm xong để theo dõi tiến độ.',
+                  )}
                 </p>
               ) : (
                 <ul className="mt-3 divide-y divide-border">
@@ -813,7 +827,7 @@ export function EventDetailPage() {
                         {item.title}
                         {item.dueDate ? (
                           <span className="text-[11px] text-text-tertiary">
-                            Trước {formatDateVi(item.dueDate)}
+                            {tr('Trước {0}', formatDateVi(item.dueDate))}
                           </span>
                         ) : null}
                       </label>
@@ -822,7 +836,7 @@ export function EventDetailPage() {
                         onClick={() => {
                           handleDeleteChecklist(item.id);
                         }}
-                        aria-label={`Xoá việc ${item.title}`}
+                        aria-label={tr('Xoá việc {0}', item.title)}
                         className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-danger-bg hover:text-danger-text lg:size-10"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
@@ -835,7 +849,7 @@ export function EventDetailPage() {
               <form noValidate onSubmit={handleAddChecklist} className="mt-3 flex gap-2">
                 <div className="min-w-0 flex-1 space-y-1">
                   <Label htmlFor="event-check-new" className="sr-only">
-                    Thêm việc cần làm
+                    {tr('Thêm việc cần làm')}
                   </Label>
                   <Input
                     id="event-check-new"
@@ -843,7 +857,7 @@ export function EventDetailPage() {
                     onChange={(changeEvent) => {
                       setCheckTitle(changeEvent.target.value);
                     }}
-                    placeholder="Ví dụ: Đặt phòng homestay"
+                    placeholder={tr('Ví dụ: Đặt phòng homestay')}
                     aria-invalid={checkError ? true : undefined}
                     aria-describedby={checkError ? 'event-check-error' : undefined}
                   />
@@ -856,7 +870,7 @@ export function EventDetailPage() {
                   className="h-11 shrink-0 lg:h-10"
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  Thêm
+                  {tr('Thêm')}
                 </Button>
               </form>
             </section>
@@ -871,11 +885,11 @@ export function EventDetailPage() {
                     id="event-shopping-heading"
                     className="font-display text-[16px] font-bold text-navy-950"
                   >
-                    Mua sắm cho sự kiện
+                    {tr('Mua sắm cho sự kiện')}
                   </h2>
                   {/* DESIGN_SYSTEM §9.8 caption. */}
                   <p className="text-[11.5px] leading-4 text-text-secondary">
-                    Mục đã mua được tự động thêm vào Chi phí.
+                    {tr('Mục đã mua được tự động thêm vào Chi phí.')}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -884,7 +898,7 @@ export function EventDetailPage() {
                       to={`/shopping?event=${event.id}`}
                       className="inline-flex h-11 items-center gap-1 rounded-control px-2 text-[11.5px] font-semibold text-primary transition-colors hover:bg-info-bg lg:h-10"
                     >
-                      Xem trong Mua sắm
+                      {tr('Xem trong Mua sắm')}
                       <ArrowUpRight className="size-3.5" aria-hidden="true" />
                     </Link>
                   ) : null}
@@ -893,7 +907,7 @@ export function EventDetailPage() {
                     className="inline-flex h-11 items-center gap-1 rounded-control px-2 text-[11.5px] font-semibold text-primary transition-colors hover:bg-info-bg lg:h-10"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
-                    Thêm món đồ
+                    {tr('Thêm món đồ')}
                   </Link>
                 </div>
               </div>
@@ -901,21 +915,21 @@ export function EventDetailPage() {
               {linkedShoppingItems.length > 0 ? (
                 <div className="mt-3 grid grid-cols-2 gap-3 border-y border-border py-3">
                   <div>
-                    <p className="text-[12px] text-text-secondary">Còn dự kiến mua</p>
+                    <p className="text-[12px] text-text-secondary">{tr('Còn dự kiến mua')}</p>
                     <p className="mt-0.5 font-display text-[15px] font-bold text-navy-950 tabular-nums">
                       {formatVnd(shoppingPlannedTotal)}
                     </p>
                     <p className="text-[11px] text-text-secondary">
-                      {shoppingPlannedItems.length} món đang lên kế hoạch
+                      {tr('{0} món đang lên kế hoạch', shoppingPlannedItems.length)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[12px] text-text-secondary">Đã mua thực tế</p>
+                    <p className="text-[12px] text-text-secondary">{tr('Đã mua thực tế')}</p>
                     <p className="mt-0.5 font-display text-[15px] font-bold text-navy-950 tabular-nums">
                       {formatVnd(shoppingPurchasedTotal)}
                     </p>
                     <p className="text-[11px] text-text-secondary">
-                      {shoppingPurchasedItems.length} món đã mua
+                      {tr('{0} món đã mua', shoppingPurchasedItems.length)}
                     </p>
                   </div>
                 </div>
@@ -923,8 +937,9 @@ export function EventDetailPage() {
 
               {linkedShoppingItems.length === 0 ? (
                 <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
-                  Chưa có món đồ nào gắn với sự kiện này. Bấm “Thêm món đồ” để lên kế hoạch mua sắm
-                  cho sự kiện.
+                  {tr(
+                    'Chưa có món đồ nào gắn với sự kiện này. Bấm “Thêm món đồ” để lên kế hoạch mua sắm cho sự kiện.',
+                  )}
                 </p>
               ) : (
                 <ul className="mt-3 divide-y divide-border">
@@ -939,7 +954,7 @@ export function EventDetailPage() {
                         </p>
                         <p className="text-[11px] text-text-secondary tabular-nums">
                           {formatVnd(item.actualPrice ?? item.estimatedPrice)}
-                          {item.status === 'PURCHASED' ? ' · Đã mua' : ' · Dự kiến'}
+                          {item.status === 'PURCHASED' ? tr(' · Đã mua') : tr(' · Dự kiến')}
                         </p>
                       </div>
                       <span
@@ -975,15 +990,18 @@ export function EventDetailPage() {
                   id="event-schedule-heading"
                   className="font-display text-[16px] font-bold text-navy-950"
                 >
-                  Lịch trình
+                  {tr('Lịch trình')}
                 </h2>
-                <p className="text-[12px] text-text-secondary">{event.schedule.length} hoạt động</p>
+                <p className="text-[12px] text-text-secondary">
+                  {tr('{0} hoạt động', event.schedule.length)}
+                </p>
               </div>
 
               {event.schedule.length === 0 ? (
                 <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-[12px] text-text-secondary">
-                  Chưa có hoạt động nào trong lịch trình. Nhập tên hoạt động, ngày và giờ bên dưới
-                  rồi bấm “Thêm hoạt động”.
+                  {tr(
+                    'Chưa có hoạt động nào trong lịch trình. Nhập tên hoạt động, ngày và giờ bên dưới rồi bấm “Thêm hoạt động”.',
+                  )}
                 </p>
               ) : (
                 <ol className="mt-1 divide-y divide-border">
@@ -1007,7 +1025,7 @@ export function EventDetailPage() {
                         onClick={() => {
                           handleDeleteSchedule(item.id);
                         }}
-                        aria-label={`Xoá hoạt động ${item.title}`}
+                        aria-label={tr('Xoá hoạt động {0}', item.title)}
                         className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-danger-bg hover:text-danger-text lg:size-10"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
@@ -1020,24 +1038,24 @@ export function EventDetailPage() {
               <form
                 noValidate
                 onSubmit={handleAddSchedule}
-                aria-label="Thêm hoạt động lịch trình"
+                aria-label={tr('Thêm hoạt động lịch trình')}
                 className="mt-2 border-t border-border pt-3"
               >
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div className="space-y-1 sm:col-span-2">
-                    <Label htmlFor="schedule-title">Hoạt động</Label>
+                    <Label htmlFor="schedule-title">{tr('Hoạt động')}</Label>
                     <Input
                       id="schedule-title"
                       value={scheduleTitle}
                       onChange={(changeEvent) => {
                         setScheduleTitle(changeEvent.target.value);
                       }}
-                      placeholder="Ví dụ: Ăn sáng ở chợ đêm"
+                      placeholder={tr('Ví dụ: Ăn sáng ở chợ đêm')}
                       aria-describedby={scheduleDescribedBy}
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="schedule-date">Ngày</Label>
+                    <Label htmlFor="schedule-date">{tr('Ngày')}</Label>
                     <Input
                       id="schedule-date"
                       type="date"
@@ -1050,7 +1068,7 @@ export function EventDetailPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label htmlFor="schedule-time">Bắt đầu</Label>
+                      <Label htmlFor="schedule-time">{tr('Bắt đầu')}</Label>
                       <Input
                         id="schedule-time"
                         type="time"
@@ -1062,7 +1080,7 @@ export function EventDetailPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="schedule-end-time">Kết thúc</Label>
+                      <Label htmlFor="schedule-end-time">{tr('Kết thúc')}</Label>
                       <Input
                         id="schedule-end-time"
                         type="time"
@@ -1076,19 +1094,19 @@ export function EventDetailPage() {
                   </div>
                   <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2">
                     <div className="min-w-0 flex-1 basis-[200px] space-y-1">
-                      <Label htmlFor="schedule-location">Địa điểm (tuỳ chọn)</Label>
+                      <Label htmlFor="schedule-location">{tr('Địa điểm (tuỳ chọn)')}</Label>
                       <Input
                         id="schedule-location"
                         value={scheduleLocation}
                         onChange={(changeEvent) => {
                           setScheduleLocation(changeEvent.target.value);
                         }}
-                        placeholder="Ví dụ: Chợ đêm Đà Lạt"
+                        placeholder={tr('Ví dụ: Chợ đêm Đà Lạt')}
                       />
                     </div>
                     <Button type="submit" size="sm" variant="secondary" className="lg:h-10">
                       <Plus className="size-4" aria-hidden="true" />
-                      Thêm hoạt động
+                      {tr('Thêm hoạt động')}
                     </Button>
                   </div>
                 </div>
@@ -1104,7 +1122,7 @@ export function EventDetailPage() {
                 id="event-notes-heading"
                 className="font-display text-[16px] font-bold text-navy-950"
               >
-                Ghi chú
+                {tr('Ghi chú')}
               </h2>
 
               <div className="mt-3 space-y-3 break-words text-[13px] leading-6 text-text-primary">
@@ -1114,7 +1132,7 @@ export function EventDetailPage() {
                 {event.notes ? <p className="whitespace-pre-line">{event.notes}</p> : null}
                 {!event.description && !event.notes ? (
                   <p className="rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3.5 py-3">
-                    Chưa có ghi chú. Bạn có thể thêm mô tả hoặc ghi chú khi sửa sự kiện.
+                    {tr('Chưa có ghi chú. Bạn có thể thêm mô tả hoặc ghi chú khi sửa sự kiện.')}
                   </p>
                 ) : null}
               </div>
@@ -1130,25 +1148,25 @@ export function EventDetailPage() {
             setEditOpen(false);
           }}
           onSubmit={async (next) => {
-            const saved = await persist(next, 'Đã cập nhật sự kiện.');
+            const saved = await persist(next, tr('Đã cập nhật sự kiện.'));
             if (saved) setEditOpen(false);
           }}
         />
       ) : null}
 
       {deleteOpen ? (
-        <Modal title="Xoá sự kiện?" onClose={() => setDeleteOpen(false)}>
+        <Modal title={tr('Xoá sự kiện?')} onClose={() => setDeleteOpen(false)}>
           <p className="text-sm leading-6 text-text-secondary">
-            Bạn có chắc muốn xoá{' '}
-            <span className="font-semibold text-navy-950">“{event.title}”</span>? Các món mua sắm
-            liên quan sẽ được giữ lại và gỡ liên kết khỏi sự kiện này.
+            {tr('Bạn có chắc muốn xoá ')}
+            <span className="font-semibold text-navy-950">“{event.title}”</span>
+            {tr('? Các món mua sắm liên quan sẽ được giữ lại và gỡ liên kết khỏi sự kiện này.')}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>
-              Giữ lại
+              {tr('Giữ lại')}
             </Button>
             <Button type="button" variant="destructive" onClick={handleDelete}>
-              Xoá sự kiện
+              {tr('Xoá sự kiện')}
             </Button>
           </div>
         </Modal>

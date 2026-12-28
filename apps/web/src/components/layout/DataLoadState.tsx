@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { MiloLoader } from '@/components/milo/MiloLoader';
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,7 @@ export function DataLoadState({
   loading = false,
   error = null,
   onRetry,
-  label = 'Đang tải dữ liệu…',
+  label = tr('Đang tải dữ liệu…'),
 }: DataLoadStateProps) {
   if (!loading && !error) return null;
 
@@ -36,14 +37,16 @@ export function DataLoadState({
             >
               <CircleAlert className="size-5" strokeWidth={2} />
             </span>
-            <p className="mt-3 text-sm font-semibold text-navy-950">Không thể tải dữ liệu</p>
+            <p className="mt-3 text-sm font-semibold text-navy-950">
+              {tr('Không thể tải dữ liệu')}
+            </p>
             <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
               {error}
             </p>
             {onRetry ? (
               <Button type="button" variant="secondary" className="mt-4" onClick={onRetry}>
                 <RefreshCw className="size-4" aria-hidden="true" />
-                Thử lại
+                {tr('Thử lại')}
               </Button>
             ) : null}
           </>

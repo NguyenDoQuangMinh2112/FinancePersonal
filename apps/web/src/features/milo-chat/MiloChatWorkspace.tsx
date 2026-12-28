@@ -1,3 +1,4 @@
+import { DATE_LOCALE, tr } from '@/lib/i18n';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bookmark, History, Mic, Plus, SendHorizontal, Trash2 } from 'lucide-react';
@@ -74,13 +75,13 @@ function voiceErrorText(error: string | undefined): string | null {
       return null;
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'Trình duyệt đang chặn micro. Hãy cho phép trang này dùng micro rồi thử lại.';
+      return tr('Trình duyệt đang chặn micro. Hãy cho phép trang này dùng micro rồi thử lại.');
     case 'audio-capture':
-      return 'Không tìm thấy micro trên thiết bị này.';
+      return tr('Không tìm thấy micro trên thiết bị này.');
     case 'no-speech':
-      return 'Milo chưa nghe thấy gì. Bạn thử nói lại nhé.';
+      return tr('Milo chưa nghe thấy gì. Bạn thử nói lại nhé.');
     default:
-      return 'Chưa nhận dạng được giọng nói. Bạn thử lại hoặc gõ tin nhắn nhé.';
+      return tr('Chưa nhận dạng được giọng nói. Bạn thử lại hoặc gõ tin nhắn nhé.');
   }
 }
 
@@ -121,14 +122,14 @@ const EXAMPLE_GROUPS = [
 /** Lines cards, links and examples up with Milo's text (36px avatar + 10px gap). */
 const MILO_COLUMN_CLASS = 'sm:pl-[46px]';
 
-const timeFormatter = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const timeFormatter = new Intl.DateTimeFormat(DATE_LOCALE, { hour: '2-digit', minute: '2-digit' });
 
 /** The card is still a draft, and until when it can be approved. */
 function approvalNote(expiresAt: string): string {
   const expires = Date.parse(expiresAt);
   return Number.isFinite(expires)
-    ? `Chưa ghi vào sổ · Hết hạn ${timeFormatter.format(expires)}`
-    : 'Chưa ghi vào sổ';
+    ? tr('Chưa ghi vào sổ · Hết hạn {0}', timeFormatter.format(expires))
+    : tr('Chưa ghi vào sổ');
 }
 
 /** Slices whose category has no colour of its own; every slice is also labelled in the legend. */
@@ -152,6 +153,8 @@ const APPROVE_INVALIDATED_QUERIES: ReadonlyArray<ReadonlyArray<string>> = [
   ['upcoming-holidays'],
   ['reporting'],
   ['ai-memories'],
+  ['savings-goals'],
+  ['annual-goals'],
 ];
 
 const BUDGET_STATUS_META: Record<
@@ -159,17 +162,17 @@ const BUDGET_STATUS_META: Record<
   { label: string; barClassName: string; badgeClassName: string }
 > = {
   OK: {
-    label: 'Ổn định',
+    label: tr('Ổn định'),
     barClassName: 'bg-success',
     badgeClassName: 'bg-success-bg text-success-text',
   },
   WARNING: {
-    label: 'Sắp chạm giới hạn',
+    label: tr('Sắp chạm giới hạn'),
     barClassName: 'bg-warning',
     badgeClassName: 'bg-warning-bg text-warning-text',
   },
   OVER: {
-    label: 'Vượt ngân sách',
+    label: tr('Vượt ngân sách'),
     barClassName: 'bg-danger',
     badgeClassName: 'bg-danger-bg text-danger-text',
   },
@@ -182,12 +185,12 @@ function newId(): string {
 }
 
 function formatWholeVnd(value: number): string {
-  return `${vndFormatter.format(value)}đ`;
+  return tr('{0}đ', vndFormatter.format(value));
 }
 
 /** Formats a canonical money string (e.g. "500000.00") as whole Vietnamese VND. */
 function formatMoney(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '0đ';
+  if (value === null || value === undefined || value === '') return tr('0đ');
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return value;
   return formatWholeVnd(Math.round(numeric));
@@ -212,10 +215,10 @@ const STATUS_BADGES: Record<
   Exclude<ProposalStatus, 'PENDING'>,
   { label: string; className: string }
 > = {
-  APPROVED: { label: 'Đã lưu', className: 'bg-success-bg text-success-text' },
-  REJECTED: { label: 'Đã bỏ qua', className: 'bg-surface-track text-text-secondary' },
-  EXPIRED: { label: 'Hết hạn', className: 'bg-warning-bg text-warning-text' },
-  FAILED: { label: 'Không lưu được', className: 'bg-danger-bg text-danger-text' },
+  APPROVED: { label: tr('Đã lưu'), className: 'bg-success-bg text-success-text' },
+  REJECTED: { label: tr('Đã bỏ qua'), className: 'bg-surface-track text-text-secondary' },
+  EXPIRED: { label: tr('Hết hạn'), className: 'bg-warning-bg text-warning-text' },
+  FAILED: { label: tr('Không lưu được'), className: 'bg-danger-bg text-danger-text' },
 };
 
 function isActionable(proposal: ProposalHistoryDto, now: number): boolean {
@@ -276,16 +279,16 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
       {hasStats ? (
         <dl className="mt-1.5 divide-y divide-border border-t border-border">
           {card.totalExpense !== undefined ? (
-            <SummaryStat label="Chi tiêu" value={formatMoney(card.totalExpense)} />
+            <SummaryStat label={tr('Chi tiêu')} value={formatMoney(card.totalExpense)} />
           ) : null}
           {card.totalIncome !== undefined ? (
-            <SummaryStat label="Thu nhập" value={formatMoney(card.totalIncome)} />
+            <SummaryStat label={tr('Thu nhập')} value={formatMoney(card.totalIncome)} />
           ) : null}
           {card.net !== undefined ? (
-            <SummaryStat label="Chênh lệch" value={formatMoney(card.net)} />
+            <SummaryStat label={tr('Chênh lệch')} value={formatMoney(card.net)} />
           ) : null}
           {card.transactionCount !== undefined ? (
-            <SummaryStat label="Giao dịch" value={String(card.transactionCount)} />
+            <SummaryStat label={tr('Giao dịch')} value={String(card.transactionCount)} />
           ) : null}
         </dl>
       ) : null}
@@ -294,10 +297,12 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
         <div className="mt-2.5">
           <div className="flex items-center justify-between gap-2 text-[12px]">
             <span>
-              Đã dùng {formatMoney(progress.actual)} / {formatMoney(progress.planned)}
+              {tr('Đã dùng {0} / {1}', formatMoney(progress.actual), formatMoney(progress.planned))}
             </span>
             <span className="shrink-0 font-semibold tabular-nums">
-              {progress.utilizationPercent ? `${progress.utilizationPercent}%` : 'Chưa có tỷ lệ'}
+              {progress.utilizationPercent
+                ? `${progress.utilizationPercent}%`
+                : tr('Chưa có tỷ lệ')}
             </span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-track">
@@ -307,7 +312,7 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
             />
           </div>
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[12px] text-text-secondary">
-            <span>Còn lại {formatMoney(progress.remaining)}</span>
+            <span>{tr('Còn lại {0}', formatMoney(progress.remaining))}</span>
             <span
               className={cn(
                 'rounded-control px-2 py-0.5 text-[11px] font-semibold',
@@ -390,7 +395,7 @@ function ChartDataView({ chart }: { chart: ChartData }) {
   }
 
   const hasSecondary = chart.data.some((point) => point.secondaryValue !== undefined);
-  const [primaryLabel, secondaryLabel] = chart.seriesLabels ?? ['Giá trị', 'So sánh'];
+  const [primaryLabel, secondaryLabel] = chart.seriesLabels ?? [tr('Giá trị'), tr('So sánh')];
 
   return (
     <figure className="p-3.5">
@@ -464,17 +469,18 @@ function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
   return (
     <section aria-labelledby={headingId} className={MILO_COLUMN_CLASS}>
       <h2 id={headingId} className="font-display text-[15px] font-bold text-navy-950">
-        Bạn có thể nhắn Milo
+        {tr('Bạn có thể nhắn Milo')}
       </h2>
       <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-        Chọn một câu mẫu để điền vào ô nhắn, sửa lại cho đúng rồi gửi.
+        {tr('Chọn một câu mẫu để điền vào ô nhắn, sửa lại cho đúng rồi gửi.')}
       </p>
       {EXAMPLE_GROUPS.map((group) => (
         <div key={group.title} className="mt-3 border-t border-border pt-3">
           <p className="text-[12.5px] leading-5 text-text-secondary">
-            <span className="font-semibold text-navy-950">{group.title}</span> · {group.note}
+            <span className="font-semibold text-navy-950">{tr(group.title)}</span> ·{' '}
+            {tr(group.note)}
           </p>
-          <div role="group" aria-label={group.title} className="mt-1.5 flex flex-wrap gap-1.5">
+          <div role="group" aria-label={tr(group.title)} className="mt-1.5 flex flex-wrap gap-1.5">
             {group.examples.map((example) => (
               <button
                 key={example}
@@ -489,7 +495,7 @@ function ExamplePrompts({ onPick }: { onPick: (example: string) => void }) {
         </div>
       ))}
       <p className="mt-3 border-t border-border pt-3 text-[12.5px] leading-5 text-text-secondary">
-        Muốn lên lịch sinh nhật hay ngày lễ? Chọn chế độ “Sự kiện” ở phía trên.
+        {tr('Muốn lên lịch sinh nhật hay ngày lễ? Chọn chế độ “Sự kiện” ở phía trên.')}
       </p>
     </section>
   );
@@ -524,32 +530,43 @@ type ProposalEdits = Omit<ProposalPayloadFields, 'type'>;
 type ProposalAction = 'approve' | 'reject';
 
 const APPROVED_TEXT: Record<ProposalHistoryDto['actionType'], string> = {
-  create_transaction: 'Đã lưu vào sổ giao dịch!',
-  create_event: 'Đã thêm sự kiện vào Lịch & Sự kiện!',
-  create_memory: 'Mình đã ghi nhớ! Bạn xem, sửa hoặc xoá ở nút “Ghi nhớ” phía trên.',
+  create_transaction: tr('Đã lưu vào sổ giao dịch!'),
+  create_event: tr('Đã thêm sự kiện vào Lịch & Sự kiện!'),
+  create_memory: tr('Mình đã ghi nhớ! Bạn xem, sửa hoặc xoá ở nút “Ghi nhớ” phía trên.'),
+  create_transfer: tr('Đã ghi khoản chuyển tiền giữa hai ví!'),
+  create_goal_contribution: tr('Đã cập nhật quỹ tiết kiệm!'),
+  create_refund: tr('Đã ghi khoản hoàn tiền!'),
 };
 
+/** Money moves have nothing to edit on the card: the whole move is in Milo's summary. */
+const SUMMARY_ONLY_ACTIONS: ReadonlySet<ProposalHistoryDto['actionType']> = new Set([
+  'create_transfer',
+  'create_goal_contribution',
+  'create_refund',
+]);
+
 const EVENT_CATEGORY_LABELS: Record<string, string> = {
-  HOLIDAY: 'Ngày lễ',
-  BIRTHDAY: 'Sinh nhật',
-  ANNIVERSARY: 'Kỷ niệm',
-  TRAVEL: 'Du lịch',
-  APPOINTMENT: 'Hẹn gặp',
-  DEADLINE: 'Hạn chót',
-  PERSONAL: 'Cá nhân',
-  OTHER: 'Khác',
+  HOLIDAY: tr('Ngày lễ'),
+  BIRTHDAY: tr('Sinh nhật'),
+  ANNIVERSARY: tr('Kỷ niệm'),
+  TRAVEL: tr('Du lịch'),
+  APPOINTMENT: tr('Hẹn gặp'),
+  DEADLINE: tr('Hạn chót'),
+  PERSONAL: tr('Cá nhân'),
+  OTHER: tr('Khác'),
 };
 
 /** "Chi 20.000đ: Ăn sáng"; the date has its own line on the card, so it isn't repeated here. */
 function proposalTitle(proposal: ProposalHistoryDto): string {
   const payload = proposal.payload as ProposalPayloadFields;
+  if (SUMMARY_ONLY_ACTIONS.has(proposal.actionType)) return proposal.summaryVi;
   if (proposal.actionType === 'create_event') {
     const when = payload.date ? ` (${formatDateVi(payload.date)})` : '';
-    return `${payload.title ?? 'Sự kiện'}${when}`;
+    return `${payload.title ?? tr('Sự kiện')}${when}`;
   }
   const { type, amount, description } = payload;
   if (!amount || !description) return formatIsoDatesVi(proposal.summaryVi);
-  return `${type === 'INCOME' ? 'Thu' : 'Chi'} ${formatMoney(amount)}: ${description}`;
+  return `${type === 'INCOME' ? tr('Thu') : tr('Chi')} ${formatMoney(amount)}: ${description}`;
 }
 
 /** "Lưu tất cả (2 khoản · 55.000đ)"; a turn mixing income and expense shows both. */
@@ -562,6 +579,8 @@ function batchLabel(proposals: ProposalHistoryDto[]): string {
       events += 1;
       continue;
     }
+    // A transfer or fund move is neither spending nor income.
+    if (SUMMARY_ONLY_ACTIONS.has(proposal.actionType)) continue;
     const { type, amount } = proposal.payload as ProposalPayloadFields;
     const value = Math.round(Number(amount ?? 0)) || 0;
     if (type === 'INCOME') income += value;
@@ -572,9 +591,9 @@ function batchLabel(proposals: ProposalHistoryDto[]): string {
       ? `chi ${formatWholeVnd(expense)} · thu ${formatWholeVnd(income)}`
       : formatWholeVnd(expense + income);
   const count = proposals.length;
-  const noun = events === count ? 'sự kiện' : 'khoản';
+  const noun = events === count ? tr('sự kiện') : tr('khoản');
   const moneyPart = events === count ? '' : ` · ${total}`;
-  return `Lưu tất cả (${count} ${noun}${moneyPart})`;
+  return tr('Lưu tất cả ({0} {1}{2})', count, noun, moneyPart);
 }
 
 interface ProposalSlipProps {
@@ -644,10 +663,10 @@ function ProposalSlip({
           disabled={disabled}
           aria-describedby={noteId}
         >
-          {busy === 'approve' ? 'Đang lưu...' : 'Lưu'}
+          {busy === 'approve' ? tr('Đang lưu...') : tr('Lưu')}
         </Button>
         <Button size="sm" variant="outline" onClick={() => onRespond('reject')} disabled={disabled}>
-          {busy === 'reject' ? 'Đang bỏ qua...' : 'Bỏ qua'}
+          {busy === 'reject' ? tr('Đang bỏ qua...') : tr('Bỏ qua')}
         </Button>
         {onToggleEditing ? (
           <Button
@@ -657,7 +676,7 @@ function ProposalSlip({
             onClick={onToggleEditing}
             disabled={disabled}
           >
-            {editing ? 'Thu gọn' : 'Chỉnh sửa'}
+            {editing ? tr('Thu gọn') : tr('Chỉnh sửa')}
           </Button>
         ) : null}
       </div>
@@ -702,18 +721,21 @@ function EventApprovalCard({
 
   return (
     <ProposalSlip
-      title={payload.title ?? 'Sự kiện'}
+      title={payload.title ?? tr('Sự kiện')}
       lines={[
-        ['Loại', EVENT_CATEGORY_LABELS[payload.category ?? 'OTHER'] ?? payload.category],
-        ['Ngày', payload.date && formatDateVi(payload.date)],
+        [tr('Loại'), EVENT_CATEGORY_LABELS[payload.category ?? 'OTHER'] ?? payload.category],
+        [tr('Ngày'), payload.date && formatDateVi(payload.date)],
         [
-          'Chi phí dự kiến',
+          tr('Chi phí dự kiến'),
           payload.estimatedCost && payload.estimatedCost !== '0.00'
             ? formatMoney(payload.estimatedCost)
             : null,
         ],
       ]}
-      note={`Chưa thêm vào lịch · Hết hạn ${timeFormatter.format(Date.parse(proposal.expiresAt))}`}
+      note={tr(
+        'Chưa thêm vào lịch · Hết hạn {0}',
+        timeFormatter.format(Date.parse(proposal.expiresAt)),
+      )}
       busy={busy}
       disabled={disabled}
       onRespond={(action) => void respond(action)}
@@ -721,7 +743,7 @@ function EventApprovalCard({
       onToggleEditing={toggleEditing}
     >
       <div className="space-y-1">
-        <Label htmlFor={`${proposal.proposalId}-title`}>Tên sự kiện</Label>
+        <Label htmlFor={`${proposal.proposalId}-title`}>{tr('Tên sự kiện')}</Label>
         <Input
           id={`${proposal.proposalId}-title`}
           value={title}
@@ -729,7 +751,7 @@ function EventApprovalCard({
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor={`${proposal.proposalId}-date`}>Ngày</Label>
+        <Label htmlFor={`${proposal.proposalId}-date`}>{tr('Ngày')}</Label>
         <Input
           id={`${proposal.proposalId}-date`}
           type="date"
@@ -739,7 +761,7 @@ function EventApprovalCard({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label htmlFor={`${proposal.proposalId}-category`}>Loại</Label>
+          <Label htmlFor={`${proposal.proposalId}-category`}>{tr('Loại')}</Label>
           <Select
             id={`${proposal.proposalId}-category`}
             value={category}
@@ -753,7 +775,7 @@ function EventApprovalCard({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor={`${proposal.proposalId}-cost`}>Chi phí dự kiến</Label>
+          <Label htmlFor={`${proposal.proposalId}-cost`}>{tr('Chi phí dự kiến')}</Label>
           <MoneyInput
             id={`${proposal.proposalId}-cost`}
             value={estimatedCost}
@@ -784,7 +806,7 @@ function MemoryApprovalCard({ proposal, busy, disabled, onRespond }: ApprovalCar
   return (
     <ProposalSlip
       title={proposal.summaryVi}
-      note={`Chưa ghi nhớ · Hết hạn ${timeFormatter.format(Date.parse(proposal.expiresAt))}`}
+      note={tr('Chưa ghi nhớ · Hết hạn {0}', timeFormatter.format(Date.parse(proposal.expiresAt)))}
       busy={busy}
       disabled={disabled}
       onRespond={(action) => void onRespond(action)}
@@ -792,9 +814,27 @@ function MemoryApprovalCard({ proposal, busy, disabled, onRespond }: ApprovalCar
   );
 }
 
-/** Renders the right card for the proposal's action type (transaction, event or memory). */
+function MoneyMoveApprovalCard({ proposal, busy, disabled, onRespond }: ApprovalCardProps) {
+  return (
+    <ProposalSlip
+      title={proposal.summaryVi}
+      note={tr(
+        'Chưa thực hiện · Hết hạn {0}',
+        timeFormatter.format(Date.parse(proposal.expiresAt)),
+      )}
+      busy={busy}
+      disabled={disabled}
+      onRespond={(action) => void onRespond(action)}
+    />
+  );
+}
+
+/** Renders the right card for the proposal's action type. */
 function ApprovalCard(props: ApprovalCardProps) {
   if (props.proposal.actionType === 'create_memory') return <MemoryApprovalCard {...props} />;
+  if (SUMMARY_ONLY_ACTIONS.has(props.proposal.actionType)) {
+    return <MoneyMoveApprovalCard {...props} />;
+  }
   return props.proposal.actionType === 'create_event' ? (
     <EventApprovalCard {...props} />
   ) : (
@@ -807,8 +847,12 @@ function accountWarningText(payload: Record<string, unknown>): string | null {
   const { success, data } = accountMatchWarningSchema.safeParse(payload.accountMatchWarning);
   if (!success) return null;
   return data.reason === 'ambiguous'
-    ? `Có nhiều ví khớp với “${data.requestedAccountName}”: ${data.availableAccountNames.join(', ')}. Vui lòng kiểm tra lại ví trước khi lưu.`
-    : `Không tìm thấy ví “${data.requestedAccountName}”. Vui lòng chọn lại ví trước khi lưu.`;
+    ? tr(
+        'Có nhiều ví khớp với “{0}”: {1}. Vui lòng kiểm tra lại ví trước khi lưu.',
+        data.requestedAccountName,
+        data.availableAccountNames.join(', '),
+      )
+    : tr('Không tìm thấy ví “{0}”. Vui lòng chọn lại ví trước khi lưu.', data.requestedAccountName);
 }
 
 function TransactionApprovalCard({
@@ -858,11 +902,14 @@ function TransactionApprovalCard({
       title={proposalTitle(proposal)}
       lines={[
         [
-          'Danh mục',
+          tr('Danh mục'),
           lookups.categories.find((category) => category.id === payload.categoryId)?.name,
         ],
-        ['Tài khoản', lookups.accounts.find((account) => account.id === payload.accountId)?.name],
-        ['Ngày', payload.transactionDate && formatDateVi(payload.transactionDate)],
+        [
+          tr('Tài khoản'),
+          lookups.accounts.find((account) => account.id === payload.accountId)?.name,
+        ],
+        [tr('Ngày'), payload.transactionDate && formatDateVi(payload.transactionDate)],
       ]}
       // Settled once another wallet is chosen; closing the form drops that choice.
       warning={
@@ -876,7 +923,7 @@ function TransactionApprovalCard({
       onToggleEditing={toggleEditing}
     >
       <div className="space-y-1">
-        <Label htmlFor={`${proposal.proposalId}-amount`}>Số tiền</Label>
+        <Label htmlFor={`${proposal.proposalId}-amount`}>{tr('Số tiền')}</Label>
         <MoneyInput
           id={`${proposal.proposalId}-amount`}
           value={amountDigits}
@@ -884,7 +931,7 @@ function TransactionApprovalCard({
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor={`${proposal.proposalId}-date`}>Ngày</Label>
+        <Label htmlFor={`${proposal.proposalId}-date`}>{tr('Ngày')}</Label>
         <Input
           id={`${proposal.proposalId}-date`}
           type="date"
@@ -893,7 +940,7 @@ function TransactionApprovalCard({
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor={`${proposal.proposalId}-desc`}>Ghi chú</Label>
+        <Label htmlFor={`${proposal.proposalId}-desc`}>{tr('Ghi chú')}</Label>
         <Input
           id={`${proposal.proposalId}-desc`}
           value={description}
@@ -902,14 +949,14 @@ function TransactionApprovalCard({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label htmlFor={`${proposal.proposalId}-account`}>Tài khoản</Label>
+          <Label htmlFor={`${proposal.proposalId}-account`}>{tr('Tài khoản')}</Label>
           <Select
             id={`${proposal.proposalId}-account`}
             value={accountId}
             disabled={optionsLoading || accounts.length === 0}
             onChange={(event) => setAccountId(event.target.value)}
           >
-            {accounts.length === 0 ? <option value="">Đang tải…</option> : null}
+            {accounts.length === 0 ? <option value="">{tr('Đang tải…')}</option> : null}
             {accounts.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -918,14 +965,14 @@ function TransactionApprovalCard({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor={`${proposal.proposalId}-category`}>Danh mục</Label>
+          <Label htmlFor={`${proposal.proposalId}-category`}>{tr('Danh mục')}</Label>
           <Select
             id={`${proposal.proposalId}-category`}
             value={categoryId}
             disabled={optionsLoading || categories.length === 0}
             onChange={(event) => setCategoryId(event.target.value)}
           >
-            {categories.length === 0 ? <option value="">Đang tải…</option> : null}
+            {categories.length === 0 ? <option value="">{tr('Đang tải…')}</option> : null}
             {categories.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -987,7 +1034,8 @@ function ProposalGroup({
       if (action === 'approve') invalidateLedger();
       const transactionId = result?.transaction?.id;
       onResolve(new Map([[proposal.proposalId, action === 'approve' ? 'APPROVED' : 'REJECTED']]), {
-        text: action === 'approve' ? APPROVED_TEXT[proposal.actionType] : 'Đã bỏ qua đề xuất này.',
+        text:
+          action === 'approve' ? APPROVED_TEXT[proposal.actionType] : tr('Đã bỏ qua đề xuất này.'),
         mood: action === 'approve' ? 'celebration' : 'thinking',
         ...(transactionId ? { transactionId } : {}),
       });
@@ -1031,15 +1079,16 @@ function ProposalGroup({
     const saved = batch.length - failures.length;
     if (saved > 0) invalidateLedger();
     const hasEvent = batch.some((proposal) => proposal.actionType === 'create_event');
-    const noun = hasEvent ? 'mục' : 'khoản';
+    const noun = hasEvent ? tr('mục') : tr('khoản');
     onResolve(
       statuses,
       failures.length === 0
-        ? { text: `Đã lưu ${saved} ${noun} vào sổ giao dịch!`, mood: 'celebration' }
+        ? { text: tr('Đã lưu {0} {1} vào sổ giao dịch!', saved, noun), mood: 'celebration' }
         : {
-            text: [`Đã lưu ${saved}/${batch.length} ${noun}. Chưa lưu được:`, ...failures].join(
-              '\n',
-            ),
+            text: [
+              tr('Đã lưu {0}/{1} {2}. Chưa lưu được:', saved, batch.length, noun),
+              ...failures,
+            ].join('\n'),
             mood: 'sad',
           },
     );
@@ -1096,7 +1145,7 @@ function ProposalGroup({
           onClick={() => void approveAll()}
           disabled={busy !== null || isEditingAny}
         >
-          {busy === 'all' ? 'Đang lưu...' : batchLabel(actionable)}
+          {busy === 'all' ? tr('Đang lưu...') : batchLabel(actionable)}
         </Button>
       ) : null}
     </div>
@@ -1107,7 +1156,10 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
   const welcomeMessage = (): ChatMessage => ({
     id: 'welcome',
     role: 'assistant',
-    text: `Chào ${displayName}! Mình là Milo. Bạn cứ nhắn khoản thu/chi, báo cáo tài chính hay sự kiện bằng câu tự nhiên, mình sẽ đề xuất để bạn duyệt trước khi lưu.`,
+    text: tr(
+      'Chào {0}! Mình là Milo. Bạn cứ nhắn khoản thu/chi, báo cáo tài chính hay sự kiện bằng câu tự nhiên, mình sẽ đề xuất để bạn duyệt trước khi lưu.',
+      displayName,
+    ),
     mood: 'welcome',
   });
   const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage()]);
@@ -1302,7 +1354,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         {
           id: newId(),
           role: 'assistant',
-          text: getApiErrorMessage(error, 'Không thể kết nối Milo lúc này.'),
+          text: getApiErrorMessage(error, tr('Không thể kết nối Milo lúc này.')),
           mood: 'sad',
         },
       ]);
@@ -1482,7 +1534,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           className="gap-1.5"
         >
           <Plus className="size-3.5" aria-hidden="true" />
-          Cuộc trò chuyện mới
+          {tr('Cuộc trò chuyện mới')}
         </Button>
         <Button
           type="button"
@@ -1493,7 +1545,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           className="ml-auto gap-1.5"
         >
           <Bookmark className="size-3.5" aria-hidden="true" />
-          Ghi nhớ
+          {tr('Ghi nhớ')}
         </Button>
         <Button
           type="button"
@@ -1504,19 +1556,19 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           className="gap-1.5"
         >
           <History className="size-3.5" aria-hidden="true" />
-          Lịch sử
+          {tr('Lịch sử')}
         </Button>
 
         {historyOpen ? (
           <div className="enter-popover absolute right-2 top-full z-20 mt-1 w-[min(320px,calc(100%-1rem))] rounded-card border border-border bg-card p-2 shadow-popover">
             <p className="px-2 pb-1 pt-1 text-[12.5px] font-semibold text-navy-950">
-              Cuộc trò chuyện đã lưu
+              {tr('Cuộc trò chuyện đã lưu')}
             </p>
             {historyLoading ? (
-              <p className="px-2 py-2 text-[12.5px] text-text-secondary">Đang tải…</p>
+              <p className="px-2 py-2 text-[12.5px] text-text-secondary">{tr('Đang tải…')}</p>
             ) : conversations.length === 0 ? (
               <p className="px-2 py-2 text-[12.5px] text-text-secondary">
-                Chưa có cuộc trò chuyện nào được lưu.
+                {tr('Chưa có cuộc trò chuyện nào được lưu.')}
               </p>
             ) : (
               <ul className="max-h-64 divide-y divide-border overflow-y-auto">
@@ -1528,7 +1580,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
                       className="min-h-11 min-w-0 flex-1 rounded-control px-2 py-1 text-left text-[12.5px] text-navy-950 hover:bg-surface-hover"
                     >
                       <span className="block truncate font-medium">
-                        {conversation.title?.trim() || 'Chưa có nội dung'}
+                        {conversation.title?.trim() || tr('Chưa có nội dung')}
                       </span>
                       <span className="block text-[11px] tabular-nums text-text-tertiary">
                         {formatIsoDatesVi(conversation.updatedAt.slice(0, 10))}
@@ -1536,7 +1588,10 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
                     </button>
                     <button
                       type="button"
-                      aria-label={`Xoá cuộc trò chuyện ${conversation.title?.trim() || ''}`.trim()}
+                      aria-label={tr(
+                        'Xoá cuộc trò chuyện {0}',
+                        conversation.title?.trim() || '',
+                      ).trim()}
                       onClick={() => void deleteConversation(conversation.id)}
                       className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-tertiary hover:bg-danger-bg hover:text-danger-text lg:size-10"
                     >
@@ -1594,7 +1649,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
                       to={`/transactions/${message.transactionId}`}
                       className="inline-flex min-h-11 items-center text-[13px] font-semibold text-primary hover:underline lg:min-h-10"
                     >
-                      Xem giao dịch
+                      {tr('Xem giao dịch')}
                     </Link>
                   </div>
                 ) : null}
@@ -1613,7 +1668,10 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
           )}
           {showExamples ? <ExamplePrompts onPick={pickExample} /> : null}
           {isSending ? (
-            <MiloLoader variant="chat" message={statusMessage ?? 'Milo đang soạn câu trả lời...'} />
+            <MiloLoader
+              variant="chat"
+              message={statusMessage ?? tr('Milo đang soạn câu trả lời...')}
+            />
           ) : null}
         </div>
       </div>
@@ -1629,7 +1687,7 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
             id={`${inputId}-quick`}
             className="shrink-0 text-[12px] font-medium text-text-secondary"
           >
-            Hỏi nhanh:
+            {tr('Hỏi nhanh:')}
           </span>
           {SUGGESTIONS.map((suggestion) => (
             <button
@@ -1649,13 +1707,13 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
         ) : null}
         <form onSubmit={handleSubmit} className="flex gap-2">
           <label htmlFor={inputId} className="sr-only">
-            Nhắn với Milo
+            {tr('Nhắn với Milo')}
           </label>
           <Input
             id={inputId}
             value={input}
             onChange={(event) => setInput(event.target.value.slice(0, MAX_MESSAGE_LENGTH))}
-            placeholder="Nhắn với Milo, ví dụ: cà phê 30 nghìn"
+            placeholder={tr('Nhắn với Milo, ví dụ: cà phê 30 nghìn')}
             disabled={isSending}
           />
           {speechSupported ? (
@@ -1665,14 +1723,19 @@ export function MiloChatWorkspace({ displayName }: MiloChatWorkspaceProps) {
               variant={listening ? 'default' : 'outline'}
               onClick={toggleVoice}
               disabled={isSending}
-              aria-label={listening ? 'Dừng nhập giọng nói' : 'Nhập bằng giọng nói'}
+              aria-label={listening ? tr('Dừng nhập giọng nói') : tr('Nhập bằng giọng nói')}
               aria-pressed={listening}
               className={cn(listening && 'mic-listening')}
             >
               <Mic aria-hidden="true" />
             </Button>
           ) : null}
-          <Button type="submit" size="icon" disabled={isSending || !input.trim()} aria-label="Gửi">
+          <Button
+            type="submit"
+            size="icon"
+            disabled={isSending || !input.trim()}
+            aria-label={tr('Gửi')}
+          >
             <SendHorizontal aria-hidden="true" />
           </Button>
         </form>

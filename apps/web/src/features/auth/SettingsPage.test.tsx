@@ -57,7 +57,14 @@ describe('Settings — Profile & Security', () => {
     const email = screen.getByLabelText('Email');
     expect(email).toHaveValue('minh@example.com');
     expect(email).toHaveAttribute('readonly');
-    expect(screen.getByLabelText('Ngôn ngữ & tiền tệ')).toHaveValue('Tiếng Việt · VND (vi-VN)');
+    expect(screen.getByRole('button', { name: 'Tiếng Việt' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('validates and saves profile updates, updating the greeting and session', async () => {

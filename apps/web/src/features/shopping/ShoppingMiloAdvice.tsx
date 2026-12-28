@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type ReactNode } from 'react';
 import { MessageCircle } from 'lucide-react';
 import type { ShoppingAiEvaluateResponse } from '@finmate/contracts';
@@ -12,9 +13,9 @@ const VERDICT_META: Record<
   ShoppingAiEvaluateResponse['verdict'],
   { label: string; badge: string }
 > = {
-  BUY_NOW: { label: 'Mua được ngay', badge: 'bg-success-bg text-success-text' },
-  WAIT_NEXT_MONTH: { label: 'Nên chờ tháng sau', badge: 'bg-warning-bg text-warning-text' },
-  SAVE_WEEKLY: { label: 'Tích góp từng tuần', badge: 'bg-danger-bg text-danger-text' },
+  BUY_NOW: { label: tr('Mua được ngay'), badge: 'bg-success-bg text-success-text' },
+  WAIT_NEXT_MONTH: { label: tr('Nên chờ tháng sau'), badge: 'bg-warning-bg text-warning-text' },
+  SAVE_WEEKLY: { label: tr('Tích góp từng tuần'), badge: 'bg-danger-bg text-danger-text' },
 };
 
 export interface ShoppingMiloAdviceProps {
@@ -47,7 +48,7 @@ export function ShoppingMiloAdvice({ itemId, itemName, children }: ShoppingMiloA
       );
       setData(result);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Milo chưa đánh giá được món này lúc này.'));
+      setError(getApiErrorMessage(err, tr('Milo chưa đánh giá được món này lúc này.')));
     } finally {
       setLoading(false);
     }
@@ -61,12 +62,12 @@ export function ShoppingMiloAdvice({ itemId, itemName, children }: ShoppingMiloA
             type="button"
             size="sm"
             variant="outline"
-            aria-label={`Hỏi Milo về ${itemName}`}
+            aria-label={tr('Hỏi Milo về {0}', itemName)}
             onClick={() => void run()}
             className="gap-1.5 px-2.5 text-[11.5px]"
           >
             <MessageCircle className="hidden size-3.5 sm:block" aria-hidden="true" />
-            Hỏi Milo
+            {tr('Hỏi Milo')}
           </Button>
         ) : null}
         {children}
@@ -74,7 +75,7 @@ export function ShoppingMiloAdvice({ itemId, itemName, children }: ShoppingMiloA
 
       {loading ? (
         <div className="basis-full">
-          <MiloLoader variant="chat" message="Milo đang đánh giá món này..." />
+          <MiloLoader variant="chat" message={tr('Milo đang đánh giá món này...')} />
         </div>
       ) : null}
 
@@ -99,11 +100,14 @@ export function ShoppingMiloAdvice({ itemId, itemName, children }: ShoppingMiloA
               </span>
               <p className="mt-1 text-[11.5px] leading-4 text-navy-950">{data.miloAdvice}</p>
               <p className="mt-1 text-[11px] text-text-secondary">
-                Giá {formatVndMoney(data.impactSummary.price)} · sau khi mua còn{' '}
-                {formatVndMoney(data.impactSummary.balanceAfterPurchase)}
-                {data.weeklySavingTarget
-                  ? ` · tích ${formatVndMoney(data.weeklySavingTarget)}/tuần`
-                  : ''}
+                {tr(
+                  'Giá {0} · sau khi mua còn {1}{2}',
+                  formatVndMoney(data.impactSummary.price),
+                  formatVndMoney(data.impactSummary.balanceAfterPurchase),
+                  data.weeklySavingTarget
+                    ? tr(' · tích {0}/tuần', formatVndMoney(data.weeklySavingTarget))
+                    : '',
+                )}
               </p>
             </div>
           </div>

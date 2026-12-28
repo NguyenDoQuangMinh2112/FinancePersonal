@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId, useState } from 'react';
 import { Flag, X } from 'lucide-react';
 import { Link } from 'react-router';
@@ -27,11 +28,11 @@ import {
 const DISMISS_STORAGE_KEY = 'finmate:holiday-card-dismissed';
 
 const GROUPS = [
-  { kind: 'PUBLIC_HOLIDAY', label: 'Ngày lễ chính thức', helper: null },
+  { kind: 'PUBLIC_HOLIDAY', label: tr('Ngày lễ chính thức'), helper: null },
   {
     kind: 'TRADITIONAL_OBSERVANCE',
-    label: 'Ngày lễ truyền thống',
-    helper: 'Không phải ngày nghỉ chính thức',
+    label: tr('Ngày lễ truyền thống'),
+    helper: tr('Không phải ngày nghỉ chính thức'),
   },
 ] as const;
 
@@ -63,11 +64,12 @@ function holidayNote(holiday: HolidayDto): string {
   const lunar = holiday.lunarDate;
   if (!lunar) {
     const [, month, day] = holiday.startDate.split('-').map(Number);
-    return `Ngày ${day}/${month}`;
+    return tr('Ngày {0}/{1}', day, month);
   }
-  const day = lunar.day <= 10 ? `Mùng ${lunar.day}` : String(lunar.day);
-  const month = lunar.month === 1 ? 'Giêng' : lunar.month === 12 ? 'Chạp' : String(lunar.month);
-  return `${day} tháng ${month}${lunar.isLeapMonth ? ' nhuận' : ''} âm lịch`;
+  const day = lunar.day <= 10 ? tr('Mùng {0}', lunar.day) : String(lunar.day);
+  const month =
+    lunar.month === 1 ? tr('Giêng') : lunar.month === 12 ? tr('Chạp') : String(lunar.month);
+  return tr('{0} tháng {1}{2} âm lịch', day, month, lunar.isLeapMonth ? tr(' nhuận') : '');
 }
 
 const dayLabel = (key: string) => `${weekdayShortVi(key)}, ${formatDayMonthVi(key)}`;
@@ -113,7 +115,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
       <div>
         <Button type="button" variant="ghost" size="sm" onClick={() => setCardDismissed(false)}>
           <Flag className="size-4" aria-hidden="true" />
-          Ngày lễ Việt Nam
+          {tr('Ngày lễ Việt Nam')}
         </Button>
       </div>
     );
@@ -143,11 +145,11 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
     setFeedback(null);
     try {
       const result = await importHolidays(body);
-      if (result.created.length > 0) notify(`Đã thêm ${result.created.length} ngày lễ`);
+      if (result.created.length > 0) notify(tr('Đã thêm {0} ngày lễ', result.created.length));
       if (result.skipped.length > 0) {
         setFeedback({
           tone: 'info',
-          message: `${result.skipped.length} ngày lễ đã có trong lịch nên được bỏ qua.`,
+          message: tr('{0} ngày lễ đã có trong lịch nên được bỏ qua.', result.skipped.length),
         });
       }
       setSelected(new Set());
@@ -156,7 +158,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
         const eventId = error.details?.eventId;
         setFeedback({
           tone: 'info',
-          message: 'Ngày lễ này đã có trong lịch của bạn.',
+          message: tr('Ngày lễ này đã có trong lịch của bạn.'),
           eventId: typeof eventId === 'string' ? eventId : null,
         });
       } else {
@@ -170,29 +172,33 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
 
   let content;
   if (catalog.isPending) {
-    content = <p className="mt-3 text-[12px] text-text-secondary">Đang tải danh mục ngày lễ…</p>;
+    content = (
+      <p className="mt-3 text-[12px] text-text-secondary">{tr('Đang tải danh mục ngày lễ…')}</p>
+    );
   } else if (catalog.isError) {
     content = (
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
         <p className="text-[12px] text-text-secondary">
           {catalog.error instanceof ApiError && catalog.error.code === 'HOLIDAY_KEY_INVALID'
-            ? 'Không có danh mục ngày lễ cho năm này.'
+            ? tr('Không có danh mục ngày lễ cho năm này.')
             : getApiErrorMessage(catalog.error)}
         </p>
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          aria-label="Thử lại tải danh mục ngày lễ"
+          aria-label={tr('Thử lại tải danh mục ngày lễ')}
           onClick={() => void catalog.refetch()}
         >
-          Thử lại
+          {tr('Thử lại')}
         </Button>
       </div>
     );
   } else if (holidays.length === 0) {
     content = (
-      <p className="mt-3 text-[12px] text-text-secondary">Không có danh mục ngày lễ cho năm này.</p>
+      <p className="mt-3 text-[12px] text-text-secondary">
+        {tr('Không có danh mục ngày lễ cho năm này.')}
+      </p>
     );
   } else if (notAdded.length === 0) {
     // Complete year: the header line below says it all.
@@ -201,9 +207,9 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
     content = (
       <>
         <p className="mt-2 text-[12px] leading-5 text-text-secondary">
-          Milo tự thêm ngày lễ trong một năm tới vào lịch. Ở đây bạn thêm lại ngày lễ đã xoá, đã qua
-          hoặc xa hơn: đánh dấu rồi bấm “Thêm ngày lễ đã chọn”, mỗi ngày lễ thành một sự kiện cả
-          ngày, không bị thêm trùng.
+          {tr(
+            'Milo tự thêm ngày lễ trong một năm tới vào lịch. Ở đây bạn thêm lại ngày lễ đã xoá, đã qua hoặc xa hơn: đánh dấu rồi bấm “Thêm ngày lễ đã chọn”, mỗi ngày lễ thành một sự kiện cả ngày, không bị thêm trùng.',
+          )}
         </p>
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           {GROUPS.map((group) => {
@@ -249,21 +255,21 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           {holiday.isOfficialDayOff ? (
                             <span className="rounded-control bg-info-bg px-2 py-0.5 text-[11px] font-semibold text-info-text">
-                              Nghỉ lễ
+                              {tr('Nghỉ lễ')}
                             </span>
                           ) : null}
                           {holiday.alreadyAdded ? (
                             <span className="rounded-control bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success-text">
-                              Đã thêm
+                              {tr('Đã thêm')}
                             </span>
                           ) : null}
                           {holiday.alreadyAdded && holiday.eventId ? (
                             <Link
                               to={`/events/${holiday.eventId}`}
-                              aria-label={`Xem sự kiện ${holiday.name}`}
+                              aria-label={tr('Xem sự kiện {0}', holiday.name)}
                               className="inline-flex min-h-11 items-center text-[12px] font-semibold text-primary hover:underline lg:min-h-0"
                             >
-                              Xem sự kiện
+                              {tr('Xem sự kiện')}
                             </Link>
                           ) : null}
                         </div>
@@ -278,7 +284,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
 
         <div className="mt-4 flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="sm:w-52">
-            <Label htmlFor={`${idPrefix}-reminder`}>Nhắc trước</Label>
+            <Label htmlFor={`${idPrefix}-reminder`}>{tr('Nhắc trước')}</Label>
             <Select
               id={`${idPrefix}-reminder`}
               value={reminder}
@@ -300,7 +306,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
               disabled={busy !== null || selectedKeys.length === 0}
               onClick={() => void runImport('selected')}
             >
-              {busy === 'selected' ? 'Đang thêm…' : 'Thêm ngày lễ đã chọn'}
+              {busy === 'selected' ? tr('Đang thêm…') : tr('Thêm ngày lễ đã chọn')}
             </Button>
             <Button
               type="button"
@@ -308,7 +314,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
               disabled={busy !== null}
               onClick={() => void runImport('all')}
             >
-              {busy === 'all' ? 'Đang thêm…' : 'Thêm tất cả'}
+              {busy === 'all' ? tr('Đang thêm…') : tr('Thêm tất cả')}
             </Button>
           </div>
         </div>
@@ -317,8 +323,9 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
           id={`${idPrefix}-reminder-hint`}
           className="mt-1.5 text-xs leading-[18px] text-text-secondary"
         >
-          “Nhắc trước” áp dụng cho các ngày lễ bạn thêm lần này; sau đó vẫn đổi được trong từng sự
-          kiện.
+          {tr(
+            '“Nhắc trước” áp dụng cho các ngày lễ bạn thêm lần này; sau đó vẫn đổi được trong từng sự kiện.',
+          )}
         </p>
       </>
     );
@@ -338,21 +345,21 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
             id={`${idPrefix}-heading`}
             className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            Ngày lễ Việt Nam
+            {tr('Ngày lễ Việt Nam')}
           </h2>
           {content ? (
             <p className="mt-0.5 text-[11.5px] leading-4 text-text-secondary">
-              Danh mục ngày lễ Việt Nam · Năm {year}
+              {tr('Danh mục ngày lễ Việt Nam · Năm {0}', year)}
             </p>
           ) : (
             <p className="text-[12px] font-medium text-success-text">
-              Lịch của bạn đã có đủ ngày lễ năm {year}.
+              {tr('Lịch của bạn đã có đủ ngày lễ năm {0}.', year)}
             </p>
           )}
         </div>
         <button
           type="button"
-          aria-label="Ẩn thẻ Ngày lễ Việt Nam"
+          aria-label={tr('Ẩn thẻ Ngày lễ Việt Nam')}
           onClick={() => setCardDismissed(true)}
           className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
         >
@@ -372,7 +379,7 @@ export function HolidayCatalogCard({ year, notify }: HolidayCatalogCardProps) {
                 to={`/events/${feedback.eventId}`}
                 className="font-semibold underline underline-offset-2"
               >
-                Xem sự kiện
+                {tr('Xem sự kiện')}
               </Link>
             </>
           ) : null}

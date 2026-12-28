@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { NotificationChannel } from '@finmate/contracts';
@@ -16,7 +17,7 @@ import { getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
 const FILTERS: ReadonlyArray<{ value: NotificationChannel | null; label: string }> = [
-  { value: null, label: 'Tất cả' },
+  { value: null, label: tr('Tất cả') },
   { value: 'WEB_PUSH', label: CHANNEL_LABELS.WEB_PUSH },
   { value: 'EMAIL', label: CHANNEL_LABELS.EMAIL },
   { value: 'ZALO_ZNS', label: CHANNEL_LABELS.ZALO_ZNS },
@@ -38,7 +39,7 @@ export function DeliveryHistoryCard() {
       onError: (error) =>
         setRowErrors((current) => ({
           ...current,
-          [id]: getApiErrorMessage(error, 'Không thể gửi lại. Vui lòng thử lại sau.'),
+          [id]: getApiErrorMessage(error, tr('Không thể gửi lại. Vui lòng thử lại sau.')),
         })),
     });
   };
@@ -53,12 +54,12 @@ export function DeliveryHistoryCard() {
           id="delivery-history-heading"
           className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
         >
-          Lịch sử gửi gần đây
+          {tr('Lịch sử gửi gần đây')}
         </h2>
         <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-          Chỉ hiển thị trạng thái gửi bên ngoài; nội dung thông báo không được lưu ở đây.
+          {tr('Chỉ hiển thị trạng thái gửi bên ngoài; nội dung thông báo không được lưu ở đây.')}
         </p>
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Lọc theo kênh">
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={tr('Lọc theo kênh')}>
           {FILTERS.map((filter) => (
             <button
               key={filter.label}
@@ -86,7 +87,7 @@ export function DeliveryHistoryCard() {
       ) : deliveries.isError && rows.length === 0 ? (
         <div className="border-t border-border px-4 py-5 text-center sm:px-6">
           <p className="text-[12.5px] text-danger-text">
-            {getApiErrorMessage(deliveries.error, 'Không thể tải lịch sử gửi.')}
+            {getApiErrorMessage(deliveries.error, tr('Không thể tải lịch sử gửi.'))}
           </p>
           <Button
             type="button"
@@ -96,12 +97,12 @@ export function DeliveryHistoryCard() {
             onClick={() => void deliveries.refetch()}
           >
             <RefreshCw className="size-4" aria-hidden="true" />
-            Thử lại
+            {tr('Thử lại')}
           </Button>
         </div>
       ) : rows.length === 0 ? (
         <p className="border-t border-border px-4 py-6 text-center text-[12.5px] text-text-secondary sm:px-6">
-          Chưa có lần gửi thông báo bên ngoài nào.
+          {tr('Chưa có lần gửi thông báo bên ngoài nào.')}
         </p>
       ) : (
         <>
@@ -129,8 +130,12 @@ export function DeliveryHistoryCard() {
                       </span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-text-secondary">
-                      {formatActivityTime(row.lastAttemptAt ?? row.createdAt, timeZone)} · Lần thử{' '}
-                      {row.attemptCount}/{row.maxAttempts}
+                      {tr(
+                        '{0} · Lần thử {1}/{2}',
+                        formatActivityTime(row.lastAttemptAt ?? row.createdAt, timeZone),
+                        row.attemptCount,
+                        row.maxAttempts,
+                      )}
                     </p>
                     {reason ? (
                       <p
@@ -157,7 +162,7 @@ export function DeliveryHistoryCard() {
                       disabled={retrying}
                       onClick={() => retryRow(row.id)}
                     >
-                      {retrying ? 'Đang thử lại…' : 'Thử lại'}
+                      {retrying ? tr('Đang thử lại…') : tr('Thử lại')}
                     </Button>
                   ) : null}
                 </li>
@@ -173,7 +178,7 @@ export function DeliveryHistoryCard() {
                 disabled={deliveries.isFetchingNextPage}
                 onClick={() => void deliveries.fetchNextPage()}
               >
-                {deliveries.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm'}
+                {deliveries.isFetchingNextPage ? tr('Đang tải…') : tr('Xem thêm')}
               </Button>
             </div>
           ) : null}

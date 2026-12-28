@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export type MiloLoaderVariant = 'page' | 'section' | 'chat';
@@ -8,7 +9,7 @@ export interface MiloLoaderProps {
   className?: string;
 }
 
-const DEFAULT_MESSAGE = 'Milo đang tải dữ liệu...';
+const DEFAULT_MESSAGE = tr('Milo đang tải dữ liệu...');
 
 function ChatLoader({ message, className }: { message: string; className?: string }) {
   return (

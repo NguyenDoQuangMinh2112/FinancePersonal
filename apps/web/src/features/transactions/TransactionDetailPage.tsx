@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -63,7 +64,7 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
   const [amountDigits, setAmountDigits] = useState('');
   const [date, setDate] = useState(today);
   const [description, setDescription] = useState(
-    `Hoàn tiền: ${transaction.description}`.slice(0, 200),
+    tr('Hoàn tiền: {0}', transaction.description).slice(0, 200),
   );
   const [errors, setErrors] = useState<{ amount?: string; date?: string }>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -75,11 +76,11 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
     const amount = digitsToMoneyInput(amountDigits);
     const nextErrors: typeof errors = {};
     if (/^0*$/.test(amountDigits)) {
-      nextErrors.amount = 'Nhập số tiền hoàn lớn hơn 0đ.';
+      nextErrors.amount = tr('Nhập số tiền hoàn lớn hơn 0đ.');
     } else if ((parseMoneyToCents(amount) ?? 0n) > (parseMoneyToCents(remaining) ?? 0n)) {
-      nextErrors.amount = `Số tiền hoàn tối đa ${formatVndMoney(remaining)}.`;
+      nextErrors.amount = tr('Số tiền hoàn tối đa {0}.', formatVndMoney(remaining));
     }
-    if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày hoàn tiền.';
+    if (!isValidDateKey(date)) nextErrors.date = tr('Chọn ngày hoàn tiền.');
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -91,9 +92,9 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
         body: { amount, transactionDate: date, description: description.trim() || null },
       });
       void invalidateTransactionQueries(queryClient);
-      onSaved('Đã thêm khoản hoàn tiền.');
+      onSaved(tr('Đã thêm khoản hoàn tiền.'));
     } catch (error) {
-      setServerError(getApiErrorMessage(error, 'Không thể thêm hoàn tiền. Vui lòng thử lại.'));
+      setServerError(getApiErrorMessage(error, tr('Không thể thêm hoàn tiền. Vui lòng thử lại.')));
     } finally {
       setSubmitting(false);
     }
@@ -101,8 +102,8 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
 
   return (
     <Modal
-      title="Thêm hoàn tiền"
-      description="Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập."
+      title={tr('Thêm hoàn tiền')}
+      description={tr('Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.')}
       onClose={onClose}
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
@@ -115,9 +116,13 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
         <div className="space-y-1">
           <FormField
             id="refund-amount"
-            label="Số tiền hoàn"
+            label={tr('Số tiền hoàn')}
             required
-            hint={`Còn có thể hoàn ${formatVndMoney(remaining)}. Tiền hoàn được cộng lại vào ${transaction.account.name}.`}
+            hint={tr(
+              'Còn có thể hoàn {0}. Tiền hoàn được cộng lại vào {1}.',
+              formatVndMoney(remaining),
+              transaction.account.name,
+            )}
             error={errors.amount}
           >
             {(field) => (
@@ -144,15 +149,15 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
               setErrors((current) => ({ ...current, amount: undefined }));
             }}
           >
-            Dùng số còn lại {formatVndMoney(remaining)}
+            {tr('Dùng số còn lại {0}', formatVndMoney(remaining))}
           </Button>
         </div>
 
         <FormField
           id="refund-date"
-          label="Ngày hoàn"
+          label={tr('Ngày hoàn')}
           required
-          hint="Khoản hoàn làm giảm chi tiêu của tháng chứa ngày này."
+          hint={tr('Khoản hoàn làm giảm chi tiêu của tháng chứa ngày này.')}
           error={errors.date}
         >
           {(field) => (
@@ -171,8 +176,8 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
 
         <FormField
           id="refund-description"
-          label="Mô tả (tuỳ chọn)"
-          hint="Điền sẵn theo khoản chi gốc; sửa nếu muốn ghi rõ lý do hoàn."
+          label={tr('Mô tả (tuỳ chọn)')}
+          hint={tr('Điền sẵn theo khoản chi gốc; sửa nếu muốn ghi rõ lý do hoàn.')}
         >
           {(field) => (
             <Input
@@ -180,7 +185,7 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               maxLength={200}
-              placeholder="Ví dụ: Hoàn tiền voucher"
+              placeholder={tr('Ví dụ: Hoàn tiền voucher')}
               disabled={submitting}
             />
           )}
@@ -188,7 +193,7 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
-            Hủy
+            {tr('Hủy')}
           </Button>
           <Button type="submit" disabled={submitting} className="sm:min-w-[140px]">
             {submitting ? (
@@ -196,7 +201,7 @@ function RefundDialog({ transaction, today, onClose, onSaved }: RefundDialogProp
             ) : (
               <Undo2 className="size-4" aria-hidden="true" />
             )}
-            Lưu hoàn tiền
+            {tr('Lưu hoàn tiền')}
           </Button>
         </div>
       </form>
@@ -216,26 +221,31 @@ function LinkCard({ title, children }: { title: string; children: ReactNode }) {
 /** Why the API would refuse a delete (409), shown before the user tries. */
 function deleteBlocker(transaction: TransactionDetailDto): ReactNode {
   if (transaction.type === 'EXPENSE' && transaction.refunds.length > 0) {
-    return 'Khoản chi này đã có hoàn tiền. Hãy xoá các khoản hoàn tiền trước.';
+    return tr('Khoản chi này đã có hoàn tiền. Hãy xoá các khoản hoàn tiền trước.');
   }
   if (transaction.links.event) {
     return (
       <>
-        Giao dịch đang liên kết với sự kiện “{transaction.links.event.title}”. Hãy bỏ liên kết trong{' '}
+        {tr(
+          'Giao dịch đang liên kết với sự kiện “{0}”. Hãy bỏ liên kết trong ',
+          transaction.links.event.title,
+        )}
         <Link to={`/events/${transaction.links.event.id}`} className="font-semibold underline">
-          sự kiện
-        </Link>{' '}
-        trước.
+          {tr('sự kiện')}
+        </Link>
+        {tr(' trước.')}
       </>
     );
   }
   if (transaction.links.shoppingItem) {
     return (
       <>
-        Giao dịch được tạo từ món mua sắm “{transaction.links.shoppingItem.name}”. Hãy hoàn tác việc
-        mua trong{' '}
+        {tr(
+          'Giao dịch được tạo từ món mua sắm “{0}”. Hãy hoàn tác việc mua trong ',
+          transaction.links.shoppingItem.name,
+        )}
         <Link to="/shopping" className="font-semibold underline">
-          Mua sắm
+          {tr('Mua sắm')}
         </Link>
         .
       </>
@@ -268,7 +278,7 @@ export function TransactionDetailPage() {
   const transaction = query.data;
 
   useEffect(() => {
-    document.title = 'Chi tiết giao dịch · FinMate';
+    document.title = tr('Chi tiết giao dịch · FinMate');
   }, []);
 
   useEffect(() => {
@@ -295,9 +305,9 @@ export function TransactionDetailPage() {
       await apiRequest(`/transactions/${transaction.id}`, { method: 'DELETE' });
       // Mark stale without refetching: this page is leaving and the record is gone.
       void invalidateTransactionQueries(queryClient, 'none');
-      navigate('/transactions', { replace: true, state: { flashToast: 'Đã xoá giao dịch.' } });
+      navigate('/transactions', { replace: true, state: { flashToast: tr('Đã xoá giao dịch.') } });
     } catch (error) {
-      setDeleteError(getApiErrorMessage(error, 'Không thể xoá giao dịch. Vui lòng thử lại.'));
+      setDeleteError(getApiErrorMessage(error, tr('Không thể xoá giao dịch. Vui lòng thử lại.')));
       setDeleting(false);
     }
   };
@@ -307,22 +317,22 @@ export function TransactionDetailPage() {
     content = (
       <section className="rounded-card border border-border bg-card px-5 py-10 text-center">
         <h1 className="font-display text-[20px] font-bold text-navy-950">
-          Không tìm thấy giao dịch
+          {tr('Không tìm thấy giao dịch')}
         </h1>
         <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-          Giao dịch có thể đã bị xoá hoặc không tồn tại.
+          {tr('Giao dịch có thể đã bị xoá hoặc không tồn tại.')}
         </p>
         <Button asChild variant="secondary" size="sm" className="mt-4">
-          <Link to="/transactions">Về danh sách giao dịch</Link>
+          <Link to="/transactions">{tr('Về danh sách giao dịch')}</Link>
         </Button>
       </section>
     );
   } else if (query.isLoading) {
-    content = <DataLoadState loading label="Đang tải giao dịch…" />;
+    content = <DataLoadState loading label={tr('Đang tải giao dịch…')} />;
   } else if (query.isError || !transaction) {
     content = (
       <DataLoadState
-        error={getApiErrorMessage(query.error, 'Không thể tải giao dịch.')}
+        error={getApiErrorMessage(query.error, tr('Không thể tải giao dịch.'))}
         onRetry={() => void query.refetch()}
       />
     );
@@ -350,7 +360,7 @@ export function TransactionDetailPage() {
             <div className="flex flex-wrap gap-2 md:shrink-0">
               <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
                 <Pencil className="size-4" aria-hidden="true" />
-                Sửa
+                {tr('Sửa')}
               </Button>
               <Button
                 type="button"
@@ -359,12 +369,12 @@ export function TransactionDetailPage() {
                 onClick={() => setDialog('delete')}
               >
                 <Trash2 className="size-4" aria-hidden="true" />
-                Xoá
+                {tr('Xoá')}
               </Button>
               {canRefund ? (
                 <Button type="button" onClick={() => setDialog('refund')}>
                   <Undo2 className="size-4" aria-hidden="true" />
-                  Thêm hoàn tiền
+                  {tr('Thêm hoàn tiền')}
                 </Button>
               ) : null}
             </div>
@@ -374,7 +384,7 @@ export function TransactionDetailPage() {
         <div className="grid items-start gap-5 lg:grid-cols-12">
           <div className="min-w-0 space-y-5 lg:col-span-7">
             <section
-              aria-label="Thông tin giao dịch"
+              aria-label={tr('Thông tin giao dịch')}
               className="rounded-card border border-border bg-card p-4 sm:p-5"
             >
               <p
@@ -387,13 +397,13 @@ export function TransactionDetailPage() {
               </p>
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border pt-4 text-[12.5px] sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
                 <div>
-                  <dt className="text-text-tertiary">Ngày</dt>
+                  <dt className="text-text-tertiary">{tr('Ngày')}</dt>
                   <dd className="font-medium text-navy-950">
                     {formatDateDisplay(transaction.transactionDate)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-tertiary">Tài khoản</dt>
+                  <dt className="text-text-tertiary">{tr('Tài khoản')}</dt>
                   <dd className="font-medium">
                     <Link
                       to={`/accounts/${transaction.account.id}`}
@@ -402,18 +412,18 @@ export function TransactionDetailPage() {
                       {transaction.account.name}
                     </Link>
                     {transaction.account.isArchived ? (
-                      <span className="text-text-tertiary"> (đã lưu trữ)</span>
+                      <span className="text-text-tertiary">{tr(' (đã lưu trữ)')}</span>
                     ) : null}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-tertiary">Tạo lúc</dt>
+                  <dt className="text-text-tertiary">{tr('Tạo lúc')}</dt>
                   <dd className="font-medium text-navy-950">
                     {formatDateTimeDisplay(transaction.createdAt)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-tertiary">Cập nhật lúc</dt>
+                  <dt className="text-text-tertiary">{tr('Cập nhật lúc')}</dt>
                   <dd className="font-medium text-navy-950">
                     {formatDateTimeDisplay(transaction.updatedAt)}
                   </dd>
@@ -436,17 +446,17 @@ export function TransactionDetailPage() {
                   id="transaction-refunds-heading"
                   className="font-display text-[16px] font-bold text-navy-950"
                 >
-                  Hoàn tiền
+                  {tr('Hoàn tiền')}
                 </h2>
                 <dl className="mt-2 grid grid-cols-2 divide-x divide-border text-[12.5px]">
                   <div className="pr-4">
-                    <dt className="text-text-secondary">Đã hoàn</dt>
+                    <dt className="text-text-secondary">{tr('Đã hoàn')}</dt>
                     <dd className="text-[15px] font-semibold leading-6 tabular-nums text-navy-950">
                       {formatVndMoney(transaction.refundedAmount)}
                     </dd>
                   </div>
                   <div className="pl-4">
-                    <dt className="text-text-secondary">Còn có thể hoàn</dt>
+                    <dt className="text-text-secondary">{tr('Còn có thể hoàn')}</dt>
                     <dd className="text-[15px] font-semibold leading-6 tabular-nums text-navy-950">
                       {formatVndMoney(transaction.remainingRefundable)}
                     </dd>
@@ -475,7 +485,7 @@ export function TransactionDetailPage() {
                   ))}
                 </ul>
                 <p className="mt-2 text-[11.5px] text-text-secondary">
-                  Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.
+                  {tr('Khoản hoàn tiền làm giảm chi tiêu và không được tính là thu nhập.')}
                 </p>
               </section>
             ) : null}
@@ -483,7 +493,7 @@ export function TransactionDetailPage() {
 
           <div className="min-w-0 space-y-5 lg:col-span-5">
             {transaction.links.originalTransaction ? (
-              <LinkCard title="Hoàn tiền cho khoản chi">
+              <LinkCard title={tr('Hoàn tiền cho khoản chi')}>
                 <Link
                   to={`/transactions/${transaction.links.originalTransaction.id}`}
                   className="relative font-semibold text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
@@ -496,7 +506,7 @@ export function TransactionDetailPage() {
             ) : null}
 
             {transaction.links.event ? (
-              <LinkCard title="Sự kiện liên kết">
+              <LinkCard title={tr('Sự kiện liên kết')}>
                 <Link
                   to={`/events/${transaction.links.event.id}`}
                   className="relative font-semibold text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
@@ -504,20 +514,20 @@ export function TransactionDetailPage() {
                   {transaction.links.event.title}
                 </Link>
                 <p className="mt-1">
-                  Hoàn tiền của chi tiêu này cũng làm giảm chi phí thực tế của sự kiện.
+                  {tr('Hoàn tiền của chi tiêu này cũng làm giảm chi phí thực tế của sự kiện.')}
                 </p>
               </LinkCard>
             ) : null}
 
             {transaction.links.shoppingItem ? (
-              <LinkCard title="Món mua sắm">
+              <LinkCard title={tr('Món mua sắm')}>
                 <Link
                   to="/shopping"
                   className="relative font-semibold text-primary after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
                 >
                   {transaction.links.shoppingItem.name}
                 </Link>
-                <p className="mt-1">Giao dịch được tạo khi đánh dấu món này là đã mua.</p>
+                <p className="mt-1">{tr('Giao dịch được tạo khi đánh dấu món này là đã mua.')}</p>
               </LinkCard>
             ) : null}
 
@@ -553,16 +563,16 @@ export function TransactionDetailPage() {
         ) : null}
 
         {dialog === 'delete' ? (
-          <Modal title="Xoá giao dịch?" onClose={closeDialog}>
+          <Modal title={tr('Xoá giao dịch?')} onClose={closeDialog}>
             {blocker ? (
-              <AlertBanner tone="warning" title="Chưa thể xoá giao dịch này">
+              <AlertBanner tone="warning" title={tr('Chưa thể xoá giao dịch này')}>
                 {blocker}
               </AlertBanner>
             ) : (
               <p className="text-sm leading-6 text-text-secondary">
-                Bạn có chắc muốn xoá{' '}
-                <span className="font-semibold text-navy-950">“{transaction.description}”</span>? Số
-                dư tài khoản sẽ được cập nhật lại.
+                {tr('Bạn có chắc muốn xoá ')}
+                <span className="font-semibold text-navy-950">“{transaction.description}”</span>
+                {tr('? Số dư tài khoản sẽ được cập nhật lại.')}
               </p>
             )}
             {deleteError ? (
@@ -574,7 +584,7 @@ export function TransactionDetailPage() {
             ) : null}
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="secondary" onClick={closeDialog} disabled={deleting}>
-                Giữ lại
+                {tr('Giữ lại')}
               </Button>
               <Button
                 type="button"
@@ -587,7 +597,7 @@ export function TransactionDetailPage() {
                 ) : (
                   <Trash2 className="size-4" aria-hidden="true" />
                 )}
-                Xoá giao dịch
+                {tr('Xoá giao dịch')}
               </Button>
             </div>
           </Modal>
@@ -610,9 +620,9 @@ export function TransactionDetailPage() {
             className="inline-flex min-h-11 items-center gap-1 font-semibold text-info-text hover:underline lg:min-h-10"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Giao dịch
+            {tr('Giao dịch')}
           </Link>
-          <span className="text-text-tertiary">/ Chi tiết</span>
+          <span className="text-text-tertiary">{tr('/ Chi tiết')}</span>
         </nav>
         {content}
       </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -81,14 +82,16 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
       />
 
       <ThemeToggle
-        onSaveError={() => notify('Chưa lưu được giao diện vào tài khoản. Hãy thử đổi lại sau.')}
+        onSaveError={() =>
+          notify(tr('Chưa lưu được giao diện vào tài khoản. Hãy thử đổi lại sau.'))
+        }
       />
 
       <div className="relative">
         <button
           ref={accountButtonRef}
           type="button"
-          aria-label={`Tài khoản của ${displayName}`}
+          aria-label={tr('Tài khoản của {0}', displayName)}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => toggle('account')}
@@ -112,7 +115,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
         {menuOpen && (
           <div
             role="menu"
-            aria-label="Tài khoản"
+            aria-label={tr('Tài khoản')}
             className="enter-popover absolute right-0 top-12 z-50 w-60 rounded-card border border-border bg-card p-1.5 shadow-popover"
           >
             <div className="px-2.5 pb-1.5 pt-1">
@@ -121,7 +124,9 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
                 <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">{user.email}</p>
               ) : null}
               <p className="mt-0.5 text-[11px] text-text-tertiary">
-                {USE_PREVIEW_STORES ? 'Tài khoản cá nhân · Bản xem trước' : 'Tài khoản cá nhân'}
+                {USE_PREVIEW_STORES
+                  ? tr('Tài khoản cá nhân · Bản xem trước')
+                  : tr('Tài khoản cá nhân')}
               </p>
             </div>
             <div className="my-1 h-px bg-border" role="separator" />
@@ -131,7 +136,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
               onClick={() => handleMenuNavigate('/settings?tab=profile')}
               className="flex h-11 w-full items-center rounded-control px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle lg:h-9"
             >
-              Hồ sơ cá nhân
+              {tr('Hồ sơ cá nhân')}
             </button>
             <button
               type="button"
@@ -139,7 +144,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
               onClick={() => handleMenuNavigate('/settings')}
               className="flex h-11 w-full items-center rounded-control px-2.5 text-left text-[13px] font-medium text-navy-900 transition-colors hover:bg-surface-subtle lg:h-9"
             >
-              Cài đặt
+              {tr('Cài đặt')}
             </button>
             <div className="my-1 h-px bg-border" role="separator" />
             <button
@@ -151,7 +156,7 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
               }}
               className="flex h-11 w-full items-center rounded-control px-2.5 text-left text-[13px] font-medium text-danger-text transition-colors hover:bg-danger-bg lg:h-9"
             >
-              Đăng xuất
+              {tr('Đăng xuất')}
             </button>
           </div>
         )}
@@ -159,9 +164,11 @@ export function HeaderControls({ displayName, notifications, notify }: HeaderCon
 
       {confirmSignOut ? (
         <ConfirmDialog
-          title="Đăng xuất khỏi FinMate?"
-          description="Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng FinMate trên thiết bị này."
-          confirmLabel="Đăng xuất"
+          title={tr('Đăng xuất khỏi FinMate?')}
+          description={tr(
+            'Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng FinMate trên thiết bị này.',
+          )}
+          confirmLabel={tr('Đăng xuất')}
           onConfirm={handleSignOut}
           onCancel={() => {
             setConfirmSignOut(false);

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 export type AuthErrorCode = 'INVALID_CREDENTIALS' | 'EMAIL_TAKEN' | 'RATE_LIMITED' | 'UNKNOWN';
 
 export class AuthError extends Error {
@@ -20,30 +21,31 @@ export function getAuthErrorDisplay(error: unknown): AuthErrorDisplay {
   if (error instanceof AuthError) {
     if (error.code === 'INVALID_CREDENTIALS') {
       return {
-        title: 'Không thể đăng nhập',
-        message: 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại và thử lại.',
+        title: tr('Không thể đăng nhập'),
+        message: tr('Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại và thử lại.'),
       };
     }
 
     if (error.code === 'EMAIL_TAKEN') {
       return {
-        title: 'Email đã được sử dụng',
-        message: 'Đã có tài khoản với email này. Vui lòng đăng nhập hoặc dùng email khác.',
+        title: tr('Email đã được sử dụng'),
+        message: tr('Đã có tài khoản với email này. Vui lòng đăng nhập hoặc dùng email khác.'),
       };
     }
 
     if (error.code === 'RATE_LIMITED') {
       return {
-        title: 'Bạn đã thử quá nhiều lần',
-        message:
+        title: tr('Bạn đã thử quá nhiều lần'),
+        message: tr(
           'Vì lý do bảo mật, vui lòng chờ 15 phút trước khi thử đăng nhập lại với email này.',
+        ),
       };
     }
   }
 
   return {
-    title: 'Không thể đăng nhập',
-    message: 'Đã có lỗi xảy ra. Vui lòng thử lại sau ít phút.',
+    title: tr('Không thể đăng nhập'),
+    message: tr('Đã có lỗi xảy ra. Vui lòng thử lại sau ít phút.'),
   };
 }
 
@@ -51,18 +53,18 @@ export function getAuthErrorDisplay(error: unknown): AuthErrorDisplay {
 export function getRegisterErrorDisplay(error: unknown): AuthErrorDisplay {
   if (error instanceof AuthError && error.code === 'EMAIL_TAKEN') {
     return {
-      title: 'Email đã được sử dụng',
-      message: 'Đã có tài khoản với email này. Vui lòng đăng nhập hoặc dùng email khác.',
+      title: tr('Email đã được sử dụng'),
+      message: tr('Đã có tài khoản với email này. Vui lòng đăng nhập hoặc dùng email khác.'),
     };
   }
 
   if (error instanceof AuthError && error.code === 'RATE_LIMITED') {
     return {
-      title: 'Bạn đã thử quá nhiều lần',
-      message: 'Vì lý do bảo mật, vui lòng chờ 1 giờ trước khi tạo tài khoản mới.',
+      title: tr('Bạn đã thử quá nhiều lần'),
+      message: tr('Vì lý do bảo mật, vui lòng chờ 1 giờ trước khi tạo tài khoản mới.'),
     };
   }
 
   const fallback = getAuthErrorDisplay(error);
-  return { ...fallback, title: 'Không thể tạo tài khoản' };
+  return { ...fallback, title: tr('Không thể tạo tài khoản') };
 }

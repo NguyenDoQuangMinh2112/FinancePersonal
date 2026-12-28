@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -51,9 +52,9 @@ interface ToastState {
 }
 
 function activityTypeLabel(item: AccountActivityItemDto): string {
-  if (item.kind === 'TRANSFER') return TRANSFER_PURPOSE_LABELS[item.subtype] ?? 'Chuyển khoản';
+  if (item.kind === 'TRANSFER') return TRANSFER_PURPOSE_LABELS[item.subtype] ?? tr('Chuyển khoản');
   return (
-    TRANSACTION_TYPE_LABELS[item.subtype as keyof typeof TRANSACTION_TYPE_LABELS] ?? 'Giao dịch'
+    TRANSACTION_TYPE_LABELS[item.subtype as keyof typeof TRANSACTION_TYPE_LABELS] ?? tr('Giao dịch')
   );
 }
 
@@ -78,7 +79,7 @@ export function AccountDetailPage() {
   const [transferDialog, setTransferDialog] = useState<{ transfer?: TransferDraft } | null>(null);
 
   useEffect(() => {
-    document.title = 'Chi tiết tài khoản · FinMate';
+    document.title = tr('Chi tiết tài khoản · FinMate');
   }, []);
 
   useEffect(() => {
@@ -109,10 +110,10 @@ export function AccountDetailPage() {
     mutationFn: (isArchived: boolean) => updateAccount(id, { isArchived }),
     onSuccess: (_data, isArchived) => {
       invalidateAccountQueries(queryClient);
-      notify(isArchived ? 'Đã lưu trữ tài khoản.' : 'Đã bỏ lưu trữ tài khoản.');
+      notify(isArchived ? tr('Đã lưu trữ tài khoản.') : tr('Đã bỏ lưu trữ tài khoản.'));
     },
     onError: (error) => {
-      notify(getApiErrorMessage(error, 'Không thể cập nhật tài khoản. Vui lòng thử lại.'));
+      notify(getApiErrorMessage(error, tr('Không thể cập nhật tài khoản. Vui lòng thử lại.')));
     },
   });
 
@@ -149,7 +150,7 @@ export function AccountDetailPage() {
       className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary hover:text-primary lg:min-h-0"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
-      Tài khoản
+      {tr('Tài khoản')}
     </Link>
   );
 
@@ -158,13 +159,13 @@ export function AccountDetailPage() {
     content = (
       <section className="rounded-card border border-border bg-card px-6 py-10 text-center">
         <h1 className="font-display text-[20px] font-bold text-navy-950">
-          Không tìm thấy tài khoản
+          {tr('Không tìm thấy tài khoản')}
         </h1>
         <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-5 text-text-secondary">
-          Tài khoản này không tồn tại hoặc đã bị xoá.
+          {tr('Tài khoản này không tồn tại hoặc đã bị xoá.')}
         </p>
         <Button asChild variant="secondary" className="mt-4">
-          <Link to="/accounts">Quay lại danh sách tài khoản</Link>
+          <Link to="/accounts">{tr('Quay lại danh sách tài khoản')}</Link>
         </Button>
       </section>
     );
@@ -174,22 +175,22 @@ export function AccountDetailPage() {
         loading={detailQuery.isLoading}
         error={
           detailQuery.isError
-            ? getApiErrorMessage(detailQuery.error, 'Không thể tải tài khoản.')
+            ? getApiErrorMessage(detailQuery.error, tr('Không thể tải tài khoản.'))
             : null
         }
         onRetry={() => void detailQuery.refetch()}
-        label="Đang tải tài khoản…"
+        label={tr('Đang tải tài khoản…')}
       />
     );
   } else {
     const { composition } = account;
     const compositionRows = [
-      { label: 'Số dư đầu kỳ', value: composition.openingBalance },
-      { label: 'Thu nhập', value: composition.income },
-      { label: 'Hoàn tiền', value: composition.refunds },
-      { label: 'Chi tiêu', value: composition.expenses },
-      { label: 'Chuyển vào', value: composition.transfersIn },
-      { label: 'Chuyển ra', value: composition.transfersOut },
+      { label: tr('Số dư đầu kỳ'), value: composition.openingBalance },
+      { label: tr('Thu nhập'), value: composition.income },
+      { label: tr('Hoàn tiền'), value: composition.refunds },
+      { label: tr('Chi tiêu'), value: composition.expenses },
+      { label: tr('Chuyển vào'), value: composition.transfersIn },
+      { label: tr('Chuyển ra'), value: composition.transfersOut },
     ];
     const rangeStart = activity ? (activity.meta.page - 1) * activity.meta.pageSize + 1 : 0;
     const rangeEnd = activity ? rangeStart + activity.data.length - 1 : 0;
@@ -211,7 +212,7 @@ export function AccountDetailPage() {
                   {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
                   {account.isArchived ? (
                     <span className="rounded-control bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning-text">
-                      Đã lưu trữ
+                      {tr('Đã lưu trữ')}
                     </span>
                   ) : null}
                 </p>
@@ -220,7 +221,7 @@ export function AccountDetailPage() {
             <div className="flex shrink-0 flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
                 <Pencil className="size-4" aria-hidden="true" />
-                Sửa
+                {tr('Sửa')}
               </Button>
               <Button
                 type="button"
@@ -234,7 +235,7 @@ export function AccountDetailPage() {
                 ) : (
                   <Archive className="size-4" aria-hidden="true" />
                 )}
-                {account.isArchived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+                {account.isArchived ? tr('Bỏ lưu trữ') : tr('Lưu trữ')}
               </Button>
               <Button
                 type="button"
@@ -243,22 +244,23 @@ export function AccountDetailPage() {
                 onClick={() => setTransferDialog({})}
               >
                 <ArrowLeftRight className="size-4" aria-hidden="true" />
-                Chuyển khoản
+                {tr('Chuyển khoản')}
               </Button>
             </div>
           </div>
         </section>
 
         <section
-          aria-label="Số dư hiện tại"
+          aria-label={tr('Số dư hiện tại')}
           className="grid gap-3 rounded-card border border-border bg-card p-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8"
         >
           <div className="min-w-0">
             <div className="flex items-center gap-0.5">
-              <p className="text-[12px] font-medium text-text-secondary">Số dư hiện tại</p>
-              <InfoTooltip label="Giải thích: Số dư hiện tại">
-                Số dư đầu kỳ (số dư ban đầu bạn nhập khi tạo tài khoản) + Thu nhập + Hoàn tiền − Chi
-                tiêu + Chuyển vào − Chuyển ra, như các dòng trong bảng này.
+              <p className="text-[12px] font-medium text-text-secondary">{tr('Số dư hiện tại')}</p>
+              <InfoTooltip label={tr('Giải thích: Số dư hiện tại')}>
+                {tr(
+                  'Số dư đầu kỳ (số dư ban đầu bạn nhập khi tạo tài khoản) + Thu nhập + Hoàn tiền − Chi tiêu + Chuyển vào − Chuyển ra, như các dòng trong bảng này.',
+                )}
               </InfoTooltip>
             </div>
             <p className="break-words font-display text-[30px] font-bold leading-10 tracking-[-0.02em] text-navy-950 tabular-nums">
@@ -269,7 +271,7 @@ export function AccountDetailPage() {
               className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-primary hover:underline lg:mt-1 lg:min-h-0"
             >
               <ReceiptText className="size-4" aria-hidden="true" />
-              Xem giao dịch của tài khoản
+              {tr('Xem giao dịch của tài khoản')}
             </Link>
           </div>
           {/* Two columns of three: opening balance and money in, then money out and transfers. */}
@@ -297,12 +299,12 @@ export function AccountDetailPage() {
               id="account-activity-heading"
               className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
             >
-              Hoạt động
+              {tr('Hoạt động')}
             </h2>
             <div className="flex flex-wrap items-end gap-2">
               <div className="space-y-1">
                 <Label htmlFor="activity-from" className="text-xs text-text-secondary">
-                  Từ ngày
+                  {tr('Từ ngày')}
                 </Label>
                 <Input
                   id="activity-from"
@@ -314,7 +316,7 @@ export function AccountDetailPage() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="activity-to" className="text-xs text-text-secondary">
-                  Đến ngày
+                  {tr('Đến ngày')}
                 </Label>
                 <Input
                   id="activity-to"
@@ -331,7 +333,7 @@ export function AccountDetailPage() {
                   size="sm"
                   onClick={() => updateParams({ from: undefined, to: undefined, page: undefined })}
                 >
-                  Xóa bộ lọc
+                  {tr('Xóa bộ lọc')}
                 </Button>
               ) : null}
             </div>
@@ -342,20 +344,20 @@ export function AccountDetailPage() {
               loading={activityQuery.isLoading}
               error={
                 activityQuery.isError
-                  ? getApiErrorMessage(activityQuery.error, 'Không thể tải hoạt động.')
+                  ? getApiErrorMessage(activityQuery.error, tr('Không thể tải hoạt động.'))
                   : null
               }
               onRetry={() => void activityQuery.refetch()}
-              label="Đang tải hoạt động…"
+              label={tr('Đang tải hoạt động…')}
             />
           ) : activity.data.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <p className="text-sm font-semibold text-navy-950">
                 {activity.meta.total > 0
-                  ? 'Trang này không còn dữ liệu'
+                  ? tr('Trang này không còn dữ liệu')
                   : hasFilters
-                    ? 'Không có hoạt động trong khoảng ngày này'
-                    : 'Chưa có giao dịch'}
+                    ? tr('Không có hoạt động trong khoảng ngày này')
+                    : tr('Chưa có giao dịch')}
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {activity.meta.total > 0 ? (
@@ -364,12 +366,12 @@ export function AccountDetailPage() {
                     variant="secondary"
                     onClick={() => updateParams({ page: undefined })}
                   >
-                    Về trang đầu
+                    {tr('Về trang đầu')}
                   </Button>
                 ) : hasFilters ? null : (
                   <>
                     <Button asChild variant="secondary">
-                      <Link to="/transactions?new=1">Thêm giao dịch</Link>
+                      <Link to="/transactions?new=1">{tr('Thêm giao dịch')}</Link>
                     </Button>
                     {account.isArchived ? null : (
                       <Button
@@ -377,7 +379,7 @@ export function AccountDetailPage() {
                         variant="secondary"
                         onClick={() => setTransferDialog({})}
                       >
-                        Chuyển khoản
+                        {tr('Chuyển khoản')}
                       </Button>
                     )}
                   </>
@@ -386,7 +388,7 @@ export function AccountDetailPage() {
             </div>
           ) : (
             <>
-              <ul aria-label="Hoạt động của tài khoản" className="divide-y divide-border">
+              <ul aria-label={tr('Hoạt động của tài khoản')} className="divide-y divide-border">
                 {activity.data.map((item) => {
                   const isGeneralTransfer = item.kind === 'TRANSFER' && item.subtype === 'GENERAL';
                   return (
@@ -416,11 +418,11 @@ export function AccountDetailPage() {
                           <button
                             type="button"
                             onClick={() => editTransfer(item)}
-                            aria-label={`Sửa chuyển khoản ${item.description}`}
+                            aria-label={tr('Sửa chuyển khoản {0}', item.description)}
                             className="-mb-2 inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-primary hover:underline lg:mb-0 lg:min-h-0 lg:shrink-0"
                           >
                             <Pencil className="size-3.5" aria-hidden="true" />
-                            Sửa chuyển khoản
+                            {tr('Sửa chuyển khoản')}
                           </button>
                         ) : item.kind === 'TRANSFER' ? (
                           <Link
@@ -428,7 +430,7 @@ export function AccountDetailPage() {
                             className="-mb-2 inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-text-secondary hover:text-primary hover:underline lg:mb-0 lg:min-h-0 lg:shrink-0"
                           >
                             <Lock className="size-3.5" aria-hidden="true" />
-                            Quản lý trong Tiết kiệm
+                            {tr('Quản lý trong Tiết kiệm')}
                           </Link>
                         ) : null}
                       </div>
@@ -443,7 +445,7 @@ export function AccountDetailPage() {
                           {formatVndMoney(item.amount)}
                         </p>
                         <p className="text-[11.5px] text-text-tertiary lg:w-[160px]">
-                          Số dư: {formatVndMoney(item.runningBalance)}
+                          {tr('Số dư: {0}', formatVndMoney(item.runningBalance))}
                         </p>
                       </div>
                     </li>
@@ -451,9 +453,7 @@ export function AccountDetailPage() {
                 })}
               </ul>
               <div className="flex flex-col gap-2 border-t border-border px-4 py-3 text-[12.5px] text-text-secondary sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <p>
-                  Hiển thị {rangeStart}–{rangeEnd} trên {activity.meta.total}
-                </p>
+                <p>{tr('Hiển thị {0}–{1} trên {2}', rangeStart, rangeEnd, activity.meta.total)}</p>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -463,10 +463,10 @@ export function AccountDetailPage() {
                     onClick={() => updateParams({ page: page > 2 ? String(page - 1) : undefined })}
                   >
                     <ChevronLeft className="size-4" aria-hidden="true" />
-                    Trang trước
+                    {tr('Trang trước')}
                   </Button>
                   <span className="tabular-nums">
-                    Trang {activity.meta.page}/{Math.max(1, activity.meta.totalPages)}
+                    {tr('Trang {0}/{1}', activity.meta.page, Math.max(1, activity.meta.totalPages))}
                   </span>
                   <Button
                     type="button"
@@ -475,7 +475,7 @@ export function AccountDetailPage() {
                     disabled={page >= activity.meta.totalPages}
                     onClick={() => updateParams({ page: String(page + 1) })}
                   >
-                    Trang sau
+                    {tr('Trang sau')}
                     <ChevronRight className="size-4" aria-hidden="true" />
                   </Button>
                 </div>

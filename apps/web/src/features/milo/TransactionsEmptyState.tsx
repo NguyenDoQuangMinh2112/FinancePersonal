@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { MiloEmptyState } from '@/components/milo/MiloEmptyState';
 
@@ -13,8 +14,10 @@ export interface TransactionsEmptyStateProps {
  * Milo is curled up asleep until the first transaction arrives.
  */
 export function TransactionsEmptyState({
-  title = 'Chưa có giao dịch nào',
-  description = 'Khi bạn thêm khoản chi, khoản thu hoặc khoản nạp tiết kiệm đầu tiên, lịch sử giao dịch sẽ hiện ở đây.',
+  title = tr('Chưa có giao dịch nào'),
+  description = tr(
+    'Khi bạn thêm khoản chi, khoản thu hoặc khoản nạp tiết kiệm đầu tiên, lịch sử giao dịch sẽ hiện ở đây.',
+  ),
   action,
   className,
 }: TransactionsEmptyStateProps) {

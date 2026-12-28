@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, LoaderCircle, Save, Trash2 } from 'lucide-react';
@@ -111,7 +112,7 @@ export function TransferDialog({
     onDone(message);
   };
   const showError = (error: unknown) => {
-    setServerError(getApiErrorMessage(error, 'Không thể lưu chuyển khoản. Vui lòng thử lại.'));
+    setServerError(getApiErrorMessage(error, tr('Không thể lưu chuyển khoản. Vui lòng thử lại.')));
   };
 
   const save = useMutation({
@@ -134,13 +135,13 @@ export function TransferDialog({
       if (trimmed !== initialDescription) patch.description = trimmed || null;
       return updateTransfer(transfer.id, patch);
     },
-    onSuccess: () => finish(transfer ? 'Đã cập nhật chuyển khoản.' : 'Đã chuyển khoản.'),
+    onSuccess: () => finish(transfer ? tr('Đã cập nhật chuyển khoản.') : tr('Đã chuyển khoản.')),
     onError: showError,
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteTransfer(id),
-    onSuccess: () => finish('Đã xoá chuyển khoản.'),
+    onSuccess: () => finish(tr('Đã xoá chuyển khoản.')),
     onError: (error) => {
       setConfirmingDelete(false);
       showError(error);
@@ -153,12 +154,14 @@ export function TransferDialog({
     event.preventDefault();
     if (busy) return;
     const nextErrors: FormErrors = {};
-    if (!fromId) nextErrors.from = 'Chọn tài khoản nguồn.';
-    if (!toId) nextErrors.to = 'Chọn tài khoản đích.';
-    else if (toId === fromId) nextErrors.to = 'Tài khoản nguồn và tài khoản đích phải khác nhau.';
-    if (!amountDigits || /^0+$/.test(amountDigits)) nextErrors.amount = 'Nhập số tiền lớn hơn 0đ.';
-    if (!isValidDateKey(date)) nextErrors.date = 'Chọn ngày chuyển hợp lệ.';
-    if (description.trim().length > 200) nextErrors.description = 'Mô tả tối đa 200 ký tự.';
+    if (!fromId) nextErrors.from = tr('Chọn tài khoản nguồn.');
+    if (!toId) nextErrors.to = tr('Chọn tài khoản đích.');
+    else if (toId === fromId)
+      nextErrors.to = tr('Tài khoản nguồn và tài khoản đích phải khác nhau.');
+    if (!amountDigits || /^0+$/.test(amountDigits))
+      nextErrors.amount = tr('Nhập số tiền lớn hơn 0đ.');
+    if (!isValidDateKey(date)) nextErrors.date = tr('Chọn ngày chuyển hợp lệ.');
+    if (description.trim().length > 200) nextErrors.description = tr('Mô tả tối đa 200 ký tự.');
     setErrors(nextErrors);
     setServerError(null);
     const firstInvalid = (Object.keys(FIELD_IDS) as FieldName[]).find((field) => nextErrors[field]);
@@ -169,14 +172,16 @@ export function TransferDialog({
   const accountOptions = accounts.map((account) => (
     <option key={account.id} value={account.id}>
       {account.name} · {ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
-      {account.isArchived ? ' (đã lưu trữ)' : ''}
+      {account.isArchived ? tr(' (đã lưu trữ)') : ''}
     </option>
   ));
 
   return (
     <Modal
-      title={transfer ? 'Sửa chuyển khoản' : 'Chuyển khoản'}
-      description="Chuyển khoản chỉ di chuyển tiền giữa các tài khoản, không tính là thu nhập hay chi tiêu."
+      title={transfer ? tr('Sửa chuyển khoản') : tr('Chuyển khoản')}
+      description={tr(
+        'Chuyển khoản chỉ di chuyển tiền giữa các tài khoản, không tính là thu nhập hay chi tiêu.',
+      )}
       onClose={onClose}
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
@@ -187,21 +192,21 @@ export function TransferDialog({
         ) : null}
         {accountsQuery.isError ? (
           <AlertBanner tone="danger" role="alert">
-            {getApiErrorMessage(accountsQuery.error, 'Không thể tải danh sách tài khoản.')}
+            {getApiErrorMessage(accountsQuery.error, tr('Không thể tải danh sách tài khoản.'))}
           </AlertBanner>
         ) : null}
         {notEnoughAccounts ? (
           <AlertBanner tone="warning">
-            Cần ít nhất hai tài khoản đang hoạt động để chuyển khoản.
+            {tr('Cần ít nhất hai tài khoản đang hoạt động để chuyển khoản.')}
           </AlertBanner>
         ) : null}
 
         <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <FormField
             id={FIELD_IDS.from}
-            label="Từ tài khoản"
+            label={tr('Từ tài khoản')}
             required
-            hint="Tài khoản bị trừ tiền."
+            hint={tr('Tài khoản bị trừ tiền.')}
             error={errors.from}
           >
             {(field) => (
@@ -211,7 +216,7 @@ export function TransferDialog({
                 onChange={(event) => setFromId(event.target.value)}
                 disabled={busy}
               >
-                <option value="">Chọn tài khoản</option>
+                <option value="">{tr('Chọn tài khoản')}</option>
                 {accountOptions}
               </Select>
             )}
@@ -222,9 +227,9 @@ export function TransferDialog({
           />
           <FormField
             id={FIELD_IDS.to}
-            label="Đến tài khoản"
+            label={tr('Đến tài khoản')}
             required
-            hint="Tài khoản được cộng tiền."
+            hint={tr('Tài khoản được cộng tiền.')}
             error={errors.to}
           >
             {(field) => (
@@ -234,7 +239,7 @@ export function TransferDialog({
                 onChange={(event) => setToId(event.target.value)}
                 disabled={busy}
               >
-                <option value="">Chọn tài khoản</option>
+                <option value="">{tr('Chọn tài khoản')}</option>
                 {accountOptions}
               </Select>
             )}
@@ -244,9 +249,9 @@ export function TransferDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id={FIELD_IDS.amount}
-            label="Số tiền"
+            label={tr('Số tiền')}
             required
-            hint="Phí chuyển (nếu có) hãy ghi thành một khoản chi riêng."
+            hint={tr('Phí chuyển (nếu có) hãy ghi thành một khoản chi riêng.')}
             error={errors.amount}
           >
             {(field) => (
@@ -261,9 +266,9 @@ export function TransferDialog({
           </FormField>
           <FormField
             id={FIELD_IDS.date}
-            label="Ngày chuyển"
+            label={tr('Ngày chuyển')}
             required
-            hint="Dùng để xếp khoản chuyển trong lịch sử của hai tài khoản."
+            hint={tr('Dùng để xếp khoản chuyển trong lịch sử của hai tài khoản.')}
             error={errors.date}
           >
             {(field) => (
@@ -280,8 +285,8 @@ export function TransferDialog({
 
         <FormField
           id={FIELD_IDS.description}
-          label="Mô tả (tuỳ chọn)"
-          hint="Giúp bạn nhận ra khoản chuyển trong lịch sử tài khoản."
+          label={tr('Mô tả (tuỳ chọn)')}
+          hint={tr('Giúp bạn nhận ra khoản chuyển trong lịch sử tài khoản.')}
           error={errors.description}
         >
           {(field) => (
@@ -289,7 +294,7 @@ export function TransferDialog({
               {...field}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Ví dụ: Rút tiền mặt"
+              placeholder={tr('Ví dụ: Rút tiền mặt')}
               maxLength={200}
               disabled={busy}
             />
@@ -297,15 +302,17 @@ export function TransferDialog({
         </FormField>
 
         {preview ? (
-          <AlertBanner tone="info" title="Sau khi lưu">
+          <AlertBanner tone="info" title={tr('Sau khi lưu')}>
             {preview.map(({ account, after }) => (
               <p key={account.id}>
-                Số dư {account.name} sẽ là{' '}
-                <span className="font-semibold">{formatVndMoney(after)}</span> (hiện có{' '}
-                {formatVndMoney(account.balance)}).
+                {tr('Số dư {0} sẽ là ', account.name)}
+                <span className="font-semibold">{formatVndMoney(after)}</span>
+                {tr(' (hiện có {0}).', formatVndMoney(account.balance))}
               </p>
             ))}
-            <p>Tổng tài sản ròng giữ nguyên; báo cáo thu nhập và chi tiêu không thay đổi.</p>
+            <p>
+              {tr('Tổng tài sản ròng giữ nguyên; báo cáo thu nhập và chi tiêu không thay đổi.')}
+            </p>
           </AlertBanner>
         ) : null}
 
@@ -316,10 +323,10 @@ export function TransferDialog({
             className="rounded-inner border border-danger/25 bg-danger-bg p-3.5"
           >
             <p id="transfer-delete-heading" className="text-sm font-semibold text-navy-950">
-              Xoá chuyển khoản này?
+              {tr('Xoá chuyển khoản này?')}
             </p>
             <p className="mt-1 text-[12.5px] leading-5 text-text-secondary">
-              Số dư của hai tài khoản sẽ được tính lại. Thao tác này không thể hoàn tác.
+              {tr('Số dư của hai tài khoản sẽ được tính lại. Thao tác này không thể hoàn tác.')}
             </p>
             <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
@@ -328,7 +335,7 @@ export function TransferDialog({
                 onClick={() => setConfirmingDelete(false)}
                 disabled={busy}
               >
-                Giữ lại
+                {tr('Giữ lại')}
               </Button>
               <Button
                 type="button"
@@ -341,7 +348,7 @@ export function TransferDialog({
                 ) : (
                   <Trash2 className="size-4" aria-hidden="true" />
                 )}
-                Xoá chuyển khoản
+                {tr('Xoá chuyển khoản')}
               </Button>
             </div>
           </div>
@@ -357,12 +364,12 @@ export function TransferDialog({
               disabled={busy}
             >
               <Trash2 className="size-4" aria-hidden="true" />
-              Xoá
+              {tr('Xoá')}
             </Button>
           ) : null}
           <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
             <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
-              Hủy
+              {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={busy || notEnoughAccounts} className="sm:min-w-[150px]">
               {save.isPending ? (
@@ -370,7 +377,7 @@ export function TransferDialog({
               ) : (
                 <Save className="size-4" aria-hidden="true" />
               )}
-              {transfer ? 'Lưu thay đổi' : 'Chuyển tiền'}
+              {transfer ? tr('Lưu thay đổi') : tr('Chuyển tiền')}
             </Button>
           </div>
         </div>

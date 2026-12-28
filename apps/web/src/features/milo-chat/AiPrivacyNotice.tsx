@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { Bookmark, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,21 +19,24 @@ function PrivacyPoints() {
   return (
     <>
       <li>
-        Để trả lời, FinMate gửi cho dịch vụ AI bên thứ ba câu hỏi của bạn, vài tin nhắn gần nhất và
-        dữ liệu liên quan: tên ví, danh mục, mô tả và số tiền giao dịch, số dư tổng hợp, các mục Ghi
-        nhớ đã lưu.
+        {tr(
+          'Để trả lời, FinMate gửi cho dịch vụ AI bên thứ ba câu hỏi của bạn, vài tin nhắn gần nhất và dữ liệu liên quan: tên ví, danh mục, mô tả và số tiền giao dịch, số dư tổng hợp, các mục Ghi nhớ đã lưu.',
+        )}
       </li>
       <li>
-        FinMate ưu tiên dịch vụ không lưu dữ liệu và không dùng dữ liệu để huấn luyện. Dịch vụ dự
-        phòng có thể theo chính sách khác.
+        {tr(
+          'FinMate ưu tiên dịch vụ không lưu dữ liệu và không dùng dữ liệu để huấn luyện. Dịch vụ dự phòng có thể theo chính sách khác.',
+        )}
       </li>
       <li>
-        Email tài khoản, mật khẩu và mã định danh nội bộ không được gửi. Milo chỉ tạo đề xuất cho
-        đến khi bạn bấm Lưu.
+        {tr(
+          'Email tài khoản, mật khẩu và mã định danh nội bộ không được gửi. Milo chỉ tạo đề xuất cho đến khi bạn bấm Lưu.',
+        )}
       </li>
       <li>
-        Khi bạn nhập bằng giọng nói, trình duyệt có thể gửi âm thanh tới dịch vụ nhận dạng của hãng
-        trình duyệt.
+        {tr(
+          'Khi bạn nhập bằng giọng nói, trình duyệt có thể gửi âm thanh tới dịch vụ nhận dạng của hãng trình duyệt.',
+        )}
       </li>
     </>
   );
@@ -64,7 +68,7 @@ export function AiPrivacyBanner() {
           className="flex items-center gap-2 text-[13px] font-semibold leading-5 text-navy-950"
         >
           <ShieldCheck className="size-4 shrink-0 text-info-text" aria-hidden="true" />
-          Tin nhắn và dữ liệu liên quan được gửi cho dịch vụ AI
+          {tr('Tin nhắn và dữ liệu liên quan được gửi cho dịch vụ AI')}
         </h2>
         <ul
           id="ai-privacy-banner-points"
@@ -80,7 +84,7 @@ export function AiPrivacyBanner() {
       </div>
       <div className="flex shrink-0 gap-2">
         <Button type="button" size="sm" onClick={acknowledge} className="max-md:flex-1">
-          Đã hiểu
+          {tr('Đã hiểu')}
         </Button>
         {/* On a phone the points start closed, so the chat keeps its height. */}
         <Button
@@ -92,7 +96,7 @@ export function AiPrivacyBanner() {
           onClick={() => setExpanded((value) => !value)}
           className="flex-1 md:hidden"
         >
-          {expanded ? 'Thu gọn' : 'Xem chi tiết'}
+          {expanded ? tr('Thu gọn') : tr('Xem chi tiết')}
         </Button>
       </div>
     </section>
@@ -112,13 +116,14 @@ export function AiPrivacyCard({ className }: { className?: string }) {
         id="settings-ai-privacy-heading"
         className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
       >
-        Quyền riêng tư AI
+        {tr('Quyền riêng tư AI')}
       </h2>
       <ul className="mt-2 max-w-[75ch] list-disc space-y-1.5 pl-5 text-[12.5px] leading-5 text-text-secondary marker:text-text-tertiary">
         <PrivacyPoints />
         <li>
-          Tên cuộc trò chuyện có thể do một dịch vụ khác đặt. Dịch vụ đó chỉ nhận tin nhắn của bạn
-          sau khi đã ẩn số tiền, và có thể lưu tới 30 ngày.
+          {tr(
+            'Tên cuộc trò chuyện có thể do một dịch vụ khác đặt. Dịch vụ đó chỉ nhận tin nhắn của bạn sau khi đã ẩn số tiền, và có thể lưu tới 30 ngày.',
+          )}
         </li>
       </ul>
       <Button
@@ -129,7 +134,7 @@ export function AiPrivacyCard({ className }: { className?: string }) {
         className="mt-4 w-full sm:w-auto"
       >
         <Bookmark className="size-4" aria-hidden="true" />
-        Quản lý Ghi nhớ
+        {tr('Quản lý Ghi nhớ')}
       </Button>
       {memoryOpen ? <MemoryDialog onClose={() => setMemoryOpen(false)} /> : null}
     </section>

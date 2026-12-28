@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ShoppingBag, Smartphone, WashingMachine, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatVnd } from '../format';
@@ -12,9 +13,9 @@ const SHOP_ICON: Record<ShoppingIcon, LucideIcon> = {
 };
 
 const STATUS_LABEL: Record<ShoppingStatus, string> = {
-  waiting: 'Chờ mua',
-  planned: 'Đã lên kế hoạch',
-  notStarted: 'Chưa bắt đầu',
+  waiting: tr('Chờ mua'),
+  planned: tr('Đã lên kế hoạch'),
+  notStarted: tr('Chưa bắt đầu'),
 };
 
 const STATUS_TONE: Record<ShoppingStatus, string> = {
@@ -31,20 +32,20 @@ interface ShoppingPlanCardProps {
 export function ShoppingPlanCard({ items, className }: ShoppingPlanCardProps) {
   return (
     <DashboardCard
-      title="Kế hoạch mua sắm"
-      action={<CardLink to="/shopping">Xem tất cả</CardLink>}
+      title={tr('Kế hoạch mua sắm')}
+      action={<CardLink to="/shopping">{tr('Xem tất cả')}</CardLink>}
       className={className}
     >
       {items.length === 0 ? (
         <div className="mt-3 flex-1 space-y-1">
           <p className="text-[12.5px] leading-5 text-text-secondary">
-            Chưa có món nào trong kế hoạch mua sắm.
+            {tr('Chưa có món nào trong kế hoạch mua sắm.')}
           </p>
           <p className="text-[12px] leading-[18px] text-text-secondary">
-            Ghi món định mua kèm giá dự kiến để biết trước số tiền cần chuẩn bị.
+            {tr('Ghi món định mua kèm giá dự kiến để biết trước số tiền cần chuẩn bị.')}
           </p>
           <div className="-ml-2 mt-1">
-            <CardLink to="/shopping?new=1">Thêm món cần mua</CardLink>
+            <CardLink to="/shopping?new=1">{tr('Thêm món cần mua')}</CardLink>
           </div>
         </div>
       ) : (

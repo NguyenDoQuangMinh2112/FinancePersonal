@@ -93,6 +93,7 @@ export class TransfersService {
     userId: string,
     fromAccountId: string,
     toAccountId: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {
     if (fromAccountId === toAccountId) {
       throw unprocessable(
@@ -100,7 +101,7 @@ export class TransfersService {
         'Transfer accounts must be different.',
       );
     }
-    const accounts = await this.prisma.account.findMany({
+    const accounts = await client.account.findMany({
       where: { userId, id: { in: [fromAccountId, toAccountId] } },
     });
     const from = accounts.find((account) => account.id === fromAccountId);
@@ -112,10 +113,15 @@ export class TransfersService {
     }
   }
 
-  async create(userId: string, input: CreateTransferInput): Promise<TransferDto> {
-    await this.validateAccounts(userId, input.fromAccountId, input.toAccountId);
+  /** `outer`: a caller-owned transaction (an approved proposal) to take part in. */
+  async create(
+    userId: string,
+    input: CreateTransferInput,
+    outer?: Prisma.TransactionClient,
+  ): Promise<TransferDto> {
+    await this.validateAccounts(userId, input.fromAccountId, input.toAccountId, outer);
     const id = randomUUID();
-    const created = await this.prisma.$transaction(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
       const transfer = await tx.transfer.create({
         data: {
           id,
@@ -138,7 +144,8 @@ export class TransfersService {
         summary: `Transferred ${centsToMoney(toCents(transfer.amount))}`,
       });
       return transfer;
-    });
+    };
+    const created = outer ? await execute(outer) : await this.prisma.$transaction(execute);
     return TransfersService.toDto(created);
   }
 

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Receipt, Search } from 'lucide-react';
@@ -9,21 +10,25 @@ import { trapTabKey } from '@/lib/focus-trap';
 import { cn } from '@/lib/utils';
 
 const PAGES: ReadonlyArray<{ label: string; to: string; keywords?: string }> = [
-  { label: 'Dashboard', to: '/dashboard', keywords: 'tổng quan trang chủ' },
-  { label: 'Giao dịch', to: '/transactions', keywords: 'thu chi tiêu' },
-  { label: 'Ngân sách', to: '/budgets' },
-  { label: 'Tài khoản', to: '/accounts', keywords: 'ví ngân hàng chuyển khoản' },
-  { label: 'Báo cáo', to: '/reports' },
-  { label: 'Tổng quan tài chính', to: '/financial', keywords: 'tài sản dòng tiền' },
-  { label: 'Dự báo tài chính', to: '/forecast' },
-  { label: 'Lịch & Sự kiện', to: '/calendar', keywords: 'ngày lễ' },
-  { label: 'Mua sắm', to: '/shopping' },
-  { label: 'Mục tiêu năm', to: '/goals' },
-  { label: 'Tiết kiệm', to: '/savings', keywords: 'quỹ' },
-  { label: 'Hoạt động gần đây', to: '/activity', keywords: 'lịch sử' },
-  { label: 'Trợ lý Milo', to: '/assistant', keywords: 'ai hỏi' },
-  { label: 'Cài đặt', to: '/settings', keywords: 'hồ sơ danh mục định kỳ' },
-  { label: 'Cài đặt thông báo', to: '/settings?tab=notifications', keywords: 'zalo email push' },
+  { label: 'Dashboard', to: '/dashboard', keywords: tr('tổng quan trang chủ') },
+  { label: tr('Giao dịch'), to: '/transactions', keywords: tr('thu chi tiêu') },
+  { label: tr('Ngân sách'), to: '/budgets' },
+  { label: tr('Tài khoản'), to: '/accounts', keywords: tr('ví ngân hàng chuyển khoản') },
+  { label: tr('Báo cáo'), to: '/reports' },
+  { label: tr('Tổng quan tài chính'), to: '/financial', keywords: tr('tài sản dòng tiền') },
+  { label: tr('Dự báo tài chính'), to: '/forecast' },
+  { label: tr('Lịch & Sự kiện'), to: '/calendar', keywords: tr('ngày lễ') },
+  { label: tr('Mua sắm'), to: '/shopping' },
+  { label: tr('Mục tiêu năm'), to: '/goals' },
+  { label: tr('Tiết kiệm'), to: '/savings', keywords: tr('quỹ') },
+  { label: tr('Hoạt động gần đây'), to: '/activity', keywords: tr('lịch sử') },
+  { label: tr('Trợ lý Milo'), to: '/assistant', keywords: tr('ai hỏi') },
+  { label: tr('Cài đặt'), to: '/settings', keywords: tr('hồ sơ danh mục định kỳ') },
+  {
+    label: tr('Cài đặt thông báo'),
+    to: '/settings?tab=notifications',
+    keywords: 'zalo email push',
+  },
 ];
 
 /** Case- and diacritic-insensitive key ("Mua sắm" ↔ "mua sam"). */
@@ -78,7 +83,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
   const seeAll: SearchOption | null = trimmed
     ? {
         id: 'all',
-        label: `Xem tất cả kết quả cho “${trimmed}”`,
+        label: tr('Xem tất cả kết quả cho “{0}”', trimmed),
         to: `/transactions?q=${encodeURIComponent(trimmed)}`,
       }
     : null;
@@ -87,12 +92,12 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
   const optionId = (index: number) => `${listId}-option-${index}`;
 
   let transactionStatus: string | null = null;
-  if (trimmed.length === 1) transactionStatus = 'Nhập ít nhất 2 ký tự để tìm giao dịch.';
+  if (trimmed.length === 1) transactionStatus = tr('Nhập ít nhất 2 ký tự để tìm giao dịch.');
   else if (term.length >= 2 && results.isError)
-    transactionStatus = getApiErrorMessage(results.error, 'Không thể tìm giao dịch.');
-  else if (term.length >= 2 && results.isPending) transactionStatus = 'Đang tìm giao dịch…';
+    transactionStatus = getApiErrorMessage(results.error, tr('Không thể tìm giao dịch.'));
+  else if (term.length >= 2 && results.isPending) transactionStatus = tr('Đang tìm giao dịch…');
   else if (term.length >= 2 && transactionOptions.length === 0)
-    transactionStatus = 'Không tìm thấy giao dịch phù hợp.';
+    transactionStatus = tr('Không tìm thấy giao dịch phù hợp.');
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -151,7 +156,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Tìm kiếm"
+        aria-label={tr('Tìm kiếm')}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.stopPropagation();
@@ -171,8 +176,8 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-            aria-label="Tìm giao dịch hoặc trang"
-            placeholder="Tìm giao dịch, trang…"
+            aria-label={tr('Tìm giao dịch hoặc trang')}
+            placeholder={tr('Tìm giao dịch, trang…')}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -189,27 +194,27 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
         <div
           id={listId}
           role="listbox"
-          aria-label="Kết quả tìm kiếm"
+          aria-label={tr('Kết quả tìm kiếm')}
           className="max-h-[min(26rem,60vh)] overflow-y-auto p-2"
         >
           {pageOptions.length > 0 ? (
-            <div role="group" aria-label="Trang">
+            <div role="group" aria-label={tr('Trang')}>
               <p
                 aria-hidden="true"
                 className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-semibold text-text-tertiary"
               >
-                Trang
+                {tr('Trang')}
               </p>
               {pageOptions.map((option, index) => renderOption(option, index, ArrowRight))}
             </div>
           ) : null}
           {trimmed ? (
-            <div role="group" aria-label="Giao dịch">
+            <div role="group" aria-label={tr('Giao dịch')}>
               <p
                 aria-hidden="true"
                 className="px-2.5 pb-1 pt-2 text-[11.5px] font-semibold text-text-tertiary"
               >
-                Giao dịch
+                {tr('Giao dịch')}
               </p>
               {transactionOptions.map((option, index) =>
                 renderOption(option, pageOptions.length + index, Receipt),
@@ -223,7 +228,7 @@ function SearchDialog({ onClose, onGo }: { onClose: () => void; onGo: (to: strin
         </div>
         <p className="sr-only" aria-live="polite">
           {term.length >= 2 && !results.isPending
-            ? `${transactionOptions.length} giao dịch phù hợp`
+            ? tr('{0} giao dịch phù hợp', transactionOptions.length)
             : ''}
         </p>
       </div>
@@ -258,10 +263,10 @@ export function GlobalSearch() {
     <>
       <button
         type="button"
-        aria-label="Tìm kiếm"
+        aria-label={tr('Tìm kiếm')}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        title="Tìm kiếm (Ctrl K)"
+        title={tr('Tìm kiếm (Ctrl K)')}
         onClick={(event) => {
           openerRef.current = event.currentTarget;
           setOpen(true);

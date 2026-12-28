@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ListChecks, Save, Wallet } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -125,30 +126,31 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
     const targetCountValue = integerInRange(targetCount, 1, 1_000_000);
     const currentCountValue = integerInRange(currentCount, 0, targetCountValue ?? 0);
 
-    if (!trimmedTitle) nextErrors.title = 'Nhập tên mục tiêu.';
+    if (!trimmedTitle) nextErrors.title = tr('Nhập tên mục tiêu.');
     if (!isValidDateKey(startDate)) {
-      nextErrors.dates = 'Chọn ngày bắt đầu hợp lệ.';
+      nextErrors.dates = tr('Chọn ngày bắt đầu hợp lệ.');
     } else if (!isValidDateKey(deadline)) {
-      nextErrors.dates = 'Chọn hạn chót hợp lệ.';
+      nextErrors.dates = tr('Chọn hạn chót hợp lệ.');
     } else if (startDate > deadline) {
-      nextErrors.dates = 'Hạn chót phải sau hoặc bằng ngày bắt đầu.';
+      nextErrors.dates = tr('Hạn chót phải sau hoặc bằng ngày bắt đầu.');
     } else if (!startDate.startsWith(`${planYear}-`) || !deadline.startsWith(`${planYear}-`)) {
-      nextErrors.dates = `Ngày bắt đầu và hạn chót phải nằm trong năm ${planYear}.`;
+      nextErrors.dates = tr('Ngày bắt đầu và hạn chót phải nằm trong năm {0}.', planYear);
     }
     if (metric === 'AMOUNT') {
       if (!isPositiveMoney(targetAmount)) {
-        nextErrors.targetAmount = 'Nhập số tiền mục tiêu lớn hơn 0đ.';
+        nextErrors.targetAmount = tr('Nhập số tiền mục tiêu lớn hơn 0đ.');
       }
       if (allocation && !isPositiveMoney(allocation)) {
-        nextErrors.monthlyAllocation =
-          'Nhập phân bổ lớn hơn 0đ, hoặc để trống để FinMate tự chia đều.';
+        nextErrors.monthlyAllocation = tr(
+          'Nhập phân bổ lớn hơn 0đ, hoặc để trống để FinMate tự chia đều.',
+        );
       }
     } else {
       if (targetCountValue === null) {
-        nextErrors.targetCount = 'Số lần mục tiêu phải là số nguyên từ 1 đến 1.000.000.';
+        nextErrors.targetCount = tr('Số lần mục tiêu phải là số nguyên từ 1 đến 1.000.000.');
       }
       if (goal && currentCountValue === null) {
-        nextErrors.currentCount = 'Số lần đã đạt phải từ 0 đến số lần mục tiêu.';
+        nextErrors.currentCount = tr('Số lần đã đạt phải từ 0 đến số lần mục tiêu.');
       }
     }
 
@@ -197,9 +199,9 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
         });
       }
       await invalidateGoalQueries(queryClient);
-      onSaved(goal ? 'Đã cập nhật mục tiêu.' : 'Đã thêm mục tiêu mới.');
+      onSaved(goal ? tr('Đã cập nhật mục tiêu.') : tr('Đã thêm mục tiêu mới.'));
     } catch (error) {
-      setSubmitError(getApiErrorMessage(error, 'Không thể lưu mục tiêu. Vui lòng thử lại.'));
+      setSubmitError(getApiErrorMessage(error, tr('Không thể lưu mục tiêu. Vui lòng thử lại.')));
       setSubmitting(false);
     }
   };
@@ -219,8 +221,8 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
 
   return (
     <Modal
-      title={goal ? 'Sửa mục tiêu năm' : `Thêm mục tiêu năm ${planYear}`}
-      description="Mục tiêu năm giúp bạn nhìn rõ đích đến và phần cần để dành mỗi tháng."
+      title={goal ? tr('Sửa mục tiêu năm') : tr('Thêm mục tiêu năm {0}', planYear)}
+      description={tr('Mục tiêu năm giúp bạn nhìn rõ đích đến và phần cần để dành mỗi tháng.')}
       onClose={onClose}
       size="lg"
     >
@@ -237,10 +239,10 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
         ) : null}
 
         <div className="space-y-1.5">
-          <span className="text-sm font-medium leading-5 text-navy-950">Loại mục tiêu</span>
+          <span className="text-sm font-medium leading-5 text-navy-950">{tr('Loại mục tiêu')}</span>
           <div
             role="group"
-            aria-label="Loại mục tiêu"
+            aria-label={tr('Loại mục tiêu')}
             aria-describedby="goal-metric-hint"
             className="grid grid-cols-2 gap-2"
           >
@@ -270,23 +272,25 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                     )}
                     aria-hidden="true"
                   />
-                  {option === 'AMOUNT' ? 'Theo số tiền' : 'Theo số lần'}
+                  {option === 'AMOUNT' ? tr('Theo số tiền') : tr('Theo số lần')}
                 </button>
               );
             })}
           </div>
           <p id="goal-metric-hint" className="text-xs leading-[18px] text-text-secondary">
             {goal
-              ? 'Không thể đổi loại mục tiêu sau khi tạo.'
-              : 'Theo số tiền: để dành một khoản tiền. Theo số lần: làm một việc đủ số lần, ví dụ đi du lịch 3 lần.'}
+              ? tr('Không thể đổi loại mục tiêu sau khi tạo.')
+              : tr(
+                  'Theo số tiền: để dành một khoản tiền. Theo số lần: làm một việc đủ số lần, ví dụ đi du lịch 3 lần.',
+                )}
           </p>
         </div>
 
         <FormField
           id="goal-title"
-          label="Tên mục tiêu"
+          label={tr('Tên mục tiêu')}
           required
-          hint="Tên ngắn gọn cho đích đến; hiện trên thẻ mục tiêu và trong báo cáo năm."
+          hint={tr('Tên ngắn gọn cho đích đến; hiện trên thẻ mục tiêu và trong báo cáo năm.')}
           error={errors.title}
         >
           {(field) => (
@@ -298,7 +302,9 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                 setTitle(event.target.value);
               }}
               placeholder={
-                metric === 'AMOUNT' ? 'Ví dụ: Tiết kiệm 120.000.000đ' : 'Ví dụ: Đi du lịch 3 lần'
+                metric === 'AMOUNT'
+                  ? tr('Ví dụ: Tiết kiệm 120.000.000đ')
+                  : tr('Ví dụ: Đi du lịch 3 lần')
               }
               autoFocus
             />
@@ -308,8 +314,8 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="goal-category"
-            label="Danh mục"
-            hint="Chỉ để phân loại; không ảnh hưởng đến cách tính tiến độ."
+            label={tr('Danh mục')}
+            hint={tr('Chỉ để phân loại; không ảnh hưởng đến cách tính tiến độ.')}
           >
             {(field) => (
               <Select
@@ -329,8 +335,10 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
           </FormField>
           <FormField
             id="goal-status"
-            label="Trạng thái"
-            hint="Mục tiêu “Đã huỷ” hoặc “Không đạt” không được cộng vào mục tiêu tiết kiệm năm."
+            label={tr('Trạng thái')}
+            hint={tr(
+              'Mục tiêu “Đã huỷ” hoặc “Không đạt” không được cộng vào mục tiêu tiết kiệm năm.',
+            )}
           >
             {(field) => (
               <Select
@@ -353,7 +361,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
         <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="goal-start-date">Ngày bắt đầu</Label>
+              <Label htmlFor="goal-start-date">{tr('Ngày bắt đầu')}</Label>
               <Input
                 id="goal-start-date"
                 type="date"
@@ -368,7 +376,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="goal-deadline">Hạn chót</Label>
+              <Label htmlFor="goal-deadline">{tr('Hạn chót')}</Label>
               <Input
                 id="goal-deadline"
                 type="date"
@@ -384,10 +392,13 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
             </div>
           </div>
           <p id="goal-dates-hint" className="text-xs leading-[18px] text-text-secondary">
-            Cả hai ngày nằm trong năm {planYear}.
-            {metric === 'AMOUNT'
-              ? ' Chỉ tiền nạp vào quỹ liên kết trong khoảng này mới được tính vào tiến độ.'
-              : ''}
+            {tr(
+              'Cả hai ngày nằm trong năm {0}.{1}',
+              planYear,
+              metric === 'AMOUNT'
+                ? tr(' Chỉ tiền nạp vào quỹ liên kết trong khoảng này mới được tính vào tiến độ.')
+                : '',
+            )}
           </p>
           <FieldMessage id="goal-dates-error" message={errors.dates} />
         </div>
@@ -397,9 +408,11 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 id="goal-target-amount"
-                label="Số tiền mục tiêu"
+                label={tr('Số tiền mục tiêu')}
                 required
-                hint="Tổng số tiền bạn muốn để dành trong khoảng thời gian trên, tính bằng đồng (VNĐ)."
+                hint={tr(
+                  'Tổng số tiền bạn muốn để dành trong khoảng thời gian trên, tính bằng đồng (VNĐ).',
+                )}
                 error={errors.targetAmount}
               >
                 {(field) => (
@@ -414,8 +427,10 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
 
               <FormField
                 id="goal-monthly-allocation"
-                label="Phân bổ mỗi tháng (tuỳ chọn)"
-                hint="Số tiền bạn định để dành mỗi tháng, dùng làm “Tiết kiệm kế hoạch” trong Báo cáo. Để trống để tự chia đều."
+                label={tr('Phân bổ mỗi tháng (tuỳ chọn)')}
+                hint={tr(
+                  'Số tiền bạn định để dành mỗi tháng, dùng làm “Tiết kiệm kế hoạch” trong Báo cáo. Để trống để tự chia đều.',
+                )}
                 error={errors.monthlyAllocation}
               >
                 {(field) => (
@@ -423,7 +438,7 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                     {...field}
                     value={allocationDigits}
                     onValueChange={setAllocationDigits}
-                    placeholder="Tự động: mục tiêu ÷ số tháng"
+                    placeholder={tr('Tự động: mục tiêu ÷ số tháng')}
                   />
                 )}
               </FormField>
@@ -431,26 +446,29 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
 
             <fieldset aria-describedby="goal-linked-hint">
               <legend className="text-sm font-medium leading-5 text-navy-950">
-                Quỹ tiết kiệm liên kết
+                {tr('Quỹ tiết kiệm liên kết')}
               </legend>
               <p
                 id="goal-linked-hint"
                 className="mt-0.5 text-xs leading-[18px] text-text-secondary"
               >
-                Tiến độ mục tiêu = tiền nạp (trừ tiền rút) vào các quỹ được chọn, trong khoảng thời
-                gian của mục tiêu. Chỉ quỹ đang tích luỹ và chưa gắn mục tiêu khác mới liên kết
-                được.
+                {tr(
+                  'Tiến độ mục tiêu = tiền nạp (trừ tiền rút) vào các quỹ được chọn, trong khoảng thời gian của mục tiêu. Chỉ quỹ đang tích luỹ và chưa gắn mục tiêu khác mới liên kết được.',
+                )}
               </p>
               {savingsQuery.isLoading ? (
-                <p className="mt-2 text-[12.5px] text-text-secondary">Đang tải quỹ tiết kiệm…</p>
+                <p className="mt-2 text-[12.5px] text-text-secondary">
+                  {tr('Đang tải quỹ tiết kiệm…')}
+                </p>
               ) : savingsQuery.isError ? (
                 <p className="mt-2 text-[12.5px] text-danger-text">
-                  {getApiErrorMessage(savingsQuery.error, 'Không thể tải danh sách quỹ.')}
+                  {getApiErrorMessage(savingsQuery.error, tr('Không thể tải danh sách quỹ.'))}
                 </p>
               ) : linkableSavingsGoals.length === 0 ? (
                 <p className="mt-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5 text-[12.5px] leading-5 text-text-secondary">
-                  Chưa có quỹ tiết kiệm nào để liên kết. Bạn có thể tạo quỹ ở mục “Tiết kiệm” rồi
-                  quay lại liên kết.
+                  {tr(
+                    'Chưa có quỹ tiết kiệm nào để liên kết. Bạn có thể tạo quỹ ở mục “Tiết kiệm” rồi quay lại liên kết.',
+                  )}
                 </p>
               ) : (
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -494,9 +512,11 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id="goal-target-count"
-              label="Số lần mục tiêu"
+              label={tr('Số lần mục tiêu')}
               required
-              hint="Số lần bạn muốn hoàn thành. Mỗi lần xong, bấm “+1” trên thẻ mục tiêu; tiến độ = đã đạt ÷ số lần này."
+              hint={tr(
+                'Số lần bạn muốn hoàn thành. Mỗi lần xong, bấm “+1” trên thẻ mục tiêu; tiến độ = đã đạt ÷ số lần này.',
+              )}
               error={errors.targetCount}
             >
               {(field) => (
@@ -509,15 +529,15 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                   onChange={(event) => {
                     setTargetCount(event.target.value);
                   }}
-                  placeholder="Ví dụ: 3"
+                  placeholder={tr('Ví dụ: 3')}
                 />
               )}
             </FormField>
             {goal ? (
               <FormField
                 id="goal-current-count"
-                label="Đã đạt"
-                hint="Số lần bạn đã hoàn thành đến nay."
+                label={tr('Đã đạt')}
+                hint={tr('Số lần bạn đã hoàn thành đến nay.')}
                 error={errors.currentCount}
               >
                 {(field) => (
@@ -539,8 +559,8 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
 
         <FormField
           id="goal-description"
-          label="Mô tả"
-          hint="Tuỳ chọn: ghi lại lý do hoặc cách bạn sẽ đạt mục tiêu."
+          label={tr('Mô tả')}
+          hint={tr('Tuỳ chọn: ghi lại lý do hoặc cách bạn sẽ đạt mục tiêu.')}
         >
           {(field) => (
             <textarea
@@ -551,50 +571,64 @@ export function GoalFormDialog({ year, goal, onClose, onSaved }: GoalFormDialogP
                 setDescription(event.target.value);
               }}
               rows={3}
-              placeholder="Ví dụ: ưu tiên hoàn thành trước tháng 10."
+              placeholder={tr('Ví dụ: ưu tiên hoàn thành trước tháng 10.')}
               className={TEXTAREA_CLASS}
             />
           )}
         </FormField>
 
         {metric === 'AMOUNT' && preview ? (
-          <AlertBanner tone="info" title="Xem trước">
+          <AlertBanner tone="info" title={tr('Xem trước')}>
             {preview.required === null ? (
-              <p>Hạn chót đã qua nên FinMate không tính số tiền cần mỗi tháng nữa.</p>
+              <p>{tr('Hạn chót đã qua nên FinMate không tính số tiền cần mỗi tháng nữa.')}</p>
             ) : isPositiveMoney(preview.required) ? (
               <>
                 <p>
-                  Để đạt mục tiêu {targetText} trước tháng {formatMonthYear(deadline)}, bạn cần tiết
-                  kiệm trung bình khoảng{' '}
-                  <span className="font-semibold">{formatVndMoney(preview.required)}</span> mỗi
-                  tháng.
+                  {tr(
+                    'Để đạt mục tiêu {0} trước tháng {1}, bạn cần tiết kiệm trung bình khoảng ',
+                    targetText,
+                    formatMonthYear(deadline),
+                  )}
+                  <span className="font-semibold">{formatVndMoney(preview.required)}</span>
+                  {tr(' mỗi tháng.')}
                 </p>
                 <p>
-                  Cách tính: {formatVndMoney(preview.remaining)} còn thiếu ÷ {preview.monthsLeft}{' '}
-                  tháng (tháng {formatMonthYear(preview.fromDate)} – {formatMonthYear(deadline)}).
+                  {tr(
+                    'Cách tính: {0} còn thiếu ÷ {1} tháng (tháng {2} – {3}).',
+                    formatVndMoney(preview.remaining),
+                    preview.monthsLeft,
+                    formatMonthYear(preview.fromDate),
+                    formatMonthYear(deadline),
+                  )}
                 </p>
               </>
             ) : (
-              <p>Bạn đã tích luỹ đủ {targetText} cho mục tiêu này.</p>
+              <p>{tr('Bạn đã tích luỹ đủ {0} cho mục tiêu này.', targetText)}</p>
             )}
             <p className="mt-1">
-              Phân bổ hằng tháng: {formatVndMoney(preview.allocation)} (
-              {allocationDigits ? 'theo số bạn nhập' : `mục tiêu ÷ ${preview.periodMonths} tháng`}
-              ).{' '}
-              {linkedIds.length === 0
-                ? 'Chưa chọn quỹ liên kết nên tiến độ sẽ ở 0%, hãy liên kết quỹ để tiền nạp được tính.'
-                : 'Sau khi lưu, tiến độ cập nhật mỗi khi bạn nạp tiền vào quỹ liên kết.'}
+              {tr(
+                'Phân bổ hằng tháng: {0} ({1}). {2}',
+                formatVndMoney(preview.allocation),
+                allocationDigits
+                  ? tr('theo số bạn nhập')
+                  : tr('mục tiêu ÷ {0} tháng', preview.periodMonths),
+                linkedIds.length === 0
+                  ? tr(
+                      'Chưa chọn quỹ liên kết nên tiến độ sẽ ở 0%, hãy liên kết quỹ để tiền nạp được tính.',
+                    )
+                  : tr('Sau khi lưu, tiến độ cập nhật mỗi khi bạn nạp tiền vào quỹ liên kết.'),
+              )}
             </p>
           </AlertBanner>
         ) : null}
 
         <ModalActions>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Huỷ
+            {tr('Huỷ')}
           </Button>
           <Button type="submit" className="sm:min-w-[140px]" disabled={submitting}>
             <Save className="size-4" aria-hidden="true" />
-            {submitting ? 'Đang lưu…' : 'Lưu mục tiêu'}
+            {submitting ? tr('Đang lưu…') : tr('Lưu mục tiêu')}
           </Button>
         </ModalActions>
       </form>

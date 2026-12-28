@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, type FormEvent } from 'react';
 import type {
   NotificationPreferencesDto,
@@ -47,9 +48,9 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
   const timeError = !enabled
     ? null
     : !timesValid
-      ? 'Vui lòng nhập giờ theo định dạng HH:mm.'
+      ? tr('Vui lòng nhập giờ theo định dạng HH:mm.')
       : start === end
-        ? 'Giờ bắt đầu và kết thúc không được trùng nhau.'
+        ? tr('Giờ bắt đầu và kết thúc không được trùng nhau.')
         : null;
 
   const save = (input: NonNullable<UpdateNotificationPreferencesInput['quietHours']>) => {
@@ -57,10 +58,10 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
     update.mutate(
       { quietHours: input },
       {
-        onSuccess: () => onNotify('Đã lưu giờ yên tĩnh.'),
+        onSuccess: () => onNotify(tr('Đã lưu giờ yên tĩnh.')),
         onError: (error) =>
           setSaveError(
-            getApiErrorMessage(error, 'Không thể lưu cài đặt thông báo. Vui lòng thử lại.'),
+            getApiErrorMessage(error, tr('Không thể lưu cài đặt thông báo. Vui lòng thử lại.')),
           ),
       },
     );
@@ -91,27 +92,28 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
                 id="quiet-hours-heading"
                 className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
               >
-                Giờ yên tĩnh
+                {tr('Giờ yên tĩnh')}
               </h2>
               {/* Engine marks these deliveries SUPPRESSED_QUIET_HOURS (never re-sent); the digest only waits. */}
-              <InfoTooltip label="Giải thích: Giờ yên tĩnh">
-                Nhắc nhở phát sinh trong khung giờ này vẫn hiện trong ứng dụng nhưng không được gửi
-                qua Web Push, Email hay Zalo, kể cả sau khi hết giờ. Riêng email báo cáo sẽ được gửi
-                sau khung giờ này. Múi giờ lấy theo thẻ Hồ sơ.
+              <InfoTooltip label={tr('Giải thích: Giờ yên tĩnh')}>
+                {tr(
+                  'Nhắc nhở phát sinh trong khung giờ này vẫn hiện trong ứng dụng nhưng không được gửi qua Web Push, Email hay Zalo, kể cả sau khi hết giờ. Riêng email báo cáo sẽ được gửi sau khung giờ này. Múi giờ lấy theo thẻ Hồ sơ.',
+                )}
               </InfoTooltip>
             </div>
             <p
               id="quiet-hours-helper"
               className="mt-0.5 text-[12.5px] leading-5 text-text-secondary"
             >
-              Thông báo bên ngoài sẽ không được gửi trong khung giờ này. Thông báo trong ứng dụng
-              vẫn được lưu bình thường.
+              {tr(
+                'Thông báo bên ngoài sẽ không được gửi trong khung giờ này. Thông báo trong ứng dụng vẫn được lưu bình thường.',
+              )}
             </p>
           </div>
           <Switch
             checked={enabled}
             disabled={update.isPending}
-            aria-label="Bật giờ yên tĩnh"
+            aria-label={tr('Bật giờ yên tĩnh')}
             aria-describedby="quiet-hours-helper"
             onCheckedChange={toggle}
           />
@@ -119,7 +121,7 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
 
         <div className="mt-4 grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="quiet-hours-start">Bắt đầu</Label>
+            <Label htmlFor="quiet-hours-start">{tr('Bắt đầu')}</Label>
             <Input
               id="quiet-hours-start"
               type="time"
@@ -130,7 +132,7 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="quiet-hours-end">Kết thúc</Label>
+            <Label htmlFor="quiet-hours-end">{tr('Kết thúc')}</Label>
             <Input
               id="quiet-hours-end"
               type="time"
@@ -155,8 +157,8 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
         ) : enabled ? (
           <p className="mt-2 text-[12.5px] font-medium text-navy-900">
             {start > end
-              ? `Từ ${start} đến ${end} (qua nửa đêm)`
-              : `Từ ${start} đến ${end} trong cùng ngày`}
+              ? tr('Từ {0} đến {1} (qua nửa đêm)', start, end)
+              : tr('Từ {0} đến {1} trong cùng ngày', start, end)}
           </p>
         ) : null}
         {saveError ? (
@@ -167,10 +169,10 @@ export function QuietHoursCard({ quietHours, onNotify }: QuietHoursCardProps) {
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[12px] text-text-secondary">
-            Múi giờ: {timeZoneLabel(quietHours.timezone)}
+            {tr('Múi giờ: {0}', timeZoneLabel(quietHours.timezone))}
           </p>
           <Button type="submit" disabled={!dirty || Boolean(timeError) || update.isPending}>
-            {update.isPending ? 'Đang lưu…' : 'Lưu giờ yên tĩnh'}
+            {update.isPending ? tr('Đang lưu…') : tr('Lưu giờ yên tĩnh')}
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useQuery } from '@tanstack/react-query';
 import {
   UPCOMING_HOLIDAYS_MAX_DAYS,
@@ -64,7 +65,7 @@ export function useUpcomingHolidays(): UseUpcomingHolidaysResult {
     isLoading: !data && query.isLoading,
     error:
       !data && query.isError
-        ? getApiErrorMessage(query.error, 'Không thể tải gợi ý ngày lễ. Vui lòng thử lại.')
+        ? getApiErrorMessage(query.error, tr('Không thể tải gợi ý ngày lễ. Vui lòng thử lại.'))
         : null,
     retry: () => {
       void query.refetch();

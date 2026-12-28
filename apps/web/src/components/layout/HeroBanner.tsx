@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CalendarDays, Menu } from 'lucide-react';
 import type { DemoNotification } from '@/features/dashboard/types';
 import { formatLongDateVi } from '@/features/dashboard/format';
@@ -29,7 +30,7 @@ export function HeroBanner({
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-4 px-4 pb-4 pt-3 sm:px-6 lg:flex-nowrap lg:px-8 lg:py-4">
         <button
           type="button"
-          aria-label="Mở menu điều hướng"
+          aria-label={tr('Mở menu điều hướng')}
           onClick={onOpenSidebar}
           className="inline-flex h-11 items-center gap-1.5 rounded-control border border-border bg-card px-3 text-[13px] font-semibold text-navy-900 transition-colors hover:bg-surface-hover lg:hidden"
         >
@@ -43,10 +44,10 @@ export function HeroBanner({
             {longDate}
           </p>
           <h1 className="mt-0.5 font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-navy-950 sm:text-[32px]">
-            Xin chào {displayName}
+            {tr('Xin chào {0}', displayName)}
           </h1>
           <p className="mt-0.5 text-[13.5px] leading-5 text-text-secondary">
-            “Hiểu rõ chi tiêu, chủ động chạm tới mọi mục tiêu!”
+            {tr('“Hiểu rõ chi tiêu, chủ động chạm tới mọi mục tiêu!”')}
           </p>
         </div>
 

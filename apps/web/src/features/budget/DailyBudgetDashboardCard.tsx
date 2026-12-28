@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
@@ -21,23 +22,27 @@ export function DailyBudgetDashboardCard() {
   const isOver = plan.status === 'TODAY_OVER';
   const remainingToday = hasToday ? (plan.todayRemaining ?? 0) : 0;
 
-  let summaryLabel = 'Còn lại hôm nay';
-  let summaryValue = hasToday ? formatVnd(Math.max(0, remainingToday)) : 'Ngoài kỳ';
+  let summaryLabel = tr('Còn lại hôm nay');
+  let summaryValue = hasToday ? formatVnd(Math.max(0, remainingToday)) : tr('Ngoài kỳ');
   let summaryHint = '';
 
   if (plan.status === 'NOT_STARTED' && plan.periodStart) {
-    summaryLabel = 'Kỳ bắt đầu';
+    summaryLabel = tr('Kỳ bắt đầu');
     summaryValue = formatDateViShort(plan.periodStart);
-    summaryHint = `Hạn mức dự kiến ${formatVnd(plan.baseDailyAllowance)}/ngày`;
+    summaryHint = tr('Hạn mức dự kiến {0}/ngày', formatVnd(plan.baseDailyAllowance));
   } else if (plan.status === 'ENDED') {
-    summaryLabel = 'Kỳ đã kết thúc';
+    summaryLabel = tr('Kỳ đã kết thúc');
     summaryValue =
       plan.remainingBudget >= 0
-        ? `Còn ${formatVnd(plan.remainingBudget)}`
-        : `Vượt ${formatVnd(-plan.remainingBudget)}`;
-    summaryHint = `Đã chi ${formatVnd(plan.totalSpent)} / ${formatVnd(plan.config.totalAmount)}`;
+        ? tr('Còn {0}', formatVnd(plan.remainingBudget))
+        : tr('Vượt {0}', formatVnd(-plan.remainingBudget));
+    summaryHint = tr(
+      'Đã chi {0} / {1}',
+      formatVnd(plan.totalSpent),
+      formatVnd(plan.config.totalAmount),
+    );
   } else if (isOver && hasToday) {
-    summaryLabel = 'Vượt hôm nay';
+    summaryLabel = tr('Vượt hôm nay');
     summaryValue = formatVnd(plan.todayOverspentBy);
   }
 
@@ -52,10 +57,10 @@ export function DailyBudgetDashboardCard() {
             id={headingId}
             className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            Hạn mức chi tiêu hôm nay
+            {tr('Hạn mức chi tiêu hôm nay')}
           </h2>
           <p className="text-[12px] leading-4 text-text-secondary tabular-nums">
-            {formatDateViShort(todayKey)} · {plan.config.days} ngày
+            {tr('{0} · {1} ngày', formatDateViShort(todayKey), plan.config.days)}
           </p>
         </div>
 
@@ -63,7 +68,7 @@ export function DailyBudgetDashboardCard() {
           to="/budgets?tab=daily"
           className="inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-info-text hover:underline lg:min-h-10"
         >
-          Xem lịch ngân sách
+          {tr('Xem lịch ngân sách')}
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
@@ -89,30 +94,35 @@ export function DailyBudgetDashboardCard() {
           ) : null}
         </div>
         <div className="@md:px-3">
-          <dt className="text-[12px] font-semibold text-text-secondary">Hạn mức hôm nay</dt>
+          <dt className="text-[12px] font-semibold text-text-secondary">{tr('Hạn mức hôm nay')}</dt>
           <dd className="mt-0.5 font-display text-[16px] font-bold leading-6 text-navy-950 tabular-nums">
-            {hasToday ? formatVnd(plan.todayAllowance ?? 0) : 'Ngoài kỳ'}
+            {hasToday ? formatVnd(plan.todayAllowance ?? 0) : tr('Ngoài kỳ')}
           </dd>
         </div>
         <div className="@md:pl-3">
-          <dt className="text-[12px] font-semibold text-text-secondary">Đã chi hôm nay</dt>
+          <dt className="text-[12px] font-semibold text-text-secondary">{tr('Đã chi hôm nay')}</dt>
           <dd className="mt-0.5 font-display text-[16px] font-bold leading-6 text-navy-950 tabular-nums">
-            {hasToday ? formatVnd(plan.spentToday) : 'Ngoài kỳ'}
+            {hasToday ? formatVnd(plan.spentToday) : tr('Ngoài kỳ')}
           </dd>
         </div>
       </dl>
 
       {plan.status === 'TODAY_OVER' && plan.tomorrowAllowance !== null ? (
         <p className="mt-3 text-[12.5px] font-medium leading-5 text-danger-text">
-          Ngày mai được điều chỉnh còn {formatVnd(plan.tomorrowAllowance)}/ngày
-          {plan.tomorrowReduced && plan.tomorrowInitialAllowance !== null
-            ? ` (trước ${formatVnd(plan.tomorrowInitialAllowance)})`
-            : ''}
-          .
+          {tr(
+            'Ngày mai được điều chỉnh còn {0}/ngày{1}.',
+            formatVnd(plan.tomorrowAllowance),
+            plan.tomorrowReduced && plan.tomorrowInitialAllowance !== null
+              ? tr(' (trước {0})', formatVnd(plan.tomorrowInitialAllowance))
+              : '',
+          )}
         </p>
       ) : plan.futureReducedDays.length > 0 ? (
         <p className="mt-3 text-[12.5px] font-medium leading-5 text-warning-text">
-          {plan.futureReducedDays.length} ngày tới đã được tự động điều chỉnh theo số tiền thực chi.
+          {tr(
+            '{0} ngày tới đã được tự động điều chỉnh theo số tiền thực chi.',
+            plan.futureReducedDays.length,
+          )}
         </p>
       ) : null}
     </section>

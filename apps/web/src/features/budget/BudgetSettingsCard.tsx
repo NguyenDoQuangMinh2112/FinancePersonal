@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Power, RotateCcw, Save } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/alert-banner';
@@ -83,24 +84,24 @@ export function BudgetSettingsCard({
     const nextErrors: FormErrors = {};
 
     if (!amountDigits || !Number.isFinite(amountValue) || amountValue <= 0) {
-      nextErrors.amount = 'Nhập tổng ngân sách lớn hơn 0đ.';
+      nextErrors.amount = tr('Nhập tổng ngân sách lớn hơn 0đ.');
     } else if (amountValue > 1_000_000_000_000) {
-      nextErrors.amount = 'Tổng ngân sách tối đa là 1.000.000.000.000đ.';
+      nextErrors.amount = tr('Tổng ngân sách tối đa là 1.000.000.000.000đ.');
     }
 
     if (!isValidDateKey(startDate)) {
-      nextErrors.startDate = 'Chọn ngày bắt đầu hợp lệ.';
+      nextErrors.startDate = tr('Chọn ngày bắt đầu hợp lệ.');
     }
 
     if (!daysInput || !validDays) {
-      nextErrors.days = `Số ngày phải là số nguyên từ 1 đến ${MAX_BUDGET_DAYS}.`;
+      nextErrors.days = tr('Số ngày phải là số nguyên từ 1 đến {0}.', MAX_BUDGET_DAYS);
     }
 
     const orderedCategories = categories
       .map((category) => category.id)
       .filter((id) => includedIds.includes(id));
     if (orderedCategories.length === 0) {
-      nextErrors.categories = 'Chọn ít nhất một danh mục chi tiêu.';
+      nextErrors.categories = tr('Chọn ít nhất một danh mục chi tiêu.');
     }
 
     setErrors(nextErrors);
@@ -119,7 +120,7 @@ export function BudgetSettingsCard({
         includedCategoryIds: orderedCategories,
         updatedAt: new Date().toISOString(),
       },
-      'Đã lưu thiết lập hạn mức chi tiêu mỗi ngày.',
+      tr('Đã lưu thiết lập hạn mức chi tiêu mỗi ngày.'),
     );
   };
 
@@ -134,10 +135,10 @@ export function BudgetSettingsCard({
             id="budget-settings-heading"
             className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
           >
-            Thiết lập hạn mức chi tiêu
+            {tr('Thiết lập hạn mức chi tiêu')}
           </h2>
           <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-            Chia ngân sách theo kỳ thành hạn mức từng ngày và tự điều chỉnh khi chi vượt.
+            {tr('Chia ngân sách theo kỳ thành hạn mức từng ngày và tự điều chỉnh khi chi vượt.')}
           </p>
         </div>
 
@@ -145,12 +146,12 @@ export function BudgetSettingsCard({
           type="button"
           role="switch"
           aria-checked="true"
-          aria-label="Bật hạn mức chi tiêu mỗi ngày"
+          aria-label={tr('Bật hạn mức chi tiêu mỗi ngày')}
           onClick={onDisable}
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border border-success/30 bg-success-bg px-3 text-[12px] font-semibold text-success-text transition-colors hover:bg-surface-hover lg:min-h-10"
         >
           <Power className="size-3.5" aria-hidden="true" />
-          Đang bật · Tắt
+          {tr('Đang bật · Tắt')}
         </button>
       </div>
 
@@ -160,8 +161,8 @@ export function BudgetSettingsCard({
           <div className="col-span-2 sm:col-span-1 xl:col-span-2">
             <FormField
               id="budget-total-amount"
-              label="Tổng ngân sách"
-              hint="Số tiền bạn cho phép chi trong cả kỳ, ở các danh mục được tích bên dưới."
+              label={tr('Tổng ngân sách')}
+              hint={tr('Số tiền bạn cho phép chi trong cả kỳ, ở các danh mục được tích bên dưới.')}
               error={errors.amount}
             >
               {(field) => (
@@ -180,10 +181,10 @@ export function BudgetSettingsCard({
 
           <FormField
             id="budget-start-date"
-            label="Ngày bắt đầu"
+            label={tr('Ngày bắt đầu')}
             hint={
               <>
-                Ngày đầu tiên của kỳ hạn mức.
+                {tr('Ngày đầu tiên của kỳ hạn mức.')}
                 {defaultStartDate && startDate !== defaultStartDate ? (
                   <button
                     type="button"
@@ -192,7 +193,7 @@ export function BudgetSettingsCard({
                     }}
                     className="ml-1 font-semibold text-primary hover:underline"
                   >
-                    Về hôm nay
+                    {tr('Về hôm nay')}
                   </button>
                 ) : null}
               </>
@@ -214,8 +215,8 @@ export function BudgetSettingsCard({
 
           <FormField
             id="budget-days"
-            label="Số ngày"
-            hint={`Độ dài kỳ, từ 1 đến ${MAX_BUDGET_DAYS} ngày (mặc định 30).`}
+            label={tr('Số ngày')}
+            hint={tr('Độ dài kỳ, từ 1 đến {0} ngày (mặc định 30).', MAX_BUDGET_DAYS)}
             error={errors.days}
           >
             {(field) => (
@@ -235,7 +236,7 @@ export function BudgetSettingsCard({
           </FormField>
           <div
             role="group"
-            aria-label="Chọn nhanh số ngày"
+            aria-label={tr('Chọn nhanh số ngày')}
             className="col-span-full grid grid-cols-4 gap-1.5"
           >
             {DAY_PRESETS.map((preset) => {
@@ -255,7 +256,7 @@ export function BudgetSettingsCard({
                       : 'border-border bg-card text-text-secondary hover:bg-surface-hover',
                   )}
                 >
-                  {preset} ngày
+                  {tr('{0} ngày', preset)}
                 </button>
               );
             })}
@@ -270,7 +271,7 @@ export function BudgetSettingsCard({
           }
         >
           <legend className="text-sm font-medium leading-5 text-navy-950">
-            Danh mục tính vào hạn mức ngày
+            {tr('Danh mục tính vào hạn mức ngày')}
           </legend>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-3">
             {categories.map((category) => {
@@ -305,8 +306,9 @@ export function BudgetSettingsCard({
             id="budget-categories-helper"
             className="mt-2 text-xs leading-[18px] text-text-secondary"
           >
-            Chỉ khoản chi thuộc danh mục được tích mới trừ vào hạn mức ngày. Bỏ tích các khoản cố
-            định như tiền nhà để tách riêng.
+            {tr(
+              'Chỉ khoản chi thuộc danh mục được tích mới trừ vào hạn mức ngày. Bỏ tích các khoản cố định như tiền nhà để tách riêng.',
+            )}
           </p>
           <div className="mt-1">
             <FieldMessage id="budget-categories-error" message={errors.categories} />
@@ -315,12 +317,16 @@ export function BudgetSettingsCard({
 
         <AlertBanner
           tone="info"
-          title={preview.status === 'DISABLED' ? 'Sau khi lưu' : 'Xem trước'}
+          title={preview.status === 'DISABLED' ? tr('Sau khi lưu') : tr('Xem trước')}
         >
           {preview.status !== 'DISABLED' && preview.periodStart && preview.periodEnd ? (
             <p>
-              Kỳ {formatDateViShort(preview.periodStart)} – {formatDateViShort(preview.periodEnd)} (
-              {daysValue} ngày): trung bình mỗi ngày được chi{' '}
+              {tr(
+                'Kỳ {0} – {1} ({2} ngày): trung bình mỗi ngày được chi ',
+                formatDateViShort(preview.periodStart),
+                formatDateViShort(preview.periodEnd),
+                daysValue,
+              )}
               <span className="font-semibold tabular-nums">
                 {formatVnd(preview.baseDailyAllowance)}
               </span>
@@ -328,25 +334,28 @@ export function BudgetSettingsCard({
             </p>
           ) : null}
           <p className={preview.status === 'DISABLED' ? undefined : 'mt-1'}>
-            Khi một ngày chi vượt hạn mức, phần còn lại sẽ được chia lại cho các ngày sau. Ví dụ:
-            60.000đ cho 2 ngày, ngày 1 chi 50.000đ → ngày 2 còn 10.000đ.
+            {tr(
+              'Khi một ngày chi vượt hạn mức, phần còn lại sẽ được chia lại cho các ngày sau. Ví dụ: 60.000đ cho 2 ngày, ngày 1 chi 50.000đ → ngày 2 còn 10.000đ.',
+            )}
           </p>
           <p className="mt-1">
             {preview.status === 'DISABLED' ? null : (
-              <span className="font-semibold">Sau khi lưu: </span>
+              <span className="font-semibold">{tr('Sau khi lưu: ')}</span>
             )}
-            Lịch hạn mức và thẻ “Hạn mức chi tiêu hôm nay” trên Dashboard dùng thiết lập này.
+            {tr(
+              'Lịch hạn mức và thẻ “Hạn mức chi tiêu hôm nay” trên Dashboard dùng thiết lập này.',
+            )}
           </p>
         </AlertBanner>
 
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button type="button" variant="ghost" onClick={handleReset} className="sm:w-auto">
             <RotateCcw className="size-4" aria-hidden="true" />
-            Hoàn tác thay đổi
+            {tr('Hoàn tác thay đổi')}
           </Button>
           <Button type="submit" className="sm:w-auto sm:min-w-[150px]">
             <Save className="size-4" aria-hidden="true" />
-            Lưu thiết lập
+            {tr('Lưu thiết lập')}
           </Button>
         </div>
       </form>

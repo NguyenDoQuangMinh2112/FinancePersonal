@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId } from 'react';
 import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import type { AnnualGoalDto } from '@finmate/contracts';
@@ -68,26 +69,33 @@ export function GoalCard({
 
       <p className="mt-1 flex flex-wrap gap-x-2 text-[12px] leading-4 text-text-secondary">
         <span>
-          {ANNUAL_GOAL_CATEGORY_LABELS[goal.category]} · {isCount ? 'Theo số lần' : 'Theo số tiền'}
+          {ANNUAL_GOAL_CATEGORY_LABELS[goal.category]} ·{' '}
+          {isCount ? tr('Theo số lần') : tr('Theo số tiền')}
         </span>
         <span>
-          Hạn {formatDateDisplay(goal.deadline)} · {formatDeadlineHint(goal.deadline, today)}
+          {tr(
+            'Hạn {0} · {1}',
+            formatDateDisplay(goal.deadline),
+            formatDeadlineHint(goal.deadline, today),
+          )}
         </span>
       </p>
 
       <div className="mt-2.5">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
           <span className="font-display text-[20px] font-bold leading-7 tracking-[-0.015em] text-navy-950 tabular-nums">
-            {isCount ? `${goal.currentCount} lần` : formatVndMoney(goal.currentAmount ?? '0.00')}
+            {isCount
+              ? tr('{0} lần', goal.currentCount)
+              : formatVndMoney(goal.currentAmount ?? '0.00')}
           </span>
           <span className="text-[12px] font-medium text-text-secondary tabular-nums">
-            / {isCount ? `${goal.targetCount ?? 0} lần` : formatVndMoney(goal.targetAmount)}
+            / {isCount ? tr('{0} lần', goal.targetCount ?? 0) : formatVndMoney(goal.targetAmount)}
           </span>
         </p>
 
         <div
           role="progressbar"
-          aria-label={`Tiến độ mục tiêu ${goal.title}`}
+          aria-label={tr('Tiến độ mục tiêu {0}', goal.title)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={barPct}
@@ -100,7 +108,7 @@ export function GoalCard({
           <span className="font-semibold text-navy-950">{formatPercent(goal.progressPercent)}</span>
           {isCount ? null : (
             <span>
-              Phân bổ hằng tháng{' '}
+              {tr('Phân bổ hằng tháng ')}
               <span className="font-semibold text-navy-950">
                 {formatVndMoney(goal.effectiveMonthlyAllocation)}
               </span>
@@ -112,14 +120,15 @@ export function GoalCard({
       <p className="mt-2.5 border-t border-border pt-2.5 text-[12px] leading-4 text-text-secondary">
         {isCount ? (
           <>
-            Cập nhật số lần đã hoàn thành bằng nút <span className="font-semibold">+1</span>.
+            {tr('Cập nhật số lần đã hoàn thành bằng nút ')}
+            <span className="font-semibold">+1</span>.
           </>
         ) : goal.requiredMonthlyAmount === null ? (
-          'Cần mỗi tháng: Đã qua hạn'
+          tr('Cần mỗi tháng: Đã qua hạn')
         ) : goal.requiredMonthlyAmount === '0.00' ? (
-          'Bạn đã tích lũy đủ cho mục tiêu này.'
+          tr('Bạn đã tích lũy đủ cho mục tiêu này.')
         ) : (
-          `Cần mỗi tháng ${formatVndMoney(goal.requiredMonthlyAmount)} để kịp hạn.`
+          tr('Cần mỗi tháng {0} để kịp hạn.', formatVndMoney(goal.requiredMonthlyAmount))
         )}
       </p>
 
@@ -145,7 +154,7 @@ export function GoalCard({
             className="min-w-11"
             onClick={onIncrement}
             disabled={busy || !canIncrement}
-            title={canIncrement ? 'Ghi nhận thêm một lần hoàn thành' : 'Mục tiêu đã đạt'}
+            title={canIncrement ? tr('Ghi nhận thêm một lần hoàn thành') : tr('Mục tiêu đã đạt')}
           >
             +1
           </Button>
@@ -160,7 +169,7 @@ export function GoalCard({
             disabled={busy}
           >
             <RotateCcw className="size-4" aria-hidden="true" />
-            Mở lại
+            {tr('Mở lại')}
           </Button>
         ) : goal.status === 'ACTIVE' && reached ? (
           <Button
@@ -171,7 +180,7 @@ export function GoalCard({
             disabled={busy}
           >
             <Check className="size-4" aria-hidden="true" />
-            Đánh dấu đạt
+            {tr('Đánh dấu đạt')}
           </Button>
         ) : null}
 
@@ -179,7 +188,7 @@ export function GoalCard({
           <button
             type="button"
             onClick={onEdit}
-            aria-label={`Sửa mục tiêu ${goal.title}`}
+            aria-label={tr('Sửa mục tiêu {0}', goal.title)}
             className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-surface-hover hover:text-navy-950"
           >
             <Pencil className="size-4" aria-hidden="true" />
@@ -187,7 +196,7 @@ export function GoalCard({
           <button
             type="button"
             onClick={onDelete}
-            aria-label={`Xoá mục tiêu ${goal.title}`}
+            aria-label={tr('Xoá mục tiêu {0}', goal.title)}
             className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-danger-bg hover:text-danger-text"
           >
             <Trash2 className="size-4" aria-hidden="true" />

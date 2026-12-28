@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { formatVndMoney } from '@/features/transactions/format';
 import { formatMonthLabel, type AdjustmentRow } from './forecast-form';
 
@@ -28,11 +29,19 @@ export function describeAdjustment(
   if (months === null || !WHOLE_VND.test(row.amountDigits)) return null;
   const amount = BigInt(row.amountDigits);
   if (amount === 0n) return null;
-  const verb = row.direction === 'INCOME' ? 'Thu thêm' : 'Chi thêm';
+  const verb = row.direction === 'INCOME' ? tr('Thu thêm') : tr('Chi thêm');
   if (months === 1) {
-    return `${verb} ${vnd(amount)} một lần vào ${formatMonthLabel(row.startMonth)}.`;
+    return tr('{0} {1} một lần vào {2}.', verb, vnd(amount), formatMonthLabel(row.startMonth));
   }
-  return `${verb} ${vnd(amount)} × ${months} tháng = ${vnd(amount * BigInt(months))} (${formatMonthLabel(row.startMonth)} – ${formatMonthLabel(row.endMonth)}).`;
+  return tr(
+    '{0} {1} × {2} tháng = {3} ({4} – {5}).',
+    verb,
+    vnd(amount),
+    months,
+    vnd(amount * BigInt(months)),
+    formatMonthLabel(row.startMonth),
+    formatMonthLabel(row.endMonth),
+  );
 }
 
 /** Monthly surplus/shortfall of a custom baseline and its total over the horizon. */
@@ -43,9 +52,17 @@ export function describeCustomBaseline(
 ): string | null {
   if (!WHOLE_VND.test(incomeDigits) || !WHOLE_VND.test(expensesDigits)) return null;
   const monthly = BigInt(incomeDigits) - BigInt(expensesDigits);
-  const scope = '(chưa tính mua sắm, sự kiện và điều chỉnh).';
-  if (monthly === 0n) return `Thu nhập vừa đủ cho chi tiêu mỗi tháng ${scope}`;
-  const word = monthly > 0n ? 'dư' : 'thiếu';
+  const scope = tr('(chưa tính mua sắm, sự kiện và điều chỉnh).');
+  if (monthly === 0n) return tr('Thu nhập vừa đủ cho chi tiêu mỗi tháng {0}', scope);
+  const word = monthly > 0n ? tr('dư') : tr('thiếu');
   const perMonth = monthly > 0n ? monthly : -monthly;
-  return `Mỗi tháng ${word} ${vnd(perMonth)}, tức ${word} ${vnd(perMonth * BigInt(horizonMonths))} sau ${horizonMonths} tháng ${scope}`;
+  return tr(
+    'Mỗi tháng {0} {1}, tức {2} {3} sau {4} tháng {5}',
+    word,
+    vnd(perMonth),
+    word,
+    vnd(perMonth * BigInt(horizonMonths)),
+    horizonMonths,
+    scope,
+  );
 }

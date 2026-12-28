@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type {
   AnnualGoalCategory,
   AnnualGoalStatus,
@@ -10,36 +11,36 @@ import { formatVndMoney, isPositiveMoney } from '@/features/transactions/format'
 import type { ContributionResult } from './goals-api';
 
 export const ANNUAL_GOAL_CATEGORY_LABELS: Record<AnnualGoalCategory, string> = {
-  SAVINGS: 'Tiết kiệm',
-  TRAVEL: 'Du lịch',
-  PURCHASE: 'Mua sắm',
-  EDUCATION: 'Học tập',
-  HEALTH: 'Sức khỏe',
-  OTHER: 'Khác',
+  SAVINGS: tr('Tiết kiệm'),
+  TRAVEL: tr('Du lịch'),
+  PURCHASE: tr('Mua sắm'),
+  EDUCATION: tr('Học tập'),
+  HEALTH: tr('Sức khỏe'),
+  OTHER: tr('Khác'),
 };
 
 export const ANNUAL_GOAL_STATUS_LABELS: Record<AnnualGoalStatus, string> = {
-  ACTIVE: 'Đang thực hiện',
-  ACHIEVED: 'Đã đạt',
-  MISSED: 'Không đạt',
-  CANCELLED: 'Đã huỷ',
+  ACTIVE: tr('Đang thực hiện'),
+  ACHIEVED: tr('Đã đạt'),
+  MISSED: tr('Không đạt'),
+  CANCELLED: tr('Đã huỷ'),
 };
 
 export const SAVINGS_GOAL_TYPE_LABELS: Record<SavingsGoalType, string> = {
-  EMERGENCY: 'Quỹ khẩn cấp',
-  VACATION: 'Du lịch',
-  EDUCATION: 'Học tập',
-  HOME: 'Nhà cửa',
-  RETIREMENT: 'Hưu trí',
-  GADGET: 'Mua sắm thiết bị',
-  OTHER: 'Khác',
+  EMERGENCY: tr('Quỹ khẩn cấp'),
+  VACATION: tr('Du lịch'),
+  EDUCATION: tr('Học tập'),
+  HOME: tr('Nhà cửa'),
+  RETIREMENT: tr('Hưu trí'),
+  GADGET: tr('Mua sắm thiết bị'),
+  OTHER: tr('Khác'),
 };
 
 export const SAVINGS_GOAL_STATUS_LABELS: Record<SavingsGoalStatus, string> = {
-  ACTIVE: 'Đang tích luỹ',
-  ACHIEVED: 'Đã đạt mục tiêu',
-  PAUSED: 'Tạm dừng',
-  CANCELLED: 'Đã đóng',
+  ACTIVE: tr('Đang tích luỹ'),
+  ACHIEVED: tr('Đã đạt mục tiêu'),
+  PAUSED: tr('Tạm dừng'),
+  CANCELLED: tr('Đã đóng'),
 };
 
 /** Badge colours shared by annual-goal and savings-goal statuses. */
@@ -59,7 +60,7 @@ export function statusBadgeClass(status: AnnualGoalStatus | SavingsGoalStatus): 
 
 /** Server percent string ("104.0", "33.3") → "104%" / "33,3%"; null → "Chưa có". */
 export function formatPercent(value: string | null): string {
-  if (value === null) return 'Chưa có';
+  if (value === null) return tr('Chưa có');
   return `${value.replace(/\.0$/, '').replace('.', ',')}%`;
 }
 
@@ -73,11 +74,13 @@ export function barPercent(value: string | null): number {
 export function contributionToast(direction: SavingsDirection, result: ContributionResult): string {
   const amount = formatVndMoney(result.contribution.amount);
   const message =
-    direction === 'CONTRIBUTE' ? `Đã nạp ${amount} vào quỹ.` : `Đã rút ${amount} khỏi quỹ.`;
+    direction === 'CONTRIBUTE'
+      ? tr('Đã nạp {0} vào quỹ.', amount)
+      : tr('Đã rút {0} khỏi quỹ.', amount);
   if (!result.warnings?.length) return message;
   const external =
     direction === 'CONTRIBUTE' ? result.contribution.fromAccount : result.contribution.toAccount;
-  return `${message} Lưu ý: số dư tài khoản ${external.name} đang âm.`;
+  return tr('{0} Lưu ý: số dư tài khoản {1} đang âm.', message, external.name);
 }
 
 /** True when this contribution took the fund from below its target to reaching it. */
@@ -96,8 +99,8 @@ function dayNumber(dateKey: string): number {
 /** Short Vietnamese deadline hint relative to today (both `YYYY-MM-DD`). */
 export function formatDeadlineHint(deadline: string, today: string): string {
   const days = dayNumber(deadline) - dayNumber(today);
-  if (days < 0) return `Đã quá hạn ${Math.abs(days)} ngày`;
-  if (days === 0) return 'Hạn hôm nay';
-  if (days <= 60) return `Còn ${days} ngày`;
-  return `Còn ${Math.ceil(days / 30)} tháng`;
+  if (days < 0) return tr('Đã quá hạn {0} ngày', Math.abs(days));
+  if (days === 0) return tr('Hạn hôm nay');
+  if (days <= 60) return tr('Còn {0} ngày', days);
+  return tr('Còn {0} tháng', Math.ceil(days / 30));
 }

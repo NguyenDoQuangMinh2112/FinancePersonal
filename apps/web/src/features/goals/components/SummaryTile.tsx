@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { cn } from '@/lib/utils';
@@ -50,7 +51,7 @@ export function SummaryTile({
         <div className="flex items-center gap-1">
           {labelText}
           {/* -my-1: the 24px button must not make this tile taller than its neighbours. */}
-          <InfoTooltip label={`Giải thích: ${label}`} className="-my-1">
+          <InfoTooltip label={tr('Giải thích: {0}', label)} className="-my-1">
             {info}
           </InfoTooltip>
         </div>

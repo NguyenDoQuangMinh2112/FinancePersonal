@@ -1,3 +1,4 @@
+import { DATE_LOCALE, tr } from '@/lib/i18n';
 import type { TransactionSort, TransactionType } from '@finmate/contracts';
 
 /**
@@ -7,9 +8,9 @@ import type { TransactionSort, TransactionType } from '@finmate/contracts';
  */
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
-  INCOME: 'Thu nhập',
-  EXPENSE: 'Chi tiêu',
-  REFUND: 'Hoàn tiền',
+  INCOME: tr('Thu nhập'),
+  EXPENSE: tr('Chi tiêu'),
+  REFUND: tr('Hoàn tiền'),
 };
 
 /** Amount text colour by money direction; a refund is money coming back in (DESIGN.md). */
@@ -20,17 +21,17 @@ export const AMOUNT_TONE: Record<TransactionType, string> = {
 };
 
 export const TRANSACTION_SORT_LABELS: Record<TransactionSort, string> = {
-  date_desc: 'Mới nhất trước',
-  date_asc: 'Cũ nhất trước',
-  amount_desc: 'Số tiền giảm dần',
-  amount_asc: 'Số tiền tăng dần',
+  date_desc: tr('Mới nhất trước'),
+  date_asc: tr('Cũ nhất trước'),
+  amount_desc: tr('Số tiền giảm dần'),
+  amount_asc: tr('Số tiền tăng dần'),
 };
 
 export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
-  CASH: 'Tiền mặt',
-  BANK: 'Ngân hàng',
-  E_WALLET: 'Ví điện tử',
-  SAVINGS: 'Tiết kiệm',
+  CASH: tr('Tiền mặt'),
+  BANK: tr('Ngân hàng'),
+  E_WALLET: tr('Ví điện tử'),
+  SAVINGS: tr('Tiết kiệm'),
 };
 
 const vndFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -42,7 +43,7 @@ const MONEY_STRING_PATTERN = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
  * A missing value reads "Chưa có".
  */
 export function formatVndMoney(value: string | null | undefined): string {
-  if (value === null || value === undefined || value.trim() === '') return 'Chưa có';
+  if (value === null || value === undefined || value.trim() === '') return tr('Chưa có');
   const match = MONEY_STRING_PATTERN.exec(value.trim());
   if (!match) return value;
   const [, sign = '', whole = '0', fraction = ''] = match;
@@ -50,7 +51,7 @@ export function formatVndMoney(value: string | null | undefined): string {
   const wholeFormatted = vndFormatter.format(BigInt(whole));
   const isZero = /^0+$/.test(whole) && frac === '00';
   const prefix = sign === '-' && !isZero ? '-' : '';
-  return `${prefix}${wholeFormatted}${frac !== '00' ? `,${frac}` : ''}đ`;
+  return tr('{0}{1}{2}đ', prefix, wholeFormatted, frac !== '00' ? `,${frac}` : '');
 }
 
 /**
@@ -110,7 +111,7 @@ export function formatDateDisplay(dateKey: string): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
-const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
+const dateTimeFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',

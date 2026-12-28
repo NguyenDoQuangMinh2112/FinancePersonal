@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { DialogSkeleton } from '@/components/layout/PageSkeleton';
 import { LazyDialogError } from '@/lib/lazy-error-boundary';
 import {
@@ -19,11 +20,11 @@ export const LazyEventFormDialog = createLazyComponent<EventFormDialogProps>(
   eventFormDialogLoader,
   {
     displayName: 'LazyEventFormDialog',
-    fallback: <DialogSkeleton label="Đang tải biểu mẫu sự kiện" />,
+    fallback: <DialogSkeleton label={tr('Đang tải biểu mẫu sự kiện')} />,
     errorFallback: (retry, props) => (
       <LazyDialogError
-        title="Không thể tải biểu mẫu sự kiện"
-        description="Biểu mẫu sự kiện chưa tải được. Vui lòng kiểm tra kết nối và thử lại."
+        title={tr('Không thể tải biểu mẫu sự kiện')}
+        description={tr('Biểu mẫu sự kiện chưa tải được. Vui lòng kiểm tra kết nối và thử lại.')}
         onRetry={retry}
         onClose={props.onClose}
       />

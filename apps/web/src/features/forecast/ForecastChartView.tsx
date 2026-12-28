@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import {
   Area,
   AreaChart,
@@ -32,7 +33,7 @@ export function ForecastChartView({ points, buffer }: ForecastChartViewProps) {
       <div
         className="h-[240px] w-full sm:h-[280px]"
         role="img"
-        aria-label="Biểu đồ số dư khả dụng cuối mỗi tháng theo dự báo"
+        aria-label={tr('Biểu đồ số dư khả dụng cuối mỗi tháng theo dự báo')}
       >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={points} margin={{ top: 12, right: 8, left: 4, bottom: 0 }}>
@@ -56,7 +57,7 @@ export function ForecastChartView({ points, buffer }: ForecastChartViewProps) {
               <ReferenceLine y={buffer} stroke="var(--warning)" strokeDasharray="6 4" />
             ) : null}
             <Tooltip
-              formatter={(value) => [formatMillions(Number(value)), 'Số dư cuối kỳ']}
+              formatter={(value) => [formatMillions(Number(value)), tr('Số dư cuối kỳ')]}
               wrapperStyle={{ zIndex: 20 }}
               contentStyle={{
                 backgroundColor: 'var(--card)',
@@ -81,12 +82,12 @@ export function ForecastChartView({ points, buffer }: ForecastChartViewProps) {
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-text-secondary">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="w-4 border-t-2 border-primary" />
-          Số dư cuối kỳ
+          {tr('Số dư cuối kỳ')}
         </li>
         {buffer > 0 ? (
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-warning" />
-            Mức an toàn
+            {tr('Mức an toàn')}
           </li>
         ) : null}
       </ul>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { DEFAULT_TIMEZONE } from '@finmate/contracts';
@@ -36,7 +37,7 @@ export function ActivityPage() {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
-    document.title = 'Hoạt động gần đây · FinMate';
+    document.title = tr('Hoạt động gần đây · FinMate');
   }, []);
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export function ActivityPage() {
   const items = feed.data?.pages.flatMap((page) => page.data) ?? [];
   const loadError =
     feed.isError && !feed.data
-      ? getApiErrorMessage(feed.error, 'Không thể tải hoạt động gần đây.')
+      ? getApiErrorMessage(feed.error, tr('Không thể tải hoạt động gần đây.'))
       : null;
 
   return (
@@ -87,22 +88,22 @@ export function ActivityPage() {
                 id="activity-page-heading"
                 className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                Hoạt động gần đây
+                {tr('Hoạt động gần đây')}
               </h1>
               <p className="mt-1 text-sm leading-5 text-text-secondary">
-                Mọi thay đổi bạn và Milo đã thực hiện, mới nhất ở trên cùng.
+                {tr('Mọi thay đổi bạn và Milo đã thực hiện, mới nhất ở trên cùng.')}
               </p>
             </div>
             <div className="space-y-1 sm:w-56">
               <Label htmlFor="activity-type-filter" className="text-xs text-text-secondary">
-                Loại hoạt động
+                {tr('Loại hoạt động')}
               </Label>
               <Select
                 id="activity-type-filter"
                 value={entityType ?? ''}
                 onChange={(event) => setFilter(event.target.value)}
               >
-                <option value="">Tất cả</option>
+                <option value="">{tr('Tất cả')}</option>
                 {ACTIVITY_FILTERS.map((filter) => (
                   <option key={filter.value} value={filter.value}>
                     {filter.label}
@@ -115,12 +116,16 @@ export function ActivityPage() {
 
         <PageGuide
           id="activity"
-          summary="Nhật ký giúp bạn kiểm tra lại đã thay đổi gì và khi nào, kể cả các giao dịch Milo lưu giúp bạn."
+          summary={tr(
+            'Nhật ký giúp bạn kiểm tra lại đã thay đổi gì và khi nào, kể cả các giao dịch Milo lưu giúp bạn.',
+          )}
           steps={[
-            'Bấm vào một dòng để mở bản ghi đó. Nếu bản ghi đã bị xoá, bạn sẽ được đưa tới trang danh sách của mục đó.',
-            'Chọn “Loại hoạt động” để chỉ xem giao dịch, ngân sách, quỹ tiết kiệm…',
-            'Nhật ký chỉ để xem: muốn sửa hay hoàn tác, hãy mở bản ghi và thay đổi ở đó.',
-            'Bấm “Tải thêm” ở cuối danh sách để xem các hoạt động cũ hơn.',
+            tr(
+              'Bấm vào một dòng để mở bản ghi đó. Nếu bản ghi đã bị xoá, bạn sẽ được đưa tới trang danh sách của mục đó.',
+            ),
+            tr('Chọn “Loại hoạt động” để chỉ xem giao dịch, ngân sách, quỹ tiết kiệm…'),
+            tr('Nhật ký chỉ để xem: muốn sửa hay hoàn tác, hãy mở bản ghi và thay đổi ở đó.'),
+            tr('Bấm “Tải thêm” ở cuối danh sách để xem các hoạt động cũ hơn.'),
           ]}
         />
 
@@ -129,25 +134,27 @@ export function ActivityPage() {
             loading={feed.isPending && !loadError}
             error={loadError}
             onRetry={() => void feed.refetch()}
-            label="Đang tải hoạt động…"
+            label={tr('Đang tải hoạt động…')}
           />
         ) : items.length === 0 && !entityType ? (
           <MiloEmptyState
-            title="Chưa có hoạt động nào"
-            description="Mỗi khi bạn (hoặc Milo) thêm giao dịch, lập ngân sách hay nạp tiền vào quỹ, nhật ký sẽ ghi lại ở đây. Hãy bắt đầu bằng giao dịch đầu tiên nhé!"
+            title={tr('Chưa có hoạt động nào')}
+            description={tr(
+              'Mỗi khi bạn (hoặc Milo) thêm giao dịch, lập ngân sách hay nạp tiền vào quỹ, nhật ký sẽ ghi lại ở đây. Hãy bắt đầu bằng giao dịch đầu tiên nhé!',
+            )}
             action={
               <Button asChild>
-                <Link to="/transactions?new=1">Thêm giao dịch đầu tiên</Link>
+                <Link to="/transactions?new=1">{tr('Thêm giao dịch đầu tiên')}</Link>
               </Button>
             }
           />
         ) : items.length === 0 ? (
           <section className="rounded-card border border-border bg-card px-6 py-10 text-center">
             <p className="text-sm font-semibold text-navy-950">
-              Không có hoạt động nào thuộc loại này
+              {tr('Không có hoạt động nào thuộc loại này')}
             </p>
             <p className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-5 text-text-secondary">
-              Hãy chọn loại khác hoặc xem toàn bộ hoạt động.
+              {tr('Hãy chọn loại khác hoặc xem toàn bộ hoạt động.')}
             </p>
             <Button
               type="button"
@@ -155,12 +162,12 @@ export function ActivityPage() {
               className="mt-4"
               onClick={() => setFilter('')}
             >
-              Xem tất cả hoạt động
+              {tr('Xem tất cả hoạt động')}
             </Button>
           </section>
         ) : (
           <section
-            aria-label="Danh sách hoạt động"
+            aria-label={tr('Danh sách hoạt động')}
             className="rounded-card border border-border bg-card px-4 sm:px-5"
           >
             <ul className="divide-y divide-border">
@@ -177,7 +184,7 @@ export function ActivityPage() {
                 <span>
                   {getApiErrorMessage(
                     feed.error,
-                    'Không thể tải thêm hoạt động. Vui lòng thử lại.',
+                    tr('Không thể tải thêm hoạt động. Vui lòng thử lại.'),
                   )}
                 </span>
                 <Button
@@ -187,7 +194,7 @@ export function ActivityPage() {
                   onClick={() => void feed.fetchNextPage()}
                 >
                   <RefreshCw className="size-4" aria-hidden="true" />
-                  Thử lại
+                  {tr('Thử lại')}
                 </Button>
               </div>
             ) : feed.hasNextPage ? (
@@ -201,7 +208,7 @@ export function ActivityPage() {
                   {feed.isFetchingNextPage ? (
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                   ) : null}
-                  {feed.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}
+                  {feed.isFetchingNextPage ? tr('Đang tải…') : tr('Tải thêm')}
                 </Button>
               </div>
             ) : null}

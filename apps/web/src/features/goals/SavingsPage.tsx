@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -66,7 +67,7 @@ export function SavingsPage() {
   const summary = savingsQuery.data?.summary;
 
   useEffect(() => {
-    document.title = 'Tiết kiệm · FinMate';
+    document.title = tr('Tiết kiệm · FinMate');
   }, []);
 
   useEffect(() => {
@@ -88,22 +89,24 @@ export function SavingsPage() {
 
   let content;
   if (savingsQuery.isPending) {
-    content = <DataLoadState loading label="Đang tải quỹ tiết kiệm…" />;
+    content = <DataLoadState loading label={tr('Đang tải quỹ tiết kiệm…')} />;
   } else if (savingsQuery.isError) {
     content = (
       <DataLoadState
-        error={getApiErrorMessage(savingsQuery.error, 'Không thể tải quỹ tiết kiệm.')}
+        error={getApiErrorMessage(savingsQuery.error, tr('Không thể tải quỹ tiết kiệm.'))}
         onRetry={() => void savingsQuery.refetch()}
       />
     );
   } else if (goals.length === 0) {
     content =
       statusFilter === 'ACTIVE' || statusFilter === 'ALL' ? (
-        <section aria-label="Chưa có quỹ tiết kiệm nào">
+        <section aria-label={tr('Chưa có quỹ tiết kiệm nào')}>
           <MiloEmptyState
             mood="saving"
-            title="Chưa có quỹ tiết kiệm nào"
-            description="Tạo quỹ cho mục tiêu khẩn cấp, du lịch hoặc mua sắm. FinMate tự tạo một tài khoản tiết kiệm riêng cho quỹ; tiền nạp vào quỹ không bị tính là chi tiêu."
+            title={tr('Chưa có quỹ tiết kiệm nào')}
+            description={tr(
+              'Tạo quỹ cho mục tiêu khẩn cấp, du lịch hoặc mua sắm. FinMate tự tạo một tài khoản tiết kiệm riêng cho quỹ; tiền nạp vào quỹ không bị tính là chi tiêu.',
+            )}
             action={
               <Button
                 type="button"
@@ -112,7 +115,7 @@ export function SavingsPage() {
                 }}
               >
                 <Plus className="size-4" aria-hidden="true" />
-                Tạo quỹ đầu tiên
+                {tr('Tạo quỹ đầu tiên')}
               </Button>
             }
           />
@@ -120,7 +123,7 @@ export function SavingsPage() {
       ) : (
         <div className="rounded-card border border-border bg-card px-6 py-8 text-center">
           <p className="text-[12.5px] leading-5 text-text-secondary">
-            Không có quỹ nào ở trạng thái “{SAVINGS_GOAL_STATUS_LABELS[statusFilter]}”.
+            {tr('Không có quỹ nào ở trạng thái “{0}”.', SAVINGS_GOAL_STATUS_LABELS[statusFilter])}
           </p>
           <Button
             type="button"
@@ -130,14 +133,14 @@ export function SavingsPage() {
               handleStatusChange('ACTIVE');
             }}
           >
-            Xoá bộ lọc
+            {tr('Xoá bộ lọc')}
           </Button>
         </div>
       );
   } else {
     content = (
       <section
-        aria-label="Danh sách quỹ tiết kiệm"
+        aria-label={tr('Danh sách quỹ tiết kiệm')}
         className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
         {goals.map((goal) => (
@@ -175,15 +178,15 @@ export function SavingsPage() {
                 id="savings-page-heading"
                 className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                Tiết kiệm
+                {tr('Tiết kiệm')}
               </h1>
               <p className="mt-0.5 text-sm leading-5 text-text-secondary">
-                Các quỹ tiết kiệm, tiến độ và lịch sử nạp/rút, tách biệt với chi tiêu.
+                {tr('Các quỹ tiết kiệm, tiến độ và lịch sử nạp/rút, tách biệt với chi tiêu.')}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Select
-                aria-label="Lọc trạng thái quỹ"
+                aria-label={tr('Lọc trạng thái quỹ')}
                 value={statusFilter}
                 onChange={(event) => {
                   handleStatusChange(event.target.value);
@@ -195,7 +198,7 @@ export function SavingsPage() {
                     {SAVINGS_GOAL_STATUS_LABELS[status]}
                   </option>
                 ))}
-                <option value="ALL">Tất cả</option>
+                <option value="ALL">{tr('Tất cả')}</option>
               </Select>
               <Button
                 type="button"
@@ -204,7 +207,7 @@ export function SavingsPage() {
                 }}
               >
                 <Plus className="size-4" aria-hidden="true" />
-                Tạo quỹ tiết kiệm
+                {tr('Tạo quỹ tiết kiệm')}
               </Button>
             </div>
           </div>
@@ -212,37 +215,47 @@ export function SavingsPage() {
 
         <PageGuide
           id="savings"
-          summary="Mỗi quỹ là một khoản bạn để dành cho một mục tiêu (du lịch, quỹ khẩn cấp…), giữ trong một tài khoản tiết kiệm riêng, tách khỏi chi tiêu."
+          summary={tr(
+            'Mỗi quỹ là một khoản bạn để dành cho một mục tiêu (du lịch, quỹ khẩn cấp…), giữ trong một tài khoản tiết kiệm riêng, tách khỏi chi tiêu.',
+          )}
           steps={[
-            'Bấm “Tạo quỹ tiết kiệm”, nhập tên, số tiền mục tiêu và hạn chót (nếu có). FinMate tạo sẵn tài khoản tiết kiệm cho quỹ, hoặc bạn chọn tài khoản có sẵn.',
-            '“Nạp tiền” chuyển tiền từ tài khoản của bạn vào quỹ, “Rút tiền” chuyển ngược lại. Đây là chuyển khoản, không phải thu nhập hay chi tiêu, nên ngân sách không bị ảnh hưởng.',
-            'Tiến độ (%) = số dư quỹ ÷ số tiền mục tiêu, với số dư quỹ = tổng tiền đã nạp − tổng tiền đã rút.',
-            'Có hạn chót: “Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng từ tháng này đến tháng hạn chót, làm tròn lên.',
-            'Liên kết quỹ với một mục tiêu năm để tiền nạp được cộng vào tiến độ mục tiêu đó.',
+            tr(
+              'Bấm “Tạo quỹ tiết kiệm”, nhập tên, số tiền mục tiêu và hạn chót (nếu có). FinMate tạo sẵn tài khoản tiết kiệm cho quỹ, hoặc bạn chọn tài khoản có sẵn.',
+            ),
+            tr(
+              '“Nạp tiền” chuyển tiền từ tài khoản của bạn vào quỹ, “Rút tiền” chuyển ngược lại. Đây là chuyển khoản, không phải thu nhập hay chi tiêu, nên ngân sách không bị ảnh hưởng.',
+            ),
+            tr(
+              'Tiến độ (%) = số dư quỹ ÷ số tiền mục tiêu, với số dư quỹ = tổng tiền đã nạp − tổng tiền đã rút.',
+            ),
+            tr(
+              'Có hạn chót: “Cần mỗi tháng” = số tiền còn thiếu ÷ số tháng từ tháng này đến tháng hạn chót, làm tròn lên.',
+            ),
+            tr('Liên kết quỹ với một mục tiêu năm để tiền nạp được cộng vào tiến độ mục tiêu đó.'),
           ]}
         />
 
         {summary ? (
           <section
-            aria-label="Tổng quan tiết kiệm"
+            aria-label={tr('Tổng quan tiết kiệm')}
             className="grid divide-y divide-border rounded-card border border-border bg-card lg:grid-cols-2 lg:divide-x lg:divide-y-0"
           >
             <SummaryTile
               variant="lead"
-              label="Tổng đã tiết kiệm"
+              label={tr('Tổng đã tiết kiệm')}
               value={formatVndMoney(summary.totalBalance)}
-              hint="Tổng số dư các quỹ trong bộ lọc. Khoản nạp không tính là chi tiêu."
+              hint={tr('Tổng số dư các quỹ trong bộ lọc. Khoản nạp không tính là chi tiêu.')}
             />
             <div className="grid grid-cols-2 divide-x divide-border">
               <SummaryTile
                 variant="cell"
-                label="Tổng mục tiêu"
+                label={tr('Tổng mục tiêu')}
                 value={formatVndMoney(summary.totalTarget)}
-                hint="Tổng mục tiêu các quỹ trong bộ lọc."
+                hint={tr('Tổng mục tiêu các quỹ trong bộ lọc.')}
               />
               <SummaryTile
                 variant="cell"
-                label="Quỹ đang hoạt động"
+                label={tr('Quỹ đang hoạt động')}
                 value={String(summary.activeCount)}
               />
             </div>
@@ -252,8 +265,9 @@ export function SavingsPage() {
         {content}
 
         <p className="text-[12px] leading-5 text-text-secondary">
-          Nạp/rút quỹ là lệnh chuyển khoản giữa tài khoản của bạn và tài khoản tiết kiệm của quỹ,
-          không tính là thu nhập hay chi tiêu. Mở chi tiết một quỹ để xem lịch sử.
+          {tr(
+            'Nạp/rút quỹ là lệnh chuyển khoản giữa tài khoản của bạn và tài khoản tiết kiệm của quỹ, không tính là thu nhập hay chi tiêu. Mở chi tiết một quỹ để xem lịch sử.',
+          )}
         </p>
       </div>
 

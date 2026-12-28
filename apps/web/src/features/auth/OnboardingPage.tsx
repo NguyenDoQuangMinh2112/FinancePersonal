@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoaderCircle } from 'lucide-react';
@@ -20,9 +21,13 @@ import {
 } from './onboarding-schema';
 import { detectBrowserTimezone, timezoneOptionsWith } from './timezones';
 
-const NEXT_STEPS = ['Ghi giao dịch đầu tiên', 'Đặt ngân sách tháng', 'Thử Trợ lý AI'] as const;
+const NEXT_STEPS = [
+  tr('Ghi giao dịch đầu tiên'),
+  tr('Đặt ngân sách tháng'),
+  tr('Thử Trợ lý AI'),
+] as const;
 
-const SETUP_STEPS = ['Xác nhận hồ sơ', 'Tài khoản đầu tiên', 'Bắt đầu'] as const;
+const SETUP_STEPS = [tr('Xác nhận hồ sơ'), tr('Tài khoản đầu tiên'), tr('Bắt đầu')] as const;
 
 /**
  * Onboarding: confirm profile, optionally add the first account, then start at
@@ -58,7 +63,7 @@ export function OnboardingPage() {
   });
 
   useEffect(() => {
-    document.title = 'Bắt đầu · FinMate';
+    document.title = tr('Bắt đầu · FinMate');
   }, []);
 
   useEffect(() => {
@@ -90,7 +95,7 @@ export function OnboardingPage() {
       navigate('/dashboard', { replace: true });
     } catch (error) {
       const fallback = getAuthErrorDisplay(error);
-      setServerError({ title: 'Không thể hoàn tất thiết lập', message: fallback.message });
+      setServerError({ title: tr('Không thể hoàn tất thiết lập'), message: fallback.message });
     }
   };
 
@@ -123,20 +128,23 @@ export function OnboardingPage() {
             className="rounded-card border border-border bg-card px-5 py-6 text-center sm:px-8 sm:py-7"
           >
             <p className="text-[12px] font-medium leading-5 text-text-secondary">
-              Thiết lập ban đầu
+              {tr('Thiết lập ban đầu')}
             </p>
             <h1
               id="onboarding-welcome-heading"
               className="mt-1 font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[30px]"
             >
-              Chào mừng đến với FinMate
+              {tr('Chào mừng đến với FinMate')}
             </h1>
             <p className="mt-1.5 text-sm leading-5 text-text-secondary">
-              Quản lý chi tiêu thông minh, sống chủ động mỗi ngày!
+              {tr('Quản lý chi tiêu thông minh, sống chủ động mỗi ngày!')}
             </p>
             <MiloMascot
               mood="welcome"
-              speechBubble={`Chào ${user.displayName}, mình là Milo! Chỉ 2 bước: xác nhận hồ sơ, rồi thêm nơi bạn đang giữ tiền để bắt đầu ghi thu chi. Bước 2 bỏ qua cũng được.`}
+              speechBubble={tr(
+                'Chào {0}, mình là Milo! Chỉ 2 bước: xác nhận hồ sơ, rồi thêm nơi bạn đang giữ tiền để bắt đầu ghi thu chi. Bước 2 bỏ qua cũng được.',
+                user.displayName,
+              )}
               className="mt-4 justify-center"
             />
             <ol className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[12px] font-medium leading-4 text-text-secondary">
@@ -173,19 +181,19 @@ export function OnboardingPage() {
                   id="onboarding-profile-heading"
                   className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
                 >
-                  Xác nhận hồ sơ
+                  {tr('Xác nhận hồ sơ')}
                 </h2>
                 <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-                  Bạn có thể đổi tên hiển thị và múi giờ bất cứ lúc nào trong phần Cài đặt.
+                  {tr('Bạn có thể đổi tên hiển thị và múi giờ bất cứ lúc nào trong phần Cài đặt.')}
                 </p>
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <FormField
                   id="onboarding-display-name"
-                  label="Tên hiển thị"
+                  label={tr('Tên hiển thị')}
                   required
-                  hint="FinMate dùng tên này để chào bạn."
+                  hint={tr('FinMate dùng tên này để chào bạn.')}
                   error={errors.displayName?.message}
                   className="sm:col-span-2"
                 >
@@ -194,7 +202,7 @@ export function OnboardingPage() {
                       {...field}
                       type="text"
                       autoComplete="name"
-                      placeholder="Ví dụ: Minh"
+                      placeholder={tr('Ví dụ: Minh')}
                       disabled={busy}
                       {...register('displayName')}
                     />
@@ -203,8 +211,8 @@ export function OnboardingPage() {
 
                 <FormField
                   id="onboarding-timezone"
-                  label="Múi giờ"
-                  hint="Dùng để tính đúng “hôm nay”, ngân sách theo tháng và giờ của sự kiện."
+                  label={tr('Múi giờ')}
+                  hint={tr('Dùng để tính đúng “hôm nay”, ngân sách theo tháng và giờ của sự kiện.')}
                   error={errors.timezone?.message}
                 >
                   {(field) => (
@@ -220,14 +228,14 @@ export function OnboardingPage() {
 
                 <FormField
                   id="onboarding-locale"
-                  label="Ngôn ngữ & tiền tệ"
-                  hint="FinMate hiện dùng tiếng Việt và tiền đồng (VND)."
+                  label={tr('Ngôn ngữ & tiền tệ')}
+                  hint={tr('FinMate hiện dùng tiếng Việt và tiền đồng (VND).')}
                 >
                   {(field) => (
                     <Input
                       {...field}
                       type="text"
-                      value="Tiếng Việt · VND (vi-VN)"
+                      value={tr('Tiếng Việt · VND (vi-VN)')}
                       readOnly
                       aria-readonly="true"
                       className="bg-surface-subtle text-text-secondary"
@@ -247,23 +255,24 @@ export function OnboardingPage() {
                     id="onboarding-account-heading"
                     className="font-display text-[17px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
                   >
-                    Tài khoản đầu tiên
+                    {tr('Tài khoản đầu tiên')}
                   </h2>
                   <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-                    Nơi bạn đang giữ tiền như ví tiền mặt, ngân hàng hay ví điện tử: mỗi khoản
-                    thu/chi đều được ghi vào một tài khoản. Bạn có thể bỏ qua bước này.
+                    {tr(
+                      'Nơi bạn đang giữ tiền như ví tiền mặt, ngân hàng hay ví điện tử: mỗi khoản thu/chi đều được ghi vào một tài khoản. Bạn có thể bỏ qua bước này.',
+                    )}
                   </p>
                 </div>
                 <span className="rounded-control bg-surface-subtle px-2.5 py-1 text-[11px] font-medium leading-none text-text-secondary">
-                  Tuỳ chọn
+                  {tr('Tuỳ chọn')}
                 </span>
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <FormField
                   id="onboarding-account-name"
-                  label="Tên tài khoản"
-                  hint="Tên này hiện khi bạn chọn tài khoản lúc ghi thu chi."
+                  label={tr('Tên tài khoản')}
+                  hint={tr('Tên này hiện khi bạn chọn tài khoản lúc ghi thu chi.')}
                   error={errors.accountName?.message}
                   className="sm:col-span-2"
                 >
@@ -271,7 +280,7 @@ export function OnboardingPage() {
                     <Input
                       {...field}
                       type="text"
-                      placeholder="Ví dụ: Tiền mặt, Techcombank..."
+                      placeholder={tr('Ví dụ: Tiền mặt, Techcombank...')}
                       disabled={busy}
                       {...register('accountName')}
                     />
@@ -280,8 +289,10 @@ export function OnboardingPage() {
 
                 <FormField
                   id="onboarding-account-type"
-                  label="Loại tài khoản"
-                  hint="Chọn loại gần nhất; bạn có thể thêm tài khoản khác sau ở trang Tài khoản."
+                  label={tr('Loại tài khoản')}
+                  hint={tr(
+                    'Chọn loại gần nhất; bạn có thể thêm tài khoản khác sau ở trang Tài khoản.',
+                  )}
                 >
                   {(field) => (
                     <Select {...field} disabled={busy} {...register('accountType')}>
@@ -296,11 +307,13 @@ export function OnboardingPage() {
 
                 <FormField
                   id="onboarding-opening-balance"
-                  label="Số dư ban đầu"
+                  label={tr('Số dư ban đầu')}
                   hint={
                     <>
-                      Nhập số tiền đang có trong tài khoản này.{' '}
-                      <span>Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.</span>
+                      {tr('Nhập số tiền đang có trong tài khoản này. ')}
+                      <span>
+                        {tr('Số dư ban đầu là vốn chủ sở hữu ban đầu, không phải thu nhập.')}
+                      </span>
                     </>
                   }
                   error={errors.openingBalance?.message}
@@ -334,7 +347,7 @@ export function OnboardingPage() {
                 id="onboarding-next-heading"
                 className="font-display text-[14px] font-bold leading-5 text-navy-950"
               >
-                Bạn sẽ làm gì tiếp theo
+                {tr('Bạn sẽ làm gì tiếp theo')}
               </h2>
               <ol className="mt-2 divide-y divide-border">
                 {NEXT_STEPS.map((label, index) => (
@@ -358,10 +371,10 @@ export function OnboardingPage() {
                 {skipping ? (
                   <>
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Đang lưu…
+                    {tr('Đang lưu…')}
                   </>
                 ) : (
-                  'Bỏ qua bước này'
+                  tr('Bỏ qua bước này')
                 )}
               </Button>
               <Button
@@ -373,10 +386,10 @@ export function OnboardingPage() {
                 {isSubmitting ? (
                   <>
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Đang lưu…
+                    {tr('Đang lưu…')}
                   </>
                 ) : (
-                  'Bắt đầu'
+                  tr('Bắt đầu')
                 )}
               </Button>
             </div>

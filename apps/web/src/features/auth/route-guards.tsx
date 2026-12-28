@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { MiloLoader } from '@/components/milo/MiloLoader';
@@ -12,7 +13,7 @@ function SessionLoadingScreen() {
       aria-busy="true"
       className="app-canvas flex min-h-screen items-center justify-center"
     >
-      <MiloLoader variant="page" message="Đang tải FinMate…" />
+      <MiloLoader variant="page" message={tr('Đang tải FinMate…')} />
     </div>
   );
 }

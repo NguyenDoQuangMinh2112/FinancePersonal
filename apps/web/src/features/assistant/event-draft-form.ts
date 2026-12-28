@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { AgentEventDraftDto, UpdateEventDraftInput } from '@finmate/contracts';
 import { localDateKeyInTimeZone, zonedLocalToIso } from '@/features/calendar/calendar-api';
 import {
@@ -78,14 +79,14 @@ export function formRange(
 /** Field messages from docs/DESIGN_SYSTEM.md §9.14; empty when the draft can be confirmed. */
 export function validateDraftForm(values: DraftFormValues, timeZone: string): DraftFormErrors {
   const errors: DraftFormErrors = {};
-  if (!values.title.trim()) errors.title = 'Nhập tiêu đề sự kiện';
-  if (!isValidDateKey(values.startDate)) errors.startDate = 'Chọn ngày bắt đầu';
-  if (!isValidDateKey(values.endDate)) errors.endDate = 'Chọn ngày kết thúc';
-  if (!values.allDay && !isValidTime(values.startTime)) errors.startTime = 'Chọn giờ bắt đầu';
-  if (!values.allDay && !isValidTime(values.endTime)) errors.endTime = 'Chọn giờ kết thúc';
+  if (!values.title.trim()) errors.title = tr('Nhập tiêu đề sự kiện');
+  if (!isValidDateKey(values.startDate)) errors.startDate = tr('Chọn ngày bắt đầu');
+  if (!isValidDateKey(values.endDate)) errors.endDate = tr('Chọn ngày kết thúc');
+  if (!values.allDay && !isValidTime(values.startTime)) errors.startTime = tr('Chọn giờ bắt đầu');
+  if (!values.allDay && !isValidTime(values.endTime)) errors.endTime = tr('Chọn giờ kết thúc');
   const range = formRange(values, timeZone);
   if (range && Date.parse(range.endAt) <= Date.parse(range.startAt)) {
-    errors.endDate = 'Thời gian kết thúc phải sau thời gian bắt đầu';
+    errors.endDate = tr('Thời gian kết thúc phải sau thời gian bắt đầu');
   }
   return errors;
 }
@@ -119,7 +120,7 @@ export function formToPatch(
 /** Short local "when" text for read-only summaries and history rows. */
 export function describeDraftWhen(draft: AgentEventDraftDto, timeZone: string): string {
   const values = draftToForm(draft, timeZone);
-  if (!isValidDateKey(values.startDate)) return 'Chưa có ngày';
+  if (!isValidDateKey(values.startDate)) return tr('Chưa có ngày');
   if (values.allDay) return formatDateRangeVi(values.startDate, values.endDate || values.startDate);
   return `${formatDateVi(values.startDate)} · ${values.startTime}`;
 }

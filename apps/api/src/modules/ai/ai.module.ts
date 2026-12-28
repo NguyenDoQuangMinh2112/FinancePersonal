@@ -12,6 +12,7 @@ import { ReportingModule } from '../reporting/reporting.module';
 import { SavingsGoalsModule } from '../savings-goals/savings-goals.module';
 import { ShoppingModule } from '../shopping/shopping.module';
 import { TransactionsModule } from '../transactions/transactions.module';
+import { TransfersModule } from '../transfers/transfers.module';
 import { AiController } from './ai.controller';
 import { AiOrchestratorService } from './ai-orchestrator.service';
 import { ConversationTitleService } from './conversation-title.service';
@@ -25,6 +26,7 @@ import { ToolRegistryService } from './tool-registry.service';
 @Module({
   imports: [
     TransactionsModule,
+    TransfersModule,
     CategoriesModule,
     AccountsModule,
     BudgetsModule,

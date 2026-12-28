@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck,
@@ -86,12 +87,12 @@ interface DialogState {
 }
 
 function formatHolidayCountdown(daysUntil: number): string {
-  if (daysUntil <= 0) return 'Hôm nay';
-  if (daysUntil === 1) return 'Ngày mai';
-  return `Còn ${daysUntil} ngày`;
+  if (daysUntil <= 0) return tr('Hôm nay');
+  if (daysUntil === 1) return tr('Ngày mai');
+  return tr('Còn {0} ngày', daysUntil);
 }
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+const WEEKDAYS = [tr('T2'), tr('T3'), tr('T4'), tr('T5'), tr('T6'), tr('T7'), tr('CN')];
 
 const prefetchEventDialog = intentPrefetch(preloadEventFormDialog);
 
@@ -177,7 +178,7 @@ export function CalendarPage() {
   );
 
   useEffect(() => {
-    document.title = 'Lịch & Sự kiện · FinMate';
+    document.title = tr('Lịch & Sự kiện · FinMate');
   }, []);
 
   useEffect(() => {
@@ -298,14 +299,14 @@ export function CalendarPage() {
         ? formatWeekTitle(weekDays)
         : view === 'day'
           ? formatLongDayVi(focusDate)
-          : 'Sự kiện sắp tới';
+          : tr('Sự kiện sắp tới');
 
   const navLabels =
     view === 'week'
-      ? { prev: 'Tuần trước', next: 'Tuần sau' }
+      ? { prev: tr('Tuần trước'), next: tr('Tuần sau') }
       : view === 'day'
-        ? { prev: 'Ngày trước', next: 'Ngày sau' }
-        : { prev: 'Tháng trước', next: 'Tháng sau' };
+        ? { prev: tr('Ngày trước'), next: tr('Ngày sau') }
+        : { prev: tr('Tháng trước'), next: tr('Tháng sau') };
 
   const shiftPeriod = (direction: -1 | 1) => {
     if (view === 'week') {
@@ -371,9 +372,11 @@ export function CalendarPage() {
       await persistEvent(event);
       setDialog(null);
       markHolidayAdded(holidayKey);
-      notify(exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.');
+      notify(exists ? tr('Đã cập nhật sự kiện.') : tr('Đã thêm sự kiện mới.'));
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể lưu sự kiện. Vui lòng kiểm tra lại và thử lại.'));
+      notify(
+        getApiErrorMessage(error, tr('Không thể lưu sự kiện. Vui lòng kiểm tra lại và thử lại.')),
+      );
     }
   };
 
@@ -385,10 +388,12 @@ export function CalendarPage() {
       setDialog(null);
       markHolidayAdded(holidayKey);
       navigate(`/events/${saved.id}`, {
-        state: { flashToast: exists ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện mới.' },
+        state: { flashToast: exists ? tr('Đã cập nhật sự kiện.') : tr('Đã thêm sự kiện mới.') },
       });
     } catch (error) {
-      notify(getApiErrorMessage(error, 'Không thể lưu sự kiện. Vui lòng kiểm tra lại và thử lại.'));
+      notify(
+        getApiErrorMessage(error, tr('Không thể lưu sự kiện. Vui lòng kiểm tra lại và thử lại.')),
+      );
     }
   };
 
@@ -480,7 +485,10 @@ export function CalendarPage() {
       setPlanState({
         status: 'error',
         holiday,
-        error: getApiErrorMessage(error, 'Milo chưa lập được kế hoạch lúc này. Vui lòng thử lại.'),
+        error: getApiErrorMessage(
+          error,
+          tr('Milo chưa lập được kế hoạch lúc này. Vui lòng thử lại.'),
+        ),
       });
     }
   };
@@ -507,7 +515,7 @@ export function CalendarPage() {
           loading={isLoading}
           error={loadError}
           onRetry={retry}
-          label="Đang tải lịch & sự kiện…"
+          label={tr('Đang tải lịch & sự kiện…')}
         />
       ) : (
         <div className="space-y-5">
@@ -518,11 +526,12 @@ export function CalendarPage() {
                 id="calendar-page-heading"
                 className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
               >
-                Lịch &amp; Sự kiện
+                {tr('Lịch & Sự kiện')}
               </h1>
               <p className="text-sm leading-5 text-text-secondary lg:col-span-2 lg:row-start-2">
-                Sắp xếp sự kiện, chuyến đi và cột mốc quan trọng, kèm chi phí dự kiến, checklist và
-                lời nhắc để bạn không bỏ lỡ.
+                {tr(
+                  'Sắp xếp sự kiện, chuyến đi và cột mốc quan trọng, kèm chi phí dự kiến, checklist và lời nhắc để bạn không bỏ lỡ.',
+                )}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2 lg:col-start-2 lg:row-start-1 lg:mt-0">
                 <Button
@@ -533,7 +542,7 @@ export function CalendarPage() {
                   }}
                 >
                   <Plus className="size-4 max-sm:hidden" aria-hidden="true" />
-                  Thêm sự kiện
+                  {tr('Thêm sự kiện')}
                 </Button>
                 <Button
                   type="button"
@@ -543,12 +552,12 @@ export function CalendarPage() {
                   }}
                 >
                   <MessageCircle className="size-4 max-sm:hidden" aria-hidden="true" />
-                  Tạo bằng trợ lý
+                  {tr('Tạo bằng trợ lý')}
                 </Button>
                 <Button asChild variant="ghost" className="max-sm:px-3.5">
                   <Link to="/shopping">
                     <ShoppingBag className="size-4 sm:hidden" aria-hidden="true" />
-                    <span className="max-sm:sr-only">Danh sách mua sắm</span>
+                    <span className="max-sm:sr-only">{tr('Danh sách mua sắm')}</span>
                   </Link>
                 </Button>
               </div>
@@ -557,46 +566,61 @@ export function CalendarPage() {
 
           <PageGuide
             id="calendar"
-            summary="Lên lịch sự kiện, chuyến đi và ngày lễ kèm chi phí dự kiến, checklist và lời nhắc. Chi phí dự kiến chỉ là kế hoạch, không trừ vào số dư."
+            summary={tr(
+              'Lên lịch sự kiện, chuyến đi và ngày lễ kèm chi phí dự kiến, checklist và lời nhắc. Chi phí dự kiến chỉ là kế hoạch, không trừ vào số dư.',
+            )}
             steps={[
-              'Tạo sự kiện bằng “Thêm sự kiện”, bấm vào một ngày trên lịch, hoặc “Tạo bằng trợ lý” để mô tả bằng lời rồi kiểm tra bản nháp trước khi lưu.',
-              'Mở một sự kiện để thêm từng khoản chi phí dự kiến. Ô “Chi phí dự kiến” ở trên cộng các khoản của những sự kiện đang lên kế hoạch hoặc hoãn lại.',
-              'Khi đã chi tiền, dùng “Tạo giao dịch” trên khoản đó để ghi khoản chi thật (trừ vào số dư), hoặc “Liên kết giao dịch có sẵn” nếu bạn đã ghi trước.',
-              'Chọn “Nhắc trước” khi tạo sự kiện: đến lúc đó FinMate gửi thông báo “Sự kiện sắp tới”. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc.',
-              'Ngày lễ và sinh nhật: Milo tự thêm ngày lễ Việt Nam vào lịch trước một năm, kèm sinh nhật của bạn nếu đã nhập ngày sinh ở Cài đặt → Hồ sơ. Sự kiện nào bạn xoá sẽ không bị thêm lại; muốn thêm lại ngày lễ thì dùng thẻ “Ngày lễ Việt Nam”.',
+              tr(
+                'Tạo sự kiện bằng “Thêm sự kiện”, bấm vào một ngày trên lịch, hoặc “Tạo bằng trợ lý” để mô tả bằng lời rồi kiểm tra bản nháp trước khi lưu.',
+              ),
+              tr(
+                'Mở một sự kiện để thêm từng khoản chi phí dự kiến. Ô “Chi phí dự kiến” ở trên cộng các khoản của những sự kiện đang lên kế hoạch hoặc hoãn lại.',
+              ),
+              tr(
+                'Khi đã chi tiền, dùng “Tạo giao dịch” trên khoản đó để ghi khoản chi thật (trừ vào số dư), hoặc “Liên kết giao dịch có sẵn” nếu bạn đã ghi trước.',
+              ),
+              tr(
+                'Chọn “Nhắc trước” khi tạo sự kiện: đến lúc đó FinMate gửi thông báo “Sự kiện sắp tới”. Sự kiện đã hoàn thành hoặc đã huỷ không được nhắc.',
+              ),
+              tr(
+                'Ngày lễ và sinh nhật: Milo tự thêm ngày lễ Việt Nam vào lịch trước một năm, kèm sinh nhật của bạn nếu đã nhập ngày sinh ở Cài đặt → Hồ sơ. Sự kiện nào bạn xoá sẽ không bị thêm lại; muốn thêm lại ngày lễ thì dùng thẻ “Ngày lễ Việt Nam”.',
+              ),
             ]}
           />
 
           <SummaryPanel
-            label="Tổng quan lịch và sự kiện"
+            label={tr('Tổng quan lịch và sự kiện')}
             figures={[
               {
-                label: 'Chi phí dự kiến',
+                label: tr('Chi phí dự kiến'),
                 value: formatVnd(plannedCost),
-                hint: 'Từ các sự kiện đang lên kế hoạch.',
+                hint: tr('Từ các sự kiện đang lên kế hoạch.'),
               },
               {
-                label: `Sự kiện tháng ${monthParts.month}`,
+                label: tr('Sự kiện tháng {0}', monthParts.month),
                 value: String(monthEvents.length),
-                hint: `${monthEvents.filter((event) => event.status !== 'CANCELLED').length} sự kiện đang theo dõi`,
+                hint: tr(
+                  '{0} sự kiện đang theo dõi',
+                  monthEvents.filter((event) => event.status !== 'CANCELLED').length,
+                ),
               },
               {
-                label: 'Sự kiện sắp tới',
+                label: tr('Sự kiện sắp tới'),
                 value: String(upcomingEvents.length),
-                hint: 'Chưa hoàn thành hoặc chưa huỷ.',
+                hint: tr('Chưa hoàn thành hoặc chưa huỷ.'),
               },
               {
                 label: 'Checklist',
                 value: `${checklistTotals.done}/${checklistTotals.total}`,
-                hint: `${checklistTotals.pct}% việc đã hoàn thành`,
-                progress: { pct: checklistTotals.pct, label: 'Tiến độ checklist sự kiện' },
+                hint: tr('{0}% việc đã hoàn thành', checklistTotals.pct),
+                progress: { pct: checklistTotals.pct, label: tr('Tiến độ checklist sự kiện') },
               },
             ]}
           />
 
           <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,330px)]">
             <section
-              aria-label="Lịch sự kiện"
+              aria-label={tr('Lịch sự kiện')}
               className="rounded-card border border-border bg-card p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
@@ -605,7 +629,7 @@ export function CalendarPage() {
                 </h2>
                 <div
                   role="group"
-                  aria-label="Điều hướng thời gian"
+                  aria-label={tr('Điều hướng thời gian')}
                   className="flex items-center gap-1 sm:gap-1.5"
                 >
                   <button
@@ -623,7 +647,7 @@ export function CalendarPage() {
                     onClick={goToday}
                     className="h-11 rounded-control border border-border bg-card px-1.5 text-[11.5px] sm:px-3 font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
                   >
-                    Hôm nay
+                    {tr('Hôm nay')}
                   </button>
                   <button
                     type="button"
@@ -641,7 +665,7 @@ export function CalendarPage() {
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <div
                   role="group"
-                  aria-label="Chế độ xem lịch"
+                  aria-label={tr('Chế độ xem lịch')}
                   className="flex items-center gap-1 rounded-inner border border-border bg-surface-subtle p-1 max-sm:w-full"
                 >
                   {CALENDAR_VIEW_OPTIONS.map((option) => {
@@ -668,7 +692,7 @@ export function CalendarPage() {
                 </div>
                 <div className="flex items-center gap-2 max-sm:w-full">
                   <Select
-                    aria-label="Lọc theo danh mục"
+                    aria-label={tr('Lọc theo danh mục')}
                     value={categoryFilter}
                     onChange={(event) => {
                       setCategoryFilter(event.target.value as 'ALL' | EventCategory);
@@ -676,7 +700,7 @@ export function CalendarPage() {
                     wrapperClassName="max-sm:flex-1 sm:w-[158px]"
                     className="text-[12px]"
                   >
-                    <option value="ALL">Tất cả danh mục</option>
+                    <option value="ALL">{tr('Tất cả danh mục')}</option>
                     {EVENT_CATEGORY_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
@@ -684,7 +708,7 @@ export function CalendarPage() {
                     ))}
                   </Select>
                   <Select
-                    aria-label="Lọc theo trạng thái"
+                    aria-label={tr('Lọc theo trạng thái')}
                     value={statusFilter}
                     onChange={(event) => {
                       setStatusFilter(event.target.value as 'ALL' | EventStatus);
@@ -692,7 +716,7 @@ export function CalendarPage() {
                     wrapperClassName="max-sm:flex-1 sm:w-[158px]"
                     className="text-[12px]"
                   >
-                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="ALL">{tr('Tất cả trạng thái')}</option>
                     {EVENT_STATUS_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
@@ -705,7 +729,7 @@ export function CalendarPage() {
               {view === 'month' ? (
                 <>
                   <table
-                    aria-label={`Lịch tháng ${monthParts.month} năm ${monthParts.year}`}
+                    aria-label={tr('Lịch tháng {0} năm {1}', monthParts.month, monthParts.year)}
                     className="mt-3 w-full table-fixed border-separate border-spacing-0.5 sm:border-spacing-1"
                   >
                     <thead>
@@ -746,8 +770,8 @@ export function CalendarPage() {
                                       onClick={() => {
                                         openCreate(date);
                                       }}
-                                      aria-label={`Thêm sự kiện ngày ${formatDateVi(date)}`}
-                                      title="Thêm sự kiện vào ngày này"
+                                      aria-label={tr('Thêm sự kiện ngày {0}', formatDateVi(date))}
+                                      title={tr('Thêm sự kiện vào ngày này')}
                                       className={cn(
                                         'flex h-11 w-full items-center justify-center rounded-control text-[11px] font-bold tabular-nums transition-colors sm:w-11 lg:size-10',
                                         isToday
@@ -784,7 +808,7 @@ export function CalendarPage() {
                                     ))}
                                     {dayEvents.length > 3 ? (
                                       <p className="truncate px-1 text-[11px] font-semibold text-text-tertiary">
-                                        +{dayEvents.length - 3} sự kiện
+                                        {tr('+{0} sự kiện', dayEvents.length - 3)}
                                       </p>
                                     ) : null}
                                   </div>
@@ -797,7 +821,7 @@ export function CalendarPage() {
                     </tbody>
                   </table>
                   <ul
-                    aria-label={`Sự kiện trong tháng ${monthParts.month}`}
+                    aria-label={tr('Sự kiện trong tháng {0}', monthParts.month)}
                     className="mt-2 divide-y divide-border sm:hidden"
                   >
                     {agendaEvents
@@ -813,7 +837,7 @@ export function CalendarPage() {
 
               {view === 'week' ? (
                 <div
-                  aria-label={`Lịch tuần ${periodTitle}`}
+                  aria-label={tr('Lịch tuần {0}', periodTitle)}
                   className="mt-4 grid gap-2 md:grid-cols-7"
                 >
                   {weekDays.map((date) => {
@@ -843,7 +867,7 @@ export function CalendarPage() {
                             onClick={() => {
                               openCreate(date);
                             }}
-                            aria-label={`Thêm sự kiện ngày ${formatDateVi(date)}`}
+                            aria-label={tr('Thêm sự kiện ngày {0}', formatDateVi(date))}
                             className="flex size-11 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:size-10"
                           >
                             <Plus className="size-3.5" aria-hidden="true" />
@@ -851,7 +875,7 @@ export function CalendarPage() {
                         </div>
                         <div className="mt-2 space-y-1.5">
                           {dayEvents.length === 0 ? (
-                            <p className="text-[11px] text-text-tertiary">Trống</p>
+                            <p className="text-[11px] text-text-tertiary">{tr('Trống')}</p>
                           ) : (
                             dayEvents.map((event) => (
                               <Link
@@ -864,7 +888,7 @@ export function CalendarPage() {
                               >
                                 <span className="block truncate">{event.title}</span>
                                 <span className="block font-medium">
-                                  {event.allDay ? 'Cả ngày' : event.startTime}
+                                  {event.allDay ? tr('Cả ngày') : event.startTime}
                                 </span>
                               </Link>
                             ))
@@ -884,7 +908,10 @@ export function CalendarPage() {
                         {weekdayShortVi(focusDate)} · {formatDateVi(focusDate)}
                       </p>
                       <p className="mt-0.5 text-[12px] text-text-secondary">
-                        {eventsOnDate(filteredEvents, focusDate).length} sự kiện trong ngày
+                        {tr(
+                          '{0} sự kiện trong ngày',
+                          eventsOnDate(filteredEvents, focusDate).length,
+                        )}
                       </p>
                     </div>
                     <Button
@@ -896,13 +923,13 @@ export function CalendarPage() {
                       }}
                     >
                       <Plus className="size-4" aria-hidden="true" />
-                      Thêm vào ngày này
+                      {tr('Thêm vào ngày này')}
                     </Button>
                   </div>
                   <ul className="mt-3 divide-y divide-border">
                     {eventsOnDate(filteredEvents, focusDate).length === 0 ? (
                       <li className="rounded-inner border border-dashed border-border-strong px-4 py-8 text-center text-[12.5px] text-text-secondary">
-                        Chưa có sự kiện nào trong ngày này.
+                        {tr('Chưa có sự kiện nào trong ngày này.')}
                       </li>
                     ) : (
                       eventsOnDate(filteredEvents, focusDate).map((event) => (
@@ -917,7 +944,7 @@ export function CalendarPage() {
                                 EVENT_PALETTES[event.category].tile,
                               )}
                             >
-                              {event.allDay ? 'Cả ngày' : event.startTime}
+                              {event.allDay ? tr('Cả ngày') : event.startTime}
                             </span>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[13.5px] font-semibold text-navy-950">
@@ -960,7 +987,7 @@ export function CalendarPage() {
                     <li className="rounded-inner border border-dashed border-border-strong px-4 py-8 text-center text-[12.5px] text-text-secondary">
                       {filtersActive ? (
                         <>
-                          <p>Không có sự kiện nào khớp bộ lọc hiện tại.</p>
+                          <p>{tr('Không có sự kiện nào khớp bộ lọc hiện tại.')}</p>
                           <Button
                             type="button"
                             size="sm"
@@ -968,14 +995,15 @@ export function CalendarPage() {
                             className="mt-3"
                             onClick={resetFilters}
                           >
-                            Xoá bộ lọc
+                            {tr('Xoá bộ lọc')}
                           </Button>
                         </>
                       ) : (
                         <>
                           <p>
-                            Chưa có sự kiện nào. Tạo sự kiện đầu tiên hoặc thêm ngày lễ từ thẻ “Ngày
-                            lễ Việt Nam” ở dưới.
+                            {tr(
+                              'Chưa có sự kiện nào. Tạo sự kiện đầu tiên hoặc thêm ngày lễ từ thẻ “Ngày lễ Việt Nam” ở dưới.',
+                            )}
                           </p>
                           <Button
                             type="button"
@@ -987,7 +1015,7 @@ export function CalendarPage() {
                             }}
                           >
                             <Plus className="size-4" aria-hidden="true" />
-                            Tạo sự kiện đầu tiên
+                            {tr('Tạo sự kiện đầu tiên')}
                           </Button>
                         </>
                       )}
@@ -1051,7 +1079,7 @@ export function CalendarPage() {
                               </div>
                             </div>
                             <div className="ml-auto shrink-0 text-right">
-                              <p className="text-[11px] text-text-tertiary">Dự kiến</p>
+                              <p className="text-[11px] text-text-tertiary">{tr('Dự kiến')}</p>
                               <p className="mt-0.5 font-display text-[13px] font-bold text-navy-950 tabular-nums">
                                 {formatVnd(
                                   event.costLines.reduce(
@@ -1075,16 +1103,21 @@ export function CalendarPage() {
               {view !== 'agenda' && filtersActive && filteredEvents.length === 0 ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
                   <p className="text-[12px] leading-5 text-text-secondary">
-                    Không có sự kiện nào khớp bộ lọc hiện tại. Hãy đổi bộ lọc hoặc thêm sự kiện mới.
+                    {tr(
+                      'Không có sự kiện nào khớp bộ lọc hiện tại. Hãy đổi bộ lọc hoặc thêm sự kiện mới.',
+                    )}
                   </p>
                   <Button type="button" size="sm" variant="secondary" onClick={resetFilters}>
-                    Xoá bộ lọc
+                    {tr('Xoá bộ lọc')}
                   </Button>
                 </div>
               ) : view === 'month' && !filtersActive && monthEvents.length === 0 ? (
                 // DESIGN_SYSTEM §9.7 "no events in period" helper strip.
                 <p className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5 text-[12px] leading-5 text-text-secondary">
-                  Chưa có sự kiện trong tháng {monthParts.month}. Chạm vào một ngày để lên kế hoạch
+                  {tr(
+                    'Chưa có sự kiện trong tháng {0}. Chạm vào một ngày để lên kế hoạch',
+                    monthParts.month,
+                  )}
                 </p>
               ) : null}
             </section>
@@ -1099,7 +1132,7 @@ export function CalendarPage() {
                     id="calendar-upcoming-heading"
                     className="font-display text-[15px] font-bold text-navy-950"
                   >
-                    Sự kiện sắp tới
+                    {tr('Sự kiện sắp tới')}
                   </h2>
                   <span className="rounded-control bg-surface-track px-2 py-0.5 text-[11px] font-semibold tabular-nums text-text-secondary">
                     {upcomingEvents.length}
@@ -1110,7 +1143,7 @@ export function CalendarPage() {
                   <div className="mt-3 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-3 text-center">
                     <img
                       src="/milo/SLEEPING.webp"
-                      alt="Milo đang ngủ"
+                      alt={tr('Milo đang ngủ')}
                       width={56}
                       height={56}
                       draggable={false}
@@ -1118,12 +1151,12 @@ export function CalendarPage() {
                       className="mx-auto size-14 object-contain"
                     />
                     <p className="mt-1 text-[12px] leading-5 text-text-secondary">
-                      Chưa có sự kiện nào sắp tới.
+                      {tr('Chưa có sự kiện nào sắp tới.')}
                     </p>
                     {holidaySuggestions.length > 0 ? (
                       <div className="mt-2.5">
                         <p className="text-[11px] font-semibold text-navy-950">
-                          Gợi ý thêm nhanh dịp lễ:
+                          {tr('Gợi ý thêm nhanh dịp lễ:')}
                         </p>
                         <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
                           {holidaySuggestions.slice(0, 3).map((holiday) => (
@@ -1133,7 +1166,11 @@ export function CalendarPage() {
                               onClick={() => {
                                 openHolidayQuickAdd(holiday);
                               }}
-                              aria-label={`Thêm nhanh ${holiday.title} vào ngày ${formatDateVi(holiday.date)}`}
+                              aria-label={tr(
+                                'Thêm nhanh {0} vào ngày {1}',
+                                holiday.title,
+                                formatDateVi(holiday.date),
+                              )}
                               className="inline-flex h-11 items-center rounded-control border border-border bg-card px-3 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-navy-950 lg:h-10"
                             >
                               {holiday.title} · {formatDateVi(holiday.date)}
@@ -1165,7 +1202,7 @@ export function CalendarPage() {
                   id="calendar-legend-heading"
                   className="font-display text-[15px] font-bold text-navy-950"
                 >
-                  Màu theo danh mục
+                  {tr('Màu theo danh mục')}
                 </h2>
                 <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
                   {(Object.keys(EVENT_CATEGORY_LABELS) as EventCategory[]).map((category) => (
@@ -1185,8 +1222,9 @@ export function CalendarPage() {
                   ))}
                 </ul>
                 <p className="mt-3 border-t border-border pt-3 text-[12px] leading-4 text-text-secondary">
-                  Nhắc lịch dùng thông báo trong ứng dụng. Chi phí sự kiện chỉ là kế hoạch, không
-                  trừ vào số dư.
+                  {tr(
+                    'Nhắc lịch dùng thông báo trong ứng dụng. Chi phí sự kiện chỉ là kế hoạch, không trừ vào số dư.',
+                  )}
                 </p>
               </section>
             </aside>
@@ -1200,27 +1238,28 @@ export function CalendarPage() {
               id="calendar-holidays-heading"
               className="font-display text-[16px] font-bold leading-6 tracking-[-0.015em] text-navy-950"
             >
-              Milo gợi ý dịp lễ sắp tới
+              {tr('Milo gợi ý dịp lễ sắp tới')}
             </h2>
             <p className="mt-0.5 text-[12.5px] leading-5 text-text-secondary">
-              Milo tự thêm các dịp lễ (ngày Dương lịch và Âm lịch được tính chính xác) vào lịch của
-              bạn trước một năm. Bấm “Milo lập kế hoạch” để có ngân sách và checklist gợi ý.
+              {tr(
+                'Milo tự thêm các dịp lễ (ngày Dương lịch và Âm lịch được tính chính xác) vào lịch của bạn trước một năm. Bấm “Milo lập kế hoạch” để có ngân sách và checklist gợi ý.',
+              )}
             </p>
 
             {holidaysLoading ? (
               <p className="mt-3 text-[12.5px] text-text-secondary">
-                Milo đang tìm các dịp lễ sắp tới…
+                {tr('Milo đang tìm các dịp lễ sắp tới…')}
               </p>
             ) : holidaysError ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-inner border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
                 <p className="text-[12.5px] text-text-secondary">{holidaysError}</p>
                 <Button type="button" size="sm" variant="secondary" onClick={retryHolidays}>
-                  Thử lại
+                  {tr('Thử lại')}
                 </Button>
               </div>
             ) : upcomingHolidayCards.length === 0 ? (
               <p className="mt-3 text-[12.5px] leading-5 text-text-secondary">
-                Không có dịp lễ nào trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện mới.
+                {tr('Không có dịp lễ nào trong khoảng tới. Bạn vẫn có thể tự thêm sự kiện mới.')}
               </p>
             ) : (
               <ul className="mt-3 grid gap-x-8 lg:grid-cols-2">
@@ -1263,7 +1302,7 @@ export function CalendarPage() {
                             {holiday.isAdded || hiddenHolidayKeys.has(holiday.key) ? (
                               <span className="inline-flex items-center gap-1 font-semibold text-success-text">
                                 <CalendarCheck className="size-3.5" aria-hidden="true" />
-                                Đã có trong lịch
+                                {tr('Đã có trong lịch')}
                               </span>
                             ) : null}
                           </div>
@@ -1280,7 +1319,7 @@ export function CalendarPage() {
                             }}
                           >
                             <Plus className="size-3.5" aria-hidden="true" />
-                            Thêm nhanh
+                            {tr('Thêm nhanh')}
                           </Button>
                         )}
                         <Button
@@ -1295,7 +1334,7 @@ export function CalendarPage() {
                           }}
                         >
                           <Lightbulb className="size-3.5" aria-hidden="true" />
-                          Milo lập kế hoạch
+                          {tr('Milo lập kế hoạch')}
                         </Button>
                       </div>
                     </article>
@@ -1306,7 +1345,10 @@ export function CalendarPage() {
 
             {planState?.status === 'loading' ? (
               <div className="mt-3 border-t border-border pt-3">
-                <MiloLoader variant="chat" message="Milo đang tính ngân sách & checklist..." />
+                <MiloLoader
+                  variant="chat"
+                  message={tr('Milo đang tính ngân sách & checklist...')}
+                />
               </div>
             ) : null}
 
@@ -1324,14 +1366,14 @@ export function CalendarPage() {
                     void handlePlanHoliday(planState.holiday);
                   }}
                 >
-                  Thử lại
+                  {tr('Thử lại')}
                 </Button>
               </div>
             ) : null}
 
             {planState?.status === 'ready' ? (
               <section
-                aria-label={`Kế hoạch Milo cho ${planState.holiday.title}`}
+                aria-label={tr('Kế hoạch Milo cho {0}', planState.holiday.title)}
                 className="mt-3 rounded-inner border border-border bg-surface-subtle p-3.5"
               >
                 <div className="flex items-start gap-3">
@@ -1346,7 +1388,7 @@ export function CalendarPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-navy-950">
-                      Kế hoạch của Milo · {planState.holiday.title}
+                      {tr('Kế hoạch của Milo · {0}', planState.holiday.title)}
                     </p>
                     <p className="mt-1 text-[12.5px] leading-5 text-text-secondary">
                       {planState.plan.miloAdvice}
@@ -1356,26 +1398,28 @@ export function CalendarPage() {
 
                 <dl className="mt-3 divide-y divide-border border-y border-border text-[12.5px] leading-5">
                   <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-text-secondary">Ngân sách gợi ý</dt>
+                    <dt className="text-text-secondary">{tr('Ngân sách gợi ý')}</dt>
                     <dd className="font-semibold tabular-nums text-navy-950">
                       {formatVnd(moneyStringToNumber(planState.plan.suggestedBudget))}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-text-secondary">Tiết kiệm mỗi tuần</dt>
+                    <dt className="text-text-secondary">{tr('Tiết kiệm mỗi tuần')}</dt>
                     <dd className="font-semibold tabular-nums text-navy-950">
                       {formatVnd(moneyStringToNumber(planState.plan.weeklySavingTarget))}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-text-secondary">Ngày diễn ra</dt>
+                    <dt className="text-text-secondary">{tr('Ngày diễn ra')}</dt>
                     <dd className="font-semibold tabular-nums text-navy-950">
                       {formatDateVi(planState.plan.date)}
                     </dd>
                   </div>
                 </dl>
 
-                <p className="mt-3 text-[12.5px] font-semibold text-navy-950">Checklist gợi ý</p>
+                <p className="mt-3 text-[12.5px] font-semibold text-navy-950">
+                  {tr('Checklist gợi ý')}
+                </p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12.5px] leading-5 text-text-secondary">
                   {planState.plan.checklist.map((item, index) => (
                     <li key={`${planState.holiday.key}-plan-${index}`}>{item}</li>
@@ -1394,13 +1438,13 @@ export function CalendarPage() {
                       }
                     }}
                   >
-                    {plannedHolidayEvent ? 'Áp dụng vào sự kiện' : 'Áp dụng & Tạo sự kiện'}
+                    {plannedHolidayEvent ? tr('Áp dụng vào sự kiện') : tr('Áp dụng & Tạo sự kiện')}
                   </Button>
                   <Button type="button" size="sm" variant="secondary" onClick={cancelHolidayPlan}>
-                    Huỷ
+                    {tr('Huỷ')}
                   </Button>
                   <p className="text-[12px] leading-4 text-text-secondary">
-                    Bạn sẽ xem lại và có thể chỉnh sửa trước khi lưu vào lịch.
+                    {tr('Bạn sẽ xem lại và có thể chỉnh sửa trước khi lưu vào lịch.')}
                   </p>
                 </div>
               </section>
@@ -1430,7 +1474,7 @@ export function CalendarPage() {
             setDraftDialogOpen(false);
           }}
           onConfirmed={() => {
-            notify('Đã tạo sự kiện');
+            notify(tr('Đã tạo sự kiện'));
           }}
         />
       ) : null}

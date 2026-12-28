@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useId } from 'react';
 import { Pencil } from 'lucide-react';
 import { Link } from 'react-router';
@@ -62,7 +63,11 @@ export function SavingsGoalCard({
       <p className="mt-1 text-[12px] leading-4 text-text-secondary">
         {SAVINGS_GOAL_TYPE_LABELS[goal.type]}
         {goal.deadline
-          ? ` · Hạn ${formatDateDisplay(goal.deadline)} · ${formatDeadlineHint(goal.deadline, today)}`
+          ? tr(
+              ' · Hạn {0} · {1}',
+              formatDateDisplay(goal.deadline),
+              formatDeadlineHint(goal.deadline, today),
+            )
           : ''}
       </p>
 
@@ -78,7 +83,7 @@ export function SavingsGoalCard({
 
         <div
           role="progressbar"
-          aria-label={`Tiến độ quỹ ${goal.name}`}
+          aria-label={tr('Tiến độ quỹ {0}', goal.name)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={barPct}
@@ -91,8 +96,8 @@ export function SavingsGoalCard({
           <span className="font-semibold text-navy-950">{formatPercent(goal.progressPercent)}</span>
           <span className="text-text-secondary">
             {isPositiveMoney(goal.remainingAmount)
-              ? `Còn ${formatVndMoney(goal.remainingAmount)}`
-              : 'Đã đạt mục tiêu'}
+              ? tr('Còn {0}', formatVndMoney(goal.remainingAmount))
+              : tr('Đã đạt mục tiêu')}
           </span>
         </div>
       </div>
@@ -100,18 +105,22 @@ export function SavingsGoalCard({
       <div className="mt-2.5 space-y-1 border-t border-border pt-2.5 text-[12px] leading-4 text-text-secondary">
         <p>
           {!goal.deadline
-            ? 'Không có hạn, tích lũy theo tốc độ của bạn.'
+            ? tr('Không có hạn, tích lũy theo tốc độ của bạn.')
             : goal.monthlyNeeded === null
-              ? 'Hạn chót đã qua, điều chỉnh hạn để tiếp tục theo dõi.'
+              ? tr('Hạn chót đã qua, điều chỉnh hạn để tiếp tục theo dõi.')
               : goal.monthlyNeeded === '0.00'
-                ? 'Bạn đã tích lũy đủ cho quỹ này.'
-                : `Cần ${formatVndMoney(goal.monthlyNeeded)}/tháng để kịp hạn.`}
+                ? tr('Bạn đã tích lũy đủ cho quỹ này.')
+                : tr('Cần {0}/tháng để kịp hạn.', formatVndMoney(goal.monthlyNeeded))}
         </p>
-        <p className="truncate">Tài khoản: {goal.account.name}</p>
+        <p className="truncate">{tr('Tài khoản: {0}', goal.account.name)}</p>
         <p>
           {goal.linkedAnnualGoal
-            ? `Thuộc mục tiêu: ${goal.linkedAnnualGoal.title} · ${goal.linkedAnnualGoal.planYear}`
-            : 'Chưa liên kết mục tiêu năm'}
+            ? tr(
+                'Thuộc mục tiêu: {0} · {1}',
+                goal.linkedAnnualGoal.title,
+                goal.linkedAnnualGoal.planYear,
+              )
+            : tr('Chưa liên kết mục tiêu năm')}
         </p>
       </div>
 
@@ -124,9 +133,9 @@ export function SavingsGoalCard({
           className="px-2"
           onClick={onContribute}
           disabled={!active}
-          title={active ? 'Nạp tiền vào quỹ' : 'Quỹ không ở trạng thái đang tích luỹ'}
+          title={active ? tr('Nạp tiền vào quỹ') : tr('Quỹ không ở trạng thái đang tích luỹ')}
         >
-          Nạp tiền
+          {tr('Nạp tiền')}
         </Button>
         <Button
           type="button"
@@ -135,22 +144,22 @@ export function SavingsGoalCard({
           className="px-2"
           onClick={onWithdraw}
           disabled={!isPositiveMoney(goal.currentBalance)}
-          title="Rút tiền từ quỹ"
+          title={tr('Rút tiền từ quỹ')}
         >
-          Rút tiền
+          {tr('Rút tiền')}
         </Button>
 
         <Link
           to={`/savings/${goal.id}`}
           className="inline-flex h-11 items-center rounded-control px-1 text-[12.5px] font-semibold text-info-text transition-colors hover:bg-surface-hover lg:h-10"
         >
-          Xem chi tiết
+          {tr('Xem chi tiết')}
         </Link>
 
         <button
           type="button"
           onClick={onEdit}
-          aria-label={`Sửa quỹ ${goal.name}`}
+          aria-label={tr('Sửa quỹ {0}', goal.name)}
           className="-mr-2 ml-auto flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors lg:size-10 hover:bg-surface-hover hover:text-navy-950"
         >
           <Pencil className="size-4" aria-hidden="true" />

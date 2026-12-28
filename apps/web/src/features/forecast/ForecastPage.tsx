@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Flag, LoaderCircle, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -58,14 +59,14 @@ const LazyForecastChart = createLazyComponent<ForecastChartViewProps>(
 const DEFAULT_INPUT: ForecastSimulateInput = forecastSimulateSchema.parse({});
 
 const WARNING_COPY: Record<ForecastWarningDto['code'], string> = {
-  NEGATIVE_CASH_FLOW: 'chi tiêu dự kiến vượt thu nhập.',
-  NEGATIVE_BALANCE: 'số dư khả dụng dự kiến bị âm.',
-  BUFFER_BREACH: 'số dư dự kiến thấp hơn mức an toàn.',
+  NEGATIVE_CASH_FLOW: tr('chi tiêu dự kiến vượt thu nhập.'),
+  NEGATIVE_BALANCE: tr('số dư khả dụng dự kiến bị âm.'),
+  BUFFER_BREACH: tr('số dư dự kiến thấp hơn mức an toàn.'),
 };
 
 const BASELINE_OPTIONS: ReadonlyArray<{ value: ForecastBaselineMode; label: string }> = [
-  { value: 'TRAILING_3_MONTHS', label: '3 tháng gần nhất' },
-  { value: 'CUSTOM', label: 'Tùy chỉnh' },
+  { value: 'TRAILING_3_MONTHS', label: tr('3 tháng gần nhất') },
+  { value: 'CUSTOM', label: tr('Tùy chỉnh') },
 ];
 
 // Row keys only need to be unique within this page.
@@ -110,7 +111,7 @@ export function ForecastPage() {
   const { mutate, isPending, error } = useMutation({ mutationFn: simulateForecast });
 
   useEffect(() => {
-    document.title = 'Dự báo tài chính · FinMate';
+    document.title = tr('Dự báo tài chính · FinMate');
   }, []);
 
   useEffect(() => {
@@ -218,7 +219,7 @@ export function ForecastPage() {
   const hasFieldErrors = Object.keys(fieldErrors).length > 0;
   const requestError =
     error && serverIssues.length === 0
-      ? getApiErrorMessage(error, 'Không thể chạy dự báo. Vui lòng thử lại.')
+      ? getApiErrorMessage(error, tr('Không thể chạy dự báo. Vui lòng thử lại.'))
       : null;
   const stale =
     result !== null &&
@@ -256,48 +257,61 @@ export function ForecastPage() {
             id="forecast-page-heading"
             className="font-display text-[26px] font-bold leading-9 tracking-[-0.02em] text-navy-950 sm:text-[28px]"
           >
-            Dự báo tài chính
+            {tr('Dự báo tài chính')}
           </h1>
           <p className="mt-1 text-sm leading-5 text-text-secondary">
-            {formatMonthLabel(firstMonth)} – {formatMonthLabel(lastMonth)}. Chỉ là ước tính, dự báo
-            không bao giờ thay đổi giao dịch, ngân sách hay mục tiêu của bạn.
+            {tr(
+              '{0} – {1}. Chỉ là ước tính, dự báo không bao giờ thay đổi giao dịch, ngân sách hay mục tiêu của bạn.',
+              formatMonthLabel(firstMonth),
+              formatMonthLabel(lastMonth),
+            )}
           </p>
         </section>
 
         <PageGuide
           id="forecast"
-          summary="Lập kế hoạch cho các tháng tới: dự báo lấy thu nhập trừ chi tiêu dự kiến của từng tháng để cho bạn biết số dư còn lại và số tiền có thể để dành."
+          summary={tr(
+            'Lập kế hoạch cho các tháng tới: dự báo lấy thu nhập trừ chi tiêu dự kiến của từng tháng để cho bạn biết số dư còn lại và số tiền có thể để dành.',
+          )}
           steps={[
-            'Dự báo bắt đầu từ tháng sau. Mức cơ sở mặc định là trung bình thu nhập và chi tiêu ròng của 3 tháng gần nhất đã kết thúc; chọn “Tùy chỉnh” để tự nhập.',
+            tr(
+              'Dự báo bắt đầu từ tháng sau. Mức cơ sở mặc định là trung bình thu nhập và chi tiêu ròng của 3 tháng gần nhất đã kết thúc; chọn “Tùy chỉnh” để tự nhập.',
+            ),
             <>
-              Khoản chi dự kiến được cộng vào đúng tháng: món cần mua có ngày dự kiến ở{' '}
+              {tr('Khoản chi dự kiến được cộng vào đúng tháng: món cần mua có ngày dự kiến ở ')}
               <Link to="/shopping" className="font-semibold underline">
-                Mua sắm
-              </Link>{' '}
-              và chi phí dự kiến của sự kiện ở{' '}
+                {tr('Mua sắm')}
+              </Link>
+              {tr(' và chi phí dự kiến của sự kiện ở ')}
               <Link to="/calendar" className="font-semibold underline">
-                Lịch &amp; Sự kiện
+                {tr('Lịch & Sự kiện')}
               </Link>
-              . Khoản khác thì thêm ở “Điều chỉnh”.
+              {tr('. Khoản khác thì thêm ở “Điều chỉnh”.')}
             </>,
-            'Mỗi tháng: số dư cuối kỳ = số dư đầu kỳ + thu nhập − chi tiêu. Tháng đầu tiên bắt đầu từ số dư hiện tại của các tài khoản, không tính tài khoản tiết kiệm.',
+            tr(
+              'Mỗi tháng: số dư cuối kỳ = số dư đầu kỳ + thu nhập − chi tiêu. Tháng đầu tiên bắt đầu từ số dư hiện tại của các tài khoản, không tính tài khoản tiết kiệm.',
+            ),
             <>
-              Phần “Năm …” so sánh số tiền dự kiến để dành được với mục tiêu tiết kiệm năm, lấy từ{' '}
+              {tr(
+                'Phần “Năm …” so sánh số tiền dự kiến để dành được với mục tiêu tiết kiệm năm, lấy từ ',
+              )}
               <Link to="/goals" className="font-semibold underline">
-                Mục tiêu năm
+                {tr('Mục tiêu năm')}
               </Link>
-              . Nếu còn thiếu, thử giảm chi hoặc thêm điều chỉnh rồi chạy lại.
+              {tr('. Nếu còn thiếu, thử giảm chi hoặc thêm điều chỉnh rồi chạy lại.')}
             </>,
-            'Đổi khoảng dự báo, mức cơ sở hoặc ô “Bao gồm…” sẽ chạy lại ngay; các thay đổi khác cần bấm “Chạy dự báo”.',
+            tr(
+              'Đổi khoảng dự báo, mức cơ sở hoặc ô “Bao gồm…” sẽ chạy lại ngay; các thay đổi khác cần bấm “Chạy dự báo”.',
+            ),
           ]}
         />
 
         {/* xl, not lg: at 1024px beside the sidebar the month table has no room for the form. */}
         <div className="grid items-start gap-5 xl:grid-cols-12">
-          <section aria-label="Kết quả dự báo" className="min-w-0 space-y-4 xl:col-span-8">
+          <section aria-label={tr('Kết quả dự báo')} className="min-w-0 space-y-4 xl:col-span-8">
             {hasFieldErrors ? (
-              <AlertBanner tone="danger" title="Dữ liệu chưa hợp lệ">
-                Sửa dữ liệu để cập nhật kết quả dự báo.
+              <AlertBanner tone="danger" title={tr('Dữ liệu chưa hợp lệ')}>
+                {tr('Sửa dữ liệu để cập nhật kết quả dự báo.')}
               </AlertBanner>
             ) : null}
             {requestError && data ? <AlertBanner tone="danger">{requestError}</AlertBanner> : null}
@@ -307,7 +321,7 @@ export function ForecastPage() {
                 loading={isPending || (!requestError && !hasFieldErrors)}
                 error={requestError}
                 onRetry={() => run(form)}
-                label="Đang chạy dự báo…"
+                label={tr('Đang chạy dự báo…')}
               />
             ) : (
               <ForecastResults
@@ -331,13 +345,16 @@ export function ForecastPage() {
               id="forecast-assumptions-heading"
               className="font-display text-[17px] font-bold leading-6 text-navy-950"
             >
-              Giả định
+              {tr('Giả định')}
             </h2>
 
             <FormField
               id="forecast-horizon"
-              label="Khoảng dự báo"
-              hint={`Bắt đầu từ ${formatMonthLabel(firstMonth)}. Đổi lựa chọn là dự báo chạy lại ngay.`}
+              label={tr('Khoảng dự báo')}
+              hint={tr(
+                'Bắt đầu từ {0}. Đổi lựa chọn là dự báo chạy lại ngay.',
+                formatMonthLabel(firstMonth),
+              )}
             >
               {(field) => (
                 <Select
@@ -347,7 +364,7 @@ export function ForecastPage() {
                 >
                   {HORIZON_OPTIONS.map((value) => (
                     <option key={value} value={value}>
-                      {value} tháng
+                      {tr('{0} tháng', value)}
                     </option>
                   ))}
                 </Select>
@@ -356,14 +373,14 @@ export function ForecastPage() {
 
             <div>
               <div className="flex items-center gap-1">
-                <p className="text-sm font-medium text-text-primary">Mức cơ sở</p>
-                <InfoTooltip label="Giải thích: Mức cơ sở">
-                  Thu nhập và chi tiêu dự kiến cho mỗi tháng. “3 tháng gần nhất” lấy trung bình của
-                  3 tháng đã kết thúc gần nhất (chi tiêu đã trừ tiền được hoàn lại); “Tùy chỉnh” để
-                  bạn tự nhập.
+                <p className="text-sm font-medium text-text-primary">{tr('Mức cơ sở')}</p>
+                <InfoTooltip label={tr('Giải thích: Mức cơ sở')}>
+                  {tr(
+                    'Thu nhập và chi tiêu dự kiến cho mỗi tháng. “3 tháng gần nhất” lấy trung bình của 3 tháng đã kết thúc gần nhất (chi tiêu đã trừ tiền được hoàn lại); “Tùy chỉnh” để bạn tự nhập.',
+                  )}
                 </InfoTooltip>
               </div>
-              <div role="group" aria-label="Mức cơ sở" className="mt-1.5 flex gap-2">
+              <div role="group" aria-label={tr('Mức cơ sở')} className="mt-1.5 flex gap-2">
                 {BASELINE_OPTIONS.map((option) => (
                   <button
                     key={option.value}
@@ -384,13 +401,13 @@ export function ForecastPage() {
               {form.baselineMode === 'TRAILING_3_MONTHS' ? (
                 <div className="mt-2 rounded-inner bg-surface-subtle p-3 text-[12.5px] leading-5">
                   <p className="flex justify-between gap-2">
-                    <span className="text-text-secondary">Thu nhập hằng tháng</span>
+                    <span className="text-text-secondary">{tr('Thu nhập hằng tháng')}</span>
                     <span className="font-semibold tabular-nums">
                       {formatVndMoney(trailing?.monthlyIncome)}
                     </span>
                   </p>
                   <p className="flex justify-between gap-2">
-                    <span className="text-text-secondary">Chi tiêu hằng tháng</span>
+                    <span className="text-text-secondary">{tr('Chi tiêu hằng tháng')}</span>
                     <span className="font-semibold tabular-nums">
                       {formatVndMoney(trailing?.monthlyExpenses)}
                     </span>
@@ -398,8 +415,13 @@ export function ForecastPage() {
                   {trailing ? (
                     <p className="mt-1 text-[11.5px] text-text-secondary">
                       {trailing.trailingMonths.length > 0
-                        ? `Trung bình ${trailing.trailingMonths.map(formatMonthLabel).join(', ')}`
-                        : 'Chưa có tháng nào hoàn chỉnh, mức cơ sở là 0. Chọn “Tùy chỉnh” để tự nhập.'}
+                        ? tr(
+                            'Trung bình {0}',
+                            trailing.trailingMonths.map(formatMonthLabel).join(', '),
+                          )
+                        : tr(
+                            'Chưa có tháng nào hoàn chỉnh, mức cơ sở là 0. Chọn “Tùy chỉnh” để tự nhập.',
+                          )}
                     </p>
                   ) : null}
                 </div>
@@ -407,9 +429,11 @@ export function ForecastPage() {
                 <div className="mt-2 space-y-3">
                   <FormField
                     id="forecast-custom-income"
-                    label="Thu nhập hằng tháng"
+                    label={tr('Thu nhập hằng tháng')}
                     required
-                    hint="Số tiền bạn dự kiến nhận mỗi tháng (lương, thưởng…); nhập 0 nếu không có."
+                    hint={tr(
+                      'Số tiền bạn dự kiến nhận mỗi tháng (lương, thưởng…); nhập 0 nếu không có.',
+                    )}
                     error={fieldErrors.customMonthlyIncome}
                   >
                     {(field) => (
@@ -423,9 +447,11 @@ export function ForecastPage() {
                   </FormField>
                   <FormField
                     id="forecast-custom-expenses"
-                    label="Chi tiêu hằng tháng"
+                    label={tr('Chi tiêu hằng tháng')}
                     required
-                    hint="Chi tiêu thường ngày mỗi tháng, chưa gồm mua sắm, sự kiện và điều chỉnh bên dưới."
+                    hint={tr(
+                      'Chi tiêu thường ngày mỗi tháng, chưa gồm mua sắm, sự kiện và điều chỉnh bên dưới.',
+                    )}
                     error={fieldErrors.customMonthlyExpenses}
                   >
                     {(field) => (
@@ -438,7 +464,7 @@ export function ForecastPage() {
                     )}
                   </FormField>
                   {baselinePreview ? (
-                    <AlertBanner tone="info" title="Xem trước">
+                    <AlertBanner tone="info" title={tr('Xem trước')}>
                       {baselinePreview}
                     </AlertBanner>
                   ) : null}
@@ -449,12 +475,17 @@ export function ForecastPage() {
             <div className="space-y-1">
               <FormField
                 id="forecast-opening"
-                label="Số dư khả dụng đầu kỳ"
-                info="Tiền bạn có thể chi ngay: tiền mặt, ngân hàng, ví điện tử (không tính tài khoản tiết kiệm). Dự báo bắt đầu từ số này rồi cộng dòng tiền của từng tháng."
+                label={tr('Số dư khả dụng đầu kỳ')}
+                info={tr(
+                  'Tiền bạn có thể chi ngay: tiền mặt, ngân hàng, ví điện tử (không tính tài khoản tiết kiệm). Dự báo bắt đầu từ số này rồi cộng dòng tiền của từng tháng.',
+                )}
                 hint={
                   form.openingDigits
-                    ? 'Đang dùng số bạn nhập thay cho số dư hiện tại.'
-                    : `Để trống để dùng số dư hiện tại của các tài khoản${currentBalance ? ` (${formatVndMoney(currentBalance)})` : ''}.`
+                    ? tr('Đang dùng số bạn nhập thay cho số dư hiện tại.')
+                    : tr(
+                        'Để trống để dùng số dư hiện tại của các tài khoản{0}.',
+                        currentBalance ? ` (${formatVndMoney(currentBalance)})` : '',
+                      )
                 }
                 error={fieldErrors.openingLiquidBalance}
               >
@@ -462,7 +493,7 @@ export function ForecastPage() {
                   <MoneyInput
                     {...field}
                     value={form.openingDigits}
-                    placeholder="Số dư hiện tại"
+                    placeholder={tr('Số dư hiện tại')}
                     onValueChange={(openingDigits) => update({ openingDigits })}
                   />
                 )}
@@ -475,15 +506,17 @@ export function ForecastPage() {
                   className="px-0 text-[12px]"
                   onClick={() => update({ openingDigits: '' })}
                 >
-                  Dùng số dư hiện tại
+                  {tr('Dùng số dư hiện tại')}
                 </Button>
               ) : null}
             </div>
 
             <FormField
               id="forecast-buffer"
-              label="Mức an toàn (tùy chọn)"
-              hint="Số dư tối thiểu bạn muốn luôn giữ, ví dụ 5.000.000đ. Tháng nào dự kiến thấp hơn sẽ có cảnh báo."
+              label={tr('Mức an toàn (tùy chọn)')}
+              hint={tr(
+                'Số dư tối thiểu bạn muốn luôn giữ, ví dụ 5.000.000đ. Tháng nào dự kiến thấp hơn sẽ có cảnh báo.',
+              )}
               error={fieldErrors.safetyBuffer}
             >
               {(field) => (
@@ -508,13 +541,13 @@ export function ForecastPage() {
                       updateAndRun({ includePlannedShopping: event.target.checked })
                     }
                   />
-                  Bao gồm mua sắm dự kiến
+                  {tr('Bao gồm mua sắm dự kiến')}
                 </label>
                 <p
                   id="forecast-shopping-hint"
                   className="ml-6 text-xs leading-[18px] text-text-secondary"
                 >
-                  Cộng giá dự kiến của món đang chờ mua vào tháng có ngày dự kiến mua.
+                  {tr('Cộng giá dự kiến của món đang chờ mua vào tháng có ngày dự kiến mua.')}
                 </p>
               </div>
               <div>
@@ -528,41 +561,44 @@ export function ForecastPage() {
                       updateAndRun({ includePlannedEvents: event.target.checked })
                     }
                   />
-                  Bao gồm sự kiện dự kiến
+                  {tr('Bao gồm sự kiện dự kiến')}
                 </label>
                 <p
                   id="forecast-events-hint"
                   className="ml-6 text-xs leading-[18px] text-text-secondary"
                 >
-                  Cộng chi phí dự kiến chưa thanh toán của sự kiện vào tháng diễn ra.
+                  {tr('Cộng chi phí dự kiến chưa thanh toán của sự kiện vào tháng diễn ra.')}
                 </p>
               </div>
               {data && (parseMoneyToCents(data.unscheduledShoppingTotal) ?? 0n) > 0n ? (
                 <p className="text-[12px] leading-[18px] text-text-secondary">
-                  Mua sắm chưa có ngày (không được dự báo):{' '}
-                  {formatVndMoney(data.unscheduledShoppingTotal)}.{' '}
+                  {tr(
+                    'Mua sắm chưa có ngày (không được dự báo): {0}. ',
+                    formatVndMoney(data.unscheduledShoppingTotal),
+                  )}
                   <Link to="/shopping" className="font-semibold text-primary underline">
-                    Đặt ngày dự kiến mua
-                  </Link>{' '}
-                  để tính vào dự báo.
+                    {tr('Đặt ngày dự kiến mua')}
+                  </Link>
+                  {tr(' để tính vào dự báo.')}
                 </p>
               ) : null}
             </div>
 
             <fieldset className="space-y-3" aria-describedby="forecast-adjustments-hint">
               <legend className="text-sm font-medium text-text-primary">
-                Điều chỉnh ({form.adjustments.length}/{MAX_ADJUSTMENTS})
+                {tr('Điều chỉnh ({0}/{1})', form.adjustments.length, MAX_ADJUSTMENTS)}
               </legend>
               <p
                 id="forecast-adjustments-hint"
                 className="-mt-1.5 text-xs leading-[18px] text-text-secondary"
               >
-                Khoản thu hoặc chi giả định để thử, ví dụ mua laptop hay tăng lương. Tiền để dành
-                thêm cũng chọn loại “Chi tiêu” vì nó rời khỏi số dư khả dụng.
+                {tr(
+                  'Khoản thu hoặc chi giả định để thử, ví dụ mua laptop hay tăng lương. Tiền để dành thêm cũng chọn loại “Chi tiêu” vì nó rời khỏi số dư khả dụng.',
+                )}
               </p>
               {prunedCount > 0 ? (
                 <p className="text-[12px] text-warning-text">
-                  Đã bỏ {prunedCount} điều chỉnh nằm ngoài khoảng dự báo mới.
+                  {tr('Đã bỏ {0} điều chỉnh nằm ngoài khoảng dự báo mới.', prunedCount)}
                 </p>
               ) : null}
               {form.adjustments.map((row, index) => {
@@ -573,7 +609,7 @@ export function ForecastPage() {
                   <div
                     key={row.key}
                     className="space-y-2 rounded-inner border border-border p-3"
-                    aria-label={`Điều chỉnh ${n}`}
+                    aria-label={tr('Điều chỉnh {0}', n)}
                     role="group"
                   >
                     <div className="flex items-end gap-2">
@@ -582,13 +618,14 @@ export function ForecastPage() {
                           htmlFor={`forecast-adj-label-${row.key}`}
                           className="text-xs text-text-secondary"
                         >
-                          Tên điều chỉnh<span className="sr-only"> {n}</span>
+                          {tr('Tên điều chỉnh')}
+                          <span className="sr-only"> {n}</span>
                         </Label>
                         <Input
                           id={`forecast-adj-label-${row.key}`}
                           value={row.label}
                           maxLength={80}
-                          placeholder="Ví dụ: Mua laptop"
+                          placeholder={tr('Ví dụ: Mua laptop')}
                           onChange={(event) => updateRow(row.key, { label: event.target.value })}
                           {...errorProps(path('label'))}
                         />
@@ -597,7 +634,7 @@ export function ForecastPage() {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={`Xoá điều chỉnh ${n}`}
+                        aria-label={tr('Xoá điều chỉnh {0}', n)}
                         onClick={() =>
                           update({
                             adjustments: form.adjustments.filter((item) => item.key !== row.key),
@@ -613,7 +650,8 @@ export function ForecastPage() {
                           htmlFor={`forecast-adj-direction-${row.key}`}
                           className="text-xs text-text-secondary"
                         >
-                          Loại<span className="sr-only"> điều chỉnh {n}</span>
+                          {tr('Loại')}
+                          <span className="sr-only">{tr(' điều chỉnh {0}', n)}</span>
                         </Label>
                         <Select
                           id={`forecast-adj-direction-${row.key}`}
@@ -624,8 +662,8 @@ export function ForecastPage() {
                             })
                           }
                         >
-                          <option value="EXPENSE">Chi tiêu</option>
-                          <option value="INCOME">Thu nhập</option>
+                          <option value="EXPENSE">{tr('Chi tiêu')}</option>
+                          <option value="INCOME">{tr('Thu nhập')}</option>
                         </Select>
                       </div>
                       <div className="space-y-1">
@@ -633,7 +671,8 @@ export function ForecastPage() {
                           htmlFor={`forecast-adj-amount-${row.key}`}
                           className="text-xs text-text-secondary"
                         >
-                          Số tiền<span className="sr-only"> điều chỉnh {n}</span>
+                          {tr('Số tiền')}
+                          <span className="sr-only">{tr(' điều chỉnh {0}', n)}</span>
                         </Label>
                         <MoneyInput
                           id={`forecast-adj-amount-${row.key}`}
@@ -648,7 +687,8 @@ export function ForecastPage() {
                           htmlFor={`forecast-adj-start-${row.key}`}
                           className="text-xs text-text-secondary"
                         >
-                          Tháng bắt đầu<span className="sr-only"> {n}</span>
+                          {tr('Tháng bắt đầu')}
+                          <span className="sr-only"> {n}</span>
                         </Label>
                         <Select
                           id={`forecast-adj-start-${row.key}`}
@@ -670,7 +710,8 @@ export function ForecastPage() {
                           htmlFor={`forecast-adj-end-${row.key}`}
                           className="text-xs text-text-secondary"
                         >
-                          Tháng kết thúc<span className="sr-only"> {n}</span>
+                          {tr('Tháng kết thúc')}
+                          <span className="sr-only"> {n}</span>
                         </Label>
                         <Select
                           id={`forecast-adj-end-${row.key}`}
@@ -678,10 +719,10 @@ export function ForecastPage() {
                           onChange={(event) => updateRow(row.key, { endMonth: event.target.value })}
                           {...errorProps(path('endMonth'))}
                         >
-                          <option value="">Một lần</option>
+                          <option value="">{tr('Một lần')}</option>
                           {months.map((month) => (
                             <option key={month} value={month}>
-                              Đến {formatMonthLabel(month)}
+                              {tr('Đến {0}', formatMonthLabel(month))}
                             </option>
                           ))}
                         </Select>
@@ -704,7 +745,7 @@ export function ForecastPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={() => addAdjustment()}>
                     <Plus className="size-4" aria-hidden="true" />
-                    Thêm điều chỉnh
+                    {tr('Thêm điều chỉnh')}
                   </Button>
                   {ADJUSTMENT_PRESETS.map((preset) => (
                     <button
@@ -723,19 +764,22 @@ export function ForecastPage() {
             <div className="flex gap-2 border-t border-border pt-4">
               <Button type="button" variant="ghost" onClick={reset} disabled={isPending}>
                 <RotateCcw className="size-4" aria-hidden="true" />
-                Đặt lại
+                {tr('Đặt lại')}
               </Button>
               <Button type="submit" className="flex-1" disabled={isPending}>
                 {isPending ? (
                   <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                 ) : null}
-                {isPending ? 'Đang chạy…' : 'Chạy dự báo'}
+                {isPending ? tr('Đang chạy…') : tr('Chạy dự báo')}
               </Button>
             </div>
           </form>
         </div>
 
-        <MiloInsightCard month={todayDateKey().slice(0, 7)} label="Milo phân tích tháng này" />
+        <MiloInsightCard
+          month={todayDateKey().slice(0, 7)}
+          label={tr('Milo phân tích tháng này')}
+        />
       </div>
       <Toast message={toast?.message ?? null} />
     </AppShell>
@@ -765,14 +809,14 @@ function ForecastResults({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-control bg-info-bg px-2.5 py-1 text-[12px] font-semibold text-info-text">
-          Ước tính, không phải số liệu thực tế
+          {tr('Ước tính, không phải số liệu thực tế')}
         </span>
         {stale ? (
           <span
             role="status"
             className="rounded-control bg-warning-bg px-2.5 py-1 text-[12px] font-semibold text-warning-text"
           >
-            Kết quả cũ, chạy lại để cập nhật
+            {tr('Kết quả cũ, chạy lại để cập nhật')}
           </span>
         ) : null}
         {/* Below `xl` the form sits under every result, so it needs a way down to it. */}
@@ -780,43 +824,47 @@ function ForecastResults({
           href="#forecast-assumptions"
           className="ml-auto inline-flex min-h-11 items-center text-[12.5px] font-semibold text-primary hover:underline xl:hidden"
         >
-          Sửa giả định
+          {tr('Sửa giả định')}
         </a>
       </div>
 
       <div className={cn('space-y-4 transition-opacity', stale && 'opacity-60')}>
         <SummaryPanel
           narrow
-          label="Tổng quan dự báo"
+          label={tr('Tổng quan dự báo')}
           lead={{
-            label: 'Số dư khả dụng cuối kỳ',
+            label: tr('Số dư khả dụng cuối kỳ'),
             value: formatVndMoney(totals.endingLiquidBalance),
             tone: isNegative(totals.endingLiquidBalance) ? 'text-danger-text' : undefined,
-            info: 'Số dư dự kiến vào cuối tháng cuối cùng: số dư đầu kỳ cộng dòng tiền ròng của cả khoảng dự báo.',
+            info: tr(
+              'Số dư dự kiến vào cuối tháng cuối cùng: số dư đầu kỳ cộng dòng tiền ròng của cả khoảng dự báo.',
+            ),
           }}
           figures={[
             {
-              label: 'Dòng tiền ròng',
+              label: tr('Dòng tiền ròng'),
               value: formatVndMoney(totals.netCashFlow),
               tone: signedMoneyTone(totals.netCashFlow),
               hint: `Thu ${formatVndMoney(totals.income)} · Chi ${formatVndMoney(totals.expenses)}`,
-              info: 'Tổng thu nhập − tổng chi tiêu dự kiến của cả khoảng dự báo. Số dương là phần dự kiến để dành được.',
+              info: tr(
+                'Tổng thu nhập − tổng chi tiêu dự kiến của cả khoảng dự báo. Số dương là phần dự kiến để dành được.',
+              ),
             },
             {
-              label: 'Số dư thấp nhất',
+              label: tr('Số dư thấp nhất'),
               value: formatVndMoney(totals.minimumLiquidBalance),
               tone: isNegative(totals.minimumLiquidBalance) ? 'text-danger-text' : undefined,
               hint: lowestMonth ? formatMonthLabel(lowestMonth.month) : undefined,
-              info: 'Số dư cuối tháng thấp nhất trong khoảng dự báo: tháng bạn cần để ý nhất.',
+              info: tr('Số dư cuối tháng thấp nhất trong khoảng dự báo: tháng bạn cần để ý nhất.'),
             },
             {
-              label: 'Số tháng dòng tiền âm',
+              label: tr('Số tháng dòng tiền âm'),
               value: String(totals.negativeCashFlowMonths.length),
-              info: 'Số tháng dự kiến chi nhiều hơn thu.',
+              info: tr('Số tháng dự kiến chi nhiều hơn thu.'),
               hint:
                 totals.negativeCashFlowMonths.length > 0
                   ? totals.negativeCashFlowMonths.map(formatMonthLabel).join(', ')
-                  : 'Không có tháng nào.',
+                  : tr('Không có tháng nào.'),
             },
           ]}
         />
@@ -836,7 +884,7 @@ function ForecastResults({
                 className="min-h-11 font-semibold underline lg:min-h-10"
                 onClick={onShowAllWarnings}
               >
-                Xem thêm {data.warnings.length - 3} cảnh báo
+                {tr('Xem thêm {0} cảnh báo', data.warnings.length - 3)}
               </button>
             ) : null}
           </AlertBanner>
@@ -849,36 +897,40 @@ function ForecastResults({
               const pct = Math.min(100, Math.max(0, Number(year.attainmentPercent ?? 0)));
               const shortfall = isNegative(year.variance);
               return (
-                <article key={year.year} aria-label={`Đánh giá năm ${year.year}`} className="py-4">
+                <article
+                  key={year.year}
+                  aria-label={tr('Đánh giá năm {0}', year.year)}
+                  className="py-4"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1">
                       <h2 className="font-display text-[15px] font-bold text-navy-950">
-                        Năm {year.year}
+                        {tr('Năm {0}', year.year)}
                       </h2>
-                      <InfoTooltip label={`Giải thích: Đánh giá năm ${year.year}`}>
-                        Tiết kiệm dự kiến = dòng tiền ròng dự báo của các tháng thuộc năm này, cộng
-                        phần đã để dành từ đầu năm nếu là năm nay. Mục tiêu năm là tổng các mục tiêu
-                        năm theo số tiền. “Một phần”: khoảng dự báo chưa phủ hết năm đó.
+                      <InfoTooltip label={tr('Giải thích: Đánh giá năm {0}', year.year)}>
+                        {tr(
+                          'Tiết kiệm dự kiến = dòng tiền ròng dự báo của các tháng thuộc năm này, cộng phần đã để dành từ đầu năm nếu là năm nay. Mục tiêu năm là tổng các mục tiêu năm theo số tiền. “Một phần”: khoảng dự báo chưa phủ hết năm đó.',
+                        )}
                       </InfoTooltip>
                     </div>
                     <span className="rounded-control bg-surface-subtle px-2 py-0.5 text-[11.5px] font-semibold text-text-secondary">
-                      {year.complete ? 'Hoàn chỉnh' : 'Một phần'}
+                      {year.complete ? tr('Hoàn chỉnh') : tr('Một phần')}
                     </span>
                   </div>
                   <p className="mt-1 text-[12.5px] text-text-secondary">
-                    Tiết kiệm dự kiến{' '}
+                    {tr('Tiết kiệm dự kiến ')}
                     <span className="font-semibold text-navy-950 tabular-nums">
                       {formatVndMoney(year.projectedAnnualSavings)}
                     </span>
                     {noTarget
-                      ? ' · Chưa có mục tiêu năm'
-                      : ` / mục tiêu năm ${formatVndMoney(year.annualSavingsTarget)}`}
+                      ? tr(' · Chưa có mục tiêu năm')
+                      : tr(' / mục tiêu năm {0}', formatVndMoney(year.annualSavingsTarget))}
                   </p>
                   {noTarget ? null : (
                     <>
                       <div
                         role="progressbar"
-                        aria-label={`Mức đạt mục tiêu năm ${year.year}`}
+                        aria-label={tr('Mức đạt mục tiêu năm {0}', year.year)}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={pct}
@@ -896,10 +948,10 @@ function ForecastResults({
                         )}
                       >
                         {shortfall
-                          ? `Còn thiếu ${formatVndMoney(year.variance.replace('-', ''))}`
+                          ? tr('Còn thiếu {0}', formatVndMoney(year.variance.replace('-', '')))
                           : /[1-9]/.test(year.variance)
-                            ? `Vượt mục tiêu ${formatVndMoney(year.variance)}`
-                            : 'Đạt đúng mục tiêu'}
+                            ? tr('Vượt mục tiêu {0}', formatVndMoney(year.variance))
+                            : tr('Đạt đúng mục tiêu')}
                       </p>
                     </>
                   )}
@@ -910,14 +962,16 @@ function ForecastResults({
         ) : null}
 
         <ReportCard
-          title="Biểu đồ số dư khả dụng"
+          title={tr('Biểu đồ số dư khả dụng')}
           titleId="forecast-chart-heading"
-          info="Trục ngang là các tháng dự báo, trục dọc là số dư khả dụng cuối mỗi tháng (tr = triệu đồng). Đường ngang liền là mức 0đ; nếu bạn đặt mức an toàn, nó hiện thành đường nét đứt."
+          info={tr(
+            'Trục ngang là các tháng dự báo, trục dọc là số dư khả dụng cuối mỗi tháng (tr = triệu đồng). Đường ngang liền là mức 0đ; nếu bạn đặt mức an toàn, nó hiện thành đường nét đứt.',
+          )}
         >
           <LazyForecastChart
             // Chart points are display-only numbers; amounts stay decimal strings everywhere else.
             points={data.months.map((month) => ({
-              label: formatMonthLabel(month.month).replace('Tháng ', 'T'),
+              label: tr('T{0}/{1}', Number(month.month.slice(5)), month.month.slice(0, 4)),
               balance: Number(month.closingLiquidBalance),
             }))}
             buffer={Number(data.assumptions.safetyBuffer)}
@@ -925,15 +979,16 @@ function ForecastResults({
         </ReportCard>
 
         <ReportCard
-          title="Bảng dự báo theo tháng"
+          title={tr('Bảng dự báo theo tháng')}
           titleId="forecast-table-heading"
           info={
             <>
-              Chi tiêu = mức cơ sở + mua sắm + sự kiện + điều chỉnh (cả kỳ: mua sắm{' '}
-              {formatVndMoney(totals.plannedShopping)}, sự kiện{' '}
-              {formatVndMoney(totals.plannedEvents)}, điều chỉnh{' '}
-              {formatVndMoney(totals.adjustmentExpenses)}). Số dư cuối kỳ = số dư đầu kỳ + thu nhập
-              − chi tiêu. Biểu tượng cờ đánh dấu tháng có dòng tiền âm hoặc số dư âm.
+              {tr(
+                'Chi tiêu = mức cơ sở + mua sắm + sự kiện + điều chỉnh (cả kỳ: mua sắm {0}, sự kiện {1}, điều chỉnh {2}). Số dư cuối kỳ = số dư đầu kỳ + thu nhập − chi tiêu. Biểu tượng cờ đánh dấu tháng có dòng tiền âm hoặc số dư âm.',
+                formatVndMoney(totals.plannedShopping),
+                formatVndMoney(totals.plannedEvents),
+                formatVndMoney(totals.adjustmentExpenses),
+              )}
             </>
           }
         >
@@ -943,22 +998,22 @@ function ForecastResults({
               <thead className="text-[11.5px] text-text-secondary">
                 <tr>
                   <th scope="col" className="px-1 py-2 sm:px-1.5 text-left font-semibold">
-                    Tháng
+                    {tr('Tháng')}
                   </th>
                   <th scope="col" className="hidden px-1.5 py-2 font-semibold sm:table-cell">
-                    Số dư đầu kỳ
+                    {tr('Số dư đầu kỳ')}
                   </th>
                   <th scope="col" className="hidden px-1.5 py-2 font-semibold sm:table-cell">
-                    Thu nhập
+                    {tr('Thu nhập')}
                   </th>
                   <th scope="col" className="hidden px-1.5 py-2 font-semibold sm:table-cell">
-                    Chi tiêu
+                    {tr('Chi tiêu')}
                   </th>
                   <th scope="col" className="px-1 py-2 sm:px-1.5 font-semibold">
-                    Dòng tiền ròng
+                    {tr('Dòng tiền ròng')}
                   </th>
                   <th scope="col" className="px-1 py-2 sm:px-1.5 font-semibold">
-                    Số dư cuối kỳ
+                    {tr('Số dư cuối kỳ')}
                   </th>
                 </tr>
               </thead>
@@ -977,7 +1032,10 @@ function ForecastResults({
                         <span className="inline-flex flex-wrap items-center gap-x-1.5">
                           {formatMonthLabel(month.month)}
                           {flagged ? (
-                            <Flag className="size-3.5 text-danger-text" aria-label="Cần chú ý" />
+                            <Flag
+                              className="size-3.5 text-danger-text"
+                              aria-label={tr('Cần chú ý')}
+                            />
                           ) : null}
                         </span>
                       </th>
@@ -989,7 +1047,13 @@ function ForecastResults({
                       </td>
                       <td
                         className="hidden px-1.5 py-2 sm:table-cell"
-                        title={`Cơ sở ${formatVndMoney(month.baselineExpenses)} · Mua sắm ${formatVndMoney(month.plannedShopping)} · Sự kiện ${formatVndMoney(month.plannedEvents)} · Điều chỉnh ${formatVndMoney(month.adjustmentExpenses)}`}
+                        title={tr(
+                          'Cơ sở {0} · Mua sắm {1} · Sự kiện {2} · Điều chỉnh {3}',
+                          formatVndMoney(month.baselineExpenses),
+                          formatVndMoney(month.plannedShopping),
+                          formatVndMoney(month.plannedEvents),
+                          formatVndMoney(month.adjustmentExpenses),
+                        )}
                       >
                         {formatVndMoney(month.totalExpenses)}
                       </td>
@@ -1001,15 +1065,15 @@ function ForecastResults({
                       >
                         {formatVndMoney(month.netCashFlow)}
                         <span className="mt-0.5 block text-[11.5px] font-normal leading-[18px] whitespace-nowrap text-text-secondary sm:hidden">
-                          Thu {formatVndMoney(month.totalIncome)}
+                          {tr('Thu {0}', formatVndMoney(month.totalIncome))}
                           <br />
-                          Chi {formatVndMoney(month.totalExpenses)}
+                          {tr('Chi {0}', formatVndMoney(month.totalExpenses))}
                         </span>
                       </td>
                       <td className="px-1 py-2 sm:px-1.5 font-semibold text-navy-950 max-sm:align-top">
                         {formatVndMoney(month.closingLiquidBalance)}
                         <span className="mt-0.5 block text-[11.5px] font-normal leading-[18px] whitespace-nowrap text-text-secondary sm:hidden">
-                          Đầu kỳ {formatVndMoney(month.openingLiquidBalance)}
+                          {tr('Đầu kỳ {0}', formatVndMoney(month.openingLiquidBalance))}
                         </span>
                       </td>
                     </tr>

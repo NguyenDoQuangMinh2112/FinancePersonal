@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
@@ -21,12 +22,12 @@ export function EmailDigestUnsubscribePage() {
     (unsubscribe.error instanceof ApiError && unsubscribe.error.code === 'VALIDATION_ERROR');
 
   useEffect(() => {
-    document.title = 'Hủy nhận báo cáo qua email · FinMate';
+    document.title = tr('Hủy nhận báo cáo qua email · FinMate');
   }, []);
 
   const settingsLink = (
     <Button asChild variant="outline" className="mt-4">
-      <Link to={EMAIL_DIGEST_SETTINGS_PATH}>Mở cài đặt thông báo</Link>
+      <Link to={EMAIL_DIGEST_SETTINGS_PATH}>{tr('Mở cài đặt thông báo')}</Link>
     </Button>
   );
 
@@ -42,40 +43,43 @@ export function EmailDigestUnsubscribePage() {
             id="unsubscribe-heading"
             className="font-display text-[21px] font-bold leading-7 tracking-[-0.015em] text-navy-950"
           >
-            Hủy nhận báo cáo qua email
+            {tr('Hủy nhận báo cáo qua email')}
           </h1>
 
           {unsubscribe.isSuccess ? (
             <>
               <AlertBanner tone="success" role="status" className="mt-3">
-                Bạn đã hủy nhận báo cáo qua email. FinMate sẽ không gửi email báo cáo định kỳ nữa.
+                {tr(
+                  'Bạn đã hủy nhận báo cáo qua email. FinMate sẽ không gửi email báo cáo định kỳ nữa.',
+                )}
               </AlertBanner>
               <p className="mt-3 text-[13px] leading-5 text-text-secondary">
-                Bạn có thể bật lại bất cứ lúc nào trong Cài đặt → Thông báo.
+                {tr('Bạn có thể bật lại bất cứ lúc nào trong Cài đặt → Thông báo.')}
               </p>
               {settingsLink}
             </>
           ) : invalid ? (
             <>
               <AlertBanner tone="danger" role="alert" className="mt-3">
-                Liên kết hủy nhận không hợp lệ hoặc đã hết hạn.
+                {tr('Liên kết hủy nhận không hợp lệ hoặc đã hết hạn.')}
               </AlertBanner>
               <p className="mt-3 text-[13px] leading-5 text-text-secondary">
-                Hãy đăng nhập FinMate và tắt “Báo cáo qua email” trong Cài đặt → Thông báo.
+                {tr('Hãy đăng nhập FinMate và tắt “Báo cáo qua email” trong Cài đặt → Thông báo.')}
               </p>
               {settingsLink}
             </>
           ) : (
             <>
               <p className="mt-2 text-[13px] leading-5 text-text-secondary">
-                Bạn sẽ ngừng nhận email báo cáo định kỳ từ FinMate. Thông báo trong ứng dụng không
-                bị ảnh hưởng.
+                {tr(
+                  'Bạn sẽ ngừng nhận email báo cáo định kỳ từ FinMate. Thông báo trong ứng dụng không bị ảnh hưởng.',
+                )}
               </p>
               {unsubscribe.isError ? (
                 <AlertBanner tone="danger" role="alert" className="mt-3">
                   {getApiErrorMessage(
                     unsubscribe.error,
-                    'Không thể hủy nhận lúc này. Vui lòng thử lại.',
+                    tr('Không thể hủy nhận lúc này. Vui lòng thử lại.'),
                   )}
                 </AlertBanner>
               ) : null}
@@ -85,7 +89,7 @@ export function EmailDigestUnsubscribePage() {
                 disabled={unsubscribe.isPending}
                 onClick={() => unsubscribe.mutate()}
               >
-                {unsubscribe.isPending ? 'Đang xử lý…' : 'Xác nhận hủy nhận'}
+                {unsubscribe.isPending ? tr('Đang xử lý…') : tr('Xác nhận hủy nhận')}
               </Button>
             </>
           )}

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
@@ -58,7 +59,7 @@ export function FormField({
             </>
           ) : null}
         </Label>
-        {info ? <InfoTooltip label={`Giải thích: ${label}`}>{info}</InfoTooltip> : null}
+        {info ? <InfoTooltip label={tr('Giải thích: {0}', label)}>{info}</InfoTooltip> : null}
       </div>
       {children({
         id,

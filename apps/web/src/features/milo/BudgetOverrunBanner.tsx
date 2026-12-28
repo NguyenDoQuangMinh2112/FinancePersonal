@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { MiloMascot } from '@/components/milo/MiloMascot';
@@ -18,12 +19,14 @@ export interface BudgetOverrunBannerProps {
  * the warning copy and speaks through the speech bubble.
  */
 export function BudgetOverrunBanner({
-  title = 'Bạn đã vượt ngân sách tháng này',
-  message = 'Đừng lo quá, cùng xem lại các khoản chi không cần thiết để đưa kế hoạch về đúng nhịp nhé.',
-  speechBubble = 'Ối, hạn mức hơi căng rồi! Mình cùng siết lại chi tiêu nhé.',
+  title = tr('Bạn đã vượt ngân sách tháng này'),
+  message = tr(
+    'Đừng lo quá, cùng xem lại các khoản chi không cần thiết để đưa kế hoạch về đúng nhịp nhé.',
+  ),
+  speechBubble = tr('Ối, hạn mức hơi căng rồi! Mình cùng siết lại chi tiêu nhé.'),
   action,
   children,
-  ariaLabel = 'Cảnh báo vượt ngân sách',
+  ariaLabel = tr('Cảnh báo vượt ngân sách'),
   className,
 }: BudgetOverrunBannerProps) {
   return (
