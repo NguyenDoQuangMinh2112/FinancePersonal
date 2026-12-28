@@ -65,19 +65,19 @@ export const envSchema = z.object({
   TRANSCRIPTION_PROVIDER: z.enum(['none', 'openai', 'gemini', 'local']).default('none'),
 
   // --- Milo AI agent LLM gateway (optional; falls back to the rules parser when absent) ---
-  GROQ_CLOUD_API_KEY: z.string().min(1).optional(),
-  GEMINI_API_KEY: z.string().min(1).optional(),
-  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  GROQ_CLOUD_API_KEY: optionalString,
+  GEMINI_API_KEY: optionalString,
+  OPENROUTER_API_KEY: optionalString,
   // Legacy local .env alias used before the key was standardized as OPENROUTER_API_KEY.
-  OPEN_ROUTER: z.string().min(1).optional(),
+  OPEN_ROUTER: optionalString,
   // Groq's free/developer tier model lineup changes over time (e.g. llama-3.3-70b-versatile
   // was removed in favor of the gpt-oss line); keep the model configurable instead of hardcoded.
-  GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
+  GROQ_MODEL: stringWithDefault('openai/gpt-oss-120b'),
   // OpenRouter model slug; `openrouter/free` picks a free model automatically.
-  OPENROUTER_MODEL: z.string().min(1).default('openrouter/free'),
+  OPENROUTER_MODEL: stringWithDefault('openrouter/free'),
   // Google retires Gemini models for new keys (gemini-2.5-flash now answers 404 "no longer
   // available to new users"); unset means GEMINI_DEFAULT_MODEL in gemini.provider.ts.
-  GEMINI_MODEL: z.string().min(1).optional(),
+  GEMINI_MODEL: optionalString,
   // Cloudflare Workers AI: chat needs both the token ("Workers AI" permission) and the account id.
   CLOUDFLARE_API_TOKEN: optionalString,
   CLOUDFLARE_ACCOUNT_ID: optionalString,

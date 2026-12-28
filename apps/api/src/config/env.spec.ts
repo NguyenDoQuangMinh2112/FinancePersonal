@@ -32,6 +32,25 @@ describe('envSchema / validateEnv', () => {
     expect(env.AI_TURN_TIMEOUT_MS).toBe(25_000);
   });
 
+  it('treats blank LLM keys and models copied from .env.example as unset', () => {
+    const env = validateEnv({
+      ...baseEnv,
+      GROQ_CLOUD_API_KEY: '',
+      GEMINI_API_KEY: '',
+      OPENROUTER_API_KEY: '',
+      OPEN_ROUTER: '',
+      GEMINI_MODEL: '',
+      GROQ_MODEL: '',
+      OPENROUTER_MODEL: '',
+    });
+
+    expect(env.GROQ_CLOUD_API_KEY).toBeUndefined();
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+    expect(env.OPENROUTER_API_KEY).toBeUndefined();
+    expect(env.GROQ_MODEL).toBe('openai/gpt-oss-120b');
+    expect(env.OPENROUTER_MODEL).toBe('openrouter/free');
+  });
+
   it('caps a whole Milo turn at 30 seconds', () => {
     expect(validateEnv({ ...baseEnv, AI_TURN_TIMEOUT_MS: '30000' }).AI_TURN_TIMEOUT_MS).toBe(
       30_000,
