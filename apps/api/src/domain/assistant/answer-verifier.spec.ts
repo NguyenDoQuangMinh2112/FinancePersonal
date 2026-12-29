@@ -95,6 +95,13 @@ describe('verifyAnswer (fixed eval set)', () => {
     ['invented saving', 'Bạn tiết kiệm được 1,8 triệu.', ['UNGROUNDED_AMOUNT']],
     // Milo only proposes; it never saves, tops up or edits.
     ['saved claim', 'Mình đã ghi lại khoản chi 450k cho bạn.', ['FALSE_WRITE_CLAIM']],
+    [
+      'proposal with no card',
+      'Mình đã chuẩn bị đề xuất: chi 450k. Bạn kiểm tra rồi bấm Lưu nhé!',
+      ['UNBACKED_PROPOSAL'],
+    ],
+    ['proposal with no card (short)', 'Đã soạn 2 đề xuất cho bạn.', ['UNBACKED_PROPOSAL']],
+    ['offer to propose', 'Bạn muốn mình chuẩn bị đề xuất không?', []],
     ['saved claim (Milo)', 'Milo vừa lưu giao dịch ăn sáng rồi nhé.', ['FALSE_WRITE_CLAIM']],
     ['top-up claim', 'Mình đã nạp 450.000đ vào quỹ Du lịch.', ['FALSE_WRITE_CLAIM']],
     // Internal names and data never reach the user.

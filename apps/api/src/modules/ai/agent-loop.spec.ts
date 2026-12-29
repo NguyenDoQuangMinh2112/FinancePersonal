@@ -706,6 +706,32 @@ describe('runAgentLoop (tool calling)', () => {
       },
     );
 
+    it('never sends "proposal prepared" text that has no proposal behind it', async () => {
+      // A model copying its previous answer from the history: the words, but no tool call.
+      const text =
+        'Mình đã chuẩn bị đề xuất: Chi 30.000đ — Ăn cơm trưa (21/12/2026). Bạn kiểm tra rồi bấm Lưu nhé!';
+      const { registry, execute } = makeRegistry([PROPOSE_TOOL], async () => ({
+        content: '{}',
+        fallbackText: text,
+        proposal: {
+          actionType: 'create_transaction',
+          summaryVi: 'Chi 30.000đ',
+          payload: {} as never,
+        },
+      }));
+      const { gateway } = makeGateway([
+        groqTurn(text),
+        groqTurn('', [call('c1', 'propose_transaction', {})]),
+      ]);
+
+      const outcome = outcomeOf(
+        await collect(run({ message: 'ăn cơm trưa hết 30k' }, { gateway, registry })),
+      );
+
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(outcome.proposal).toBeDefined();
+    });
+
     it('hands a false "saved" claim with no tool data to the rules fallback', async () => {
       const { registry, execute } = makeRegistry([PROPOSE_TOOL], async () => {
         throw new Error('unused');

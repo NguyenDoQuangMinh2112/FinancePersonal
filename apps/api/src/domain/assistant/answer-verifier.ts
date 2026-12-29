@@ -6,6 +6,8 @@
  * - an amount said of one wallet, category or fund must not be another one's;
  * - every percentage must be one a tool returned or the user wrote (rounding to one decimal);
  * - Milo must not claim it saved, edited or deleted data: it only proposes, the user confirms;
+ * - nor that it prepared a proposal: a proposal tool ends the turn with its own text and card, so
+ *   an answer the model wrote itself never has a card to press "Lưu" on;
  * - no internal tool name, `<user_data>` tag or raw JSON may leak.
  * Pure: no Nest/Prisma imports.
  */
@@ -17,6 +19,7 @@ export type AnswerIssueCode =
   | 'UNGROUNDED_PERCENT'
   | 'ENTITY_AMOUNT_MISMATCH'
   | 'FALSE_WRITE_CLAIM'
+  | 'UNBACKED_PROPOSAL'
   | 'INTERNAL_LEAK';
 
 /** The figures one turn's answer may cite. */
@@ -88,6 +91,10 @@ const BEFORE_THIS_TURN =
 // Remembering is a write too: it only happens when the user approves the proposal.
 const MEMORY_CLAIM =
   /(?<![\p{L}])(?:mình|milo|em|tôi)\s+(?:đã|vừa|sẽ)\s+(?:lưu\s+)?ghi\s+nhớ(?![\p{L}])/iu;
+
+// "Mình đã chuẩn bị đề xuất…", "Bạn kiểm tra rồi bấm Lưu": usually copied from an earlier turn.
+const PROPOSAL_CLAIM =
+  /(?<![\p{L}])(?:đã|vừa)\s+(?:giúp\s+bạn\s+)?(?:chuẩn\s+bị|soạn|lập|tạo|lên)(?:\s+(?:sẵn|xong|cho\s+bạn|một|các|những|\d+))*\s+đề\s+xuất(?![\p{L}])|(?<![\p{L}])(?:kiểm\s+tra|xem)(?:\s+lại)?[^.!?\n]{0,30}?(?<![\p{L}])bấm\s+(?:nút\s+)?[“"*]*Lưu(?![\p{L}])/iu;
 
 const INTERNAL_LEAK =
   /(?:get|compare|propose|simulate|estimate)_[a-z_]+|<\s*\/?\s*user_(?:data|memory)|\{\s*"[A-Za-z_]+"\s*:/;
@@ -363,6 +370,8 @@ export function verifyAnswer(answer: string, evidence: AnswerEvidence): AnswerIs
   const claim =
     WRITE_CLAIM.exec(text)?.[0] ?? MEMORY_CLAIM.exec(text)?.[0] ?? impersonalWriteClaim(text);
   if (claim) issues.push({ code: 'FALSE_WRITE_CLAIM', excerpt: claim });
+  const proposal = PROPOSAL_CLAIM.exec(text);
+  if (proposal) issues.push({ code: 'UNBACKED_PROPOSAL', excerpt: proposal[0] });
   const leak = INTERNAL_LEAK.exec(text);
   if (leak) issues.push({ code: 'INTERNAL_LEAK', excerpt: leak[0] });
   return issues;
@@ -399,6 +408,12 @@ export function correctionMessage(issues: readonly AnswerIssue[]): string {
   if (claim) {
     lines.push(
       `- Câu ${quote(claim.excerpt)} sai: Milo chưa ghi hay sửa gì. Milo chỉ tạo đề xuất bằng công cụ đề xuất, người dùng tự bấm Lưu.`,
+    );
+  }
+  const unbacked = issues.find((issue) => issue.code === 'UNBACKED_PROPOSAL');
+  if (unbacked) {
+    lines.push(
+      `- Câu ${quote(unbacked.excerpt)} sai: lượt này chưa có đề xuất nào nên người dùng không có nút Lưu. Muốn ghi thì phải gọi công cụ đề xuất ngay bây giờ, kể cả khi yêu cầu giống lượt trước.`,
     );
   }
   if (issues.some((issue) => issue.code === 'INTERNAL_LEAK')) {

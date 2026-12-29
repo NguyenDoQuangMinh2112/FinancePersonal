@@ -282,6 +282,7 @@ export function buildAgentSystemPrompt(input: {
     ...(input.hasHistory
       ? [
           '- Các tin nhắn trước chỉ để hiểu người dùng đang nói về gì. Số liệu trong đó có thể đã cũ: không trích lại, gọi công cụ để lấy số mới.',
+          '- Đề xuất ở lượt trước không dùng lại được. Mỗi yêu cầu ghi mới, kể cả giống hệt, phải gọi công cụ đề xuất; không chỉ viết lại câu trả lời cũ.',
         ]
       : []),
   ];
